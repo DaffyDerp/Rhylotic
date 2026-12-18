@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.daffyderp.rhylotic.core.data.NotesRepository
 import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteVersion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +19,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class EditorState(
     val loading: Boolean = true,
@@ -41,6 +42,8 @@ class EditorViewModel(
     private val noteId: String,
     private val isNew: Boolean,
     private val notes: NotesRepository,
+    /** App-wide scope (DataContainer.appScope) for saves that must outlive this ViewModel. */
+    private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
@@ -49,6 +52,9 @@ class EditorViewModel(
     private val redo = ArrayDeque<Pair<String, String>>()
     private var lastCheckpoint: Pair<String, String>? = null
     private var saveJob: Job? = null
+
+    /** Serialises writes: the debounced save, the lifecycle save and the final save never interleave. */
+    private val persistLock = Mutex()
 
     /** Whether this note has had a title or text at any point while open (or before it was opened). */
     private var hadContent = false
@@ -136,7 +142,9 @@ class EditorViewModel(
         apply(version.title to version.body)
     }
 
-    private suspend fun persist() {
+    private suspend fun persist() = persistLock.withLock { persistLocked() }
+
+    private suspend fun persistLocked() {
         val s = _state.value
         val base = s.note ?: return
         // Never write a fully blank note over saved content: if the user clears
@@ -160,9 +168,14 @@ class EditorViewModel(
      */
     fun flush() {
         saveJob?.cancel()
-        viewModelScope.launch {
-            withContext(NonCancellable) { finalSave() }
-        }
+        appScope.launch { finalSave() }
+    }
+
+    /** Saves right away (on Lifecycle ON_STOP), so switching apps or a process kill never loses text. */
+    fun saveNow() {
+        saveJob?.cancel()
+        checkpoint()
+        appScope.launch { persist() }
     }
 
     internal suspend fun finalSave() {

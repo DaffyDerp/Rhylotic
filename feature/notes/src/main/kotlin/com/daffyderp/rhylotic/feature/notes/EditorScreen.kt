@@ -55,6 +55,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
@@ -74,7 +76,7 @@ fun EditorScreen(
     onOpenNote: (String) -> Unit,
 ) {
     val data = dataContainer()
-    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes) }
+    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -83,6 +85,7 @@ fun EditorScreen(
     val s = Rhy.spacing
 
     DisposableEffect(Unit) { onDispose { vm.flush() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
     BackHandler { onBack() }
 
     Scaffold(

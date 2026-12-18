@@ -14,7 +14,7 @@ class EditorDiscardTest : EditorTestBase() {
 
     @Test fun newNoteNeverWrittenInIsDiscarded() = runTest(dispatcher) {
         val id = repo.createNote()
-        val vm = EditorViewModel(id, isNew = true, notes = repo)
+        val vm = EditorViewModel(id, isNew = true, notes = repo, appScope = appScope)
         advanceUntilIdle()
         vm.finalSave()
         advanceUntilIdle()
@@ -23,7 +23,7 @@ class EditorDiscardTest : EditorTestBase() {
 
     @Test fun newNoteTypedThenClearedGoesToTrashWithItsText() = runTest(dispatcher) {
         val id = repo.createNote()
-        val vm = EditorViewModel(id, isNew = true, notes = repo)
+        val vm = EditorViewModel(id, isNew = true, notes = repo, appScope = appScope)
         advanceUntilIdle()
         vm.setBody("hello there")
         advanceUntilIdle() // autosave
@@ -38,7 +38,7 @@ class EditorDiscardTest : EditorTestBase() {
 
     @Test fun existingNoteEmptiedGoesToTrashNeverDeleted() = runTest(dispatcher) {
         val id = repo.createNote(title = "Shopping", body = "eggs")
-        val vm = EditorViewModel(id, isNew = false, notes = repo)
+        val vm = EditorViewModel(id, isNew = false, notes = repo, appScope = appScope)
         advanceUntilIdle()
         vm.setTitle("")
         vm.setBody("")
@@ -53,7 +53,7 @@ class EditorDiscardTest : EditorTestBase() {
 
     @Test fun existingBlankNoteIsTrashedNotDeleted() = runTest(dispatcher) {
         val id = repo.createNote()
-        val vm = EditorViewModel(id, isNew = false, notes = repo)
+        val vm = EditorViewModel(id, isNew = false, notes = repo, appScope = appScope)
         advanceUntilIdle()
         vm.finalSave()
         advanceUntilIdle()

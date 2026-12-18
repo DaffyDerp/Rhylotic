@@ -3,12 +3,22 @@ package com.daffyderp.rhylotic.core.data
 import android.content.Context
 import com.daffyderp.rhylotic.core.database.RhyloticDatabase
 import com.daffyderp.rhylotic.core.datastore.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Hand-rolled dependency container; one per process, created by the Application. */
 class DataContainer(context: Context) {
     private val database = RhyloticDatabase.create(context.applicationContext)
     val notes = NotesRepository(database)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
+
+    /**
+     * Lives as long as the process. Final saves run here so they finish even
+     * after the screen (and its ViewModel scope) is gone. Main.immediate keeps
+     * editor state single-threaded; database work suspends onto Room's threads.
+     */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 }
 
 /** Implemented by the Application so feature modules can reach the container without a DI framework. */
