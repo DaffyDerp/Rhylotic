@@ -34,6 +34,7 @@ import com.daffyderp.rhylotic.feature.notes.NotesListScreen
 import com.daffyderp.rhylotic.feature.notes.TrashScreen
 import com.daffyderp.rhylotic.feature.settings.SettingsScreen
 import com.daffyderp.rhylotic.feature.update.UpdateSection
+import com.daffyderp.rhylotic.feature.backup.BackupSection
 import com.daffyderp.rhylotic.feature.update.Updater
 
 class MainActivity : ComponentActivity() {
@@ -110,7 +111,10 @@ private fun RhyloticNavHost() {
             SettingsScreen(
                 versionName = BuildConfig.VERSION_NAME,
                 onBack = { nav.popBackStack() },
-                extraSections = { UpdateSection(updater) },
+                extraSections = {
+                    BackupSection((context.applicationContext as RhyloticApplication).backupManager)
+                    UpdateSection(updater)
+                },
             )
         }
     }

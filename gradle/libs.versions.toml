@@ -16,6 +16,7 @@ robolectric = "4.14.1"
 androidxTest = "1.6.1"
 roborazzi = "1.39.0"
 paging = "3.3.5"
+documentfile = "1.0.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -49,6 +50,8 @@ paging-runtime = { module = "androidx.paging:paging-runtime", version.ref = "pag
 paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
 paging-testing = { module = "androidx.paging:paging-testing", version.ref = "paging" }
 room-paging = { module = "androidx.room:room-paging", version.ref = "room" }
+documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 
 [plugins]

@@ -16,6 +16,9 @@ import com.daffyderp.rhylotic.feature.notes.EditorState
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
 import com.daffyderp.rhylotic.feature.settings.SettingsContent
+import com.daffyderp.rhylotic.feature.backup.BackupActions
+import com.daffyderp.rhylotic.feature.backup.BackupSectionContent
+import com.daffyderp.rhylotic.feature.backup.BackupSettings
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +54,14 @@ class ScreenshotTest {
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
         "settings" to { SettingsContent(UserSettings(), versionName = "0.1.7") },
+        "settings-backups" to {
+            SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = {
+                BackupSectionContent(
+                    BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = System.currentTimeMillis() - 3_600_000),
+                    status = "Saved “Rhylotic backup 2026-12-18.sealed”.", busy = false, actions = BackupActions(),
+                )
+            })
+        },
     )
 
     @Test fun phone() = shootAll(Size.Phone)
