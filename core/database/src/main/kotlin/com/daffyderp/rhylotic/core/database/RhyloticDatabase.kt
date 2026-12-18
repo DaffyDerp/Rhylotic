@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         NoteLinkEntity::class,
         NoteVersionEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class RhyloticDatabase : RoomDatabase() {
@@ -23,7 +23,9 @@ abstract class RhyloticDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): RhyloticDatabase =
-            Room.databaseBuilder(context, RhyloticDatabase::class.java, "rhylotic.db").build()
+            Room.databaseBuilder(context, RhyloticDatabase::class.java, "rhylotic.db")
+                .addMigrations(*Migrations.ALL)
+                .build()
 
         /** For tests: an in-memory database, optionally running all queries on [executor] (e.g. a test dispatcher). */
         fun inMemory(context: Context, executor: java.util.concurrent.Executor? = null): RhyloticDatabase =

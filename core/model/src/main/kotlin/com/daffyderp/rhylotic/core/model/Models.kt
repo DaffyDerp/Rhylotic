@@ -1,6 +1,10 @@
 package com.daffyderp.rhylotic.core.model
 
-/** A single note. [body] is Markdown; timestamps are epoch milliseconds. */
+/**
+ * A single note. [body] is Markdown; timestamps are epoch milliseconds.
+ * [tags] are the tags the user added explicitly. [inlineTags] are derived from
+ * `#words` in the body on every save and are never stored as explicit tags.
+ */
 data class Note(
     val id: String,
     val title: String,
@@ -12,8 +16,12 @@ data class Note(
     val createdAt: Long,
     val updatedAt: Long,
     val trashedAt: Long? = null,
+    val inlineTags: List<String> = emptyList(),
 ) {
     val displayTitle: String get() = title.ifBlank { "Untitled" }
+
+    /** Explicit tags first, then inline ones, case-insensitively de-duplicated. */
+    val allTags: List<String> get() = (tags + inlineTags).distinctBy { it.lowercase() }
 }
 
 data class Folder(

@@ -45,7 +45,12 @@ data class FolderEntity(
     indices = [Index("tag")],
     foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE)],
 )
-data class NoteTagEntity(val noteId: String, val tag: String)
+data class NoteTagEntity(
+    val noteId: String,
+    val tag: String,
+    /** True when derived from a `#tag` in the body (recomputed on every save); false when added explicitly. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val isInline: Boolean = false,
+)
 
 /** Outgoing `[[wiki links]]`, stored by lower-cased target title so renames and the Web map can find them. */
 @Entity(

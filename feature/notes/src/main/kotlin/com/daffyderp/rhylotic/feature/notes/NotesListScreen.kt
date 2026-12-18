@@ -391,9 +391,9 @@ private fun NoteRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (note.tags.isNotEmpty()) {
+            if (note.allTags.isNotEmpty()) {
                 Text(
-                    note.tags.take(4).joinToString("  ") { "#$it" },
+                    note.allTags.take(4).joinToString("  ") { "#$it" },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary,
                     maxLines = 1,

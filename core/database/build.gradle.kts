@@ -16,6 +16,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    sourceSets { getByName("test").assets.srcDir("$projectDir/schemas") }
 }
 
 ksp {
@@ -29,4 +31,7 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.room.testing)
 }

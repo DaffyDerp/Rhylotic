@@ -1,0 +1,30 @@
+package com.daffyderp.rhylotic.core.database
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.daffyderp.rhylotic.core.model.Markdown
+
+object Migrations {
+    /**
+     * v1 -> v2: tags gain an `isInline` flag. Version 1 had no way to add tags
+     * by hand, so every stored tag came from the body; they are all dropped and
+     * recomputed from each note's current text, which also clears stale and
+     * half-typed tags that v1 kept forever.
+     */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE note_tags ADD COLUMN isInline INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("DELETE FROM note_tags")
+            db.query("SELECT id, body FROM notes").use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    for (tag in Markdown.inlineTags(c.getString(1) ?: "")) {
+                        db.execSQL("INSERT OR IGNORE INTO note_tags (noteId, tag, isInline) VALUES (?, ?, 1)", arrayOf(id, tag))
+                    }
+                }
+            }
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+}

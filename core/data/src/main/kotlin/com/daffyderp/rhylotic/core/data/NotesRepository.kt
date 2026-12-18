@@ -54,15 +54,20 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     /**
      * Writes a note plus its derived tables (tags, links) in one transaction.
-     * Inline `#tags` in the body are merged with the explicit tag list.
+     * Explicit tags are stored as given; inline `#tags` are recomputed from the
+     * body every time, so removing one from the text removes the tag.
      */
     suspend fun save(note: Note, sourceId: String? = null) {
         db.withTransaction {
             val existingSource = if (sourceId == null) notes.get(note.id)?.note?.sourceId else sourceId
             notes.upsert(note.toEntity(existingSource))
             notes.clearTags(note.id)
-            val tags = (note.tags + Markdown.inlineTags(note.body)).distinctBy { it.lowercase() }
-            if (tags.isNotEmpty()) notes.insertTags(tags.map { NoteTagEntity(note.id, it) })
+            val explicit = note.tags.map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+            val explicitKeys = explicit.map { it.lowercase() }.toSet()
+            val inline = Markdown.inlineTags(note.body).filter { it.lowercase() !in explicitKeys }
+            val rows = explicit.map { NoteTagEntity(note.id, it, isInline = false) } +
+                inline.map { NoteTagEntity(note.id, it, isInline = true) }
+            if (rows.isNotEmpty()) notes.insertTags(rows)
             notes.clearLinks(note.id)
             val links = Markdown.wikiLinks(note.body)
             if (links.isNotEmpty()) notes.insertLinks(links.map { NoteLinkEntity(note.id, it.lowercase()) })
@@ -133,7 +138,8 @@ private fun NoteWithTags.toModel() = Note(
     title = note.title,
     body = note.body,
     folderId = note.folderId,
-    tags = tags.map { it.tag },
+    tags = tags.filter { !it.isInline }.map { it.tag },
+    inlineTags = tags.filter { it.isInline }.map { it.tag },
     pinned = note.pinned,
     favorite = note.favorite,
     createdAt = note.createdAt,
