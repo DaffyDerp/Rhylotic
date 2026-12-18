@@ -8,7 +8,11 @@ missing features → UX states → visual polish → performance/accessibility �
 
 ## Waiting on the owner
 - [ ] Create tag `legacy-libraries2-final` on branch `legacy-libraries2` (see Done → Step 1).
-- [ ] Add repo secrets `SIGNING_KEYSTORE_B64` and `SIGNING_PASSWORD` (values in the "Rhylotic signing key" file sent in chat). Without them CI builds and tests but publishes no release.
+
+## Safety work (in progress; no new features until done)
+4. Screenshot tests (Roborazzi) of list, editor raw/formatted, settings, empty/loading/error in Paper/Ink/Night garden at phone and small-phone sizes; run in CI and upload PNGs. Compose UI tests: create → type → back → note exists; empty existing note → it's in the trash.
+5. Spec fixes: every touch target ≥48dp (task checkboxes, folder options on long-press); toggleTask skips code/front matter and matches renderer indexes; bundle Literata, Work Sans, IBM Plex Mono.
+6. Scale: list projection (id, title, 200-char preview, dates, pinned, folder) with Paging 3; search ranked by FTS4 matchinfo relevance with title boost, then recency; 5,000-note test.
 
 ## Done
 - 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` (verified with `git ls-remote`, commit ab18a55; AI binaries left out). **No tag exists**: this session's git proxy refuses tag pushes and GitHub API writes, so the owner must create `legacy-libraries2-final` (Releases → Draft a new release → tag `legacy-libraries2-final`, target `legacy-libraries2`).
@@ -21,22 +25,30 @@ missing features → UX states → visual polish → performance/accessibility �
 - 2026-12-18 CI: test, build, sign from secrets, verify signature, attach APK to a release; version code = run number. Release APK ≈1.6 MB.
 - 2026-12-18 Trash screen: restore, delete for good, empty trash (each permanent step confirms); reached from the list's sort menu.
 - 2026-12-18 Libraries 2 backup format documented in `docs/libraries2-format.md`.
+- 2026-12-18 v0.1.3 published by CI run #3 with Rhylotic-3.apk attached (verified via the Releases API), which confirms the signing secrets are in place.
+- 2026-12-18 Data-loss fixes (each with tests; verified by local test reports, CI confirmation pending in the next run):
+  - 2a Emptying an existing note trashes it with its last text; only a never-written note created this session is discarded (EditorDiscardTest).
+  - 2b Final save runs on the app-wide scope; save on ON_STOP (EditorSaveTest).
+  - 2c Explicit and inline tags stored separately; inline recomputed every save; DB v2 migration (TagsTest, MigrationTest).
+  - 2d Rename rewrites [[Old]], [[Old|alias]], [[Old#h]], ![[Old]] in all linking notes in one transaction, after a confirmation with the count (RenameLinksTest, RenameTest, EditorRenameTest).
+  - 2e Version snapshot + save in one transaction (SaveTransactionTest).
 
-## Next (in build order)
-1. **Tags**: tag browser, filter by tag, edit tags in the editor (front-matter-free chips).
-2. **Editor toolbar**: bold/italic/heading/list/checkbox/link buttons above the keyboard; `[[` autocomplete of note titles.
-3. **Embedding** `![[Note]]` in the formatted view; **cover pictures**; outlines (collapsible headings).
-4. **Search polish**: highlight matches in previews, search within tags/folders, recent searches.
-5. **Libraries 2 importer** (first-run option + Settings): backup zip, sealed backup (password), Markdown export zip; folders, tags, links, attachments, dates; skip and report locked notes; re-import doesn't duplicate (`sourceId`).
-6. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
-7. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
-8. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.
-9. Capture: quick capture, home-screen widget, share sheet, voice recording, photos, ML Kit OCR, barcode scan.
-10. Privacy: locked notes/folders (PIN/biometric), full encryption + recovery key, automatic backups (+password), zip export, print to PDF, activity log.
-11. Garden (engraved-herbal style, no parchment, window sky, cat, touch, seasons; always daytime look).
-12. Polish: bundled fonts (Literata/Work Sans/IBM Plex Mono as TTF), first-run, motion pass, phone-size consistency checks.
+
+## Next (in build order, after the safety work)
+1. **Backup and export**: manual and automatic (WorkManager schedule) backups; a zip of Markdown plus a full JSON backup with attachments; optional password (AES-GCM, PBKDF2); keep the last N; choose a folder with the Storage Access Framework.
+2. **Restore**, tested round-trip (back up → wipe → restore → identical notes, folders, tags, links, versions, dates).
+3. **Libraries 2 importer** (first-run option + Settings): backup zip, sealed backup (password), Markdown export zip; folders, tags, links, attachments, dates; skip and report locked notes; re-import doesn't duplicate (`sourceId`). Format in `docs/libraries2-format.md`.
+4. **Tags**: tag browser, filter by tag, edit explicit tags in the editor.
+5. **Editor toolbar**: bold/italic/heading/list/checkbox/link above the keyboard; `[[` autocomplete of note titles.
+6. **Embedding** `![[Note]]`; **cover pictures**; outlines (collapsible headings).
+7. **Search polish**: highlight matches, filter by tag/folder, recent searches.
+8. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
+9. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
+10. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.
+11. Capture: quick capture, home-screen widget, share sheet, voice recording, photos, ML Kit OCR, barcode scan.
+12. Privacy: locked notes/folders (PIN/biometric), full encryption + recovery key, print to PDF, activity log.
+13. Garden (engraved-herbal style, no parchment, window sky, cat, touch, seasons; always daytime look).
+14. Polish: first-run, motion pass, phone-size consistency checks.
 
 ## Known issues / ideas
-- Task checkbox toggling counts checkboxes inside code blocks and front matter too; make it skip those.
-- Folder chip menu icon is a small touch target inside the chip; move options to long-press with a 48dp target.
-- Large notes: the formatted view parses on every recomposition key change; consider caching per body hash for very long notes.
+- A rename saved by ON_STOP or a process kill (without leaving through Back) skips the link prompt; links to the old title then create a new note when tapped. Consider storing a pending rename.
