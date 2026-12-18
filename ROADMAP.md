@@ -6,6 +6,12 @@ Native Kotlin/Compose rewrite of Libraries 2, with all AI removed.
 Updated after every change. Priority order: broken build/crash → bugs/stubs →
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
+## Resume here (for the next session)
+- **Next task:** roadmap item 8, Search polish: highlight matched words in result previews (use the FTS terms from SearchQuery), let search be narrowed to the current tag or folder, and keep the last 5 searches (DataStore) shown when the search field opens empty. Then item 9, Web (mind map of linked notes).
+- **How work is checked:** `./gradlew testDebugUnitTest :core:model:test` (Robolectric unit, UI and touch-target tests); screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'` → `app/build/outputs/roborazzi/<Phone|SmallPhone>/<light|dark|night>/*.png`. After a push, CI's `screenshots` artifact can be downloaded with `gh api repos/EmotionalLeaves/writing-/actions/artifacts/<id>/zip` and reviewed.
+- **Conventions:** stateless `*Content` composables for every screen (screenshots render them with sample data in `app/src/test/.../SampleData.kt`); UI coroutine scopes use `Dispatchers.Main.immediate`; previews/screenshots use `LocalInspectionMode` for still frames and synchronous loads; each DB change gets a migration + `MigrationTestHelper` test; tests run against real in-memory Room.
+- **Limits of the build session:** tag pushes and GitHub API writes are refused by the session proxy (create tags in GitHub's UI). Release signing uses the repo secrets.
+
 ## Waiting on the owner
 - [ ] Create tag `legacy-libraries2-final` on branch `legacy-libraries2` (see Done → Step 1).
 
