@@ -95,6 +95,8 @@ class BackupManager(
         backups.restore(snapshot)
     }
 
+    suspend fun currentNoteCount(): Int = backups.activeNoteCount()
+
     fun canUndoRestore(): Boolean = latestSafety() != null
 
     /** Puts back the notes as they were just before the last restore. */

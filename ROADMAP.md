@@ -36,12 +36,13 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 CI run #7 (items 5 and 6) passed and published v0.1.7 (Rhylotic-7.apk, 2.15 MB). Its `screenshots` artifact (54 PNGs) was downloaded and reviewed; it matches the local images.
 - 2026-12-18 Backup format and restore engine: zip with rhylotic-backup.json plus readable Markdown; optional password (AES-256-GCM, PBKDF2-SHA256 600k); restore in one transaction that rebuilds tags/links/previews/search, all-or-nothing (BackupRoundTripTest, 7 tests; confirmed by CI run #8).
 - 2026-12-18 Backup UI (feature:backup): Back up now (to the chosen folder, or a picked file), backup folder via the Storage Access Framework, optional password stored Keystore-encrypted, daily WorkManager backups keeping the newest 7 of Rhylotic's own files (others never touched), safety copy before any restore (BackupManagerTest, 5 tests, local).
+- 2026-12-18 Restore flow: Settings → Restore… → pick a file → password if needed (a wrong one says so) → summary (date, app version, notes, trash, folders, versions, how many current notes are replaced) → confirm → safety copy + restore → Undo restore (RestoreControllerTest, 3 tests; dialog screenshots for every step in all themes/sizes, local).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done). Attachments join the format once attachments exist (importer step).
-2. **Restore** — engine done and tested round-trip (see Done); still to do: the Settings flow (pick a file, ask for its password, show what it holds, confirm, undo with the safety backup).
+2. **Restore**: done (see Done).
 3. **Libraries 2 importer** (first-run option + Settings): backup zip, sealed backup (password), Markdown export zip; folders, tags, links, attachments, dates; skip and report locked notes; re-import doesn't duplicate (`sourceId`). Format in `docs/libraries2-format.md`.
 4. **Tags**: tag browser, filter by tag, edit explicit tags in the editor.
 5. **Editor toolbar**: bold/italic/heading/list/checkbox/link above the keyboard; `[[` autocomplete of note titles.

@@ -55,6 +55,9 @@ class BackupManagerTest {
         manager = BackupManager(app, BackupRepository(db, notes), BackupPrefs(app), FakeSecretBox(), "test",
             folderOf = { DocumentFile.fromFile(folder) })
         app.manager = manager
+        // DataStore is a per-process singleton: reset what earlier tests may have set.
+        manager.setPassword(null)
+        manager.prefs.setAutoDaily(false)
         manager.prefs.setFolder("file://test-folder", "Backups")
         notes.createNote(title = "Moss", body = "on the north wall")
         Unit

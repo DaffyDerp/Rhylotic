@@ -9,9 +9,13 @@ import com.daffyderp.rhylotic.core.database.FolderEntity
 import com.daffyderp.rhylotic.core.database.NoteVersionEntity
 import com.daffyderp.rhylotic.core.database.RhyloticDatabase
 import com.daffyderp.rhylotic.core.model.Note
+import kotlinx.coroutines.flow.first
 
 /** Takes a full snapshot of the database, and restores one. */
 class BackupRepository(private val db: RhyloticDatabase, private val notes: NotesRepository) {
+
+    /** Live notes right now, for "your N current notes are kept as a safety copy". */
+    suspend fun activeNoteCount(): Int = db.notes().observeActiveCount().first()
 
     suspend fun snapshot(appVersion: String = "", now: Long = System.currentTimeMillis()): BackupSnapshot =
         db.withTransaction {

@@ -83,6 +83,11 @@ fun BackupSection(manager: BackupManager) {
             status = "Backups will be saved in “${name ?: "the chosen folder"}”."
         }
     }
+    val restore = remember(manager) { RestoreController(manager, scope) }
+    val restoreStep by restore.step.collectAsState()
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) restore.picked(uri)
+    }
     val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) run { manager.backupToUri(uri); "Backup saved." }
     }
@@ -102,6 +107,16 @@ fun BackupSection(manager: BackupManager) {
                 else scope.launch { manager.prefs.setAutoDaily(on); manager.schedule(on) }
             },
             onSetPassword = { pw -> scope.launch { manager.setPassword(pw); status = if (pw == null) "Password removed. New backups won't be protected." else "Password set. New backups are protected." } },
+            onRestore = { pickBackup.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+        ),
+    )
+    RestoreDialogs(
+        step = restoreStep,
+        actions = RestoreActions(
+            onPassword = restore::password,
+            onConfirm = restore::confirm,
+            onUndo = restore::undo,
+            onDismiss = restore::dismiss,
         ),
     )
 }

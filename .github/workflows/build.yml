@@ -34,7 +34,7 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest :core:model:test
 
       - name: Record screenshots
-        run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*'
+        run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'
 
       - name: Upload screenshots
         if: always()
