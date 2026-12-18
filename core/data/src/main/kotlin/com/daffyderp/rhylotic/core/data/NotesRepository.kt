@@ -41,6 +41,27 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     suspend fun idForTitle(title: String): String? = notes.idForTitle(title.trim())
 
+    /** Other notes (trashed included) whose links would change if [title] were renamed. */
+    suspend fun notesLinkingTo(title: String, excludeId: String? = null): List<String> =
+        notes.idsLinkingTo(title.trim().lowercase()).filter { it != excludeId }
+
+    /**
+     * Saves [note] under its new title and rewrites every `[[oldTitle…]]` link in
+     * other notes to match, all in one transaction: either every link is updated
+     * or none is. Returns how many other notes changed.
+     */
+    suspend fun renameNote(note: Note, oldTitle: String, now: Long = System.currentTimeMillis()): Int =
+        db.withTransaction {
+            saveEdit(note.copy(body = Markdown.renameLinks(note.body, oldTitle, note.title)), now)
+            var changed = 0
+            for (id in notesLinkingTo(oldTitle, excludeId = note.id)) {
+                val other = getNote(id) ?: continue
+                val body = Markdown.renameLinks(other.body, oldTitle, note.title)
+                if (body != other.body) { save(other.copy(body = body)); changed++ }
+            }
+            changed
+        }
+
     suspend fun createNote(
         folderId: String? = null,
         title: String = "",

@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+/** Shown when leaving the editor after a rename that would break [count] notes' links. */
+data class RenamePrompt(val oldTitle: String, val newTitle: String, val count: Int)
+
 data class EditorState(
     val loading: Boolean = true,
     val missing: Boolean = false,
@@ -56,6 +59,9 @@ class EditorViewModel(
     /** Serialises writes: the debounced save, the lifecycle save and the final save never interleave. */
     private val persistLock = Mutex()
 
+    /** The title as saved when the editor opened; links in other notes point at this. */
+    private var titleAtOpen = ""
+
     /** Whether this note has had a title or text at any point while open (or before it was opened). */
     private var hadContent = false
 
@@ -68,6 +74,7 @@ class EditorViewModel(
         viewModelScope.launch {
             val note = notes.getNote(noteId)
             lastCheckpoint = note?.let { it.title to it.body }
+            titleAtOpen = note?.title.orEmpty()
             hadContent = note != null && (note.title.isNotBlank() || note.body.isNotBlank())
             _state.value = EditorState(
                 loading = false,
@@ -185,6 +192,33 @@ class EditorViewModel(
             s.title.isNotBlank() || s.body.isNotBlank() -> persist()
             isNew && !hadContent -> notes.deleteForever(noteId)
             else -> notes.trash(noteId)
+        }
+    }
+
+    /**
+     * Called when the user leaves. Returns a prompt if the title changed and
+     * other notes link to the old title; null means it's fine to leave.
+     * (A change of case only needs no prompt: links match case-insensitively.)
+     */
+    suspend fun renamePrompt(): RenamePrompt? {
+        val s = _state.value
+        if (s.note == null || titleAtOpen.isBlank() || s.title.isBlank()) return null
+        if (s.title.trim().equals(titleAtOpen.trim(), ignoreCase = true)) return null
+        val count = notes.notesLinkingTo(titleAtOpen, excludeId = noteId).size
+        return if (count == 0) null else RenamePrompt(titleAtOpen, s.title.trim(), count)
+    }
+
+    /** Saves the new title and rewrites the links in one transaction. Returns how many notes changed. */
+    suspend fun applyRename(prompt: RenamePrompt): Int {
+        saveJob?.cancel()
+        val s = _state.value
+        val base = s.note ?: return 0
+        return persistLock.withLock {
+            val changed = notes.renameNote(base.copy(title = s.title, body = s.body), prompt.oldTitle)
+            val saved = notes.getNote(noteId)
+            titleAtOpen = s.title
+            _state.value = _state.value.copy(note = saved, body = saved?.body ?: s.body, saved = true)
+            changed
         }
     }
 

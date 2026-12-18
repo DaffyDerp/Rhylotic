@@ -90,6 +90,10 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLinks(links: List<NoteLinkEntity>)
 
+    /** Every note (trashed included) that links to the lower-cased title [titleKey]. */
+    @Query("SELECT DISTINCT fromId FROM note_links WHERE toTitleKey = :titleKey")
+    suspend fun idsLinkingTo(titleKey: String): List<String>
+
     @Transaction
     @Query(
         """

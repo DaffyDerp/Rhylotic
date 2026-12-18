@@ -39,6 +39,29 @@ object Markdown {
         return if (text.length <= max) text else text.take(max - 1).trimEnd() + "…"
     }
 
+    private val linkWithParts = Regex("""(!?)\[\[([^\]|#^\n]+)([#^][^\]|\n]*)?(\|[^\]\n]*)?]]""")
+
+    /** Character ranges of fenced code blocks and inline code, where links are just text. */
+    private fun codeRanges(md: String): List<IntRange> =
+        (fence.findAll(md).map { it.range } + inlineCode.findAll(md).map { it.range }).toList()
+
+    /**
+     * Points every link to [oldTitle] at [newTitle]: `[[Old]]`, `[[Old|alias]]`,
+     * `[[Old#heading]]`, `[[Old#heading|alias]]` and embeds `![[Old]]`. Matching
+     * ignores case and surrounding spaces; headings and aliases are kept; links
+     * inside code are left alone.
+     */
+    fun renameLinks(md: String, oldTitle: String, newTitle: String): String {
+        val key = oldTitle.trim()
+        if (key.isEmpty() || newTitle.isBlank()) return md
+        val code = codeRanges(md)
+        return linkWithParts.replace(md) { m ->
+            val target = m.groupValues[2].trim()
+            if (!target.equals(key, ignoreCase = true) || code.any { m.range.first in it }) m.value
+            else "${m.groupValues[1]}[[${newTitle.trim()}${m.groupValues[3]}${m.groupValues[4]}]]"
+        }
+    }
+
     /** Word count that ignores Markdown punctuation. */
     fun wordCount(md: String): Int =
         Regex("""[\p{L}\p{N}'’]+""").findAll(md).count()

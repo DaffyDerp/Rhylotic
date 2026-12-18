@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,18 +83,25 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
+    var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
     val s = Rhy.spacing
 
     DisposableEffect(Unit) { onDispose { vm.flush() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
-    BackHandler { onBack() }
+    val leave: () -> Unit = {
+        scope.launch {
+            val prompt = vm.renamePrompt()
+            if (prompt == null) onBack() else renamePrompt = prompt
+        }
+    }
+    BackHandler { leave() }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }
+                    IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }
                 },
                 actions = {
                     if (!state.formatted) {
@@ -188,6 +196,25 @@ fun EditorScreen(
                 }
             }
         }
+    }
+
+    renamePrompt?.let { p ->
+        AlertDialog(
+            onDismissRequest = { renamePrompt = null },
+            title = { Text("Update links?") },
+            text = {
+                Text(
+                    (if (p.count == 1) "1 note links" else "${p.count} notes link") +
+                        " to “${p.oldTitle}”. Point those links at “${p.newTitle}”?",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { scope.launch { vm.applyRename(p); renamePrompt = null; onBack() } }) { Text("Update links") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamePrompt = null; onBack() }) { Text("Keep old links") }
+            },
+        )
     }
 
     if (historyOpen) {
