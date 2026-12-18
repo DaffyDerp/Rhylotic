@@ -60,10 +60,10 @@ class MainActivity : ComponentActivity() {
 
 private object Routes {
     const val NOTES = "notes"
-    const val EDITOR = "note/{id}"
+    const val EDITOR = "note/{id}?new={new}"
     const val SETTINGS = "settings"
     const val TRASH = "trash"
-    fun editor(id: String) = "note/$id"
+    fun editor(id: String, isNew: Boolean = false) = "note/$id?new=$isNew"
 }
 
 /** 220 ms with a short slide: gentle motion that never makes the user wait. */
@@ -83,15 +83,21 @@ private fun RhyloticNavHost() {
         composable(Routes.NOTES) {
             NotesListScreen(
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
+                onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenTrash = { nav.navigate(Routes.TRASH) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.EDITOR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+        composable(Routes.EDITOR, arguments = listOf(
+                navArgument("id") { type = NavType.StringType },
+                navArgument("new") { type = NavType.BoolType; defaultValue = false },
+            ),
+        ) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             EditorScreen(
                 noteId = id,
+                isNew = entry.arguments?.getBoolean("new") ?: false,
                 onBack = { nav.popBackStack() },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
             )

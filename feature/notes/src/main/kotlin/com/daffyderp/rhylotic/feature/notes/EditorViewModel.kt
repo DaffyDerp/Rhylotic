@@ -32,8 +32,14 @@ data class EditorState(
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+/**
+ * @param isNew true only when the note was created for this editing session
+ * (the "New note" button). Such a note is discarded on exit if it never had
+ * any content. Every other note is never deleted by the editor.
+ */
 class EditorViewModel(
     private val noteId: String,
+    private val isNew: Boolean,
     private val notes: NotesRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
@@ -44,6 +50,9 @@ class EditorViewModel(
     private var lastCheckpoint: Pair<String, String>? = null
     private var saveJob: Job? = null
 
+    /** Whether this note has had a title or text at any point while open (or before it was opened). */
+    private var hadContent = false
+
     val backlinks: Flow<List<Note>> = _state.map { it.note?.title.orEmpty() }.distinctUntilChanged()
         .flatMapLatest { t -> if (t.isBlank()) flowOf(emptyList()) else notes.backlinks(t).map { l -> l.filter { it.id != noteId } } }
 
@@ -53,6 +62,7 @@ class EditorViewModel(
         viewModelScope.launch {
             val note = notes.getNote(noteId)
             lastCheckpoint = note?.let { it.title to it.body }
+            hadContent = note != null && (note.title.isNotBlank() || note.body.isNotBlank())
             _state.value = EditorState(
                 loading = false,
                 missing = note == null,
@@ -70,6 +80,7 @@ class EditorViewModel(
     fun setFormatted(value: Boolean) { _state.value = _state.value.copy(formatted = value) }
 
     private fun edit(title: String, body: String) {
+        if (title.isNotBlank() || body.isNotBlank()) hadContent = true
         _state.value = _state.value.copy(title = title, body = body, saved = false)
         scheduleSave()
     }
@@ -128,6 +139,12 @@ class EditorViewModel(
     private suspend fun persist() {
         val s = _state.value
         val base = s.note ?: return
+        // Never write a fully blank note over saved content: if the user clears
+        // everything, the last real text stays in the database and the note goes
+        // to the trash on exit (see flush), where it can be restored.
+        if (s.title.isBlank() && s.body.isBlank()) {
+            _state.value = s.copy(saved = true); return
+        }
         if (base.title == s.title && base.body == s.body) {
             _state.value = s.copy(saved = true); return
         }
@@ -136,14 +153,25 @@ class EditorViewModel(
         _state.value = _state.value.copy(note = updated.copy(updatedAt = System.currentTimeMillis()), saved = true)
     }
 
-    /** Called when leaving the editor: saves now, and removes the note if it was never written in. */
+    /**
+     * Called when leaving the editor. Saves now. A blank note is discarded only
+     * if it was created in this session and never had content; any other note
+     * the user emptied goes to the trash with its last saved text.
+     */
     fun flush() {
         saveJob?.cancel()
         viewModelScope.launch {
-            withContext(NonCancellable) {
-                val s = _state.value
-                if (s.note != null && s.title.isBlank() && s.body.isBlank()) notes.deleteForever(noteId) else persist()
-            }
+            withContext(NonCancellable) { finalSave() }
+        }
+    }
+
+    internal suspend fun finalSave() {
+        val s = _state.value
+        if (s.note == null) return
+        when {
+            s.title.isNotBlank() || s.body.isNotBlank() -> persist()
+            isNew && !hadContent -> notes.deleteForever(noteId)
+            else -> notes.trash(noteId)
         }
     }
 

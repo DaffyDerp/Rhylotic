@@ -89,6 +89,7 @@ import java.util.concurrent.TimeUnit
 @Composable
 fun NotesListScreen(
     onOpenNote: (String) -> Unit,
+    onCreateNote: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTrash: () -> Unit,
 ) {
@@ -157,7 +158,7 @@ fun NotesListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { scope.launch { onOpenNote(vm.newNote()) } },
+                onClick = { scope.launch { onCreateNote(vm.newNote()) } },
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 text = { Text("New note") },
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -179,7 +180,7 @@ fun NotesListScreen(
                     Icons.Outlined.AutoStories, "A blank page",
                     "Your notes will gather here. Start with a thought, a list or a line you want to keep.",
                     actionLabel = "Write the first note",
-                    onAction = { scope.launch { onOpenNote(vm.newNote()) } },
+                    onAction = { scope.launch { onCreateNote(vm.newNote()) } },
                 )
                 else -> NoteList(
                     state = state,

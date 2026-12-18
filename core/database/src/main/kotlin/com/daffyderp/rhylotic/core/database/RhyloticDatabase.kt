@@ -24,5 +24,12 @@ abstract class RhyloticDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): RhyloticDatabase =
             Room.databaseBuilder(context, RhyloticDatabase::class.java, "rhylotic.db").build()
+
+        /** For tests: an in-memory database, optionally running all queries on [executor] (e.g. a test dispatcher). */
+        fun inMemory(context: Context, executor: java.util.concurrent.Executor? = null): RhyloticDatabase =
+            Room.inMemoryDatabaseBuilder(context, RhyloticDatabase::class.java)
+                .allowMainThreadQueries()
+                .apply { if (executor != null) { setQueryExecutor(executor); setTransactionExecutor(executor) } }
+                .build()
     }
 }

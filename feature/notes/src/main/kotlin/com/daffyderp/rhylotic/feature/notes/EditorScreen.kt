@@ -69,11 +69,12 @@ import java.util.Date
 @Composable
 fun EditorScreen(
     noteId: String,
+    isNew: Boolean,
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit,
 ) {
     val data = dataContainer()
-    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, data.notes) }
+    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
