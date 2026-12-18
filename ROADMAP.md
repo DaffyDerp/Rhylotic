@@ -1,14 +1,17 @@
 # Rhylotic roadmap
 
+> Rule: nothing goes under "Done" until it is verified (git ls-remote, CI logs, test reports). Unverified items say so.
+
 Native Kotlin/Compose rewrite of Libraries 2, with all AI removed.
 Updated after every change. Priority order: broken build/crash → bugs/stubs →
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Waiting on the owner
+- [ ] Create tag `legacy-libraries2-final` on branch `legacy-libraries2` (see Done → Step 1).
 - [ ] Add repo secrets `SIGNING_KEYSTORE_B64` and `SIGNING_PASSWORD` (values in the "Rhylotic signing key" file sent in chat). Without them CI builds and tests but publishes no release.
 
 ## Done
-- 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` + tag (AI binaries left out).
+- 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` (verified with `git ls-remote`, commit ab18a55; AI binaries left out). **No tag exists**: this session's git proxy refuses tag pushes and GitHub API writes, so the owner must create `legacy-libraries2-final` (Releases → Draft a new release → tag `legacy-libraries2-final`, target `legacy-libraries2`).
 - 2026-12-18 Foundation: Gradle version catalog; modules `app`, `core:{model,designsystem,database,datastore,data}`, `feature:{notes,settings,update}`; manual DI container; MVVM.
 - 2026-12-18 Design system: three hand-made palettes (Paper light default, Ink, Night garden), serif/sans/mono reading font, 4dp spacing scale, shared empty/loading/error states.
 - 2026-12-18 Room schema v1: notes, FTS4 index, folders (nested), tags, wiki links, version history. DataStore settings.
