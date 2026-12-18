@@ -10,7 +10,7 @@ missing features → UX states → visual polish → performance/accessibility �
 - [ ] Create tag `legacy-libraries2-final` on branch `legacy-libraries2` (see Done → Step 1).
 
 ## Safety work
-Items 1–6 from the 2026-12-18 review are done; see Done below. CI status for the final commit is recorded in Done once the run finishes.
+Items 1–6 from the 2026-12-18 review are done; see Done below.
 
 ## Done
 - 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` (verified with `git ls-remote`, commit ab18a55; AI binaries left out). **No tag exists**: this session's git proxy refuses tag pushes and GitHub API writes, so the owner must create `legacy-libraries2-final` (Releases → Draft a new release → tag `legacy-libraries2-final`, target `legacy-libraries2`).
@@ -33,12 +33,14 @@ Items 1–6 from the 2026-12-18 review are done; see Done below. CI status for t
 - 2026-12-18 CI run #4 (fixes 2b–2d) passed; run #5 failed on a real bug the new UI test caught (navigate() called from Room's thread after "New note"); fixed, and run #6 passed (verified via the Actions API).
 - 2026-12-18 Screenshot tests (Roborazzi 1.39): 9 screens/states × Paper, Ink, Night garden × 411dp and 360dp = 54 PNGs, recorded in CI and uploaded as the `screenshots` artifact; reviewed locally after every UI change. Compose UI tests through the real app: create → type → back → note exists; empty an existing note → trashed with its text kept; first-run and no-results empty states appear instead of a spinner.
 - 2026-12-18 Spec fixes: all clickables ≥48dp (TouchTargetTest); folder options on long-press; task toggling by source line, skipping code and front matter (TaskToggleTest); Literata, Work Sans and IBM Plex Mono bundled (Latin, Latin Extended, Vietnamese). Release APK ≈2.1 MB (local build).
+- 2026-12-18 CI run #7 (items 5 and 6) passed and published v0.1.7 (Rhylotic-7.apk, 2.15 MB). Its `screenshots` artifact (54 PNGs) was downloaded and reviewed; it matches the local images.
+- 2026-12-18 Backup format and restore engine: zip with rhylotic-backup.json plus readable Markdown; optional password (AES-256-GCM, PBKDF2-SHA256 600k); restore in one transaction that rebuilds tags/links/previews/search, all-or-nothing (BackupRoundTripTest, 7 tests, local; CI pending).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
 ## Next (in build order, after the safety work)
-1. **Backup and export**: manual and automatic (WorkManager schedule) backups; a zip of Markdown plus a full JSON backup with attachments; optional password (AES-GCM, PBKDF2); keep the last N; choose a folder with the Storage Access Framework.
-2. **Restore**, tested round-trip (back up → wipe → restore → identical notes, folders, tags, links, versions, dates).
+1. **Backup and export** — format done (see Done); still to do: Settings UI (Back up now, choose a folder with the Storage Access Framework, password), automatic daily backups with WorkManager keeping the last 7, a safety backup before any restore. Attachments join the format when attachments exist.
+2. **Restore** — engine done and tested round-trip (see Done); still to do: the Settings flow (pick a file, ask for its password, show what it holds, confirm, undo with the safety backup).
 3. **Libraries 2 importer** (first-run option + Settings): backup zip, sealed backup (password), Markdown export zip; folders, tags, links, attachments, dates; skip and report locked notes; re-import doesn't duplicate (`sourceId`). Format in `docs/libraries2-format.md`.
 4. **Tags**: tag browser, filter by tag, edit explicit tags in the editor.
 5. **Editor toolbar**: bold/italic/heading/list/checkbox/link above the keyboard; `[[` autocomplete of note titles.
@@ -53,5 +55,4 @@ Items 1–6 from the 2026-12-18 review are done; see Done below. CI status for t
 14. Polish: first-run, motion pass, phone-size consistency checks.
 
 ## Known issues / ideas
-- Screenshot artifacts can't be downloaded from this session's proxy, so review happens on locally recorded images made from the same commit.
 - A rename saved by ON_STOP or a process kill (without leaving through Back) skips the link prompt; links to the old title then create a new note when tapped. Consider storing a pending rename.
