@@ -13,6 +13,7 @@ class DataContainer(context: Context) {
     val notes = NotesRepository(database)
     val attachments = AttachmentRepository(context.applicationContext, database)
     val backups = BackupRepository(database, notes, attachments)
+    val libraries2 = com.daffyderp.rhylotic.core.data.importer.Libraries2Importer(database, notes, attachments)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
 
     /**

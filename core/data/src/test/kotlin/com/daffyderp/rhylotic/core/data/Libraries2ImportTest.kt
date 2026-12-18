@@ -1,0 +1,132 @@
+package com.daffyderp.rhylotic.core.data
+
+import androidx.test.core.app.ApplicationProvider
+import com.daffyderp.rhylotic.core.data.backup.BackupException
+import com.daffyderp.rhylotic.core.data.backup.PasswordRequired
+import com.daffyderp.rhylotic.core.data.importer.FrontMatter
+import com.daffyderp.rhylotic.core.data.importer.Libraries2Importer
+import com.daffyderp.rhylotic.core.data.importer.Libraries2Reader
+import com.daffyderp.rhylotic.core.database.AttachmentFiles
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class Libraries2ImportTest : RepoTestBase() {
+    private val context get() = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private lateinit var files: AttachmentRepository
+    private lateinit var importer: Libraries2Importer
+
+    @Before fun setUpImporter() {
+        AttachmentFiles.dir(context).deleteRecursively()
+        files = AttachmentRepository(context, db)
+        importer = Libraries2Importer(db, repo, files)
+    }
+
+    private fun importBackup(bytes: ByteArray = FakeLibraries2.backupZip(), password: String? = null) = runBlocking {
+        importer.import(Libraries2Reader.read(bytes, password?.toCharArray()))
+    }
+
+    @Test fun backupImportBringsEverythingAcross() = runBlocking {
+        val pkg = Libraries2Reader.read(FakeLibraries2.backupZip())
+        val preview = importer.preview(pkg)
+        assertEquals(4, preview.notes); assertEquals(1, preview.lockedNotes); assertEquals(1, preview.encryptedAttachments); assertEquals(0, preview.alreadyImported)
+
+        val report = importer.import(pkg)
+        assertEquals(4, report.added)
+        assertEquals(listOf("Diary"), report.lockedSkipped)
+        assertEquals(1, report.encryptedAttachmentsSkipped)
+        assertEquals(1, report.attachments)
+
+        // Folders: two notebooks become top-level folders, with the old tree inside.
+        val folders = repo.folderList.first().associateBy { it.id }
+        val beds = folders.getValue("l2f:fBeds"); val garden = folders.getValue(beds.parentId!!)
+        assertEquals("Garden", garden.name)
+        assertEquals("Personal", folders.getValue(garden.parentId!!).name)
+        assertEquals("Work", folders.getValue(folders.getValue("l2f:fProj").parentId!!).name)
+
+        val north = repo.getNote("l2:k3x9a1")!!
+        assertEquals("North bed", north.title)
+        assertEquals("l2f:fBeds", north.folderId)
+        assertEquals(listOf("garden", "spring"), north.tags)
+        assertEquals(listOf("compost"), north.inlineTags)
+        assertTrue(north.favorite)
+        assertEquals(FrontMatter.parseDate("2026-03-01T10:00:00.000Z"), north.createdAt)
+        assertEquals(FrontMatter.parseDate("2026-10-02T09:30:00.000Z"), north.updatedAt)
+        assertTrue("unknown properties are kept", north.body.startsWith("---\ncover: att:a1\nmood: calm\n---\n"))
+        assertTrue(north.body.contains("![Cover](att:a1)"))
+
+        // Links work by title; attachments are stored with their old ids.
+        assertEquals(listOf("North bed"), repo.backlinks("Seed list").first().map { it.title })
+        assertArrayEquals(FakeLibraries2.PNG, files.bytes("a1"))
+        assertEquals("cover photo.png", files.get("a1")!!.name)
+        assertNull(files.get("a2"))
+
+        assertEquals("Quarter plan: Q1", repo.getNote("l2:w1")!!.title)
+        assertNotNull("trashed notes arrive in the trash", repo.getNote("l2:old1")!!.trashedAt)
+        assertNull("locked notes are not imported", repo.getNote("l2:lk1"))
+    }
+
+    @Test fun importingAgainNeverDuplicates() = runBlocking {
+        importBackup()
+        val again = importBackup()
+        assertEquals(0, again.added); assertEquals(0, again.updated); assertEquals(4, again.unchanged)
+        assertEquals(3, repo.activeNotes.first().size) // North bed, Seed list, Quarter plan (Old idea is trashed)
+        assertEquals(5, repo.folderList.first().size) // Personal, Work, Garden, Beds, Projects
+    }
+
+    @Test fun newerLibraries2NoteUpdatesButARhyloticEditWins() = runBlocking {
+        importBackup()
+        val newer = FakeLibraries2.backupJson(northUpdated = "2026-11-01T00:00:00.000Z")
+        assertEquals(1, importBackup(FakeLibraries2.backupZip(newer)).updated)
+
+        // Edit in Rhylotic after that; a later import of the same file must not overwrite it.
+        repo.saveEdit(repo.getNote("l2:k3x9a1")!!.copy(body = "my Rhylotic edit"))
+        val third = importBackup(FakeLibraries2.backupZip(newer))
+        assertEquals(0, third.updated)
+        assertEquals("my Rhylotic edit", repo.getNote("l2:k3x9a1")!!.body)
+    }
+
+    @Test fun sealedBackupNeedsItsPassword() {
+        val sealed = FakeLibraries2.seal(FakeLibraries2.backupZip(), "garden gate")
+        assertThrows(PasswordRequired::class.java) { Libraries2Reader.read(sealed) }
+        val wrong = assertThrows(BackupException::class.java) { Libraries2Reader.read(sealed, "nope".toCharArray()) }
+        assertEquals("That password doesn't open this backup.", wrong.message)
+        assertEquals(4, importBackup(sealed, "garden gate").added)
+    }
+
+    @Test fun markdownExportImportsWithFoldersAndAttachments() = runBlocking {
+        val report = importer.import(Libraries2Reader.read(FakeLibraries2.markdownExportZip()))
+        assertEquals(2, report.added)
+        assertEquals(listOf("Diary"), report.lockedSkipped)
+        val north = repo.activeNotes.first().first { it.title == "North bed" }
+        val folders = repo.folderList.first().associateBy { it.id }
+        assertEquals(listOf("Personal", "Garden", "Beds"), generateSequence(folders[north.folderId]) { f -> f.parentId?.let(folders::get) }.map { it.name }.toList().reversed())
+        val attId = Regex("att:([\\w-]+)").find(north.body)!!.groupValues[1]
+        assertTrue("relative attachment link rewritten", "![Cover](att:$attId)" in north.body)
+        assertTrue("front-matter cover rewritten", "cover: \"att:$attId\"" in north.body)
+        assertArrayEquals(FakeLibraries2.PNG, files.bytes(attId))
+        assertEquals(0, importer.import(Libraries2Reader.read(FakeLibraries2.markdownExportZip())).added)
+    }
+
+    @Test fun wrongFilesGiveClearMessages() {
+        assertThrows(BackupException::class.java) { Libraries2Reader.read("not a zip".toByteArray()) }
+        val e = assertThrows(BackupException::class.java) {
+            Libraries2Reader.read(FakeLibraries2.backupZip().let { _ ->
+                java.io.ByteArrayOutputStream().also { out ->
+                    java.util.zip.ZipOutputStream(out).use { z -> z.putNextEntry(java.util.zip.ZipEntry("backup/libraries-backup.json")); z.write("{}".toByteArray()); z.closeEntry() }
+                }.toByteArray()
+            })
+        }
+        assertTrue(e.message!!.contains("original Libraries"))
+    }
+}

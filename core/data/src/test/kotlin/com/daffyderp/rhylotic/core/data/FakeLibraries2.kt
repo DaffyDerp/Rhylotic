@@ -1,0 +1,127 @@
+package com.daffyderp.rhylotic.core.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Builds files exactly as Libraries 2 wrote them (see buildZip, wv and
+ * sealWithPassword in legacy-libraries2:www/app.js): js-yaml front matter,
+ * ISO dates, notebooks in meta, STORED attachments, a locked note, an
+ * encrypted attachment, and the password-sealed variant.
+ */
+object FakeLibraries2 {
+    val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(300) { (it * 7).toByte() }
+
+    /** js-yaml style: dates and anything that looks special are single-quoted; lists as block items. */
+    private fun md(title: String, folder: String?, tags: List<String>, created: String, updated: String, favorite: Boolean = false, extra: String = "", body: String) =
+        buildString {
+            append("---\n")
+            append("title: ").append(if (title.contains(':')) "'$title'" else title).append('\n')
+            if (folder != null) append("folder: ").append(folder).append('\n')
+            if (tags.isNotEmpty()) { append("tags:\n"); tags.forEach { append("  - ").append(it).append('\n') } }
+            append("created: '").append(created).append("'\n")
+            append("updated: '").append(updated).append("'\n")
+            if (favorite) append("favorite: true\n")
+            append(extra)
+            append("---\n")
+            append(body)
+        }
+
+    fun backupJson(northUpdated: String = "2026-10-02T09:30:00.000Z"): JSONObject = JSONObject().apply {
+        put("format", "libraries2-backup"); put("version", 1); put("created", "2026-10-21T00:00:00.000Z"); put("app", "2.9.1")
+        put("notes", JSONArray().apply {
+            put(JSONObject().apply {
+                put("id", "k3x9a1"); put("notebookId", "nbP"); put("folderId", "fBeds"); put("trashedAt", JSONObject.NULL); put("trashGroup", JSONObject.NULL)
+                put("md", md("North bed", "Garden/Beds", listOf("garden", "spring"), "2026-03-01T10:00:00.000Z", northUpdated, favorite = true,
+                    extra = "cover: att:a1\nmood: calm\n",
+                    body = "Moved the **foxgloves**. See [[Seed list]] and [[Frost dates|frost]].\n\n![Cover](att:a1)\n\n- [ ] mulch #compost\n"))
+            })
+            put(JSONObject().apply {
+                put("id", "s7q2"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL)
+                put("md", md("Seed list", null, emptyList(), "2026-02-11", "2026-02-12T08:00:00.000Z", body = "- Foxglove\n- Sweet pea\n"))
+            })
+            put(JSONObject().apply {
+                put("id", "w1"); put("notebookId", "nbW"); put("folderId", "fProj"); put("trashedAt", JSONObject.NULL)
+                put("md", md("Quarter plan: Q1", "Projects", listOf("work"), "2026-01-05T12:00:00.000Z", "2026-01-06T12:00:00.000Z", body = "Ship the thing."))
+            })
+            put(JSONObject().apply {
+                put("id", "old1"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", "2026-09-01T00:00:00.000Z")
+                put("md", md("Old idea", null, emptyList(), "2025-12-01T00:00:00.000Z", "2025-12-02T00:00:00.000Z", body = "maybe not"))
+            })
+            put(JSONObject().apply {
+                put("id", "lk1"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL)
+                put("md", "---\ntitle: Locked note\n---\n")
+                put("lock", JSONObject().apply { put("title", "Diary"); put("hideTitle", false); put("iv", "AAAA"); put("data", "BBBB") })
+            })
+        })
+        put("folders", JSONArray().apply {
+            put(JSONObject().apply { put("id", "fGarden"); put("notebookId", "nbP"); put("name", "Garden"); put("parentId", JSONObject.NULL); put("color", 3); put("created", "2026-01-01T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
+            put(JSONObject().apply { put("id", "fBeds"); put("notebookId", "nbP"); put("name", "Beds"); put("parentId", "fGarden"); put("color", 1); put("created", "2026-01-02T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
+            put(JSONObject().apply { put("id", "fProj"); put("notebookId", "nbW"); put("name", "Projects"); put("parentId", JSONObject.NULL); put("color", 0); put("created", "2026-01-03T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
+        })
+        put("meta", JSONObject().apply {
+            put("notebooks", JSONArray().apply {
+                put(JSONObject().apply { put("id", "nbP"); put("name", "Personal"); put("color", 2); put("icon", "book"); put("created", "2026-01-01"); put("deletedAt", JSONObject.NULL) })
+                put(JSONObject().apply { put("id", "nbW"); put("name", "Work"); put("color", 4); put("icon", "briefcase"); put("created", "2026-01-01"); put("deletedAt", JSONObject.NULL) })
+            })
+            put("templates", JSONArray())
+        })
+        put("attachments", JSONArray().apply {
+            put(JSONObject().apply { put("id", "a1"); put("name", "cover photo.png"); put("mime", "image/png"); put("size", PNG.size); put("created", "2026-03-01T10:05:00.000Z"); put("file", "attachments/a1-cover-photo.png") })
+            put(JSONObject().apply { put("id", "a2"); put("name", "secret.m4a"); put("mime", "audio/mp4"); put("size", 10); put("created", "2026-03-02T00:00:00.000Z"); put("file", "attachments/a2-secret.m4a"); put("enc", JSONObject().apply { put("iv", "x") }) })
+        })
+        put("versions", JSONArray())
+    }
+
+    fun backupZip(json: JSONObject = backupJson()): ByteArray = zip(
+        "backup/libraries2-backup.json" to json.toString().toByteArray(),
+        "attachments/a1-cover-photo.png" to PNG,
+        "attachments/a2-secret.m4a" to ByteArray(10),
+        "notes/Personal/Garden/Beds/North bed.md" to "readable copy, ignored when the JSON is present".toByteArray(),
+    )
+
+    fun markdownExportZip(): ByteArray = zip(
+        "notes/Personal/Garden/Beds/North bed.md" to md("North bed", "Garden/Beds", listOf("garden"), "2026-03-01T10:00:00.000Z", "2026-10-02T09:30:00.000Z",
+            extra = "cover: \"[[attachments/a1-cover-photo.png]]\"\n",
+            body = "See [[Seed list]].\n\n![Cover](../../../../attachments/a1-cover-photo.png)\n").toByteArray(),
+        "notes/Personal/Seed list.md" to md("Seed list", null, emptyList(), "2026-02-11", "2026-02-12T08:00:00.000Z", body = "- Foxglove\n").toByteArray(),
+        "notes/Personal/Diary.md" to "# Diary\n\nThis note is locked. Its text is kept encrypted in backup/libraries2-backup.json and opens in Libraries 2 with your PIN.\n".toByteArray(),
+        "attachments/a1-cover-photo.png" to PNG,
+    )
+
+    /** sealWithPassword: header line + AES-GCM(PBKDF2-SHA256(password, salt, 150000)) of the zip. */
+    fun seal(zip: ByteArray, password: String): ByteArray {
+        val rnd = SecureRandom(); val salt = ByteArray(16).also(rnd::nextBytes); val iv = ByteArray(12).also(rnd::nextBytes)
+        val key = SecretKeySpec(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), salt, 150_000, 256)).encoded, "AES")
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv)) }
+        val b64 = Base64.getEncoder()
+        val header = "{\"format\":\"libraries2-sealed\",\"v\":1,\"salt\":\"${b64.encodeToString(salt)}\",\"iv\":\"${b64.encodeToString(iv)}\",\"iter\":150000}\n"
+        return header.toByteArray() + c.doFinal(zip)
+    }
+
+    private fun zip(vararg files: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            for ((name, bytes) in files) {
+                val e = ZipEntry(name)
+                if (name.startsWith("attachments/")) { // Libraries 2 stored attachments uncompressed
+                    e.method = ZipEntry.STORED; e.size = bytes.size.toLong(); e.compressedSize = bytes.size.toLong()
+                    e.crc = CRC32().apply { update(bytes) }.value
+                }
+                z.putNextEntry(e); z.write(bytes); z.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+}
