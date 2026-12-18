@@ -89,6 +89,19 @@ class NoteSafetyUiTest {
         settle { compose.onAllNodesWithTextSafe("Nothing found") }
     }
 
+    @Test fun typingDoubleBracketSuggestsNotesAndCompletesTheLink() {
+        pastWelcome()
+        runBlocking { data.notes.createNote(title = "Groceries", body = "eggs") }
+        compose.onNodeWithText("New note", useUnmergedTree = true).performClick()
+        settle { compose.onAllNodesWithDescriptionSafe("Note text") }
+        compose.onNodeWithContentDescription("Note text").performTextInput("Buy [[Gro")
+        settle { compose.onAllNodes(androidx.compose.ui.test.hasText("Groceries") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        // The chip merges its label, so it is found in the merged tree.
+        compose.onNode(androidx.compose.ui.test.hasText("Groceries") and androidx.compose.ui.test.hasClickAction()).performClick()
+        back()
+        settle { runBlocking { data.notes.activeNotes.first() }.any { it.body == "Buy [[Groceries]]" } }
+    }
+
     @Test fun emptyingAnExistingNotePutsItInTheTrash() {
         pastWelcome()
         val id = runBlocking { data.notes.createNote(title = "Groceries", body = "eggs and milk") }

@@ -11,6 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -85,6 +91,8 @@ class EditorActions(
     val onRestoreVersion: (NoteVersion) -> Unit = {},
     val onAddTag: (String) -> Unit = {},
     val onRemoveTag: (String) -> Unit = {},
+    /** Titles for `[[` autocomplete. */
+    val suggestTitles: suspend (String) -> List<String> = { emptyList() },
 )
 
 @Composable
@@ -151,6 +159,7 @@ fun EditorScreen(
             onRestoreVersion = vm::restoreVersion,
             onAddTag = vm::addTag,
             onRemoveTag = vm::removeTag,
+            suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
         ),
     )
     }
@@ -183,8 +192,27 @@ fun EditorContent(
     versions: List<NoteVersion>,
     actions: EditorActions,
     knownTags: List<String> = emptyList(),
+    /** For previews/screenshots: start with the cursor at this offset in raw mode. */
+    initialCursor: Int? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
+    // The raw editor keeps its own selection; the ViewModel only needs the text.
+    var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
+    LaunchedEffect(state.body) {
+        // Undo, redo, restoring a version or ticking a box changes the text from outside.
+        if (state.body != field.text) {
+            // First load puts the cursor at the end; later outside changes keep it where it was.
+            val at = if (field.text.isEmpty()) state.body.length else minOf(field.selection.start, state.body.length)
+            field = TextFieldValue(state.body, TextRange(at))
+        }
+    }
+    fun applyEdit(e: Edit) {
+        field = TextFieldValue(e.text, TextRange(e.start, e.end))
+        actions.onBody(e.text)
+    }
+    val currentEdit = Edit(field.text, field.selection.min, field.selection.max)
+    val linkQuery = if (state.formatted) null else MarkdownEditing.linkQuery(currentEdit)
+    val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
     val s = Rhy.spacing
 
@@ -223,6 +251,17 @@ fun EditorContent(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
+        bottomBar = {
+            if (state.note != null && !state.formatted) {
+                EditorToolbar(
+                    linkQuery = linkQuery,
+                    suggestions = suggestions,
+                    onPickSuggestion = { title -> applyEdit(MarkdownEditing.completeLink(currentEdit, title)) },
+                    onAction = { a -> applyEdit(a.apply(currentEdit)) },
+                    modifier = Modifier.navigationBarsPadding().imePadding(),
+                )
+            }
+        },
     ) { padding ->
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
@@ -232,7 +271,7 @@ fun EditorContent(
                 modifier = Modifier.padding(padding),
                 actionLabel = "Back to notes", onAction = actions.onBack,
             )
-            else -> Box(Modifier.padding(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            else -> Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier
                         .widthIn(max = s.readingWidth)
@@ -289,7 +328,7 @@ fun EditorContent(
                             }
                         }
                     } else {
-                        BodyField(state.body, actions.onBody)
+                        BodyField(field, onChange = { field = it; if (it.text != state.body) actions.onBody(it.text) })
                     }
                     Spacer(Modifier.height(s.xxxl * 2))
                 }
@@ -352,7 +391,7 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
 }
 
 @Composable
-private fun BodyField(value: String, onChange: (String) -> Unit) {
+private fun BodyField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit) {
     val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
     BasicTextField(
         value = value,
@@ -363,7 +402,7 @@ private fun BodyField(value: String, onChange: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).semantics { contentDescription = "Note text" },
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) {
+                if (value.text.isEmpty()) {
                     Text(
                         "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
                         style = style.copy(color = MaterialTheme.colorScheme.outline),

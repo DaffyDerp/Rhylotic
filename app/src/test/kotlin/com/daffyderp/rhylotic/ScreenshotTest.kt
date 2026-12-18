@@ -63,6 +63,15 @@ class ScreenshotTest {
                 )
             }
         },
+        "editor-link-autocomplete" to {
+            val body = "Moved the foxgloves. See [[Se"
+            EditorContent(
+                SampleData.editorRaw.copy(body = body),
+                emptyList(), emptyList(),
+                EditorActions(suggestTitles = { listOf("Seed list", "Seed swap 2026", "Sweet pea trial") }),
+                initialCursor = body.length,
+            )
+        },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },

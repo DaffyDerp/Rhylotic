@@ -81,6 +81,12 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     suspend fun idForTitle(title: String): String? = notes.idForTitle(title.trim())
 
+    /** Note titles for `[[` autocomplete: ones starting with [text] first, then ones containing it, newest first. */
+    suspend fun titlesMatching(text: String, excludeId: String = "", limit: Int = 6): List<String> {
+        val escaped = text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return notes.titlesMatching(escaped, excludeId, limit).distinctBy { it.lowercase() }
+    }
+
     /** Other notes (trashed included) whose links would change if [title] were renamed. */
     suspend fun notesLinkingTo(title: String, excludeId: String? = null): List<String> =
         notes.idsLinkingTo(title.trim().lowercase()).filter { it != excludeId }

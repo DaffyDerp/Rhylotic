@@ -42,6 +42,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Pending renames: DB v5 `pending_renames`; recorded as soon as a new title is saved (keeping the original old title), cleared by Update links / Keep old links / renaming back / no links left; checked once per process start with a launch dialog (PendingRenameTest, EditorPendingRenameTest, Migration4to5Test; pending-rename screenshot).
 - 2026-12-18 CI runs #9–#12 passed (backup UI, restore flow, attachments, importer + first run), verified via the Actions API.
 - 2026-12-18 Tags: tag sheet with counts (Tags chip and menu), filter across all folders (explicit or inline, any case) with a clear banner and back arrow, empty state; editor tag row — hand-made tags removable, #tags from the text shown as such, Add tag with suggestions (TagFilterTest, EditorTagsTest; notes-tag-filter, tag-sheet, editor screenshots).
+- 2026-12-18 Editor toolbar above the keyboard (bold, italic, heading cycle, bullets, checkbox, link, #) built on pure MarkdownEditing functions; `[[` autocomplete of note titles (prefix first, then newest; wildcards literal) that completes the link (MarkdownEditingTest, TitleSuggestionTest, UI test typing `[[Gro` → `[[Groceries]]`; editor-raw and editor-link-autocomplete screenshots).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
@@ -51,7 +52,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 3. **Libraries 2 importer**: done (see Done).
 4. **Pending rename**: done (see Done).
 5. **Tags**: done (see Done).
-6. **Editor toolbar**: bold/italic/heading/list/checkbox/link above the keyboard; `[[` autocomplete of note titles.
+6. **Editor toolbar**: done (see Done).
 7. **Embedding** `![[Note]]`; **cover pictures**; outlines (collapsible headings).
 8. **Search polish**: highlight matches, filter by tag/folder, recent searches.
 9. **Web** mind map of linked notes (pan, zoom, centre on note, physics).

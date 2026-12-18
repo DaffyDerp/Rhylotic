@@ -1,0 +1,44 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import com.daffyderp.rhylotic.feature.notes.MarkdownEditing as M
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MarkdownEditingTest {
+    @Test fun boldWrapsUnwrapsAndInserts() {
+        assertEquals(Edit("a **bold** c", 4, 8), M.wrap(Edit("a bold c", 2, 6), "**"))
+        assertEquals(Edit("a bold c", 2, 6), M.wrap(Edit("a **bold** c", 4, 8), "**"))
+        assertEquals(Edit("x ****", 4), M.wrap(Edit("x ", 2), "**"))
+        assertEquals(Edit("a bold c", 2, 6), M.wrap(Edit("a **bold** c", 2, 10), "**"))
+    }
+
+    @Test fun listsToggleAndReplaceMarkersAcrossLines() {
+        val two = Edit("eggs\nmilk", 0, 9)
+        val bulleted = M.toggleList(two, "- ")
+        assertEquals("- eggs\n- milk", bulleted.text)
+        assertEquals("eggs\nmilk", M.toggleList(bulleted.copy(start = 0, end = bulleted.text.length), "- ").text)
+        assertEquals("- [ ] eggs\n- [ ] milk", M.toggleList(bulleted.copy(start = 0, end = bulleted.text.length), "- [ ] ").text)
+        assertEquals("  - [ ] nested", M.toggleList(Edit("  - nested", 5), "- [ ] ").text)
+    }
+
+    @Test fun headingCyclesOnTheCurrentLineOnly() {
+        val e = Edit("intro\nTitle\nbody", 8)
+        val h1 = M.cycleHeading(e); assertEquals("intro\n# Title\nbody", h1.text); assertEquals(10, h1.start)
+        val h2 = M.cycleHeading(h1); assertEquals("intro\n## Title\nbody", h2.text)
+        val h3 = M.cycleHeading(h2); val none = M.cycleHeading(h3)
+        assertEquals("intro\nTitle\nbody", none.text); assertEquals(8, none.start)
+    }
+
+    @Test fun linkAndAutocomplete() {
+        val opened = M.link(Edit("see ", 4))
+        assertEquals(Edit("see [[]]", 6), opened)
+        assertEquals("", M.linkQuery(opened))
+        val typed = Edit("see [[Gar]]", 9)
+        assertEquals("Gar", M.linkQuery(typed))
+        assertEquals(Edit("see [[Garden plan]]", 19), M.completeLink(typed, "Garden plan"))
+        // No closing brackets yet: they are added.
+        assertEquals(Edit("x [[Seed list]] y", 15), M.completeLink(Edit("x [[se y", 6), "Seed list"))
+        assertNull(M.linkQuery(Edit("done [[Note]] after", 19)))
+    }
+}

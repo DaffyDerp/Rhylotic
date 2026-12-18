@@ -27,6 +27,17 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun get(id: String): NoteWithTags?
 
+    /** Titles containing [q] (a LIKE pattern part, already escaped), prefix matches first, then most recent. */
+    @Query(
+        """
+        SELECT title FROM notes WHERE trashedAt IS NULL AND trim(title) != '' AND id != :excludeId
+        AND title LIKE '%' || :q || '%' ESCAPE '\'
+        ORDER BY CASE WHEN title LIKE :q || '%' ESCAPE '\' THEN 0 ELSE 1 END, updatedAt DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun titlesMatching(q: String, excludeId: String, limit: Int): List<String>
+
     @Query("SELECT id FROM notes WHERE sourceId = :sourceId LIMIT 1")
     suspend fun idForSource(sourceId: String): String?
 

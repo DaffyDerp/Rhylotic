@@ -1,0 +1,98 @@
+package com.daffyderp.rhylotic.feature.notes
+
+/** Text plus selection (start..end, end exclusive; start == end is a cursor). */
+data class Edit(val text: String, val start: Int, val end: Int = start)
+
+/**
+ * The editor toolbar's actions as pure functions, so they can be tested
+ * without a UI. Each takes and returns text with its selection.
+ */
+object MarkdownEditing {
+
+    /** Bold/italic/code: wraps the selection, unwraps if already wrapped, or inserts an empty pair at the cursor. */
+    fun wrap(e: Edit, marker: String): Edit {
+        val (t, s, en) = e
+        val before = t.substring(0, s); val sel = t.substring(s, en); val after = t.substring(en)
+        return when {
+            before.endsWith(marker) && after.startsWith(marker) ->
+                Edit(before.dropLast(marker.length) + sel + after.drop(marker.length), s - marker.length, en - marker.length)
+            sel.length >= 2 * marker.length && sel.startsWith(marker) && sel.endsWith(marker) ->
+                Edit(before + sel.substring(marker.length, sel.length - marker.length) + after, s, en - 2 * marker.length)
+            else -> Edit(before + marker + sel + marker + after, s + marker.length, en + marker.length)
+        }
+    }
+
+    private val listPrefix = Regex("""^(\s*)(- \[[ xX]] |[-*+] |\d+[.)] )""")
+    private val headingPrefix = Regex("""^(#{1,6}) """)
+
+    /** Line range (start offsets) touched by the selection. */
+    private fun lineStarts(t: String, s: Int, en: Int): List<Int> {
+        val first = t.lastIndexOf('\n', (s - 1).coerceAtLeast(-1)).let { if (s == 0) 0 else it + 1 }
+        val starts = mutableListOf(first)
+        var i = t.indexOf('\n', first)
+        while (i != -1 && i < en) { starts += i + 1; i = t.indexOf('\n', i + 1) }
+        return starts
+    }
+
+    /** Applies [change] to each touched line, keeping the selection on the same text. */
+    private fun perLine(e: Edit, change: (String) -> String): Edit {
+        val starts = lineStarts(e.text, e.start, maxOf(e.end, e.start))
+        val sb = StringBuilder(e.text)
+        var shiftStart = 0; var shiftEnd = 0
+        for (ls in starts.reversed()) {
+            val le = sb.indexOf("\n", ls).let { if (it == -1) sb.length else it }
+            val line = sb.substring(ls, le)
+            val changed = change(line)
+            sb.replace(ls, le, changed)
+            val d = changed.length - line.length
+            if (ls <= e.start) shiftStart += d
+            shiftEnd += d
+        }
+        val newStart = (e.start + shiftStart).coerceIn(starts.first(), sb.length)
+        return Edit(sb.toString(), newStart, (e.end + shiftEnd).coerceIn(newStart, sb.length))
+    }
+
+    /** Bullet / checkbox: adds the prefix to each line, replaces another list marker, or removes it if present. */
+    fun toggleList(e: Edit, prefix: String): Edit {
+        val lines = lineStarts(e.text, e.start, e.end)
+        val allHave = lines.all { ls -> e.text.substring(ls).let { listPrefix.find(it)?.groupValues?.get(2) == prefix } }
+        return perLine(e) { line ->
+            val m = listPrefix.find(line)
+            val indent = m?.groupValues?.get(1) ?: line.takeWhile { it == ' ' }
+            val rest = if (m != null) line.substring(m.range.last + 1) else line.trimStart(' ')
+            if (allHave) indent + rest else indent + prefix + rest
+        }
+    }
+
+    /** Heading: cycles none → # → ## → ### → none on the current line(s). */
+    fun cycleHeading(e: Edit): Edit = perLine(e) { line ->
+        val m = headingPrefix.find(line)
+        val rest = if (m != null) line.substring(m.range.last + 1) else line
+        when (m?.groupValues?.get(1)?.length ?: 0) {
+            0 -> "# $rest"; 1 -> "## $rest"; 2 -> "### $rest"; else -> rest
+        }
+    }
+
+    /** Wiki link: wraps the selection in [[ ]] or opens an empty one (which starts autocomplete). */
+    fun link(e: Edit): Edit = if (e.start == e.end) {
+        Edit(e.text.substring(0, e.start) + "[[]]" + e.text.substring(e.start), e.start + 2)
+    } else {
+        val sel = e.text.substring(e.start, e.end)
+        Edit(e.text.substring(0, e.start) + "[[" + sel + "]]" + e.text.substring(e.end), e.start + 2, e.end + 2)
+    }
+
+    private val openLink = Regex("""\[\[([^\]\[\n|#]*)$""")
+
+    /** The partial title being typed inside an unfinished `[[` at the cursor, or null. */
+    fun linkQuery(e: Edit): String? =
+        if (e.start != e.end) null else openLink.find(e.text.substring(0, e.start))?.groupValues?.get(1)
+
+    /** Completes the link at the cursor with [title], reusing a following "]]" if there is one. */
+    fun completeLink(e: Edit, title: String): Edit {
+        val m = openLink.find(e.text.substring(0, e.start)) ?: return e
+        val openAt = m.range.first
+        val tail = e.text.substring(e.start).let { if (it.startsWith("]]")) it.drop(2) else it }
+        val inserted = "[[$title]]"
+        return Edit(e.text.substring(0, openAt) + inserted + tail, openAt + inserted.length)
+    }
+}
