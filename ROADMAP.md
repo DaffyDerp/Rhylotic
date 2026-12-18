@@ -16,22 +16,22 @@ missing features → UX states → visual polish → performance/accessibility �
 - 2026-12-18 Editor: autosave (600 ms), undo/redo, raw/formatted views, Markdown renderer (headings, lists, checkboxes, quotes, code, tables, rules, links), tappable `[[wiki links]]` that create missing notes, backlinks, version history with restore, word count.
 - 2026-12-18 In-app updates from GitHub Releases (download with progress, install permission flow).
 - 2026-12-18 CI: test, build, sign from secrets, verify signature, attach APK to a release; version code = run number. Release APK ≈1.6 MB.
+- 2026-12-18 Trash screen: restore, delete for good, empty trash (each permanent step confirms); reached from the list's sort menu.
 - 2026-12-18 Libraries 2 backup format documented in `docs/libraries2-format.md`.
 
 ## Next (in build order)
-1. **Trash screen**: list trashed notes, restore, delete forever, empty trash (repository already supports it).
-2. **Tags**: tag browser, filter by tag, edit tags in the editor (front-matter-free chips).
-3. **Editor toolbar**: bold/italic/heading/list/checkbox/link buttons above the keyboard; `[[` autocomplete of note titles.
-4. **Embedding** `![[Note]]` in the formatted view; **cover pictures**; outlines (collapsible headings).
-5. **Search polish**: highlight matches in previews, search within tags/folders, recent searches.
-6. **Libraries 2 importer** (first-run option + Settings): backup zip, sealed backup (password), Markdown export zip; folders, tags, links, attachments, dates; skip and report locked notes; re-import doesn't duplicate (`sourceId`).
-7. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
-8. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
-9. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.
-10. Capture: quick capture, home-screen widget, share sheet, voice recording, photos, ML Kit OCR, barcode scan.
-11. Privacy: locked notes/folders (PIN/biometric), full encryption + recovery key, automatic backups (+password), zip export, print to PDF, activity log.
-12. Garden (engraved-herbal style, no parchment, window sky, cat, touch, seasons; always daytime look).
-13. Polish: bundled fonts (Literata/Work Sans/IBM Plex Mono as TTF), first-run, motion pass, phone-size consistency checks.
+1. **Tags**: tag browser, filter by tag, edit tags in the editor (front-matter-free chips).
+2. **Editor toolbar**: bold/italic/heading/list/checkbox/link buttons above the keyboard; `[[` autocomplete of note titles.
+3. **Embedding** `![[Note]]` in the formatted view; **cover pictures**; outlines (collapsible headings).
+4. **Search polish**: highlight matches in previews, search within tags/folders, recent searches.
+5. **Libraries 2 importer** (first-run option + Settings): backup zip, sealed backup (password), Markdown export zip; folders, tags, links, attachments, dates; skip and report locked notes; re-import doesn't duplicate (`sourceId`).
+6. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
+7. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
+8. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.
+9. Capture: quick capture, home-screen widget, share sheet, voice recording, photos, ML Kit OCR, barcode scan.
+10. Privacy: locked notes/folders (PIN/biometric), full encryption + recovery key, automatic backups (+password), zip export, print to PDF, activity log.
+11. Garden (engraved-herbal style, no parchment, window sky, cat, touch, seasons; always daytime look).
+12. Polish: bundled fonts (Literata/Work Sans/IBM Plex Mono as TTF), first-run, motion pass, phone-size consistency checks.
 
 ## Known issues / ideas
 - Task checkbox toggling counts checkboxes inside code blocks and front matter too; make it skip those.

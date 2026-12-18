@@ -31,6 +31,7 @@ import com.daffyderp.rhylotic.core.designsystem.isDark
 import com.daffyderp.rhylotic.core.model.UserSettings
 import com.daffyderp.rhylotic.feature.notes.EditorScreen
 import com.daffyderp.rhylotic.feature.notes.NotesListScreen
+import com.daffyderp.rhylotic.feature.notes.TrashScreen
 import com.daffyderp.rhylotic.feature.settings.SettingsScreen
 import com.daffyderp.rhylotic.feature.update.UpdateSection
 import com.daffyderp.rhylotic.feature.update.Updater
@@ -61,6 +62,7 @@ private object Routes {
     const val NOTES = "notes"
     const val EDITOR = "note/{id}"
     const val SETTINGS = "settings"
+    const val TRASH = "trash"
     fun editor(id: String) = "note/$id"
 }
 
@@ -82,8 +84,10 @@ private fun RhyloticNavHost() {
             NotesListScreen(
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                onOpenTrash = { nav.navigate(Routes.TRASH) },
             )
         }
+        composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.EDITOR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             EditorScreen(

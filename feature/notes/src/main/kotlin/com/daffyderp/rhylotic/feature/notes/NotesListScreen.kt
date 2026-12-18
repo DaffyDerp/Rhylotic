@@ -90,6 +90,7 @@ import java.util.concurrent.TimeUnit
 fun NotesListScreen(
     onOpenNote: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTrash: () -> Unit,
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -133,7 +134,7 @@ fun NotesListScreen(
                         Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
                     }
                     Box {
-                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.Outlined.Sort, contentDescription = "Sort notes") }
+                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.Outlined.Sort, contentDescription = "Sort and trash") }
                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                             NoteSort.entries.forEach { sort ->
                                 DropdownMenuItem(
@@ -141,6 +142,8 @@ fun NotesListScreen(
                                     onClick = { vm.setSort(sort); sortMenu = false },
                                 )
                             }
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; onOpenTrash() })
                         }
                     }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
