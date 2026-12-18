@@ -1,0 +1,35 @@
+name: Tag legacy Libraries 2 source
+
+# Creates tag legacy-libraries2-final on the commit that holds the old app's
+# source (branch legacy-libraries2). Runs when this file changes or on demand;
+# does nothing if the tag already exists.
+on:
+  push:
+    paths: [".github/workflows/tag-legacy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create and push the tag
+        env:
+          TAG: legacy-libraries2-final
+          COMMIT: ab18a55a2ab063c02fa96cb35b4e9acbecb27af3
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists; nothing to do."
+            exit 0
+          fi
+          git fetch origin legacy-libraries2
+          git cat-file -e "$COMMIT^{commit}"
+          git tag "$TAG" "$COMMIT"
+          git push origin "refs/tags/$TAG"
+          echo "Created $TAG on $COMMIT"
