@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,9 +52,12 @@ internal sealed interface MdBlock {
     data class Quote(val text: String) : MdBlock
     data class Code(val text: String) : MdBlock
     data class Table(val rows: List<List<String>>) : MdBlock
+    /** An image on its own line: `![alt](att:id)` or `![alt](https://…)`. */
+    data class Image(val alt: String, val target: String) : MdBlock
     data object Rule : MdBlock
 }
 
+private val imageLineRe = Regex("""^!\[([^\]\n]*)]\(([^)\s]+)\)$""")
 private val headingRe = Regex("^(#{1,6})\\s+(.*)$")
 private val listRe = Regex("^(\\s*)([-*+]|\\d+[.)])\\s+(\\[([ xX])]\\s+)?(.*)$")
 
@@ -112,6 +116,11 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                 )
             }
             t.startsWith(">") -> { flush(); out += MdBlock.Quote(t.removePrefix(">").trim()) }
+            imageLineRe.matches(t) -> {
+                flush()
+                val m = imageLineRe.find(t)!!
+                out += MdBlock.Image(m.groupValues[1], m.groupValues[2])
+            }
             else -> { if (para.isNotEmpty()) para.append(' '); para.append(t) }
         }
         i++
@@ -173,7 +182,10 @@ internal fun MarkdownView(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val uri = LocalUriHandler.current
-    val open: (String) -> Unit = { url -> runCatching { uri.openUri(url) } }
+    val attachments = LocalAttachments.current
+    val open: (String) -> Unit = { url ->
+        if (url.startsWith("att:")) attachments?.open(url.removePrefix("att:")) else runCatching { uri.openUri(url) }
+    }
     fun ann(t: String) = inline(t, colors.primary, colors.surfaceContainerHigh, onWikiLink, open)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (b in blocks) {
@@ -236,6 +248,7 @@ internal fun MarkdownView(
                     }
                 }
                 MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
+                is MdBlock.Image -> NoteImage(b, attachments)
             }
         }
     }
@@ -254,4 +267,63 @@ internal fun toggleTaskAtLine(md: String, line: Int): String {
     val m = taskLineRe.find(lines[line]) ?: return md
     lines[line] = m.groupValues[1] + (if (m.groupValues[2] == " ") "x" else " ") + m.groupValues[3] + lines[line].substring(m.range.last + 1)
     return lines.joinToString("\n")
+}
+
+
+/** Lets the renderer reach attachment files without depending on the data layer. */
+interface AttachmentResolver {
+    fun file(id: String): java.io.File?
+    fun open(id: String)
+}
+
+val LocalAttachments = androidx.compose.runtime.staticCompositionLocalOf<AttachmentResolver?> { null }
+
+/**
+ * Largest edge an attachment image is decoded at: sharp on any phone screen
+ * while keeping one decoded picture well under 10 MB of memory.
+ */
+private const val IMAGE_MAX_PX = 1600
+
+private sealed interface ImageLoad {
+    data object Loading : ImageLoad
+    data class Loaded(val bitmap: androidx.compose.ui.graphics.ImageBitmap) : ImageLoad
+    data object Missing : ImageLoad
+}
+
+@Composable
+private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
+    val colors = MaterialTheme.colorScheme
+    val id = block.target.removePrefix("att:").takeIf { block.target.startsWith("att:") }
+    fun load(): ImageLoad = id?.let { attachments?.file(it) }?.let(::decodeSampled)?.let { ImageLoad.Loaded(it) } ?: ImageLoad.Missing
+    // Previews and screenshots decode at once so they show the real picture; the app decodes off the main thread.
+    val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    val state = androidx.compose.runtime.produceState(initialValue = if (inspection) load() else ImageLoad.Loading, id) {
+        if (value == ImageLoad.Loading) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
+    }.value
+    when (state) {
+        ImageLoad.Loading -> Unit // nothing yet: avoids flashing the "missing" placeholder
+        is ImageLoad.Loaded -> androidx.compose.foundation.Image(
+            bitmap = state.bitmap,
+            contentDescription = block.alt.ifBlank { "Image" },
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
+        )
+        // Missing file, or a web image (Rhylotic never loads from the network).
+        ImageLoad.Missing -> Text(
+            "🖼 " + block.alt.ifBlank { if (id == null) block.target else "Image" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().background(colors.surfaceContainer, MaterialTheme.shapes.small).padding(12.dp),
+        )
+    }
+}
+
+private fun decodeSampled(file: java.io.File): androidx.compose.ui.graphics.ImageBitmap? {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_MAX_PX) sample *= 2
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    return android.graphics.BitmapFactory.decodeFile(file.path, opts)?.asImageBitmap()
 }

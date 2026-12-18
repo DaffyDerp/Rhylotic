@@ -18,12 +18,21 @@ import java.util.zip.ZipOutputStream
 object BackupArchive {
     const val JSON_ENTRY = "rhylotic-backup.json"
 
-    fun write(snapshot: BackupSnapshot, password: CharArray? = null): ByteArray {
+    const val ATTACHMENT_DIR = "attachments/"
+
+    /** @param files bytes of each attachment listed in the snapshot; a missing one is left out of the zip. */
+    fun write(snapshot: BackupSnapshot, password: CharArray? = null, files: (String) -> ByteArray? = { null }): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(JSON_ENTRY))
             zip.write(BackupJson.encode(snapshot).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
+            for (a in snapshot.attachments) {
+                val bytes = files(a.id) ?: continue
+                zip.putNextEntry(ZipEntry(ATTACHMENT_DIR + a.id).apply { method = ZipEntry.DEFLATED })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
             for ((path, text) in markdownFiles(snapshot)) {
                 zip.putNextEntry(ZipEntry(path))
                 zip.write(text.toByteArray(Charsets.UTF_8))
@@ -35,21 +44,34 @@ object BackupArchive {
     }
 
     /** @throws BackupException with a user-facing message, including when a password is needed. */
-    fun read(bytes: ByteArray, password: CharArray? = null): BackupSnapshot {
+    fun read(bytes: ByteArray, password: CharArray? = null): BackupSnapshot = readWithFiles(bytes, password).first
+
+    /** The snapshot plus the bytes of its attachments, by id. */
+    fun readWithFiles(bytes: ByteArray, password: CharArray? = null): Pair<BackupSnapshot, Map<String, ByteArray>> {
         val zipped = if (Sealing.isSealed(bytes)) {
             if (password == null || password.isEmpty()) throw PasswordRequired()
             Sealing.unseal(bytes, password)
         } else bytes
-        ZipInputStream(ByteArrayInputStream(zipped)).use { zip ->
-            var entry = zip.nextEntry
-            var sawAny = false
-            while (entry != null) {
-                sawAny = true
-                if (entry.name == JSON_ENTRY) return BackupJson.decode(zip.readBytes().toString(Charsets.UTF_8))
-                entry = zip.nextEntry
+        var snapshot: BackupSnapshot? = null
+        val files = HashMap<String, ByteArray>()
+        var sawAny = false
+        try {
+            ZipInputStream(ByteArrayInputStream(zipped)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    sawAny = true
+                    when {
+                        entry.name == JSON_ENTRY -> snapshot = BackupJson.decode(zip.readBytes().toString(Charsets.UTF_8))
+                        entry.name.startsWith(ATTACHMENT_DIR) -> files[entry.name.removePrefix(ATTACHMENT_DIR)] = zip.readBytes()
+                    }
+                    entry = zip.nextEntry
+                }
             }
-            throw BackupException(if (sawAny) "That zip isn't a Rhylotic backup." else "That file isn't a zip backup.")
+        } catch (e: java.util.zip.ZipException) {
+            throw BackupException("The backup file is damaged.")
         }
+        val s = snapshot ?: throw BackupException(if (sawAny) "That zip isn't a Rhylotic backup." else "That file isn't a zip backup.")
+        return s to files
     }
 
     fun isPasswordProtected(bytes: ByteArray) = Sealing.isSealed(bytes)

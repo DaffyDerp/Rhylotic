@@ -12,6 +12,7 @@ import com.daffyderp.rhylotic.core.model.ThemeChoice
 import com.daffyderp.rhylotic.core.model.UserSettings
 import com.daffyderp.rhylotic.feature.notes.EditorActions
 import com.daffyderp.rhylotic.feature.notes.EditorContent
+import com.daffyderp.rhylotic.feature.notes.LocalAttachments
 import com.daffyderp.rhylotic.feature.notes.EditorState
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
@@ -50,6 +51,14 @@ class ScreenshotTest {
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
+        "editor-image" to {
+            CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
+                EditorContent(
+                    SampleData.editorFormatted.copy(body = "Pressed this one in October.\n\n![A fern frond](att:fern)\n\nThe frond is about 30 cm."),
+                    emptyList(), emptyList(), EditorActions(),
+                )
+            }
+        },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
@@ -82,4 +91,26 @@ class ScreenshotTest {
             }
         }
     }
+}
+
+
+/** A generated picture standing in for an attachment: a soft green gradient with a dark stem. */
+object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolver {
+    private val file: java.io.File by lazy {
+        val bmp = android.graphics.Bitmap.createBitmap(800, 500, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 800f, 500f, 0xFFDCE6D9.toInt(), 0xFF5E7D63.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 800f, 500f, p)
+        val stem = android.graphics.Paint().apply { color = 0xFF2F4A3A.toInt(); strokeWidth = 10f; isAntiAlias = true }
+        c.drawLine(200f, 460f, 620f, 60f, stem)
+        for (i in 1..9) {
+            val x = 200f + i * 42f; val y = 460f - i * 40f
+            c.drawLine(x, y, x - 60f, y - 70f, stem); c.drawLine(x, y, x + 70f, y + 40f, stem)
+        }
+        java.io.File.createTempFile("fern", ".png").apply { outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+    override fun file(id: String) = if (id == "fern") file else null
+    override fun open(id: String) {}
 }

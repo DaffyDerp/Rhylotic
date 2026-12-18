@@ -47,3 +47,11 @@ class TaskToggleTest {
         assertEquals(md, toggleTaskAtLine(md, 999))
     }
 }
+
+class ImageBlockTest {
+    @Test fun imageOnItsOwnLineIsAnImageBlock() {
+        val blocks = parseBlocks("Before\n\n![Cover photo](att:abc-123)\n\nText with ![inline](att:x) stays text")
+        assertEquals(MdBlock.Image("Cover photo", "att:abc-123"), blocks[1])
+        assert(blocks[2] is MdBlock.Paragraph)
+    }
+}

@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.androidx.activity.compose)
     implementation(libs.paging.compose)
+    implementation(libs.androidx.core.ktx)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

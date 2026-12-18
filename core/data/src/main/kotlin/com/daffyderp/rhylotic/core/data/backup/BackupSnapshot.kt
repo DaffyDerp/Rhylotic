@@ -8,6 +8,8 @@ data class BackupSnapshot(
     val notes: List<BackupNote>,
     val folders: List<BackupFolder>,
     val versions: List<BackupVersion>,
+    /** Attachment records; their bytes travel next to the JSON in the zip as attachments/<id>. */
+    val attachments: List<BackupAttachment> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val appVersion: String = "",
 ) {
@@ -36,6 +38,15 @@ data class BackupFolder(
     val color: Int,
     val createdAt: Long,
     val trashedAt: Long?,
+)
+
+data class BackupAttachment(
+    val id: String,
+    val name: String,
+    val mime: String,
+    val size: Long,
+    val createdAt: Long,
+    val sourceId: String?,
 )
 
 data class BackupVersion(

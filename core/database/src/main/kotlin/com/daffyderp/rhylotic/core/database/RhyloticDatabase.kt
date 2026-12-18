@@ -13,13 +13,15 @@ import androidx.room.RoomDatabase
         NoteTagEntity::class,
         NoteLinkEntity::class,
         NoteVersionEntity::class,
+        AttachmentEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class RhyloticDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao
     abstract fun folders(): FolderDao
+    abstract fun attachments(): AttachmentDao
 
     companion object {
         fun create(context: Context): RhyloticDatabase =

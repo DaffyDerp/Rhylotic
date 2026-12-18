@@ -53,3 +53,22 @@ class Migration2to3Test {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration3to4Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v3ToV4AddsAttachmentsAndKeepsNotes() {
+        helper.createDatabase("m34", 3).use { db ->
+            db.execSQL(
+                "INSERT INTO notes (id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview) " +
+                    "VALUES ('n1', 'Kept', 'body', NULL, 0, 0, 1, 1, NULL, NULL, 'body')",
+            )
+        }
+        helper.runMigrationsAndValidate("m34", 4, true, *Migrations.ALL).use { db ->
+            db.query("SELECT COUNT(*) FROM notes").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+            db.execSQL("INSERT INTO attachments (id, name, mime, size, createdAt, sourceId) VALUES ('a', 'x.png', 'image/png', 3, 1, NULL)")
+        }
+    }
+}

@@ -32,6 +32,12 @@ object BackupJson {
                 put("trashedAt", f.trashedAt ?: JSONObject.NULL)
             }
         }))
+        put("attachments", JSONArray(s.attachments.map { a ->
+            JSONObject().apply {
+                put("id", a.id); put("name", a.name); put("mime", a.mime); put("size", a.size)
+                put("createdAt", a.createdAt); put("sourceId", a.sourceId ?: JSONObject.NULL)
+            }
+        }))
         put("versions", JSONArray(s.versions.map { v ->
             JSONObject().apply { put("noteId", v.noteId); put("title", v.title); put("body", v.body); put("savedAt", v.savedAt) }
         }))
@@ -61,6 +67,9 @@ object BackupJson {
             },
             versions = o.optJSONArray("versions").objects().map { v ->
                 BackupVersion(v.getString("noteId"), v.optString("title"), v.optString("body"), v.optLong("savedAt"))
+            },
+            attachments = o.optJSONArray("attachments").objects().map { a ->
+                BackupAttachment(a.getString("id"), a.optString("name"), a.optString("mime"), a.optLong("size"), a.optLong("createdAt"), a.optStringOrNull("sourceId"))
             },
             createdAt = o.optLong("created"),
             appVersion = o.optString("app"),

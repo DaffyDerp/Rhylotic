@@ -44,7 +44,9 @@ class BackupManager(
 
     private suspend fun archive(now: Long): Pair<ByteArray, Boolean> = withContext(Dispatchers.IO) {
         val pw = password()
-        BackupArchive.write(backups.snapshot(appVersion, now), pw) to (pw != null)
+        val snapshot = backups.snapshot(appVersion, now)
+        val files = snapshot.attachments.associate { it.id to backups.attachmentBytes(it.id) }
+        BackupArchive.write(snapshot, pw) { files[it] } to (pw != null)
     }
 
     /**
@@ -86,13 +88,19 @@ class BackupManager(
     suspend fun inspect(uri: Uri, password: CharArray?): BackupSnapshot = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw BackupException("Couldn't open that file.")
-        BackupArchive.read(bytes, password)
+        val (snapshot, files) = BackupArchive.readWithFiles(bytes, password)
+        inspectedFiles = files
+        snapshot
     }
+
+    /** Attachment bytes from the last [inspect], used by [restore]. */
+    private var inspectedFiles: Map<String, ByteArray> = emptyMap()
 
     /** Safety backup, then restore. The previous notes can be brought back with [undoRestore]. */
     suspend fun restore(snapshot: BackupSnapshot) {
         safetyBackup()
-        backups.restore(snapshot)
+        backups.restore(snapshot, inspectedFiles)
+        inspectedFiles = emptyMap()
     }
 
     suspend fun currentNoteCount(): Int = backups.activeNoteCount()
@@ -102,15 +110,17 @@ class BackupManager(
     /** Puts back the notes as they were just before the last restore. */
     suspend fun undoRestore() {
         val file = latestSafety() ?: throw BackupException("There is nothing to undo.")
-        val snapshot = withContext(Dispatchers.IO) { BackupArchive.read(file.readBytes()) }
-        backups.restore(snapshot)
+        val (snapshot, files) = withContext(Dispatchers.IO) { BackupArchive.readWithFiles(file.readBytes()) }
+        backups.restore(snapshot, files)
         withContext(Dispatchers.IO) { file.delete() }
     }
 
     internal suspend fun safetyBackup(now: Long = System.currentTimeMillis()): File = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "safety").apply { mkdirs() }
         val file = File(dir, "before-restore-$now.zip")
-        file.writeBytes(BackupArchive.write(backups.snapshot(appVersion, now)))
+        val snapshot = backups.snapshot(appVersion, now)
+        val files = snapshot.attachments.associate { it.id to backups.attachmentBytes(it.id) }
+        file.writeBytes(BackupArchive.write(snapshot) { files[it] })
         dir.listFiles()?.sortedByDescending { it.name }?.drop(SAFETY_KEEP)?.forEach { it.delete() }
         file
     }

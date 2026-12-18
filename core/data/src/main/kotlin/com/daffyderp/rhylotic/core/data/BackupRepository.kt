@@ -1,6 +1,7 @@
 package com.daffyderp.rhylotic.core.data
 
 import androidx.room.withTransaction
+import com.daffyderp.rhylotic.core.data.backup.BackupAttachment
 import com.daffyderp.rhylotic.core.data.backup.BackupFolder
 import com.daffyderp.rhylotic.core.data.backup.BackupNote
 import com.daffyderp.rhylotic.core.data.backup.BackupSnapshot
@@ -12,7 +13,17 @@ import com.daffyderp.rhylotic.core.model.Note
 import kotlinx.coroutines.flow.first
 
 /** Takes a full snapshot of the database, and restores one. */
-class BackupRepository(private val db: RhyloticDatabase, private val notes: NotesRepository) {
+/**
+ * @param attachments null in tests that don't involve files; then attachments
+ * are neither backed up nor restored.
+ */
+class BackupRepository(
+    private val db: RhyloticDatabase,
+    private val notes: NotesRepository,
+    private val attachments: AttachmentRepository? = null,
+) {
+    /** Bytes of one attachment, for BackupArchive.write. */
+    suspend fun attachmentBytes(id: String): ByteArray? = attachments?.bytes(id)
 
     /** Live notes right now, for "your N current notes are kept as a safety copy". */
     suspend fun activeNoteCount(): Int = db.notes().observeActiveCount().first()
@@ -31,6 +42,7 @@ class BackupRepository(private val db: RhyloticDatabase, private val notes: Note
                 },
                 folders = db.folders().all().map { BackupFolder(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt) },
                 versions = db.notes().allVersions().map { BackupVersion(it.noteId, it.title, it.body, it.savedAt) },
+                attachments = db.attachments().all().map { BackupAttachment(it.id, it.name, it.mime, it.size, it.createdAt, it.sourceId) },
                 createdAt = now,
                 appVersion = appVersion,
             )
@@ -41,7 +53,7 @@ class BackupRepository(private val db: RhyloticDatabase, private val notes: Note
      * the current notes are left exactly as they were. Tags, links and previews
      * are rebuilt from the restored notes.
      */
-    suspend fun restore(snapshot: BackupSnapshot) {
+    suspend fun restore(snapshot: BackupSnapshot, files: Map<String, ByteArray> = emptyMap()) {
         db.withTransaction {
             db.notes().deleteAll()
             db.folders().deleteAll()
@@ -56,6 +68,14 @@ class BackupRepository(private val db: RhyloticDatabase, private val notes: Note
             val versions = snapshot.versions.filter { it.noteId in ids }
             if (versions.isNotEmpty()) {
                 db.notes().insertVersions(versions.map { NoteVersionEntity(noteId = it.noteId, title = it.title, body = it.body, savedAt = it.savedAt) })
+            }
+        }
+        // Files are not transactional: write them after the notes are safely restored.
+        attachments?.let { store ->
+            store.deleteAll()
+            for (a in snapshot.attachments) {
+                val bytes = files[a.id] ?: continue
+                store.put(a.id, a.name, a.mime, a.createdAt, bytes, a.sourceId)
             }
         }
     }

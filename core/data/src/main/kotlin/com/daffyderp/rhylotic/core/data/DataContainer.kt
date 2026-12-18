@@ -11,7 +11,8 @@ import kotlinx.coroutines.SupervisorJob
 class DataContainer(context: Context) {
     private val database = RhyloticDatabase.create(context.applicationContext)
     val notes = NotesRepository(database)
-    val backups = BackupRepository(database, notes)
+    val attachments = AttachmentRepository(context.applicationContext, database)
+    val backups = BackupRepository(database, notes, attachments)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
 
     /**

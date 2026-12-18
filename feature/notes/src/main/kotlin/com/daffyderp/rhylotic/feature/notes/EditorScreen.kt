@@ -111,6 +111,24 @@ fun EditorScreen(
     }
     BackHandler { leave() }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolver = remember(data) {
+        object : AttachmentResolver {
+            override fun file(id: String) = data.attachments.file(id)
+            override fun open(id: String) {
+                val f = data.attachments.file(id) ?: return
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    )
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalAttachments provides resolver) {
     EditorContent(
         state = state,
         backlinks = backlinks,
@@ -129,6 +147,7 @@ fun EditorScreen(
             onRestoreVersion = vm::restoreVersion,
         ),
     )
+    }
 
     renamePrompt?.let { p ->
         AlertDialog(

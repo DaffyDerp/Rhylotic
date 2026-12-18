@@ -26,6 +26,22 @@ data class NoteEntity(
     @androidx.room.ColumnInfo(defaultValue = "") val preview: String = "",
 )
 
+/**
+ * A file attached to notes (a picture, a voice note, a PDF). Notes refer to it
+ * in Markdown as `att:<id>`, e.g. `![Cover](att:abc)`. The bytes live in the
+ * app's private files at [AttachmentFiles] `/<id>`.
+ */
+@Entity(tableName = "attachments")
+data class AttachmentEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val mime: String,
+    val size: Long,
+    val createdAt: Long,
+    /** Where it came from, e.g. "libraries2:<old id>", so a re-import replaces rather than duplicates. */
+    val sourceId: String?,
+)
+
 /** List projection: everything a list row needs, nothing more. */
 data class NoteListRow(
     val id: String,

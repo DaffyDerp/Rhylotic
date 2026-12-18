@@ -168,6 +168,14 @@ private const val ROW_SELECT =
         "FROM notes"
 
 @Dao
+interface AttachmentDao {
+    @Upsert suspend fun upsert(attachment: AttachmentEntity)
+    @Query("SELECT * FROM attachments WHERE id = :id") suspend fun get(id: String): AttachmentEntity?
+    @Query("SELECT * FROM attachments ORDER BY createdAt, id") suspend fun all(): List<AttachmentEntity>
+    @Query("DELETE FROM attachments") suspend fun deleteAll()
+}
+
+@Dao
 interface FolderDao {
     @Query("SELECT * FROM folders WHERE trashedAt IS NULL ORDER BY lower(name)")
     fun observeActive(): Flow<List<FolderEntity>>
