@@ -1,6 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -46,6 +46,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -63,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -354,24 +356,51 @@ private fun NoteList(
     }
 }
 
+/**
+ * One 48dp target: tap opens the folder, long-press shows Rename / Delete.
+ * TalkBack users get the same options as custom actions.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val s = Rhy.spacing
     Box {
-        AssistChip(
-            onClick = onOpen,
-            label = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) },
-            leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            trailingIcon = {
-                Icon(
-                    Icons.Outlined.MoreVert,
-                    contentDescription = "Folder options",
-                    modifier = Modifier.size(18.dp).combinedClickable(onClick = { menu = true }),
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .combinedClickable(
+                    onClick = onOpen,
+                    onClickLabel = "Open folder",
+                    onLongClick = { menu = true },
+                    onLongClickLabel = "Folder options",
                 )
-            },
-            modifier = Modifier.heightIn(min = 48.dp),
-        )
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Rename folder") { onRename(); true },
+                        CustomAccessibilityAction("Delete folder") { onDelete(); true },
+                    )
+                },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(s.sm),
+                modifier = Modifier.padding(horizontal = s.md, vertical = s.md),
+            ) {
+                Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(
+                    folder.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 180.dp),
+                )
+            }
+        }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
             DropdownMenuItem(text = { Text("Delete folder (keeps its notes)") }, onClick = { menu = false; onDelete() })

@@ -40,12 +40,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.daffyderp.rhylotic.core.designsystem.RhyFonts
 
 /** Block-level pieces of a Markdown document, produced by [parseBlocks]. */
 internal sealed interface MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock
     data class Paragraph(val text: String) : MdBlock
-    data class ListItem(val text: String, val depth: Int, val marker: String, val checked: Boolean?) : MdBlock
+    /** [line] is the 0-based source line, so a checkbox tap edits exactly the line it was parsed from. */
+    data class ListItem(val text: String, val depth: Int, val marker: String, val checked: Boolean?, val line: Int) : MdBlock
     data class Quote(val text: String) : MdBlock
     data class Code(val text: String) : MdBlock
     data class Table(val rows: List<List<String>>) : MdBlock
@@ -57,7 +59,7 @@ private val listRe = Regex("^(\\s*)([-*+]|\\d+[.)])\\s+(\\[([ xX])]\\s+)?(.*)$")
 
 internal fun parseBlocks(md: String): List<MdBlock> {
     val out = mutableListOf<MdBlock>()
-    val lines = md.replace("\r\n", "\n").lines()
+    val lines = sourceLines(md)
     var i = 0
     // Front matter (from imported notes) is metadata, not text.
     if (lines.firstOrNull()?.trim() == "---") {
@@ -106,6 +108,7 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                     depth = depth,
                     marker = m.groupValues[2],
                     checked = if (m.groupValues[3].isEmpty()) null else box.equals("x", ignoreCase = true),
+                    line = i,
                 )
             }
             t.startsWith(">") -> { flush(); out += MdBlock.Quote(t.removePrefix(">").trim()) }
@@ -147,7 +150,7 @@ internal fun inline(
             }
             g[5].isNotEmpty() || g[6].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[5] + g[6]) }
             g[7].isNotEmpty() || g[8].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[7] + g[8]) }
-            g[9].isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg)) { append(" ${g[9]} ") }
+            g[9].isNotEmpty() -> withStyle(SpanStyle(fontFamily = RhyFonts.PlexMono, background = codeBg)) { append(" ${g[9]} ") }
             g[10].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[10]) }
         }
         last = m.range.last + 1
@@ -155,10 +158,14 @@ internal fun inline(
     append(text.substring(last))
 }
 
+/** The one way source is split into lines, shared by the parser and [toggleTaskAtLine]. */
+internal fun sourceLines(md: String): List<String> = md.replace("\r\n", "\n").split("\n")
+
 @Composable
 internal fun MarkdownView(
     md: String,
     onWikiLink: (String) -> Unit,
+    /** Called with the source line of the tapped checkbox. */
     onToggleTask: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -168,7 +175,6 @@ internal fun MarkdownView(
     val uri = LocalUriHandler.current
     val open: (String) -> Unit = { url -> runCatching { uri.openUri(url) } }
     fun ann(t: String) = inline(t, colors.primary, colors.surfaceContainerHigh, onWikiLink, open)
-    var taskIndex = 0
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (b in blocks) {
             when (b) {
@@ -179,13 +185,12 @@ internal fun MarkdownView(
                 )
                 is MdBlock.Paragraph -> Text(ann(b.text), style = type.bodyLarge)
                 is MdBlock.ListItem -> {
-                    val idx = if (b.checked != null) taskIndex++ else -1
-                    Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = if (b.checked != null) Alignment.CenterVertically else Alignment.Top) {
                         if (b.checked != null) {
+                            // Default Checkbox keeps its 48dp touch target; it is not shrunk.
                             androidx.compose.material3.Checkbox(
                                 checked = b.checked,
-                                onCheckedChange = { onToggleTask(idx) },
-                                modifier = Modifier.size(28.dp).padding(end = 4.dp),
+                                onCheckedChange = { onToggleTask(b.line) },
                             )
                         } else {
                             Text(
@@ -208,7 +213,7 @@ internal fun MarkdownView(
                 }
                 is MdBlock.Code -> Text(
                     b.text,
-                    style = type.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    style = type.bodyMedium.copy(fontFamily = RhyFonts.PlexMono),
                     modifier = Modifier.fillMaxWidth().background(colors.surfaceContainerHigh, MaterialTheme.shapes.small)
                         .horizontalScroll(rememberScrollState()).padding(12.dp),
                 )
@@ -236,12 +241,17 @@ internal fun MarkdownView(
     }
 }
 
-private val taskRe = Regex("""^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(])""", RegexOption.MULTILINE)
+private val taskLineRe = Regex("""^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(])""")
 
-/** Flips the [index]th checkbox in the Markdown source. */
-internal fun toggleTask(md: String, index: Int): String {
-    var n = 0
-    return taskRe.replace(md) { m ->
-        if (n++ == index) m.groupValues[1] + (if (m.groupValues[2] == " ") "x" else " ") + m.groupValues[3] else m.value
-    }
+/**
+ * Flips the checkbox on source [line] (as reported by [MdBlock.ListItem.line]).
+ * Because the line comes from the same parse that drew the checkbox, a tap can
+ * never hit a checkbox-like line inside code or front matter.
+ */
+internal fun toggleTaskAtLine(md: String, line: Int): String {
+    val lines = sourceLines(md).toMutableList()
+    if (line !in lines.indices) return md
+    val m = taskLineRe.find(lines[line]) ?: return md
+    lines[line] = m.groupValues[1] + (if (m.groupValues[2] == " ") "x" else " ") + m.groupValues[3] + lines[line].substring(m.range.last + 1)
+    return lines.joinToString("\n")
 }

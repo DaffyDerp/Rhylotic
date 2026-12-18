@@ -227,13 +227,13 @@ fun EditorContent(
                                 "Nothing written yet. Tap the pencil to start.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.clickable { actions.onFormatted(false) },
+                                modifier = Modifier.heightIn(min = 48.dp).clickable { actions.onFormatted(false) },
                             )
                         } else {
                             MarkdownView(
                                 md = state.body,
                                 onWikiLink = actions.onWikiLink,
-                                onToggleTask = { i -> actions.onBody(toggleTask(state.body, i)) },
+                                onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
                             )
                         }
                         if (backlinks.isNotEmpty()) {
@@ -297,7 +297,7 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
         Text(
             value.ifBlank { "Untitled" },
             style = style.copy(color = if (value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else style.color),
-            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Edit title", onClick = onTapReadOnly),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Edit title", onClick = onTapReadOnly),
         )
         return
     }
