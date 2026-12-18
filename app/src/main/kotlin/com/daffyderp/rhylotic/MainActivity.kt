@@ -35,6 +35,9 @@ import com.daffyderp.rhylotic.feature.notes.TrashScreen
 import com.daffyderp.rhylotic.feature.settings.SettingsScreen
 import com.daffyderp.rhylotic.feature.update.UpdateSection
 import com.daffyderp.rhylotic.feature.backup.BackupSection
+import com.daffyderp.rhylotic.feature.backup.ImportSection
+import com.daffyderp.rhylotic.feature.backup.rememberLibraries2Import
+import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.feature.update.Updater
 
 class MainActivity : ComponentActivity() {
@@ -42,7 +45,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val data = (application as RhyloticApplication).data
         setContent {
-            val settings by data.settings.settings.collectAsStateWithLifecycle(initialValue = UserSettings())
+            // Null until settings are read, so the first-run screen never flashes for existing users.
+            val loaded by data.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+            val settings = loaded ?: UserSettings()
             val dark = settings.theme.isDark(isSystemInDarkTheme())
             DisposableEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -52,9 +57,35 @@ class MainActivity : ComponentActivity() {
             }
             RhyloticTheme(theme = settings.theme, font = settings.font) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    RhyloticNavHost()
+                    FirstRunGate(loaded) { RhyloticNavHost() }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Shows the welcome screen on first run only. Anyone who already has notes
+ * (an existing install) skips it silently.
+ */
+@Composable
+private fun FirstRunGate(settings: UserSettings?, content: @Composable () -> Unit) {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
+    val scope = androidx.compose.runtime.rememberCoroutineScope { kotlinx.coroutines.Dispatchers.Main.immediate }
+    val noteCount by app.data.notes.activeCount.collectAsStateWithLifecycle(initialValue = -1)
+    when {
+        settings == null || noteCount < 0 -> Unit // still loading: draw nothing rather than the wrong screen
+        settings.onboarded -> content()
+        noteCount > 0 -> {
+            androidx.compose.runtime.LaunchedEffect(Unit) { app.data.settings.setOnboarded(true) }
+            content()
+        }
+        else -> {
+            val finish: () -> Unit = { scope.launch { app.data.settings.setOnboarded(true) } }
+            val import = rememberLibraries2Import(app.data.libraries2) { report ->
+                if (report.added > 0 || report.updated > 0) app.data.settings.setOnboarded(true)
+            }
+            WelcomeContent(onImport = import, onStartFresh = finish)
         }
     }
 }
@@ -113,6 +144,7 @@ private fun RhyloticNavHost() {
                 onBack = { nav.popBackStack() },
                 extraSections = {
                     BackupSection((context.applicationContext as RhyloticApplication).backupManager)
+                    ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
                     UpdateSection(updater)
                 },
             )

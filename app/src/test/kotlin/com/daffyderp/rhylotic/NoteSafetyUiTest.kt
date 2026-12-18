@@ -47,7 +47,25 @@ class NoteSafetyUiTest {
         throw AssertionError("Condition not met within $timeoutMs ms")
     }
 
+    /** On a fresh install the welcome screen comes first; choose "Start with a blank page". */
+    private fun pastWelcome() {
+        settle { compose.onAllNodesWithTextSafe("Start with a blank page") || compose.onAllNodesWithTextSafe("New note") }
+        if (compose.onAllNodesWithTextSafe("Start with a blank page")) {
+            compose.onNodeWithText("Start with a blank page", useUnmergedTree = true).performClick()
+            settle { compose.onAllNodesWithTextSafe("New note") }
+        }
+    }
+
+    @Test fun firstRunWelcomeThenNeverAgain() {
+        runBlocking { data.settings.setOnboarded(false) }
+        settle { compose.onAllNodesWithTextSafe("Welcome to Rhylotic") }
+        compose.onNodeWithText("Start with a blank page", useUnmergedTree = true).performClick()
+        settle { compose.onAllNodesWithTextSafe("A blank page") }
+        assertEquals(true, runBlocking { data.settings.settings.first().onboarded })
+    }
+
     @Test fun createTypeBackOutAndTheNoteStillExists() {
+        pastWelcome()
         compose.onNodeWithText("New note", useUnmergedTree = true).performClick()
         settle { compose.onAllNodesWithDescriptionSafe("Note text") }
         compose.onNodeWithContentDescription("Note text").performTextInput("Remember the cat food")
@@ -62,6 +80,7 @@ class NoteSafetyUiTest {
     }
 
     @Test fun realEmptyStatesAppearInsteadOfASpinner() {
+        pastWelcome()
         settle { compose.onAllNodesWithTextSafe("A blank page") }
         runBlocking { data.notes.createNote(title = "Moss", body = "on the north wall") }
         settle { compose.onAllNodesWithTextSafe("Moss") }
@@ -71,6 +90,7 @@ class NoteSafetyUiTest {
     }
 
     @Test fun emptyingAnExistingNotePutsItInTheTrash() {
+        pastWelcome()
         val id = runBlocking { data.notes.createNote(title = "Groceries", body = "eggs and milk") }
         settle { compose.onAllNodesWithTextSafe("Groceries") }
         compose.onNodeWithText("Groceries", useUnmergedTree = true).performClick()

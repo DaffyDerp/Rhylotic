@@ -18,6 +18,7 @@ import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
 import com.daffyderp.rhylotic.feature.settings.SettingsContent
 import com.daffyderp.rhylotic.feature.backup.BackupActions
+import com.daffyderp.rhylotic.feature.backup.ImportSectionContent
 import com.daffyderp.rhylotic.feature.backup.BackupSectionContent
 import com.daffyderp.rhylotic.feature.backup.BackupSettings
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -63,6 +64,8 @@ class ScreenshotTest {
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
         "settings" to { SettingsContent(UserSettings(), versionName = "0.1.7") },
+        "welcome-first-run" to { WelcomeContent(onImport = {}, onStartFresh = {}) },
+        "settings-import" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { ImportSectionContent(onImport = {}) }) },
         "settings-backups" to {
             SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = {
                 BackupSectionContent(
