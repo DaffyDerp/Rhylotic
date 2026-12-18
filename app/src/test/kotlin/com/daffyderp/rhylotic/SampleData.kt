@@ -7,6 +7,7 @@ import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.daffyderp.rhylotic.core.database.TagCount
 import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.NoteSummary
@@ -61,7 +62,9 @@ object SampleData {
         NoteSummary(it.id, it.title, Markdown.preview(it.body, NoteSummary.PREVIEW_CHARS, title = it.title), it.folderId, it.pinned, it.createdAt, it.updatedAt, it.allTags)
     }
 
-    val list = NotesListState(loading = false, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size)
+    val tags = listOf(TagCount("garden", 14), TagCount("reading", 9), TagCount("people", 4), TagCount("spring", 3), TagCount("work", 2))
+    val list = NotesListState(loading = false, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size, tags = tags)
+    val tagFiltered = list.copy(tagFilter = "garden")
     val listLoading = NotesListState(loading = true)
     val listEmpty = NotesListState(loading = false)
     val searchNoResults = NotesListState(loading = false, query = "lavender", totalNotes = notes.size)
@@ -74,7 +77,7 @@ object SampleData {
             flowOf(PagingData.from(items, sourceLoadStates = LoadStates(done, done, done)))
         }.collectAsLazyPagingItems()
 
-    val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, formatted = true)
+    val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, tags = listOf("north-bed"), formatted = true)
     val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)
     val editorMissing = EditorState(loading = false, missing = true)
     val backlinks = listOf(notes[2], notes[5])

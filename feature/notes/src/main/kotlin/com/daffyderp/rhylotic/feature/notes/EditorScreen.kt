@@ -83,6 +83,8 @@ class EditorActions(
     val onWikiLink: (String) -> Unit = {},
     val onOpenNote: (String) -> Unit = {},
     val onRestoreVersion: (NoteVersion) -> Unit = {},
+    val onAddTag: (String) -> Unit = {},
+    val onRemoveTag: (String) -> Unit = {},
 )
 
 @Composable
@@ -97,6 +99,7 @@ fun EditorScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val versions by vm.versions.collectAsState(initial = emptyList())
+    val knownTags by data.notes.tagCounts.collectAsState(initial = emptyList())
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
@@ -133,6 +136,7 @@ fun EditorScreen(
         state = state,
         backlinks = backlinks,
         versions = versions,
+        knownTags = knownTags.map { it.tag },
         actions = EditorActions(
             onBack = leave,
             onTitle = vm::setTitle,
@@ -145,6 +149,8 @@ fun EditorScreen(
             onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
             onOpenNote = onOpenNote,
             onRestoreVersion = vm::restoreVersion,
+            onAddTag = vm::addTag,
+            onRemoveTag = vm::removeTag,
         ),
     )
     }
@@ -176,6 +182,7 @@ fun EditorContent(
     backlinks: List<Note>,
     versions: List<NoteVersion>,
     actions: EditorActions,
+    knownTags: List<String> = emptyList(),
 ) {
     var menu by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
@@ -238,7 +245,15 @@ fun EditorContent(
                         metaLine(state.note?.updatedAt, state.body, state.saved),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = s.xs, bottom = s.lg),
+                        modifier = Modifier.padding(top = s.xs, bottom = s.sm),
+                    )
+                    TagRow(
+                        explicit = state.tags,
+                        inline = remember(state.body) { Markdown.inlineTags(state.body) },
+                        known = knownTags,
+                        onAdd = actions.onAddTag,
+                        onRemove = actions.onRemoveTag,
+                        modifier = Modifier.padding(bottom = s.lg),
                     )
                     if (state.formatted) {
                         if (state.body.isBlank()) {

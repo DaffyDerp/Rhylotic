@@ -48,6 +48,16 @@ class NotesRepository(private val db: RhyloticDatabase) {
             }
         }.flow.map { data -> data.map { it.toSummary() } }
 
+    /** Notes carrying [tag] (explicit or inline, any case) across all folders, paged. */
+    fun pagedNotesWithTag(tag: String, sort: NoteSort): Flow<PagingData<NoteSummary>> =
+        Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) {
+            when (sort) {
+                NoteSort.UPDATED -> notes.pageByTagUpdated(tag)
+                NoteSort.CREATED -> notes.pageByTagCreated(tag)
+                NoteSort.TITLE -> notes.pageByTagTitle(tag)
+            }
+        }.flow.map { data -> data.map { it.toSummary() } }
+
     /** Search across all folders, most relevant first (title matches boosted), then most recent. Null for a blank query. */
     fun pagedSearch(text: String): Flow<PagingData<NoteSummary>>? =
         SearchQuery.toMatch(text)?.let { match ->

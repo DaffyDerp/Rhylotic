@@ -6,6 +6,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.daffyderp.rhylotic.core.data.NotesRepository
 import com.daffyderp.rhylotic.core.data.SettingsRepository
+import com.daffyderp.rhylotic.core.database.TagCount
 import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.NoteSort
 import com.daffyderp.rhylotic.core.model.NoteSummary
@@ -32,6 +33,9 @@ data class NotesListState(
     val query: String = "",
     val sort: NoteSort = NoteSort.UPDATED,
     val totalNotes: Int = 0,
+    val tags: List<TagCount> = emptyList(),
+    /** When set, the list shows notes with this tag from every folder. */
+    val tagFilter: String? = null,
 ) {
     val currentFolder: Folder? get() = folders.firstOrNull { it.id == folderId }
     val childFolders: List<Folder> get() = folders.filter { it.parentId == folderId }
@@ -45,6 +49,7 @@ class NotesListViewModel(
 ) : ViewModel() {
     private val query = MutableStateFlow("")
     private val folderId = MutableStateFlow<String?>(null)
+    private val tagFilter = MutableStateFlow<String?>(null)
     private val sort = settings.settings.map { it.sort }.distinctUntilChanged()
 
     /**
@@ -56,20 +61,27 @@ class NotesListViewModel(
 
     /** The visible notes: the current folder in the chosen order, or ranked search results across all folders. */
     val pagedNotes: Flow<PagingData<NoteSummary>> =
-        combine(debouncedQuery, folderId, sort) { q, f, s -> Triple(q, f, s) }
-            .flatMapLatest { (q, f, s) ->
-                if (q.isBlank()) notes.pagedNotes(f, s) else notes.pagedSearch(q) ?: flowOf(PagingData.empty())
+        combine(debouncedQuery, folderId, sort, tagFilter) { q, f, s, t -> ListQuery(q, f, s, t) }
+            .flatMapLatest { (q, f, s, t) ->
+                when {
+                    q.isNotBlank() -> notes.pagedSearch(q) ?: flowOf(PagingData.empty())
+                    t != null -> notes.pagedNotesWithTag(t, s)
+                    else -> notes.pagedNotes(f, s)
+                }
             }
             .cachedIn(viewModelScope)
 
     val state: StateFlow<NotesListState> = combine(
-        notes.folderList, sort, notes.activeCount, query, folderId,
-    ) { folders, s, count, q, f ->
-        NotesListState(loading = false, folders = folders, folderId = f, query = q, sort = s, totalNotes = count)
+        combine(notes.folderList, sort, notes.activeCount) { folders, s, count -> Triple(folders, s, count) },
+        combine(query, folderId, tagFilter) { q, f, t -> Triple(q, f, t) },
+        notes.tagCounts,
+    ) { (folders, s, count), (q, f, t), tags ->
+        NotesListState(loading = false, folders = folders, folderId = f, query = q, sort = s, totalNotes = count, tags = tags, tagFilter = t)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesListState())
 
     fun setQuery(value: String) { query.value = value }
-    fun openFolder(id: String?) { folderId.value = id }
+    fun openFolder(id: String?) { folderId.value = id; tagFilter.value = null }
+    fun filterByTag(tag: String?) { tagFilter.value = tag }
     fun setSort(sort: NoteSort) = viewModelScope.launch { settings.setSort(sort) }
     fun togglePin(note: NoteSummary) = viewModelScope.launch { notes.setPinned(note.id, !note.pinned) }
     fun duplicate(note: NoteSummary) = viewModelScope.launch { notes.duplicate(note.id) }
@@ -86,3 +98,5 @@ class NotesListViewModel(
 
     suspend fun newNote(): String = notes.createNote(folderId = folderId.value)
 }
+
+private data class ListQuery(val query: String, val folderId: String?, val sort: NoteSort, val tag: String?)

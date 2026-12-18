@@ -3,6 +3,7 @@ package com.daffyderp.rhylotic.feature.notes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,9 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material3.ModalBottomSheet
+import com.daffyderp.rhylotic.core.database.TagCount
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -109,6 +113,7 @@ class NotesListActions(
     val onCreateFolder: (String) -> Unit = {},
     val onRenameFolder: (String, String) -> Unit = { _, _ -> },
     val onDeleteFolder: (String) -> Unit = {},
+    val onFilterTag: (String?) -> Unit = {},
 )
 
 @Composable
@@ -147,6 +152,7 @@ fun NotesListScreen(
             onCreateFolder = { vm.createFolder(it) },
             onRenameFolder = { id, name -> vm.renameFolder(id, name) },
             onDeleteFolder = { vm.deleteFolder(it) },
+            onFilterTag = vm::filterByTag,
         )
     }
     NotesListContent(state, notes, actions, snackbar)
@@ -160,7 +166,9 @@ fun NotesListContent(
     actions: NotesListActions,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     initialSearchOpen: Boolean = false,
+    initialTagSheetOpen: Boolean = false,
 ) {
+    var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
@@ -173,13 +181,17 @@ fun NotesListContent(
             LargeTopAppBar(
                 title = {
                     Text(
-                        state.currentFolder?.name ?: "Rhylotic",
+                        state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name ?: "Rhylotic",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
-                    if (state.folderId != null) {
+                    if (state.tagFilter != null) {
+                        IconButton(onClick = { actions.onFilterTag(null) }) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Show all notes")
+                        }
+                    } else if (state.folderId != null) {
                         IconButton(onClick = { actions.onOpenFolder(state.currentFolder?.parentId) }) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up one folder")
                         }
@@ -199,6 +211,7 @@ fun NotesListContent(
                                 )
                             }
                             HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Tags") }, onClick = { sortMenu = false; tagSheet = true })
                             DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
                         }
                     }
@@ -233,6 +246,11 @@ fun NotesListContent(
                     "Something went wrong reading your notes. They are still saved.",
                     actionLabel = "Try again", onAction = notes::retry,
                 )
+                state.tagFilter != null && notes.itemCount == 0 -> MessageState(
+                    Icons.Outlined.Tag, "No notes with #${state.tagFilter}",
+                    "Add the tag in a note's tag row, or write #${state.tagFilter} in its text.",
+                    actionLabel = "Show all notes", onAction = { actions.onFilterTag(null) },
+                )
                 state.searching && notes.itemCount == 0 -> MessageState(
                     Icons.Outlined.SearchOff, "Nothing found",
                     "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
@@ -249,6 +267,8 @@ fun NotesListContent(
                     onOpenNote = actions.onOpenNote,
                     onOpenFolder = actions.onOpenFolder,
                     onNewFolder = { newFolderDialog = true },
+                    onOpenTags = { tagSheet = true },
+                    onClearTag = { actions.onFilterTag(null) },
                     onPin = actions.onPin,
                     onDuplicate = actions.onDuplicate,
                     onTrash = actions.onTrash,
@@ -258,6 +278,15 @@ fun NotesListContent(
                 )
             }
         }
+    }
+
+    if (tagSheet) {
+        TagSheet(
+            tags = state.tags,
+            selected = state.tagFilter,
+            onPick = { actions.onFilterTag(it); tagSheet = false },
+            onDismiss = { tagSheet = false },
+        )
     }
 
     if (newFolderDialog) {
@@ -299,6 +328,8 @@ private fun NoteList(
     onOpenNote: (String) -> Unit,
     onOpenFolder: (String?) -> Unit,
     onNewFolder: () -> Unit,
+    onOpenTags: () -> Unit,
+    onClearTag: () -> Unit,
     onPin: (NoteSummary) -> Unit,
     onDuplicate: (NoteSummary) -> Unit,
     onTrash: (NoteSummary) -> Unit,
@@ -312,12 +343,38 @@ private fun NoteList(
         contentPadding = PaddingValues(bottom = 96.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (!state.searching) {
+        if (state.tagFilter != null && !state.searching) {
+            item(key = "tag-filter") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.xs),
+                ) {
+                    Text(
+                        "Notes tagged #${state.tagFilter}, from every folder",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onClearTag, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+                }
+            }
+        }
+        if (!state.searching && state.tagFilter == null) {
             item(key = "folders") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = s.gutter, vertical = s.sm),
                     horizontalArrangement = Arrangement.spacedBy(s.sm),
                 ) {
+                    if (state.tags.isNotEmpty() && state.folderId == null) {
+                        item(key = "tags-chip") {
+                            AssistChip(
+                                onClick = onOpenTags,
+                                label = { Text("Tags") },
+                                leadingIcon = { Icon(Icons.Outlined.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        }
+                    }
                     items(state.childFolders, key = { it.id }) { folder ->
                         FolderChip(
                             folder = folder,
@@ -545,5 +602,49 @@ internal fun relativeTime(at: Long, now: Long = System.currentTimeMillis()): Str
         diff < TimeUnit.DAYS.toMillis(1) -> "${TimeUnit.MILLISECONDS.toHours(diff)}h"
         diff < TimeUnit.DAYS.toMillis(7) -> "${TimeUnit.MILLISECONDS.toDays(diff)}d"
         else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+    }
+}
+
+
+/** Every tag with how many notes carry it; picking one filters the list across all folders. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TagSheet(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val s = Rhy.spacing
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        TagSheetContent(tags, selected, onPick)
+        Spacer(Modifier.size(s.xl))
+    }
+}
+
+@Composable
+fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit) {
+    val s = Rhy.spacing
+    Column(Modifier.padding(horizontal = s.gutter)) {
+        Text("Tags", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.sm))
+        if (tags.isEmpty()) {
+            Text(
+                "No tags yet. Add one from a note's tag row, or write #word in a note.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LazyColumn(Modifier.heightIn(max = 480.dp)) {
+            items(tags, key = { it.tag.lowercase() }) { t ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(onClickLabel = "Show notes tagged ${t.tag}") { onPick(t.tag) },
+                ) {
+                    Text(
+                        "#${t.tag}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (t.tag.equals(selected, ignoreCase = true)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("${t.count}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ import com.daffyderp.rhylotic.feature.notes.LocalAttachments
 import com.daffyderp.rhylotic.feature.notes.EditorState
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
+import com.daffyderp.rhylotic.feature.notes.TagSheetContent
 import com.daffyderp.rhylotic.feature.settings.SettingsContent
 import com.daffyderp.rhylotic.feature.backup.BackupActions
 import com.daffyderp.rhylotic.feature.backup.ImportSectionContent
@@ -48,6 +49,8 @@ class ScreenshotTest {
 
     private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
+        "notes-tag-filter" to { NotesListContent(SampleData.tagFiltered, SampleData.paged(SampleData.summaries.filter { "garden" in it.tags }), NotesListActions()) },
+        "tag-sheet" to { TagSheetContent(SampleData.tags, selected = "garden", onPick = {}) },
         "notes-loading" to { NotesListContent(SampleData.listLoading, SampleData.paged(emptyList()), NotesListActions()) },
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },

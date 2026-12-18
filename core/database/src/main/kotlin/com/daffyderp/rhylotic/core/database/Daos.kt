@@ -45,6 +45,16 @@ interface NoteDao {
     @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
     fun pageByTitle(folderId: String?): PagingSource<Int, NoteListRow>
 
+    // Notes with a tag (explicit or inline), across all folders.
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, updatedAt DESC, id")
+    fun pageByTagUpdated(tag: String): PagingSource<Int, NoteListRow>
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, createdAt DESC, id")
+    fun pageByTagCreated(tag: String): PagingSource<Int, NoteListRow>
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
+    fun pageByTagTitle(tag: String): PagingSource<Int, NoteListRow>
+
     @Query("$ROW_SELECT WHERE id IN (:ids)")
     suspend fun rowsByIds(ids: List<String>): List<NoteListRow>
 
@@ -161,6 +171,8 @@ interface NoteDao {
 }
 
 data class TagCount(val tag: String, val count: Int)
+
+private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)"
 
 private const val ROW_SELECT =
     "SELECT id, title, preview, folderId, pinned, createdAt, updatedAt, " +

@@ -29,6 +29,8 @@ data class EditorState(
     val note: Note? = null,
     val title: String = "",
     val body: String = "",
+    /** Tags added by hand; inline #tags come from [body]. */
+    val tags: List<String> = emptyList(),
     val formatted: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -82,6 +84,7 @@ class EditorViewModel(
                 note = note,
                 title = note?.title.orEmpty(),
                 body = note?.body.orEmpty(),
+                tags = note?.tags.orEmpty(),
                 // Existing notes with text open in reading view; new, empty notes open ready to type.
                 formatted = note != null && note.body.isNotBlank(),
             )
@@ -90,6 +93,21 @@ class EditorViewModel(
 
     fun setTitle(value: String) = edit(value, _state.value.body)
     fun setBody(value: String) = edit(_state.value.title, value)
+    /** Adds a hand-made tag (a leading # and surrounding spaces are dropped; spaces inside become dashes). */
+    fun addTag(raw: String) {
+        val tag = normalizeTag(raw) ?: return
+        val s = _state.value
+        if (s.tags.any { it.equals(tag, ignoreCase = true) }) return
+        _state.value = s.copy(tags = s.tags + tag, saved = false)
+        scheduleSave()
+    }
+
+    fun removeTag(tag: String) {
+        val s = _state.value
+        _state.value = s.copy(tags = s.tags.filterNot { it.equals(tag, ignoreCase = true) }, saved = false)
+        scheduleSave()
+    }
+
     fun setFormatted(value: Boolean) { _state.value = _state.value.copy(formatted = value) }
 
     private fun edit(title: String, body: String) {
@@ -160,10 +178,10 @@ class EditorViewModel(
         if (s.title.isBlank() && s.body.isBlank()) {
             _state.value = s.copy(saved = true); return
         }
-        if (base.title == s.title && base.body == s.body) {
+        if (base.title == s.title && base.body == s.body && base.tags == s.tags) {
             _state.value = s.copy(saved = true); return
         }
-        val updated = base.copy(title = s.title, body = s.body)
+        val updated = base.copy(title = s.title, body = s.body, tags = s.tags)
         notes.saveEdit(updated)
         // Note the rename right away, so it isn't lost if the app is stopped or killed before Back.
         if (base.title != s.title && titleAtOpen.isNotBlank()) notes.recordPendingRename(noteId, titleAtOpen, s.title)
@@ -247,4 +265,10 @@ class EditorViewModel(
         const val SAVE_DELAY_MS = 600L
         const val MAX_UNDO = 200
     }
+}
+
+/** Same rules as inline #tags: letters, digits, _ / -; not only digits. Null if nothing usable is left. */
+internal fun normalizeTag(raw: String): String? {
+    val t = raw.trim().trimStart('#').trim().replace(Regex("\\s+"), "-").replace(Regex("[^\\p{L}\\p{N}_/-]"), "").trimEnd('/', '-')
+    return t.takeIf { it.isNotEmpty() && !it.all(Char::isDigit) && (it[0].isLetterOrDigit() || it[0] == '_') }
 }
