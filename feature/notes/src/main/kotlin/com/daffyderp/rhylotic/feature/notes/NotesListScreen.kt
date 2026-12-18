@@ -1,0 +1,454 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.daffyderp.rhylotic.core.designsystem.LoadingState
+import com.daffyderp.rhylotic.core.designsystem.MessageState
+import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.model.Folder
+import com.daffyderp.rhylotic.core.model.Markdown
+import com.daffyderp.rhylotic.core.model.Note
+import com.daffyderp.rhylotic.core.model.NoteSort
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+import java.util.concurrent.TimeUnit
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotesListScreen(
+    onOpenNote: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val data = dataContainer()
+    val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var newFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+
+    fun trashWithUndo(note: Note) {
+        vm.trash(note)
+        scope.launch {
+            val r = snackbar.showSnackbar("Moved “${note.displayTitle}” to trash", actionLabel = "Undo", withDismissAction = true)
+            if (r == SnackbarResult.ActionPerformed) vm.restore(note)
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Text(
+                        state.currentFolder?.name ?: "Rhylotic",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    if (state.folderId != null) {
+                        IconButton(onClick = { vm.openFolder(state.currentFolder?.parentId) }) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up one folder")
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) vm.setQuery("") }) {
+                        Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
+                    }
+                    Box {
+                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.Outlined.Sort, contentDescription = "Sort notes") }
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            NoteSort.entries.forEach { sort ->
+                                DropdownMenuItem(
+                                    text = { Text(sort.label + if (sort == state.sort) "  ✓" else "") },
+                                    onClick = { vm.setSort(sort); sortMenu = false },
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                },
+                scrollBehavior = scroll,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { scope.launch { onOpenNote(vm.newNote()) } },
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                text = { Text("New note") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            AnimatedVisibility(searchOpen) {
+                SearchField(state.query, vm::setQuery)
+            }
+            when {
+                state.loading -> LoadingState()
+                state.searching && state.notes.isEmpty() -> MessageState(
+                    Icons.Outlined.SearchOff, "Nothing found",
+                    "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
+                )
+                state.totalNotes == 0 && state.folders.isEmpty() -> MessageState(
+                    Icons.Outlined.AutoStories, "A blank page",
+                    "Your notes will gather here. Start with a thought, a list or a line you want to keep.",
+                    actionLabel = "Write the first note",
+                    onAction = { scope.launch { onOpenNote(vm.newNote()) } },
+                )
+                else -> NoteList(
+                    state = state,
+                    onOpenNote = onOpenNote,
+                    onOpenFolder = vm::openFolder,
+                    onNewFolder = { newFolderDialog = true },
+                    onPin = vm::togglePin,
+                    onDuplicate = vm::duplicate,
+                    onTrash = ::trashWithUndo,
+                    onMove = vm::move,
+                    onRenameFolder = vm::renameFolder,
+                    onDeleteFolder = vm::deleteFolder,
+                )
+            }
+        }
+    }
+
+    if (newFolderDialog) {
+        NameDialog(
+            title = "New folder",
+            initial = "",
+            confirm = "Create",
+            onDismiss = { newFolderDialog = false },
+            onConfirm = { vm.createFolder(it); newFolderDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    val s = Rhy.spacing
+    TextField(
+        value = query,
+        onValueChange = onChange,
+        placeholder = { Text("Search every note") },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.sm),
+    )
+}
+
+@Composable
+private fun NoteList(
+    state: NotesListState,
+    onOpenNote: (String) -> Unit,
+    onOpenFolder: (String?) -> Unit,
+    onNewFolder: () -> Unit,
+    onPin: (Note) -> Unit,
+    onDuplicate: (Note) -> Unit,
+    onTrash: (Note) -> Unit,
+    onMove: (Note, String?) -> Unit,
+    onRenameFolder: (String, String) -> Unit,
+    onDeleteFolder: (String) -> Unit,
+) {
+    val s = Rhy.spacing
+    var renaming by remember { mutableStateOf<Folder?>(null) }
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 96.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (!state.searching) {
+            item(key = "folders") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = s.gutter, vertical = s.sm),
+                    horizontalArrangement = Arrangement.spacedBy(s.sm),
+                ) {
+                    items(state.childFolders, key = { it.id }) { folder ->
+                        FolderChip(
+                            folder = folder,
+                            onOpen = { onOpenFolder(folder.id) },
+                            onRename = { renaming = folder },
+                            onDelete = { onDeleteFolder(folder.id) },
+                        )
+                    }
+                    item(key = "new-folder") {
+                        AssistChip(
+                            onClick = onNewFolder,
+                            label = { Text("New folder") },
+                            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
+            }
+            if (state.notes.isEmpty()) {
+                item(key = "empty-folder") {
+                    Text(
+                        "No notes in this folder yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = s.gutter, vertical = s.xl),
+                    )
+                }
+            }
+        }
+        items(state.notes, key = { it.id }) { note ->
+            NoteRow(
+                note = note,
+                folders = state.folders,
+                onOpen = { onOpenNote(note.id) },
+                onPin = { onPin(note) },
+                onDuplicate = { onDuplicate(note) },
+                onTrash = { onTrash(note) },
+                onMove = { onMove(note, it) },
+                modifier = Modifier.animateItem(),
+            )
+        }
+    }
+    renaming?.let { folder ->
+        NameDialog(
+            title = "Rename folder",
+            initial = folder.name,
+            confirm = "Rename",
+            onDismiss = { renaming = null },
+            onConfirm = { onRenameFolder(folder.id, it); renaming = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        AssistChip(
+            onClick = onOpen,
+            label = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) },
+            leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = {
+                Icon(
+                    Icons.Outlined.MoreVert,
+                    contentDescription = "Folder options",
+                    modifier = Modifier.size(18.dp).combinedClickable(onClick = { menu = true }),
+                )
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+        )
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
+            DropdownMenuItem(text = { Text("Delete folder (keeps its notes)") }, onClick = { menu = false; onDelete() })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NoteRow(
+    note: Note,
+    folders: List<Folder>,
+    onOpen: () -> Unit,
+    onPin: () -> Unit,
+    onDuplicate: () -> Unit,
+    onTrash: () -> Unit,
+    onMove: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val s = Rhy.spacing
+    var menu by remember { mutableStateOf(false) }
+    var moveMenu by remember { mutableStateOf(false) }
+    val preview = remember(note.body) { Markdown.preview(note.body) }
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Note options")
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(if (note.pinned) "Unpin" else "Pin") { onPin(); true },
+                        CustomAccessibilityAction("Duplicate") { onDuplicate(); true },
+                        CustomAccessibilityAction("Move to trash") { onTrash(); true },
+                    )
+                }
+                .padding(horizontal = s.gutter, vertical = s.md),
+            verticalArrangement = Arrangement.spacedBy(s.xs),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (note.pinned) {
+                    Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(s.xs))
+                }
+                Text(
+                    note.displayTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    relativeTime(note.updatedAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (preview.isNotEmpty()) {
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (note.tags.isNotEmpty()) {
+                Text(
+                    note.tags.take(4).joinToString("  ") { "#$it" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            modifier = Modifier.padding(horizontal = s.gutter).align(Alignment.BottomCenter),
+        )
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(if (note.pinned) "Unpin" else "Pin to top") }, onClick = { menu = false; onPin() })
+            DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menu = false; onDuplicate() })
+            DropdownMenuItem(text = { Text("Move to folder…") }, onClick = { menu = false; moveMenu = true })
+            DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; onTrash() })
+        }
+        DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+            DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
+            folders.forEach { f ->
+                DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
+            }
+        }
+    }
+}
+
+internal fun folderPath(folder: Folder, all: List<Folder>): String {
+    val byId = all.associateBy { it.id }
+    val parts = mutableListOf(folder.name)
+    var parent = folder.parentId?.let(byId::get)
+    var guard = 0
+    while (parent != null && guard++ < 32) {
+        parts.add(0, parent.name)
+        parent = parent.parentId?.let(byId::get)
+    }
+    return parts.joinToString(" / ")
+}
+
+@Composable
+internal fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, label = { Text("Name") })
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(text) }, enabled = text.isNotBlank()) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+internal fun relativeTime(at: Long, now: Long = System.currentTimeMillis()): String {
+    val diff = now - at
+    return when {
+        diff < TimeUnit.MINUTES.toMillis(1) -> "now"
+        diff < TimeUnit.HOURS.toMillis(1) -> "${TimeUnit.MILLISECONDS.toMinutes(diff)}m"
+        diff < TimeUnit.DAYS.toMillis(1) -> "${TimeUnit.MILLISECONDS.toHours(diff)}h"
+        diff < TimeUnit.DAYS.toMillis(7) -> "${TimeUnit.MILLISECONDS.toDays(diff)}d"
+        else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+    }
+}

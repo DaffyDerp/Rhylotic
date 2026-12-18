@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- left page -->
+    <path android:fillColor="@color/icon_fg"
+        android:pathData="M54,66 C46,61 38,60 31,61 L31,40 C38,39 46,40 54,45 Z" />
+    <!-- right page -->
+    <path android:fillColor="@color/icon_fg"
+        android:pathData="M54,66 C62,61 70,60 77,61 L77,40 C70,39 62,40 54,45 Z" />
+    <!-- spine shadow -->
+    <path android:fillColor="@color/icon_bg"
+        android:pathData="M53.2,45 L54.8,45 L54.8,66 L53.2,66 Z" />
+    <!-- leaf -->
+    <path android:fillColor="@color/icon_fg"
+        android:pathData="M54,44 C53,36 57,29 65,27 C65,35 61,41 54,44 Z" />
+    <path android:strokeColor="@color/icon_bg" android:strokeWidth="1"
+        android:pathData="M55,42 C57,37 60,33 63,30" />
+</vector>

@@ -1,0 +1,76 @@
+package com.daffyderp.rhylotic.core.database
+
+import androidx.room.Entity
+import androidx.room.Fts4
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(
+    tableName = "notes",
+    indices = [Index("folderId"), Index("updatedAt"), Index("trashedAt")],
+)
+data class NoteEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val body: String,
+    val folderId: String?,
+    val pinned: Boolean,
+    val favorite: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val trashedAt: Long?,
+    /** Where the note came from, e.g. "libraries2:<old id>", so a repeated import doesn't duplicate it. */
+    val sourceId: String?,
+)
+
+/** Full-text index over notes; Room keeps it in sync with [NoteEntity] through triggers. */
+@Fts4(contentEntity = NoteEntity::class)
+@Entity(tableName = "notes_fts")
+data class NoteFtsEntity(val title: String, val body: String)
+
+@Entity(tableName = "folders", indices = [Index("parentId")])
+data class FolderEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val parentId: String?,
+    val color: Int,
+    val createdAt: Long,
+    val trashedAt: Long?,
+)
+
+@Entity(
+    tableName = "note_tags",
+    primaryKeys = ["noteId", "tag"],
+    indices = [Index("tag")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE)],
+)
+data class NoteTagEntity(val noteId: String, val tag: String)
+
+/** Outgoing `[[wiki links]]`, stored by lower-cased target title so renames and the Web map can find them. */
+@Entity(
+    tableName = "note_links",
+    primaryKeys = ["fromId", "toTitleKey"],
+    indices = [Index("toTitleKey")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["fromId"], onDelete = ForeignKey.CASCADE)],
+)
+data class NoteLinkEntity(val fromId: String, val toTitleKey: String)
+
+@Entity(
+    tableName = "note_versions",
+    indices = [Index("noteId")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE)],
+)
+data class NoteVersionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val noteId: String,
+    val title: String,
+    val body: String,
+    val savedAt: Long,
+)
+
+data class NoteWithTags(
+    @androidx.room.Embedded val note: NoteEntity,
+    @androidx.room.Relation(parentColumn = "id", entityColumn = "noteId")
+    val tags: List<NoteTagEntity>,
+)

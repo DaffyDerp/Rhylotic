@@ -1,0 +1,166 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.daffyderp.rhylotic.core.data.NotesRepository
+import com.daffyderp.rhylotic.core.model.Note
+import com.daffyderp.rhylotic.core.model.NoteVersion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class EditorState(
+    val loading: Boolean = true,
+    val missing: Boolean = false,
+    val note: Note? = null,
+    val title: String = "",
+    val body: String = "",
+    val formatted: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val saved: Boolean = true,
+)
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class EditorViewModel(
+    private val noteId: String,
+    private val notes: NotesRepository,
+) : ViewModel() {
+    private val _state = MutableStateFlow(EditorState())
+    val state: StateFlow<EditorState> = _state.asStateFlow()
+
+    private val undo = ArrayDeque<Pair<String, String>>()
+    private val redo = ArrayDeque<Pair<String, String>>()
+    private var lastCheckpoint: Pair<String, String>? = null
+    private var saveJob: Job? = null
+
+    val backlinks: Flow<List<Note>> = _state.map { it.note?.title.orEmpty() }.distinctUntilChanged()
+        .flatMapLatest { t -> if (t.isBlank()) flowOf(emptyList()) else notes.backlinks(t).map { l -> l.filter { it.id != noteId } } }
+
+    val versions: Flow<List<NoteVersion>> = notes.versions(noteId)
+
+    init {
+        viewModelScope.launch {
+            val note = notes.getNote(noteId)
+            lastCheckpoint = note?.let { it.title to it.body }
+            _state.value = EditorState(
+                loading = false,
+                missing = note == null,
+                note = note,
+                title = note?.title.orEmpty(),
+                body = note?.body.orEmpty(),
+                // Existing notes with text open in reading view; new, empty notes open ready to type.
+                formatted = note != null && note.body.isNotBlank(),
+            )
+        }
+    }
+
+    fun setTitle(value: String) = edit(value, _state.value.body)
+    fun setBody(value: String) = edit(_state.value.title, value)
+    fun setFormatted(value: Boolean) { _state.value = _state.value.copy(formatted = value) }
+
+    private fun edit(title: String, body: String) {
+        _state.value = _state.value.copy(title = title, body = body, saved = false)
+        scheduleSave()
+    }
+
+    /** Saves 600 ms after typing stops; the same pause marks an undo checkpoint. */
+    private fun scheduleSave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(SAVE_DELAY_MS)
+            checkpoint()
+            persist()
+        }
+    }
+
+    private fun checkpoint() {
+        val s = _state.value
+        val prev = lastCheckpoint
+        if (prev != null && prev != (s.title to s.body)) {
+            undo.addLast(prev)
+            if (undo.size > MAX_UNDO) undo.removeFirst()
+            redo.clear()
+        }
+        lastCheckpoint = s.title to s.body
+        _state.value = s.copy(canUndo = undo.isNotEmpty(), canRedo = redo.isNotEmpty())
+    }
+
+    fun undo() {
+        saveJob?.cancel(); checkpoint()
+        val target = undo.removeLastOrNull() ?: return
+        redo.addLast(_state.value.title to _state.value.body)
+        apply(target)
+    }
+
+    fun redo() {
+        saveJob?.cancel(); checkpoint()
+        val target = redo.removeLastOrNull() ?: return
+        undo.addLast(_state.value.title to _state.value.body)
+        apply(target)
+    }
+
+    private fun apply(target: Pair<String, String>) {
+        lastCheckpoint = target
+        _state.value = _state.value.copy(
+            title = target.first, body = target.second,
+            canUndo = undo.isNotEmpty(), canRedo = redo.isNotEmpty(), saved = false,
+        )
+        viewModelScope.launch { persist() }
+    }
+
+    fun restoreVersion(version: NoteVersion) {
+        saveJob?.cancel(); checkpoint()
+        undo.addLast(_state.value.title to _state.value.body)
+        apply(version.title to version.body)
+    }
+
+    private suspend fun persist() {
+        val s = _state.value
+        val base = s.note ?: return
+        if (base.title == s.title && base.body == s.body) {
+            _state.value = s.copy(saved = true); return
+        }
+        val updated = base.copy(title = s.title, body = s.body)
+        notes.saveEdit(updated)
+        _state.value = _state.value.copy(note = updated.copy(updatedAt = System.currentTimeMillis()), saved = true)
+    }
+
+    /** Called when leaving the editor: saves now, and removes the note if it was never written in. */
+    fun flush() {
+        saveJob?.cancel()
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                val s = _state.value
+                if (s.note != null && s.title.isBlank() && s.body.isBlank()) notes.deleteForever(noteId) else persist()
+            }
+        }
+    }
+
+    /** Finds the note a `[[wiki link]]` points to, creating it if it doesn't exist yet. */
+    suspend fun resolveLink(title: String): String =
+        notes.idForTitle(title) ?: notes.createNote(folderId = _state.value.note?.folderId, title = title)
+
+    suspend fun togglePin() {
+        val n = _state.value.note ?: return
+        notes.setPinned(n.id, !n.pinned)
+        _state.value = _state.value.copy(note = n.copy(pinned = !n.pinned))
+    }
+
+    suspend fun trash() { notes.trash(noteId) }
+
+    companion object {
+        const val SAVE_DELAY_MS = 600L
+        const val MAX_UNDO = 200
+    }
+}

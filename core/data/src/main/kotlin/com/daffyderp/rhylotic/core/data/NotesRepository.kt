@@ -1,0 +1,148 @@
+package com.daffyderp.rhylotic.core.data
+
+import com.daffyderp.rhylotic.core.database.FolderEntity
+import com.daffyderp.rhylotic.core.database.NoteEntity
+import com.daffyderp.rhylotic.core.database.NoteLinkEntity
+import com.daffyderp.rhylotic.core.database.NoteTagEntity
+import com.daffyderp.rhylotic.core.database.NoteVersionEntity
+import com.daffyderp.rhylotic.core.database.NoteWithTags
+import com.daffyderp.rhylotic.core.database.RhyloticDatabase
+import com.daffyderp.rhylotic.core.database.TagCount
+import com.daffyderp.rhylotic.core.model.Folder
+import com.daffyderp.rhylotic.core.model.Markdown
+import com.daffyderp.rhylotic.core.model.Note
+import com.daffyderp.rhylotic.core.model.NoteVersion
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class NotesRepository(private val db: RhyloticDatabase) {
+    private val notes = db.notes()
+    private val folders = db.folders()
+
+    val activeNotes: Flow<List<Note>> = notes.observeActive().map { list -> list.map { it.toModel() } }
+    val trashedNotes: Flow<List<Note>> = notes.observeTrash().map { list -> list.map { it.toModel() } }
+    val folderList: Flow<List<Folder>> = folders.observeActive().map { list -> list.map { it.toModel() } }
+    val tagCounts: Flow<List<TagCount>> = notes.observeTagCounts()
+
+    fun note(id: String): Flow<Note?> = notes.observe(id).map { it?.toModel() }
+    suspend fun getNote(id: String): Note? = notes.get(id)?.toModel()
+
+    fun search(text: String): Flow<List<Note>>? =
+        SearchQuery.toMatch(text)?.let { q -> notes.search(q).map { list -> list.map { it.toModel() } } }
+
+    fun backlinks(title: String): Flow<List<Note>> =
+        notes.observeBacklinks(title.trim().lowercase()).map { list -> list.map { it.toModel() } }
+
+    fun versions(noteId: String): Flow<List<NoteVersion>> =
+        notes.observeVersions(noteId).map { list ->
+            list.map { NoteVersion(it.id, it.noteId, it.title, it.body, it.savedAt) }
+        }
+
+    suspend fun idForTitle(title: String): String? = notes.idForTitle(title.trim())
+
+    suspend fun createNote(
+        folderId: String? = null,
+        title: String = "",
+        body: String = "",
+        now: Long = System.currentTimeMillis(),
+    ): String {
+        val id = newId()
+        save(Note(id, title, body, folderId, emptyList(), pinned = false, favorite = false, createdAt = now, updatedAt = now))
+        return id
+    }
+
+    /**
+     * Writes a note plus its derived tables (tags, links) in one transaction.
+     * Inline `#tags` in the body are merged with the explicit tag list.
+     */
+    suspend fun save(note: Note, sourceId: String? = null) {
+        db.withTransaction {
+            val existingSource = if (sourceId == null) notes.get(note.id)?.note?.sourceId else sourceId
+            notes.upsert(note.toEntity(existingSource))
+            notes.clearTags(note.id)
+            val tags = (note.tags + Markdown.inlineTags(note.body)).distinctBy { it.lowercase() }
+            if (tags.isNotEmpty()) notes.insertTags(tags.map { NoteTagEntity(note.id, it) })
+            notes.clearLinks(note.id)
+            val links = Markdown.wikiLinks(note.body)
+            if (links.isNotEmpty()) notes.insertLinks(links.map { NoteLinkEntity(note.id, it.lowercase()) })
+        }
+    }
+
+    /** Saves an edit and, at most every [VERSION_INTERVAL_MS], a version-history snapshot of the previous text. */
+    suspend fun saveEdit(note: Note, now: Long = System.currentTimeMillis()) {
+        val before = notes.get(note.id)?.note
+        if (before != null && (before.title != note.title || before.body != note.body)) {
+            val last = notes.latestVersion(note.id)
+            if (last == null || now - last.savedAt >= VERSION_INTERVAL_MS) {
+                notes.insertVersion(NoteVersionEntity(noteId = note.id, title = before.title, body = before.body, savedAt = now))
+                notes.pruneVersions(note.id, MAX_VERSIONS)
+            }
+        }
+        save(note.copy(updatedAt = now))
+    }
+
+    suspend fun duplicate(id: String): String? {
+        val src = getNote(id) ?: return null
+        val now = System.currentTimeMillis()
+        val copyId = newId()
+        save(src.copy(id = copyId, title = "${src.displayTitle} (copy)", pinned = false, createdAt = now, updatedAt = now))
+        return copyId
+    }
+
+    suspend fun setPinned(id: String, pinned: Boolean) = notes.setPinned(id, pinned)
+    suspend fun moveToFolder(id: String, folderId: String?) = notes.setFolder(id, folderId)
+    suspend fun trash(id: String) = notes.setTrashed(id, System.currentTimeMillis())
+    suspend fun restore(id: String) = notes.setTrashed(id, null)
+    suspend fun deleteForever(id: String) = notes.delete(id)
+    suspend fun emptyTrash() = notes.emptyTrash()
+
+    suspend fun createFolder(name: String, parentId: String?, color: Int = 0): String {
+        val id = newId()
+        folders.upsert(FolderEntity(id, name.trim().ifBlank { "New folder" }, parentId, color, System.currentTimeMillis(), null))
+        return id
+    }
+
+    suspend fun renameFolder(id: String, name: String) = folders.rename(id, name.trim())
+
+    /** Deletes a folder; its notes and sub-folders move up to its parent. */
+    suspend fun deleteFolder(id: String) {
+        db.withTransaction {
+            val folder = folders.get(id) ?: return@withTransaction
+            db.openHelper.writableDatabase.execSQL(
+                "UPDATE notes SET folderId = ? WHERE folderId = ?", arrayOf(folder.parentId, id),
+            )
+            db.openHelper.writableDatabase.execSQL(
+                "UPDATE folders SET parentId = ? WHERE parentId = ?", arrayOf(folder.parentId, id),
+            )
+            folders.delete(id)
+        }
+    }
+
+    companion object {
+        /** Ten minutes: frequent enough to recover a lost paragraph, sparse enough that history stays readable. */
+        const val VERSION_INTERVAL_MS = 10 * 60 * 1000L
+
+        /** Per-note cap so history never bloats the database. */
+        const val MAX_VERSIONS = 50
+    }
+}
+
+private fun NoteWithTags.toModel() = Note(
+    id = note.id,
+    title = note.title,
+    body = note.body,
+    folderId = note.folderId,
+    tags = tags.map { it.tag },
+    pinned = note.pinned,
+    favorite = note.favorite,
+    createdAt = note.createdAt,
+    updatedAt = note.updatedAt,
+    trashedAt = note.trashedAt,
+)
+
+private fun Note.toEntity(sourceId: String?) = NoteEntity(
+    id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId,
+)
+
+private fun FolderEntity.toModel() = Folder(id, name, parentId, color, createdAt)

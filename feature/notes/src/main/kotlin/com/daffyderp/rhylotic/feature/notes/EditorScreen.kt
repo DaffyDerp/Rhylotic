@@ -1,0 +1,282 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.daffyderp.rhylotic.core.designsystem.LoadingState
+import com.daffyderp.rhylotic.core.designsystem.MessageState
+import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.model.Markdown
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorScreen(
+    noteId: String,
+    onBack: () -> Unit,
+    onOpenNote: (String) -> Unit,
+) {
+    val data = dataContainer()
+    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, data.notes) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val backlinks by vm.backlinks.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
+    val s = Rhy.spacing
+
+    DisposableEffect(Unit) { onDispose { vm.flush() } }
+    BackHandler { onBack() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }
+                },
+                actions = {
+                    if (!state.formatted) {
+                        IconButton(onClick = vm::undo, enabled = state.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo") }
+                        IconButton(onClick = vm::redo, enabled = state.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo") }
+                    }
+                    IconButton(onClick = { vm.setFormatted(!state.formatted) }) {
+                        Icon(
+                            if (state.formatted) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                            contentDescription = if (state.formatted) "Edit Markdown" else "Show formatted",
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
+                                onClick = { menu = false; scope.launch { vm.togglePin() } },
+                            )
+                            DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
+                            DropdownMenuItem(
+                                text = { Text("Move to trash") },
+                                onClick = { menu = false; scope.launch { vm.trash(); onBack() } },
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { padding ->
+        when {
+            state.loading -> LoadingState(Modifier.padding(padding))
+            state.missing -> MessageState(
+                Icons.Outlined.ErrorOutline, "This note is gone",
+                "It may have been deleted. Your other notes are safe.",
+                modifier = Modifier.padding(padding),
+                actionLabel = "Back to notes", onAction = onBack,
+            )
+            else -> Box(Modifier.padding(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = s.readingWidth)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = s.gutter),
+                ) {
+                    TitleField(state.title, vm::setTitle, readOnly = state.formatted, onTapReadOnly = { vm.setFormatted(false) })
+                    Text(
+                        metaLine(state.note?.updatedAt, state.body, state.saved),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = s.xs, bottom = s.lg),
+                    )
+                    if (state.formatted) {
+                        if (state.body.isBlank()) {
+                            Text(
+                                "Nothing written yet. Tap the pencil to start.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { vm.setFormatted(false) },
+                            )
+                        } else {
+                            MarkdownView(
+                                md = state.body,
+                                onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
+                                onToggleTask = { i -> vm.setBody(toggleTask(state.body, i)) },
+                            )
+                        }
+                        if (backlinks.isNotEmpty()) {
+                            Spacer(Modifier.height(s.xxl))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text(
+                                "Linked from",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = s.lg, bottom = s.sm),
+                            )
+                            backlinks.forEach { n ->
+                                Text(
+                                    n.displayTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onOpenNote(n.id) }.padding(vertical = s.md),
+                                )
+                            }
+                        }
+                    } else {
+                        BodyField(state.body, vm::setBody)
+                    }
+                    Spacer(Modifier.height(s.xxxl * 2))
+                }
+            }
+        }
+    }
+
+    if (historyOpen) {
+        val versions by vm.versions.collectAsState(initial = emptyList())
+        ModalBottomSheet(onDismissRequest = { historyOpen = false }) {
+            Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.sm)) {
+                Text("Version history", style = MaterialTheme.typography.headlineSmall)
+                if (versions.isEmpty()) {
+                    Text(
+                        "Earlier versions appear here as you edit. One is kept every ten minutes of writing.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                        items(versions, key = { it.id }) { v ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = s.sm)) {
+                                Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(v.savedAt)), style = MaterialTheme.typography.titleSmall)
+                                Text(Markdown.preview(v.body, 120).ifEmpty { "(empty)" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { vm.restoreVersion(v); historyOpen = false }) { Text("Restore this version") }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Boolean, onTapReadOnly: () -> Unit) {
+    val style = MaterialTheme.typography.headlineLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    if (readOnly) {
+        Text(
+            value.ifBlank { "Untitled" },
+            style = style.copy(color = if (value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else style.color),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Edit title", onClick = onTapReadOnly),
+        )
+        return
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = { onChange(it.replace("\n", " ")) },
+        textStyle = style,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Title" },
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline))
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun BodyField(value: String, onChange: (String) -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        textStyle = style,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).semantics { contentDescription = "Note text" },
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) {
+                    Text(
+                        "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
+                        style = style.copy(color = MaterialTheme.colorScheme.outline),
+                    )
+                }
+                inner()
+            }
+        },
+    )
+}
+
+private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
+    val words = Markdown.wordCount(body)
+    val parts = mutableListOf<String>()
+    if (updatedAt != null) {
+        val r = relativeTime(updatedAt)
+        parts += when {
+            r == "now" -> "Edited just now"
+            r.length <= 4 -> "Edited $r ago" // short forms like "5m", "3h", "2d"
+            else -> "Edited $r" // a full date
+        }
+    }
+    parts += if (words == 1) "1 word" else "$words words"
+    if (!saved) parts += "Saving…"
+    return parts.joinToString("  ·  ")
+}
