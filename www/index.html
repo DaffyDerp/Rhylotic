@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-font="serif">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#fbfaf8">
+  <title>Libraries 2</title>
+  <script>
+  // Same look on every phone (Settings > Appearance; on unless turned off): the app is laid out 484
+  // CSS pixels wide on any phone, as on the phone it was designed on (1080 px at the smallest display
+  // size), and scaled to fit, so everything has the same proportions everywhere. Tablets keep their own.
+  (function () {
+    var REF = 484;
+    function apply() {
+      var off = false; try { off = localStorage.getItem("sameLook") === "off"; } catch (e) {}
+      var m = document.querySelector('meta[name="viewport"]');
+      if (!m) return;
+      var tail = ", viewport-fit=cover, interactive-widget=resizes-content";
+      var portrait = Math.min(screen.width, screen.height);
+      var s = portrait / REF;
+      if (off || !portrait || portrait >= 600 || Math.abs(s - 1) < 0.02) { m.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1" + tail); document.documentElement.style.removeProperty("--look-scale"); return; }
+      s = Math.round(s * 1000) / 1000;
+      m.setAttribute("content", "width=" + Math.round(screen.width / s) + ", initial-scale=" + s + ", minimum-scale=" + s + ", maximum-scale=" + s + ", user-scalable=no" + tail);
+      document.documentElement.style.setProperty("--look-scale", String(s));
+    }
+    window.__applyLook = apply;
+    apply();
+    window.addEventListener("orientationchange", function () { setTimeout(apply, 50); });
+  })();
+  </script>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="app.js"></script>
+</body>
+</html>
