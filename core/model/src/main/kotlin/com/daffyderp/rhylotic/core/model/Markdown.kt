@@ -69,7 +69,27 @@ object Markdown {
         }
     }
 
-    /** Word count that ignores Markdown punctuation. */
+    private val frontMatter = Regex("^---\\n([\\s\\S]*?)\\n---\\n?")
+    private val coverLine = Regex("^cover:\\s*[\"']?(att:[\\w.-]+)[\"']?\\s*$", RegexOption.MULTILINE)
+
+    /** The note's cover picture (`cover: att:<id>` in its front matter), or null. */
+    fun coverOf(md: String): String? =
+        frontMatter.find(md)?.groupValues?.get(1)?.let { coverLine.find(it)?.groupValues?.get(1) }
+
+    /**
+     * Sets or removes the cover in the front matter, creating or dropping the
+     * front-matter block as needed and leaving other properties untouched.
+     */
+    fun setCover(md: String, cover: String?): String {
+        val m = frontMatter.find(md)
+        if (m == null) return if (cover == null) md else "---\ncover: $cover\n---\n$md"
+        val others = m.groupValues[1].lines().filterNot { it.trimStart().startsWith("cover:") }.filter { it.isNotBlank() }
+        val lines = if (cover == null) others else listOf("cover: $cover") + others
+        val rest = md.substring(m.range.last + 1)
+        return if (lines.isEmpty()) rest else "---\n" + lines.joinToString("\n") + "\n---\n" + rest
+    }
+
+    /** Word count that ignores Markdown punctuation and front matter. */
     fun wordCount(md: String): Int =
-        Regex("""[\p{L}\p{N}'’]+""").findAll(md).count()
+        Regex("""[\p{L}\p{N}'’]+""").findAll(md.replaceFirst(frontMatter, "")).count()
 }

@@ -40,3 +40,20 @@ class PreviewTest {
         assertEquals("Other heading Body", Markdown.preview("# Other heading\nBody", title = "The north bed"))
     }
 }
+
+class CoverTest {
+    @Test fun readsSetsAndRemovesTheCoverKeepingOtherProperties() {
+        assertEquals("att:a1", Markdown.coverOf("---\ncover: \"att:a1\"\nmood: calm\n---\nBody"))
+        assertEquals(null, Markdown.coverOf("cover: att:a1 is not front matter"))
+        assertEquals("---\ncover: att:new\n---\nBody", Markdown.setCover("Body", "att:new"))
+        assertEquals("---\ncover: att:b\nmood: calm\n---\nBody", Markdown.setCover("---\ncover: att:a\nmood: calm\n---\nBody", "att:b"))
+        assertEquals("---\nmood: calm\n---\nBody", Markdown.setCover("---\ncover: att:a\nmood: calm\n---\nBody", null))
+        assertEquals("Body", Markdown.setCover("---\ncover: att:a\n---\nBody", null))
+    }
+}
+
+class WordCountTest {
+    @Test fun frontMatterIsNotCounted() {
+        assertEquals(3, Markdown.wordCount("---\ncover: att:fern\nmood: calm\n---\nThree little words"))
+    }
+}

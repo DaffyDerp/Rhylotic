@@ -85,6 +85,14 @@ class ScreenshotTest {
                 )
             }
         },
+        "editor-cover" to {
+            CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
+                EditorContent(
+                    SampleData.editorFormatted.copy(body = "---\ncover: att:fern\n---\nPressed in October; the frond is about 30 cm.\n\n## Where\nNorth bed, by the wall."),
+                    emptyList(), emptyList(), EditorActions(),
+                )
+            }
+        },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },

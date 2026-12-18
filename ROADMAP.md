@@ -45,6 +45,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Editor toolbar above the keyboard (bold, italic, heading cycle, bullets, checkbox, link, #) built on pure MarkdownEditing functions; `[[` autocomplete of note titles (prefix first, then newest; wildcards literal) that completes the link (MarkdownEditingTest, TitleSuggestionTest, UI test typing `[[Gro` → `[[Groceries]]`; editor-raw and editor-link-autocomplete screenshots).
 - 2026-12-18 CI run #13 passed; its screenshots were downloaded and reviewed (tags, welcome, import, pending rename).
 - 2026-12-18 Embeds: `![[Note]]` / `![[Note#Heading]]` on its own line shows the note (or section) in a card; tap the name to open; missing notes offer creation; nesting stops at 2 levels (EmbedTest; editor-embed screenshot).
+- 2026-12-18 Cover pictures (`cover: att:<id>` in front matter, shown 16:9 above the title; add/change/remove from the menu via the photo picker; imported Libraries 2 covers show) and outlines (tap a heading to fold its section, sub-headings included; 48dp, TalkBack labels); word count ignores front matter (CoverTest, WordCountTest, OutlineFoldTest; editor-cover screenshot).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
@@ -55,7 +56,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 4. **Pending rename**: done (see Done).
 5. **Tags**: done (see Done).
 6. **Editor toolbar**: done (see Done).
-7. **Embedding** done (see Done); still to do: **cover pictures** (show `cover: att:<id>` from front matter above the title; set/remove from the menu with the photo picker) and **outlines** (collapsible headings in the formatted view).
+7. **Embedding, covers, outlines**: done (see Done).
 8. **Search polish**: highlight matches, filter by tag/folder, recent searches.
 9. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
 10. Templates → Collections (fields; table/board/calendar/timeline/gallery views).

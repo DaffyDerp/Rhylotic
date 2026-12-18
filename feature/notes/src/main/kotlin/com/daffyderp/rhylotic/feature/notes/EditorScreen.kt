@@ -91,6 +91,8 @@ class EditorActions(
     val onRestoreVersion: (NoteVersion) -> Unit = {},
     val onAddTag: (String) -> Unit = {},
     val onRemoveTag: (String) -> Unit = {},
+    val onPickCover: () -> Unit = {},
+    val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
     val suggestTitles: suspend (String) -> List<String> = { emptyList() },
 )
@@ -139,6 +141,16 @@ fun EditorScreen(
             }
         }
     }
+    val pickCover = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
+            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+            val id = java.util.UUID.randomUUID().toString()
+            data.attachments.put(id, "cover." + (android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"), mime, System.currentTimeMillis(), bytes)
+            vm.setBody(Markdown.setCover(vm.state.value.body, "att:$id"))
+        }
+    }
     val lookup = remember(data) {
         NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, it.body) } }
     }
@@ -163,6 +175,8 @@ fun EditorScreen(
             onAddTag = vm::addTag,
             onRemoveTag = vm::removeTag,
             suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
+            onPickCover = { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onRemoveCover = { vm.setBody(Markdown.setCover(state.body, null)) },
         ),
     )
     }
@@ -246,6 +260,9 @@ fun EditorContent(
                                 text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
+                            val hasCover = Markdown.coverOf(state.body) != null
+                            DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
+                            if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
                             DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
                             DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; actions.onTrash() })
                         }
@@ -282,6 +299,7 @@ fun EditorContent(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = s.gutter),
                 ) {
+                    Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
                     TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
                     Text(
                         metaLine(state.note?.updatedAt, state.body, state.saved),

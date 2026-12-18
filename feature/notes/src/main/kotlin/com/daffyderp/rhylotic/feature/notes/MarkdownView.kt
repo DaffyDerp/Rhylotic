@@ -3,6 +3,7 @@ package com.daffyderp.rhylotic.feature.notes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -199,14 +205,39 @@ internal fun MarkdownView(
         if (url.startsWith("att:")) attachments?.open(url.removePrefix("att:")) else runCatching { uri.openUri(url) }
     }
     fun ann(t: String) = inline(t, colors.primary, colors.surfaceContainerHigh, onWikiLink, open)
+    // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
+    var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
+    var hideBelow: Int? = null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (b in blocks) {
+        for ((index, b) in blocks.withIndex()) {
+            if (b is MdBlock.Heading && hideBelow != null && b.level <= hideBelow!!) hideBelow = null
+            if (hideBelow != null) continue
             when (b) {
-                is MdBlock.Heading -> Text(
-                    ann(b.text),
-                    style = when (b.level) { 1 -> type.headlineMedium; 2 -> type.headlineSmall; 3 -> type.titleLarge; else -> type.titleMedium },
-                    modifier = Modifier.padding(top = if (b.level <= 2) 8.dp else 4.dp).semantics { heading() },
-                )
+                is MdBlock.Heading -> {
+                    val folded = index in collapsed
+                    val style = when (b.level) { 1 -> type.headlineMedium; 2 -> type.headlineSmall; 3 -> type.titleLarge; else -> type.titleMedium }
+                    if (embedDepth > 0) {
+                        Text(ann(b.text), style = style, modifier = Modifier.semantics { heading() })
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = if (b.level <= 2) 8.dp else 4.dp)
+                                .clickable(onClickLabel = if (folded) "Unfold section" else "Fold section") {
+                                    collapsed = if (folded) collapsed - index else collapsed + index
+                                }
+                                .semantics { heading() },
+                        ) {
+                            Text(ann(b.text), style = style, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Icon(
+                                if (folded) Icons.AutoMirrored.Outlined.KeyboardArrowRight else Icons.Outlined.ExpandMore,
+                                contentDescription = if (folded) "Folded" else null,
+                                tint = colors.outline,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    if (folded) hideBelow = b.level
+                }
                 is MdBlock.Paragraph -> Text(ann(b.text), style = type.bodyLarge)
                 is MdBlock.ListItem -> {
                     Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = if (b.checked != null) Alignment.CenterVertically else Alignment.Top) {
@@ -416,4 +447,23 @@ private fun EmbeddedNote(block: MdBlock.Embed, depth: Int, onWikiLink: (String) 
             }
         }
     }
+}
+
+
+/** The note's cover picture, cropped to a calm 16:9 band above the title. */
+@Composable
+internal fun CoverImage(target: String, modifier: Modifier = Modifier) {
+    val attachments = LocalAttachments.current
+    val id = target.removePrefix("att:")
+    val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    fun load() = attachments?.file(id)?.let(::decodeSampled)
+    val bitmap = androidx.compose.runtime.produceState(if (inspection) load() else null, id) {
+        if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
+    }.value ?: return
+    androidx.compose.foundation.Image(
+        bitmap = bitmap,
+        contentDescription = "Cover picture",
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
+    )
 }
