@@ -95,18 +95,29 @@ class NotesRepository(private val db: RhyloticDatabase) {
         }
     }
 
-    /** Saves an edit and, at most every [VERSION_INTERVAL_MS], a version-history snapshot of the previous text. */
+    /**
+     * Saves an edit and, at most every [VERSION_INTERVAL_MS], a version-history
+     * snapshot of the previous text. Snapshot and save are one transaction: a
+     * failed save leaves neither a half-written note nor an orphan snapshot.
+     */
     suspend fun saveEdit(note: Note, now: Long = System.currentTimeMillis()) {
-        val before = notes.get(note.id)?.note
-        if (before != null && (before.title != note.title || before.body != note.body)) {
-            val last = notes.latestVersion(note.id)
-            if (last == null || now - last.savedAt >= VERSION_INTERVAL_MS) {
-                notes.insertVersion(NoteVersionEntity(noteId = note.id, title = before.title, body = before.body, savedAt = now))
-                notes.pruneVersions(note.id, MAX_VERSIONS)
+        db.withTransaction {
+            val before = notes.get(note.id)?.note
+            if (before != null && (before.title != note.title || before.body != note.body)) {
+                val last = notes.latestVersion(note.id)
+                if (last == null || now - last.savedAt >= VERSION_INTERVAL_MS) {
+                    notes.insertVersion(NoteVersionEntity(noteId = note.id, title = before.title, body = before.body, savedAt = now))
+                    notes.pruneVersions(note.id, MAX_VERSIONS)
+                }
             }
+            faultAfterSnapshot?.invoke()
+            save(note.copy(updatedAt = now))
         }
-        save(note.copy(updatedAt = now))
     }
+
+    /** Test seam: runs inside saveEdit's transaction between the snapshot and the save. */
+    @androidx.annotation.VisibleForTesting
+    internal var faultAfterSnapshot: (() -> Unit)? = null
 
     suspend fun duplicate(id: String): String? {
         val src = getNote(id) ?: return null
