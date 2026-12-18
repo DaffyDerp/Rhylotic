@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +63,11 @@ fun MessageState(
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+        // Previews and screenshot tests get a still frame: an endless animation never lets them settle.
+        if (LocalInspectionMode.current) {
+            CircularProgressIndicator(progress = { 0.7f }, strokeWidth = 2.dp, modifier = Modifier.size(28.dp).semantics { contentDescription = "Loading" })
+        } else {
+            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(28.dp).semantics { contentDescription = "Loading" })
+        }
     }
 }

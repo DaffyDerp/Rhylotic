@@ -33,3 +33,10 @@ class RenameLinksTest {
         assertEquals("see [[New]]\n```\n[[Old]]\n```\nand `[[Old]]`", Markdown.renameLinks(md, "Old", "New"))
     }
 }
+
+class PreviewTest {
+    @Test fun skipsAnOpeningHeadingThatRepeatsTheTitle() {
+        assertEquals("Moved the foxgloves.", Markdown.preview("# The North Bed\nMoved the **foxgloves**.", title = "The north bed"))
+        assertEquals("Other heading Body", Markdown.preview("# Other heading\nBody", title = "The north bed"))
+    }
+}

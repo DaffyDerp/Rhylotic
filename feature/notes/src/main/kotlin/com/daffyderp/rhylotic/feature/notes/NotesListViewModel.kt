@@ -42,8 +42,12 @@ class NotesListViewModel(
     private val query = MutableStateFlow("")
     private val folderId = MutableStateFlow<String?>(null)
 
-    /** 150 ms: fast enough to feel live, slow enough not to run a query on every keystroke. */
-    private val results = query.debounce(150).flatMapLatest { q ->
+    /**
+     * 150 ms while typing: fast enough to feel live, slow enough not to run a
+     * query on every keystroke. An empty query (the normal list, including at
+     * launch) goes through at once so the list never waits on a timer.
+     */
+    private val results = query.debounce { if (it.isBlank()) 0L else 150L }.flatMapLatest { q ->
         if (q.isBlank()) flowOf(null) else notes.search(q) ?: flowOf(emptyList())
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +43,6 @@ import kotlinx.coroutines.launch
  * @param extraSections slot for sections owned by other features (updates, import),
  * so this module doesn't depend on them.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     versionName: String,
@@ -52,8 +52,27 @@ fun SettingsScreen(
     val data = (LocalContext.current.applicationContext as DataContainerOwner).data
     val settings by data.settings.settings.collectAsState(initial = UserSettings())
     val scope = rememberCoroutineScope()
-    val s = Rhy.spacing
+    SettingsContent(
+        settings = settings,
+        versionName = versionName,
+        onBack = onBack,
+        onTheme = { t -> scope.launch { data.settings.setTheme(t) } },
+        onFont = { f -> scope.launch { data.settings.setFont(f) } },
+        extraSections = extraSections,
+    )
+}
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsContent(
+    settings: UserSettings,
+    versionName: String,
+    onBack: () -> Unit = {},
+    onTheme: (ThemeChoice) -> Unit = {},
+    onFont: (FontChoice) -> Unit = {},
+    extraSections: @Composable () -> Unit = {},
+) {
+    val s = Rhy.spacing
     Scaffold(
         topBar = {
             TopAppBar(
@@ -72,9 +91,10 @@ fun SettingsScreen(
                     ThemeChoice.entries.forEach { t ->
                         FilterChip(
                             selected = settings.theme == t,
-                            onClick = { scope.launch { data.settings.setTheme(t) } },
+                            onClick = { onTheme(t) },
                             label = { Text(t.label) },
                             modifier = Modifier.heightIn(min = 48.dp),
+                            colors = selectedChipColors(),
                         )
                     }
                 }
@@ -84,9 +104,10 @@ fun SettingsScreen(
                     FontChoice.entries.forEach { f ->
                         FilterChip(
                             selected = settings.font == f,
-                            onClick = { scope.launch { data.settings.setFont(f) } },
+                            onClick = { onFont(f) },
                             label = { Text(f.label, fontFamily = f.family()) },
                             modifier = Modifier.heightIn(min = 48.dp),
+                            colors = selectedChipColors(),
                         )
                     }
                 }
@@ -101,6 +122,12 @@ fun SettingsScreen(
         }
     }
 }
+
+@Composable
+private fun selectedChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+)
 
 @Composable
 fun Section(title: String, subtitle: String? = null, content: @Composable () -> Unit) {

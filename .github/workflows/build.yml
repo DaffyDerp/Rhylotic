@@ -30,8 +30,26 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests
+      - name: Unit, UI and screenshot tests
         run: ./gradlew --no-daemon testDebugUnitTest :core:model:test
+
+      - name: Record screenshots
+        run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*'
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/build/outputs/roborazzi/
+          if-no-files-found: warn
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
 
       - name: Decode signing key
         id: signing

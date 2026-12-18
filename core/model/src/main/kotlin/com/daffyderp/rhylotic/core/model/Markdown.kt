@@ -23,11 +23,18 @@ object Markdown {
             .filter { it.isNotEmpty() && !it.all(Char::isDigit) }
             .distinctBy { it.lowercase() }.toList()
 
-    /** A one-line plain-text preview for note lists. */
-    fun preview(md: String, max: Int = 140): String {
-        val text = md.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("```") && it != "---" }
+    /**
+     * A one-line plain-text preview for note lists. If the text opens with a
+     * heading that just repeats [title], that heading is skipped.
+     */
+    fun preview(md: String, max: Int = 140, title: String? = null): String {
+        val lines = md.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        val first = lines.firstOrNull()
+        if (title != null && first != null && first.startsWith("#") &&
+            first.trimStart('#').trim().equals(title.trim(), ignoreCase = true)
+        ) lines.removeAt(0)
+        val text = lines.asSequence()
+            .filter { !it.startsWith("```") && it != "---" }
             .joinToString(" ") { line ->
                 line.replace(Regex("^#{1,6}\\s+"), "")
                     .replace(Regex("^[-*+]\\s+(\\[[ xX]]\\s+)?"), "")

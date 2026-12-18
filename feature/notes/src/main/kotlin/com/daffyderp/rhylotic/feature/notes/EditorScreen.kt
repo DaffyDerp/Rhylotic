@@ -64,11 +64,26 @@ import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.model.Markdown
+import com.daffyderp.rhylotic.core.model.Note
+import com.daffyderp.rhylotic.core.model.NoteVersion
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
+class EditorActions(
+    val onBack: () -> Unit = {},
+    val onTitle: (String) -> Unit = {},
+    val onBody: (String) -> Unit = {},
+    val onFormatted: (Boolean) -> Unit = {},
+    val onUndo: () -> Unit = {},
+    val onRedo: () -> Unit = {},
+    val onTogglePin: () -> Unit = {},
+    val onTrash: () -> Unit = {},
+    val onWikiLink: (String) -> Unit = {},
+    val onOpenNote: (String) -> Unit = {},
+    val onRestoreVersion: (NoteVersion) -> Unit = {},
+)
+
 @Composable
 fun EditorScreen(
     noteId: String,
@@ -80,11 +95,9 @@ fun EditorScreen(
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
+    val versions by vm.versions.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
-    var historyOpen by remember { mutableStateOf(false) }
     var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
-    val s = Rhy.spacing
 
     DisposableEffect(Unit) { onDispose { vm.flush() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
@@ -96,107 +109,24 @@ fun EditorScreen(
     }
     BackHandler { leave() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }
-                },
-                actions = {
-                    if (!state.formatted) {
-                        IconButton(onClick = vm::undo, enabled = state.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo") }
-                        IconButton(onClick = vm::redo, enabled = state.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo") }
-                    }
-                    IconButton(onClick = { vm.setFormatted(!state.formatted) }) {
-                        Icon(
-                            if (state.formatted) Icons.Outlined.Edit else Icons.Outlined.Visibility,
-                            contentDescription = if (state.formatted) "Edit Markdown" else "Show formatted",
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
-                                onClick = { menu = false; scope.launch { vm.togglePin() } },
-                            )
-                            DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
-                            DropdownMenuItem(
-                                text = { Text("Move to trash") },
-                                onClick = { menu = false; scope.launch { vm.trash(); onBack() } },
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-    ) { padding ->
-        when {
-            state.loading -> LoadingState(Modifier.padding(padding))
-            state.missing -> MessageState(
-                Icons.Outlined.ErrorOutline, "This note is gone",
-                "It may have been deleted. Your other notes are safe.",
-                modifier = Modifier.padding(padding),
-                actionLabel = "Back to notes", onAction = onBack,
-            )
-            else -> Box(Modifier.padding(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
-                Column(
-                    Modifier
-                        .widthIn(max = s.readingWidth)
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = s.gutter),
-                ) {
-                    TitleField(state.title, vm::setTitle, readOnly = state.formatted, onTapReadOnly = { vm.setFormatted(false) })
-                    Text(
-                        metaLine(state.note?.updatedAt, state.body, state.saved),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = s.xs, bottom = s.lg),
-                    )
-                    if (state.formatted) {
-                        if (state.body.isBlank()) {
-                            Text(
-                                "Nothing written yet. Tap the pencil to start.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.clickable { vm.setFormatted(false) },
-                            )
-                        } else {
-                            MarkdownView(
-                                md = state.body,
-                                onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
-                                onToggleTask = { i -> vm.setBody(toggleTask(state.body, i)) },
-                            )
-                        }
-                        if (backlinks.isNotEmpty()) {
-                            Spacer(Modifier.height(s.xxl))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Text(
-                                "Linked from",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = s.lg, bottom = s.sm),
-                            )
-                            backlinks.forEach { n ->
-                                Text(
-                                    n.displayTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onOpenNote(n.id) }.padding(vertical = s.md),
-                                )
-                            }
-                        }
-                    } else {
-                        BodyField(state.body, vm::setBody)
-                    }
-                    Spacer(Modifier.height(s.xxxl * 2))
-                }
-            }
-        }
-    }
+    EditorContent(
+        state = state,
+        backlinks = backlinks,
+        versions = versions,
+        actions = EditorActions(
+            onBack = leave,
+            onTitle = vm::setTitle,
+            onBody = vm::setBody,
+            onFormatted = vm::setFormatted,
+            onUndo = vm::undo,
+            onRedo = vm::redo,
+            onTogglePin = { scope.launch { vm.togglePin() } },
+            onTrash = { scope.launch { vm.trash(); onBack() } },
+            onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
+            onOpenNote = onOpenNote,
+            onRestoreVersion = vm::restoreVersion,
+        ),
+    )
 
     renamePrompt?.let { p ->
         AlertDialog(
@@ -216,9 +146,122 @@ fun EditorScreen(
             },
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorContent(
+    state: EditorState,
+    backlinks: List<Note>,
+    versions: List<NoteVersion>,
+    actions: EditorActions,
+) {
+    var menu by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
+    val s = Rhy.spacing
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }
+                },
+                actions = {
+                    // No note yet (loading) or no note at all (missing): nothing to edit, so no edit controls.
+                    if (state.note == null) return@TopAppBar
+                    if (!state.formatted) {
+                        IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo") }
+                        IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo") }
+                    }
+                    IconButton(onClick = { actions.onFormatted(!state.formatted) }) {
+                        Icon(
+                            if (state.formatted) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                            contentDescription = if (state.formatted) "Edit Markdown" else "Show formatted",
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
+                                onClick = { menu = false; actions.onTogglePin() },
+                            )
+                            DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
+                            DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; actions.onTrash() })
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { padding ->
+        when {
+            state.loading -> LoadingState(Modifier.padding(padding))
+            state.missing -> MessageState(
+                Icons.Outlined.ErrorOutline, "This note is gone",
+                "It may have been deleted. Your other notes are safe.",
+                modifier = Modifier.padding(padding),
+                actionLabel = "Back to notes", onAction = actions.onBack,
+            )
+            else -> Box(Modifier.padding(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = s.readingWidth)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = s.gutter),
+                ) {
+                    TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
+                    Text(
+                        metaLine(state.note?.updatedAt, state.body, state.saved),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = s.xs, bottom = s.lg),
+                    )
+                    if (state.formatted) {
+                        if (state.body.isBlank()) {
+                            Text(
+                                "Nothing written yet. Tap the pencil to start.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { actions.onFormatted(false) },
+                            )
+                        } else {
+                            MarkdownView(
+                                md = state.body,
+                                onWikiLink = actions.onWikiLink,
+                                onToggleTask = { i -> actions.onBody(toggleTask(state.body, i)) },
+                            )
+                        }
+                        if (backlinks.isNotEmpty()) {
+                            Spacer(Modifier.height(s.xxl))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text(
+                                "Linked from",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = s.lg, bottom = s.sm),
+                            )
+                            backlinks.forEach { n ->
+                                Text(
+                                    n.displayTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { actions.onOpenNote(n.id) }.padding(vertical = s.md),
+                                )
+                            }
+                        }
+                    } else {
+                        BodyField(state.body, actions.onBody)
+                    }
+                    Spacer(Modifier.height(s.xxxl * 2))
+                }
+            }
+        }
+    }
 
     if (historyOpen) {
-        val versions by vm.versions.collectAsState(initial = emptyList())
         ModalBottomSheet(onDismissRequest = { historyOpen = false }) {
             Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.sm)) {
                 Text("Version history", style = MaterialTheme.typography.headlineSmall)
@@ -234,7 +277,7 @@ fun EditorScreen(
                             Column(Modifier.fillMaxWidth().padding(vertical = s.sm)) {
                                 Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(v.savedAt)), style = MaterialTheme.typography.titleSmall)
                                 Text(Markdown.preview(v.body, 120).ifEmpty { "(empty)" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                TextButton(onClick = { vm.restoreVersion(v); historyOpen = false }) { Text("Restore this version") }
+                                TextButton(onClick = { actions.onRestoreVersion(v); historyOpen = false }) { Text("Restore this version") }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }

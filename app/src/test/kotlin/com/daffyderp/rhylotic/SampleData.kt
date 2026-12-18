@@ -1,0 +1,59 @@
+package com.daffyderp.rhylotic
+
+import com.daffyderp.rhylotic.core.model.Folder
+import com.daffyderp.rhylotic.core.model.Note
+import com.daffyderp.rhylotic.core.model.NoteSort
+import com.daffyderp.rhylotic.feature.notes.EditorState
+import com.daffyderp.rhylotic.feature.notes.NotesListState
+
+/** Fixed content for screenshots. Times are relative to now so labels read "2h", "3d" and so on. */
+object SampleData {
+    private val now = System.currentTimeMillis()
+    private const val H = 3_600_000L
+
+    val folders = listOf(
+        Folder("f1", "Garden journal", null, 0, now),
+        Folder("f2", "Reading", null, 0, now),
+        Folder("f3", "Letters", null, 0, now),
+    )
+
+    val body = """
+        # The north bed
+        Moved the **foxgloves** to the shade by the wall. See [[Seed list]] and [[Frost dates|last frost]].
+
+        ## To do
+        - [x] Turn the compost
+        - [ ] Order *Digitalis* seed
+        - [ ] Mend the gate
+
+        > The garden is a love song, a duet between a human being and Mother Nature.
+
+        | Plant | Sown | Spacing |
+        | --- | --- | --- |
+        | Foxglove | March | 45 cm |
+        | Sweet pea | April | 15 cm |
+
+        ```
+        water: 2x weekly
+        ```
+    """.trimIndent()
+
+    val notes = listOf(
+        Note("n1", "The north bed", body, null, emptyList(), pinned = true, favorite = false, createdAt = now - 90 * H, updatedAt = now - 2 * H, inlineTags = listOf("garden")),
+        Note("n2", "Letters to send", "Write to Aunt May about the move. Thank-you note for the knife sharpening customers.", null, listOf("people"), false, false, now - 30 * H, now - 5 * H),
+        Note("n3", "Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium (trailing)\n- Calendula", null, emptyList(), false, false, now - 200 * H, now - 26 * H, inlineTags = listOf("garden", "spring")),
+        Note("n4", "Reading notes: The Name of the Rose", "Adso's account of the library; the labyrinth as a map of the world's knowledge.", null, emptyList(), false, false, now - 400 * H, now - 80 * H),
+        Note("n5", "", "A thought with no title yet, scribbled on the bus home.", null, emptyList(), false, false, now - 500 * H, now - 300 * H),
+        Note("n6", "Frost dates", "Last frost around mid-April. First frost early October.", null, emptyList(), false, false, now - 900 * H, now - 900 * H),
+    )
+
+    val list = NotesListState(loading = false, notes = notes, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size)
+    val listLoading = NotesListState(loading = true)
+    val listEmpty = NotesListState(loading = false)
+    val searchNoResults = NotesListState(loading = false, query = "lavender", totalNotes = notes.size)
+
+    val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, formatted = true)
+    val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)
+    val editorMissing = EditorState(loading = false, missing = true)
+    val backlinks = listOf(notes[2], notes[5])
+}

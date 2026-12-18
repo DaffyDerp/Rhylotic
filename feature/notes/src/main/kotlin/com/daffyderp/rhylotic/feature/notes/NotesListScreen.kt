@@ -85,7 +85,24 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Everything the notes list can ask for. Kept separate so screenshots and tests can render it without a database. */
+class NotesListActions(
+    val onQuery: (String) -> Unit = {},
+    val onOpenFolder: (String?) -> Unit = {},
+    val onSort: (NoteSort) -> Unit = {},
+    val onOpenNote: (String) -> Unit = {},
+    val onCreateNote: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+    val onOpenTrash: () -> Unit = {},
+    val onPin: (Note) -> Unit = {},
+    val onDuplicate: (Note) -> Unit = {},
+    val onTrash: (Note) -> Unit = {},
+    val onMove: (Note, String?) -> Unit = { _, _ -> },
+    val onCreateFolder: (String) -> Unit = {},
+    val onRenameFolder: (String, String) -> Unit = { _, _ -> },
+    val onDeleteFolder: (String) -> Unit = {},
+)
+
 @Composable
 fun NotesListScreen(
     onOpenNote: (String) -> Unit,
@@ -98,18 +115,45 @@ fun NotesListScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val actions = remember(vm) {
+        NotesListActions(
+            onQuery = vm::setQuery,
+            onOpenFolder = vm::openFolder,
+            onSort = { vm.setSort(it) },
+            onOpenNote = onOpenNote,
+            onCreateNote = { scope.launch { onCreateNote(vm.newNote()) } },
+            onOpenSettings = onOpenSettings,
+            onOpenTrash = onOpenTrash,
+            onPin = { vm.togglePin(it) },
+            onDuplicate = { vm.duplicate(it) },
+            onTrash = { note ->
+                vm.trash(note)
+                scope.launch {
+                    val r = snackbar.showSnackbar("Moved “${note.displayTitle}” to trash", actionLabel = "Undo", withDismissAction = true)
+                    if (r == SnackbarResult.ActionPerformed) vm.restore(note)
+                }
+            },
+            onMove = { n, f -> vm.move(n, f) },
+            onCreateFolder = { vm.createFolder(it) },
+            onRenameFolder = { id, name -> vm.renameFolder(id, name) },
+            onDeleteFolder = { vm.deleteFolder(it) },
+        )
+    }
+    NotesListContent(state, actions, snackbar)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotesListContent(
+    state: NotesListState,
+    actions: NotesListActions,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    initialSearchOpen: Boolean = false,
+) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-
-    fun trashWithUndo(note: Note) {
-        vm.trash(note)
-        scope.launch {
-            val r = snackbar.showSnackbar("Moved “${note.displayTitle}” to trash", actionLabel = "Undo", withDismissAction = true)
-            if (r == SnackbarResult.ActionPerformed) vm.restore(note)
-        }
-    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -125,13 +169,13 @@ fun NotesListScreen(
                 },
                 navigationIcon = {
                     if (state.folderId != null) {
-                        IconButton(onClick = { vm.openFolder(state.currentFolder?.parentId) }) {
+                        IconButton(onClick = { actions.onOpenFolder(state.currentFolder?.parentId) }) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up one folder")
                         }
                     }
                 },
                 actions = {
-                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) vm.setQuery("") }) {
+                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) actions.onQuery("") }) {
                         Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
                     }
                     Box {
@@ -140,14 +184,14 @@ fun NotesListScreen(
                             NoteSort.entries.forEach { sort ->
                                 DropdownMenuItem(
                                     text = { Text(sort.label + if (sort == state.sort) "  ✓" else "") },
-                                    onClick = { vm.setSort(sort); sortMenu = false },
+                                    onClick = { actions.onSort(sort); sortMenu = false },
                                 )
                             }
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; onOpenTrash() })
+                            DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
                         }
                     }
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                    IconButton(onClick = actions.onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
                 },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -158,7 +202,7 @@ fun NotesListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { scope.launch { onCreateNote(vm.newNote()) } },
+                onClick = actions.onCreateNote,
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 text = { Text("New note") },
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -168,7 +212,7 @@ fun NotesListScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             AnimatedVisibility(searchOpen) {
-                SearchField(state.query, vm::setQuery)
+                SearchField(state.query, actions.onQuery)
             }
             when {
                 state.loading -> LoadingState()
@@ -180,19 +224,19 @@ fun NotesListScreen(
                     Icons.Outlined.AutoStories, "A blank page",
                     "Your notes will gather here. Start with a thought, a list or a line you want to keep.",
                     actionLabel = "Write the first note",
-                    onAction = { scope.launch { onCreateNote(vm.newNote()) } },
+                    onAction = actions.onCreateNote,
                 )
                 else -> NoteList(
                     state = state,
-                    onOpenNote = onOpenNote,
-                    onOpenFolder = vm::openFolder,
+                    onOpenNote = actions.onOpenNote,
+                    onOpenFolder = actions.onOpenFolder,
                     onNewFolder = { newFolderDialog = true },
-                    onPin = vm::togglePin,
-                    onDuplicate = vm::duplicate,
-                    onTrash = ::trashWithUndo,
-                    onMove = vm::move,
-                    onRenameFolder = vm::renameFolder,
-                    onDeleteFolder = vm::deleteFolder,
+                    onPin = actions.onPin,
+                    onDuplicate = actions.onDuplicate,
+                    onTrash = actions.onTrash,
+                    onMove = actions.onMove,
+                    onRenameFolder = actions.onRenameFolder,
+                    onDeleteFolder = actions.onDeleteFolder,
                 )
             }
         }
@@ -204,7 +248,7 @@ fun NotesListScreen(
             initial = "",
             confirm = "Create",
             onDismiss = { newFolderDialog = false },
-            onConfirm = { vm.createFolder(it); newFolderDialog = false },
+            onConfirm = { actions.onCreateFolder(it); newFolderDialog = false },
         )
     }
 }
@@ -348,7 +392,7 @@ private fun NoteRow(
     val s = Rhy.spacing
     var menu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
-    val preview = remember(note.body) { Markdown.preview(note.body) }
+    val preview = remember(note.body, note.title) { Markdown.preview(note.body, title = note.title) }
     Box(modifier) {
         Column(
             Modifier
