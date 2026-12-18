@@ -168,6 +168,14 @@ private const val ROW_SELECT =
         "FROM notes"
 
 @Dao
+interface PendingRenameDao {
+    @Query("SELECT * FROM pending_renames ORDER BY createdAt") suspend fun all(): List<PendingRenameEntity>
+    @Query("SELECT * FROM pending_renames WHERE noteId = :noteId") suspend fun get(noteId: String): PendingRenameEntity?
+    @Upsert suspend fun upsert(p: PendingRenameEntity)
+    @Query("DELETE FROM pending_renames WHERE noteId = :noteId") suspend fun clear(noteId: String)
+}
+
+@Dao
 interface AttachmentDao {
     @Upsert suspend fun upsert(attachment: AttachmentEntity)
     @Query("SELECT * FROM attachments WHERE id = :id") suspend fun get(id: String): AttachmentEntity?

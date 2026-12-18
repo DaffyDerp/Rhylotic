@@ -165,6 +165,8 @@ class EditorViewModel(
         }
         val updated = base.copy(title = s.title, body = s.body)
         notes.saveEdit(updated)
+        // Note the rename right away, so it isn't lost if the app is stopped or killed before Back.
+        if (base.title != s.title && titleAtOpen.isNotBlank()) notes.recordPendingRename(noteId, titleAtOpen, s.title)
         _state.value = _state.value.copy(note = updated.copy(updatedAt = System.currentTimeMillis()), saved = true)
     }
 
@@ -205,6 +207,7 @@ class EditorViewModel(
         if (s.note == null || titleAtOpen.isBlank() || s.title.isBlank()) return null
         if (s.title.trim().equals(titleAtOpen.trim(), ignoreCase = true)) return null
         val count = notes.notesLinkingTo(titleAtOpen, excludeId = noteId).size
+        if (count == 0) notes.clearPendingRename(noteId)
         return if (count == 0) null else RenamePrompt(titleAtOpen, s.title.trim(), count)
     }
 
@@ -220,6 +223,12 @@ class EditorViewModel(
             _state.value = _state.value.copy(note = saved, body = saved?.body ?: s.body, saved = true)
             changed
         }
+    }
+
+    /** "Keep old links": the user chose not to update them, so nothing is pending any more. */
+    fun keepOldLinks() {
+        titleAtOpen = _state.value.title
+        appScope.launch { notes.clearPendingRename(noteId) }
     }
 
     /** Finds the note a `[[wiki link]]` points to, creating it if it doesn't exist yet. */

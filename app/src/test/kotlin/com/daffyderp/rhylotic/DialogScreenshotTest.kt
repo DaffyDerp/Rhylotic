@@ -84,6 +84,27 @@ abstract class DialogScreenshotBase(private val size: String) {
         }
     }
 
+    @Test fun pendingRenameDialog() {
+        compose.mainClock.autoAdvance = false
+        var theme by mutableStateOf(ThemeChoice.LIGHT)
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme(theme = theme) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        com.daffyderp.rhylotic.feature.notes.PendingRenameDialog(
+                            com.daffyderp.rhylotic.core.data.PendingRename("n", "Cats", "Felines", 3), onUpdate = {}, onKeep = {},
+                        )
+                    }
+                }
+            }
+        }
+        for (t in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)) {
+            theme = t
+            repeat(3) { compose.mainClock.advanceTimeBy(400); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+            captureScreenRoboImage("build/outputs/roborazzi/$size/${t.name.lowercase()}/pending-rename.png")
+        }
+    }
+
     @Test fun restoreDialogs() {
         // Text fields keep a running animation, so the clock is stepped by hand instead of waiting for idle.
         compose.mainClock.autoAdvance = false

@@ -2,6 +2,7 @@ package com.daffyderp.rhylotic.core.data
 
 import com.daffyderp.rhylotic.core.database.FolderEntity
 import com.daffyderp.rhylotic.core.database.NoteEntity
+import com.daffyderp.rhylotic.core.database.PendingRenameEntity
 import com.daffyderp.rhylotic.core.database.NoteListRow
 import com.daffyderp.rhylotic.core.database.NoteLinkEntity
 import com.daffyderp.rhylotic.core.database.NoteTagEntity
@@ -82,14 +83,56 @@ class NotesRepository(private val db: RhyloticDatabase) {
     suspend fun renameNote(note: Note, oldTitle: String, now: Long = System.currentTimeMillis()): Int =
         db.withTransaction {
             saveEdit(note.copy(body = Markdown.renameLinks(note.body, oldTitle, note.title)), now)
-            var changed = 0
-            for (id in notesLinkingTo(oldTitle, excludeId = note.id)) {
-                val other = getNote(id) ?: continue
-                val body = Markdown.renameLinks(other.body, oldTitle, note.title)
-                if (body != other.body) { save(other.copy(body = body)); changed++ }
-            }
+            val changed = rewriteLinks(oldTitle, note.title, excludeId = note.id)
+            db.pendingRenames().clear(note.id)
             changed
         }
+
+    private suspend fun rewriteLinks(oldTitle: String, newTitle: String, excludeId: String): Int {
+        var changed = 0
+        for (id in notesLinkingTo(oldTitle, excludeId = excludeId)) {
+            val other = getNote(id) ?: continue
+            val body = Markdown.renameLinks(other.body, oldTitle, newTitle)
+            if (body != other.body) { save(other.copy(body = body)); changed++ }
+        }
+        return changed
+    }
+
+    // ----- Pending renames (survive ON_STOP and process death) -----
+
+    /**
+     * Records that [noteId] was renamed from [oldTitle]. If a rename is already
+     * pending, its original old title is kept, since that's what links point at.
+     * Renaming back to the old title clears it.
+     */
+    suspend fun recordPendingRename(noteId: String, oldTitle: String, newTitle: String, now: Long = System.currentTimeMillis()) {
+        val dao = db.pendingRenames()
+        val original = dao.get(noteId)?.oldTitle ?: oldTitle
+        if (original.isBlank() || newTitle.isBlank() || original.trim().equals(newTitle.trim(), ignoreCase = true)) dao.clear(noteId)
+        else dao.upsert(PendingRenameEntity(noteId, original, newTitle.trim(), now))
+    }
+
+    suspend fun clearPendingRename(noteId: String) = db.pendingRenames().clear(noteId)
+
+    /**
+     * Renames that still have links to update. Ones whose note is gone or that
+     * no longer have any linking notes are cleared quietly.
+     */
+    suspend fun pendingRenames(): List<PendingRename> = buildList {
+        for (p in db.pendingRenames().all()) {
+            val note = getNote(p.noteId)
+            val count = if (note == null) 0 else notesLinkingTo(p.oldTitle, excludeId = p.noteId).size
+            if (note == null || count == 0) db.pendingRenames().clear(p.noteId)
+            else add(PendingRename(p.noteId, p.oldTitle, note.title, count))
+        }
+    }
+
+    /** Points the links at the note's current title, in one transaction, and clears the pending rename. */
+    suspend fun applyPendingRename(p: PendingRename): Int = db.withTransaction {
+        val changed = rewriteLinks(p.oldTitle, p.newTitle, excludeId = p.noteId)
+        db.pendingRenames().clear(p.noteId)
+        changed
+    }
 
     suspend fun createNote(
         folderId: String? = null,
@@ -222,3 +265,6 @@ private fun NoteListRow.toSummary() = NoteSummary(
 )
 
 private fun FolderEntity.toModel() = Folder(id, name, parentId, color, createdAt)
+
+/** A rename whose links still point at [oldTitle]; [count] other notes would change. */
+data class PendingRename(val noteId: String, val oldTitle: String, val newTitle: String, val count: Int)

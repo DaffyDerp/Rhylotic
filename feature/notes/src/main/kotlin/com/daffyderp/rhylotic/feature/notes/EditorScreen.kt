@@ -163,7 +163,7 @@ fun EditorScreen(
                 TextButton(onClick = { scope.launch { vm.applyRename(p); renamePrompt = null; onBack() } }) { Text("Update links") }
             },
             dismissButton = {
-                TextButton(onClick = { renamePrompt = null; onBack() }) { Text("Keep old links") }
+                TextButton(onClick = { vm.keepOldLinks(); renamePrompt = null; onBack() }) { Text("Keep old links") }
             },
         )
     }

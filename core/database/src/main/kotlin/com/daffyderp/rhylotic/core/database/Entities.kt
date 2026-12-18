@@ -42,6 +42,23 @@ data class AttachmentEntity(
     val sourceId: String?,
 )
 
+/**
+ * A rename whose links haven't been dealt with yet. Written as soon as a new
+ * title is saved and cleared once the user updates or keeps the old links, so
+ * a rename survives the app being stopped or killed mid-edit.
+ */
+@Entity(
+    tableName = "pending_renames",
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE)],
+)
+data class PendingRenameEntity(
+    @PrimaryKey val noteId: String,
+    /** The title other notes link to (the first one, across several renames). */
+    val oldTitle: String,
+    val newTitle: String,
+    val createdAt: Long,
+)
+
 /** List projection: everything a list row needs, nothing more. */
 data class NoteListRow(
     val id: String,

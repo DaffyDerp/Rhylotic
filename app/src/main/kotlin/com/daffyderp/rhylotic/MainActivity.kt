@@ -30,6 +30,7 @@ import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.core.designsystem.isDark
 import com.daffyderp.rhylotic.core.model.UserSettings
 import com.daffyderp.rhylotic.feature.notes.EditorScreen
+import com.daffyderp.rhylotic.feature.notes.PendingRenameCheck
 import com.daffyderp.rhylotic.feature.notes.NotesListScreen
 import com.daffyderp.rhylotic.feature.notes.TrashScreen
 import com.daffyderp.rhylotic.feature.settings.SettingsScreen
@@ -57,7 +58,10 @@ class MainActivity : ComponentActivity() {
             }
             RhyloticTheme(theme = settings.theme, font = settings.font) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    FirstRunGate(loaded) { RhyloticNavHost() }
+                    FirstRunGate(loaded) {
+                        RhyloticNavHost()
+                        PendingRenameCheck(shouldCheck = (application as RhyloticApplication)::claimPendingRenameCheck)
+                    }
                 }
             }
         }

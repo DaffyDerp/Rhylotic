@@ -72,3 +72,14 @@ class Migration3to4Test {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration4to5Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v4ToV5AddsPendingRenames() {
+        helper.createDatabase("m45", 4).close()
+        helper.runMigrationsAndValidate("m45", 5, true, *Migrations.ALL).close()
+    }
+}

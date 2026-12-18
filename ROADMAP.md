@@ -39,6 +39,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Restore flow: Settings → Restore… → pick a file → password if needed (a wrong one says so) → summary (date, app version, notes, trash, folders, versions, how many current notes are replaced) → confirm → safety copy + restore → Undo restore (RestoreControllerTest, 3 tests; dialog screenshots for every step in all themes/sizes, local).
 - 2026-12-18 Attachments: DB v4 table + files in app storage, referenced from notes as `att:<id>`; images on their own line render (decoded at ≤1600 px off the main thread, no placeholder flash), other attachments open via FileProvider; attachments are in backups and restored with them (AttachmentBackupTest, Migration3to4Test, ImageBlockTest; editor-image screenshot).
 - 2026-12-18 Libraries 2 importer: backup zip, sealed backup (password), Markdown export; notes, nested folders (notebooks → top-level folders when more than one), tags, wiki links, attachments, dates, favourites, trash; unknown front matter kept; locked notes/attachments reported, not imported; re-import never duplicates and never overwrites a Rhylotic edit (Libraries2ImportTest with a realistic FakeLibraries2 fixture, 6 tests). UI: first-run welcome (Import from Libraries 2 / Start with a blank page, skipped for existing installs) and Settings → Libraries 2; preview, password, report dialogs (screenshots in all themes/sizes; UI test for the welcome).
+- 2026-12-18 Pending renames: DB v5 `pending_renames`; recorded as soon as a new title is saved (keeping the original old title), cleared by Update links / Keep old links / renaming back / no links left; checked once per process start with a launch dialog (PendingRenameTest, EditorPendingRenameTest, Migration4to5Test; pending-rename screenshot).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
@@ -46,7 +47,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 1. **Backup and export**: done (see Done), including attachments.
 2. **Restore**: done (see Done).
 3. **Libraries 2 importer**: done (see Done).
-4. **Pending rename**: store a pending rename so a rename saved on ON_STOP or before a process kill still offers to update links next launch.
+4. **Pending rename**: done (see Done).
 5. **Tags**: tag browser, filter by tag, edit explicit tags in the editor.
 6. **Editor toolbar**: bold/italic/heading/list/checkbox/link above the keyboard; `[[` autocomplete of note titles.
 7. **Embedding** `![[Note]]`; **cover pictures**; outlines (collapsible headings).
