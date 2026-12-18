@@ -71,6 +71,21 @@ interface NoteDao {
     )
     suspend fun searchMatches(query: String): List<SearchMatch>
 
+    // ----- Whole-database access for backup and restore -----
+
+    @Transaction
+    @Query("SELECT * FROM notes ORDER BY createdAt, id")
+    suspend fun allWithTags(): List<NoteWithTags>
+
+    @Query("SELECT * FROM note_versions ORDER BY noteId, savedAt")
+    suspend fun allVersions(): List<NoteVersionEntity>
+
+    @Insert suspend fun insertVersions(versions: List<NoteVersionEntity>)
+
+    /** Removes every note; tags, links and versions go with them (foreign-key cascade). */
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
+
     @Upsert suspend fun upsert(note: NoteEntity)
 
     @Query("UPDATE notes SET trashedAt = :at WHERE id = :id")
@@ -170,4 +185,12 @@ interface FolderDao {
 
     @Query("DELETE FROM folders WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("SELECT * FROM folders ORDER BY createdAt, id")
+    suspend fun all(): List<FolderEntity>
+
+    @Query("DELETE FROM folders")
+    suspend fun deleteAll()
+
+    @Insert suspend fun insertAll(folders: List<FolderEntity>)
 }
