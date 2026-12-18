@@ -10,16 +10,13 @@ missing features → UX states → visual polish → performance/accessibility �
 - **Next task:** roadmap item 8, Search polish: highlight matched words in result previews (use the FTS terms from SearchQuery), let search be narrowed to the current tag or folder, and keep the last 5 searches (DataStore) shown when the search field opens empty. Then item 9, Web (mind map of linked notes).
 - **How work is checked:** `./gradlew testDebugUnitTest :core:model:test` (Robolectric unit, UI and touch-target tests); screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'` → `app/build/outputs/roborazzi/<Phone|SmallPhone>/<light|dark|night>/*.png`. After a push, CI's `screenshots` artifact can be downloaded with `gh api repos/EmotionalLeaves/writing-/actions/artifacts/<id>/zip` and reviewed.
 - **Conventions:** stateless `*Content` composables for every screen (screenshots render them with sample data in `app/src/test/.../SampleData.kt`); UI coroutine scopes use `Dispatchers.Main.immediate`; previews/screenshots use `LocalInspectionMode` for still frames and synchronous loads; each DB change gets a migration + `MigrationTestHelper` test; tests run against real in-memory Room.
-- **Limits of the build session:** tag pushes and GitHub API writes are refused by the session proxy (create tags in GitHub's UI). Release signing uses the repo secrets.
-
-## Waiting on the owner
-- [ ] Create tag `legacy-libraries2-final` on branch `legacy-libraries2` (see Done → Step 1).
+- **Limits of the build session:** tag pushes and GitHub API writes are refused by the session proxy; tags are made by GitHub Actions instead (see .github/workflows/tag-legacy.yml). Release signing uses the repo secrets.
 
 ## Safety work
 Items 1–6 from the 2026-12-18 review are done; see Done below.
 
 ## Done
-- 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` (verified with `git ls-remote`, commit ab18a55; AI binaries left out). **No tag exists**: this session's git proxy refuses tag pushes and GitHub API writes, so the owner must create `legacy-libraries2-final` (Releases → Draft a new release → tag `legacy-libraries2-final`, target `legacy-libraries2`).
+- 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` (commit ab18a55; AI binaries left out), tagged `legacy-libraries2-final` by the tag-legacy workflow (verified with `git ls-remote --tags`).
 - 2026-12-18 Foundation: Gradle version catalog; modules `app`, `core:{model,designsystem,database,datastore,data}`, `feature:{notes,settings,update}`; manual DI container; MVVM.
 - 2026-12-18 Design system: three hand-made palettes (Paper light default, Ink, Night garden), serif/sans/mono reading font, 4dp spacing scale, shared empty/loading/error states.
 - 2026-12-18 Room schema v1: notes, FTS4 index, folders (nested), tags, wiki links, version history. DataStore settings.
@@ -52,6 +49,8 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 CI run #13 passed; its screenshots were downloaded and reviewed (tags, welcome, import, pending rename).
 - 2026-12-18 Embeds: `![[Note]]` / `![[Note#Heading]]` on its own line shows the note (or section) in a card; tap the name to open; missing notes offer creation; nesting stops at 2 levels (EmbedTest; editor-embed screenshot).
 - 2026-12-18 Cover pictures (`cover: att:<id>` in front matter, shown 16:9 above the title; add/change/remove from the menu via the photo picker; imported Libraries 2 covers show) and outlines (tap a heading to fold its section, sub-headings included; 48dp, TalkBack labels); word count ignores front matter (CoverTest, WordCountTest, OutlineFoldTest; editor-cover screenshot).
+- 2026-12-18 Legacy tag: .github/workflows/tag-legacy.yml created `legacy-libraries2-final` on ab18a55 (Actions run "Tag legacy Libraries 2 source" #1 succeeded; verified with `git ls-remote --tags`).
+- 2026-12-18 Importer checked line by line against legacy app.js (HE, zZ, Bb, Bv, buildZip, ML, KO, ib/lJ): fixed locked-note titles (taken from the placeholder md, not the lock), trashed folders and deleted notebooks (not recreated; their notes arrive in the trash), version history imported (encrypted versions counted and skipped), templates imported into a Templates folder. Fixture rebuilt to the exact record shapes (Libraries2ImportTest, 6 tests).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 

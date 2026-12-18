@@ -36,8 +36,23 @@ templates/…
   the closing `---`.
 - Attachments are referenced from the body as `(att:<id>…)` in links/images and as
   `key: att:<id>` values in front matter (e.g. a cover picture).
-- `lock` means the note is encrypted with the old app's vault (PIN). Its text can't
-  be read without that vault, so the importer reports it and skips it.
+- `lock` = `{v, payload, hideTitle, atts, tasks, renamesSeen}` (HE() in app.js): the
+  note is encrypted with the old app's vault (PIN). Its `md` is a placeholder whose
+  front-matter title is the real title, or "Locked note" when `hideTitle` is true
+  (zZ()), with `locked: true` in its properties. The lock holds no title. The text
+  can't be read without the vault, so the importer reports it by that title and skips it.
+- Trash: notes have `trashedAt` (ISO) and `trashGroup`; folders have `trashedAt`,
+  `trashGroup`, `trashTop`; notebooks have `deletedAt`. Notes inside a trashed folder
+  or deleted notebook may have only a `trashGroup`, so the importer treats a note
+  whose folder/notebook is gone as trashed, and doesn't recreate trashed folders.
+- `versions`: `{id, noteId, at (epoch ms), name, title, size, md}` where `md` is the
+  whole note with front matter (KO()). With "encrypt everything" on, versions carry an
+  encrypted `lock` instead of `md` and can't be read.
+- `meta.templates`: `[{name, body, newTitle, description, props}]`, also written as
+  `templates/<name>.md`. Imported into Rhylotic's Templates folder.
+- With "encrypt everything" on, buildZip still writes decrypted notes and attachment
+  bytes (Bb() decrypts them), so such backups import normally apart from versions.
+- Dates are ISO strings from `new Date().toISOString()`; ids are base-36 (`Zn()`).
 - An older format, `backup/libraries-backup.json`, came from the original Libraries
   app and is out of scope.
 
@@ -52,6 +67,10 @@ Key = PBKDF2-HMAC-SHA256(password, salt, iter, 256 bits). The ciphertext include
 the 16-byte GCM tag at the end, as WebCrypto produces it. Base64 is standard (with padding).
 
 ## 3. "Export everything" Markdown zip
+
+"Export everything" (ML()) calls the same buildZip as backups, so it also contains
+`backup/libraries2-backup.json`, plus `templates/` and `README.txt`; the importer
+reads the JSON. The Markdown-only path below is for zips without it.
 
 Plain `.md` files under `notes/[<notebook>/]<folder path>/`, with front matter as
 above, and attachment links rewritten to relative paths into `attachments/`.

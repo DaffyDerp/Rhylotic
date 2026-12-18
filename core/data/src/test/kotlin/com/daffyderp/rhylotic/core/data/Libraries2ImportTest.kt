@@ -39,11 +39,14 @@ class Libraries2ImportTest : RepoTestBase() {
     @Test fun backupImportBringsEverythingAcross() = runBlocking {
         val pkg = Libraries2Reader.read(FakeLibraries2.backupZip())
         val preview = importer.preview(pkg)
-        assertEquals(4, preview.notes); assertEquals(1, preview.lockedNotes); assertEquals(1, preview.encryptedAttachments); assertEquals(0, preview.alreadyImported)
+        assertEquals(6, preview.notes); assertEquals(2, preview.lockedNotes); assertEquals(1, preview.encryptedAttachments); assertEquals(0, preview.alreadyImported)
+        assertEquals(3, preview.trashedNotes) // Old idea, plus the notes in a trashed folder and a deleted notebook
+        assertEquals(1, preview.versions); assertEquals(1, preview.templates)
 
         val report = importer.import(pkg)
-        assertEquals(4, report.added)
-        assertEquals(listOf("Diary"), report.lockedSkipped)
+        assertEquals(6, report.added)
+        assertEquals(listOf("Diary", "Locked note"), report.lockedSkipped)
+        assertEquals(1, report.versions); assertEquals(1, report.encryptedVersionsSkipped); assertEquals(1, report.templates)
         assertEquals(1, report.encryptedAttachmentsSkipped)
         assertEquals(1, report.attachments)
 
@@ -74,14 +77,27 @@ class Libraries2ImportTest : RepoTestBase() {
         assertEquals("Quarter plan: Q1", repo.getNote("l2:w1")!!.title)
         assertNotNull("trashed notes arrive in the trash", repo.getNote("l2:old1")!!.trashedAt)
         assertNull("locked notes are not imported", repo.getNote("l2:lk1"))
+
+        // Trashed folders aren't recreated; their notes, and a deleted notebook's, arrive in the trash.
+        assertNull(folders["l2f:fOld"])
+        assertEquals(null, repo.getNote("l2:inTrashedFolder")!!.folderId)
+        assertNotNull(repo.getNote("l2:inTrashedFolder")!!.trashedAt)
+        assertNotNull(repo.getNote("l2:inDeletedNotebook")!!.trashedAt)
+        assertEquals(setOf("Personal", "Work", "Garden", "Beds", "Projects", "Templates"), folders.values.map { it.name }.toSet())
+
+        // Version history and templates came across.
+        assertEquals(listOf("Older text about foxgloves."), repo.versions("l2:k3x9a1").first().map { it.body })
+        assertEquals("## Today\n\n- [ ] \n", repo.getNote("l2tpl:daily page")!!.body)
+        assertEquals("rhy:templates", repo.getNote("l2tpl:daily page")!!.folderId)
     }
 
     @Test fun importingAgainNeverDuplicates() = runBlocking {
         importBackup()
         val again = importBackup()
-        assertEquals(0, again.added); assertEquals(0, again.updated); assertEquals(4, again.unchanged)
-        assertEquals(3, repo.activeNotes.first().size) // North bed, Seed list, Quarter plan (Old idea is trashed)
-        assertEquals(5, repo.folderList.first().size) // Personal, Work, Garden, Beds, Projects
+        assertEquals(0, again.added); assertEquals(0, again.updated); assertEquals(6, again.unchanged)
+        assertEquals(4, repo.activeNotes.first().size) // North bed, Seed list, Quarter plan, Daily page template
+        assertEquals(6, repo.folderList.first().size) // Personal, Work, Garden, Beds, Projects, Templates
+        assertEquals("versions aren't duplicated", 1, repo.versions("l2:k3x9a1").first().size)
     }
 
     @Test fun newerLibraries2NoteUpdatesButARhyloticEditWins() = runBlocking {
@@ -101,7 +117,7 @@ class Libraries2ImportTest : RepoTestBase() {
         assertThrows(PasswordRequired::class.java) { Libraries2Reader.read(sealed) }
         val wrong = assertThrows(BackupException::class.java) { Libraries2Reader.read(sealed, "nope".toCharArray()) }
         assertEquals("That password doesn't open this backup.", wrong.message)
-        assertEquals(4, importBackup(sealed, "garden gate").added)
+        assertEquals(6, importBackup(sealed, "garden gate").added)
     }
 
     @Test fun markdownExportImportsWithFoldersAndAttachments() = runBlocking {

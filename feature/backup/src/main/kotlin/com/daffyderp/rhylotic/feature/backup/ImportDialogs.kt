@@ -72,6 +72,8 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                                 if (p.trashedNotes > 0) "${p.trashedNotes} of them in the trash" else null,
                                 plural(p.folders, "folder"),
                                 if (p.attachments > 0) plural(p.attachments, "attachment") else null,
+                                if (p.versions > 0) plural(p.versions, "earlier version") else null,
+                                if (p.templates > 0) plural(p.templates, "template") else null,
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -115,6 +117,8 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                                 if (r.updated > 0) "${r.updated} updated" else null,
                                 if (r.unchanged > 0) "${r.unchanged} already up to date" else null,
                                 if (r.attachments > 0) plural(r.attachments, "attachment") else null,
+                                if (r.versions > 0) plural(r.versions, "earlier version") else null,
+                                if (r.templates > 0) "${plural(r.templates, "template")} in Templates" else null,
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -122,6 +126,9 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                             Text("Not imported because they're locked in Libraries 2:", style = MaterialTheme.typography.bodyMedium)
                             r.lockedSkipped.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
                             Text("Unlock them in Libraries 2 and export again to bring them across.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (r.encryptedVersionsSkipped > 0) {
+                            Text("${plural(r.encryptedVersionsSkipped, "earlier version")} saved while “encrypt everything” was on couldn't be read and stayed behind.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (r.encryptedAttachmentsSkipped > 0) {
                             Text("${plural(r.encryptedAttachmentsSkipped, "locked attachment")} skipped.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

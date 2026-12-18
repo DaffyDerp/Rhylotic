@@ -23,9 +23,18 @@ data class Libraries2Package(
     val folders: List<L2Folder>,
     val notebooks: List<L2Notebook>,
     val attachments: List<L2Attachment>,
+    /** Earlier versions of notes (readable ones only; encrypted ones are counted in [encryptedVersions]). */
+    val versions: List<L2Version> = emptyList(),
+    val encryptedVersions: Int = 0,
+    /** The user's own templates (meta.templates). */
+    val templates: List<L2Template> = emptyList(),
 ) {
     enum class Kind { BACKUP, MARKDOWN_EXPORT }
 }
+
+/** One saved version: `{id, noteId, at, name, title, size, md}`; [body] is the md without front matter. */
+data class L2Version(val noteKey: String, val title: String, val body: String, val at: Long)
+data class L2Template(val name: String, val body: String)
 
 data class L2Note(
     /** Stable key for re-imports: the old note id, or the file path for Markdown exports. */
@@ -121,11 +130,9 @@ object Libraries2Reader {
         val notes = o.optJSONArray("notes").objects().map { n ->
             val locked = n.has("lock") && !n.isNull("lock")
             val fm = FrontMatter.parse(n.optString("md"), KNOWN)
-            // A locked note's real title is kept in its lock (unless the user hid it); its md is a placeholder.
-            val lock = n.optJSONObject("lock")
-            val title = if (locked) {
-                lock?.takeIf { !it.optBoolean("hideTitle") }?.optString("title")?.ifBlank { null } ?: "Locked note"
-            } else fm.fields["title"]?.toString() ?: ""
+            // For a locked note Libraries 2 writes a placeholder md whose title is the real one,
+            // or "Locked note" when the user hid it (zZ in app.js); the lock itself holds no title.
+            val title = fm.fields["title"]?.toString() ?: if (locked) "Locked note" else ""
             L2Note(
                 key = n.getString("id"),
                 title = title,
@@ -150,7 +157,18 @@ object Libraries2Reader {
                 encrypted = encrypted,
             )
         }
-        return Libraries2Package(Libraries2Package.Kind.BACKUP, notes, folders, notebooks, attachments)
+        // Versions: plain ones carry md; with "encrypt everything" on they carry an encrypted lock instead.
+        val versionObjects = o.optJSONArray("versions").objects()
+        val versions = versionObjects.filter { it.has("md") && !it.isNull("md") }.mapNotNull { v ->
+            val noteKey = v.optStringOrNull("noteId") ?: return@mapNotNull null
+            val fm = FrontMatter.parse(v.optString("md"), KNOWN)
+            L2Version(noteKey, v.optString("title").ifBlank { fm.fields["title"]?.toString().orEmpty() }, rebuild(fm), FrontMatter.parseDate(v.opt("at")) ?: 0L)
+        }
+        val templates = meta.optJSONArray("templates").objects().map { L2Template(it.optString("name").ifBlank { "Template" }, it.optString("body")) }
+        return Libraries2Package(
+            Libraries2Package.Kind.BACKUP, notes, folders, notebooks, attachments,
+            versions = versions, encryptedVersions = versionObjects.size - versions.size, templates = templates,
+        )
     }
 
     /** Body with any front-matter properties Rhylotic doesn't model kept as front matter (so nothing is lost). */

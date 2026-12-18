@@ -16,6 +16,8 @@ data class ImportPreview(
     val lockedNotes: Int,
     val encryptedAttachments: Int,
     val trashedNotes: Int,
+    val versions: Int = 0,
+    val templates: Int = 0,
 )
 
 /** What an import did. */
@@ -28,6 +30,10 @@ data class ImportReport(
     /** Titles of locked notes that couldn't be read (they stay in Libraries 2). */
     val lockedSkipped: List<String>,
     val encryptedAttachmentsSkipped: Int,
+    val versions: Int = 0,
+    val templates: Int = 0,
+    /** Versions saved while "encrypt everything" was on can't be read without the old vault. */
+    val encryptedVersionsSkipped: Int = 0,
 )
 
 /**
@@ -45,50 +51,105 @@ class Libraries2Importer(
     private fun folderId(key: String) = "l2f:$key"
     private fun notebookFolderId(id: String) = "l2nb:$id"
 
+    /** Rhylotic's Templates folder; Libraries 2 templates are imported into it. */
+    private val templatesFolderId = "rhy:templates"
+
+    /**
+     * Folders that are live in Libraries 2: not trashed, under a live parent, and
+     * not in a deleted notebook. Trashed folders aren't recreated; their notes
+     * arrive in the trash.
+     */
+    private fun liveFolders(p: Libraries2Package): Set<String> {
+        val byKey = p.folders.associateBy { it.key }
+        val deletedNotebooks = p.notebooks.filter { it.deleted }.map { it.id }.toSet()
+        fun live(key: String?, depth: Int = 0): Boolean {
+            val f = key?.let(byKey::get) ?: return false
+            if (f.trashedAt != null || f.notebookId in deletedNotebooks || depth > 64) return false
+            return f.parentKey == null || live(f.parentKey, depth + 1)
+        }
+        return p.folders.filter { live(it.key) }.map { it.key }.toSet()
+    }
+
+    /** When a note's folder or notebook is gone in Libraries 2, the note belongs in the trash. */
+    private fun effectiveTrash(n: L2Note, p: Libraries2Package, live: Set<String>, now: Long): Long? {
+        n.trashedAt?.let { return it }
+        val folderGone = n.folderKey != null && n.folderKey !in live
+        val notebookGone = n.notebookId != null && p.notebooks.any { it.id == n.notebookId && it.deleted }
+        return if (folderGone || notebookGone) {
+            p.folders.firstOrNull { it.key == n.folderKey }?.trashedAt ?: now
+        } else null
+    }
+
     suspend fun preview(p: Libraries2Package): ImportPreview {
+        val live = liveFolders(p)
         val readable = p.notes.filter { !it.locked }
         return ImportPreview(
             notes = readable.size,
             alreadyImported = readable.count { notes.getNote(noteId(it.key)) != null },
-            folders = p.folders.size + notebookFolders(p).size,
+            folders = live.size + notebookFolders(p).size,
             attachments = p.attachments.count { !it.encrypted && it.bytes != null },
             lockedNotes = p.notes.count { it.locked },
             encryptedAttachments = p.attachments.count { it.encrypted },
-            trashedNotes = readable.count { it.trashedAt != null },
+            trashedNotes = readable.count { effectiveTrash(it, p, live, 0L) != null },
+            versions = p.versions.count { v -> readable.any { it.key == v.noteKey } },
+            templates = p.templates.size,
         )
     }
 
-    /** Libraries 2 notebooks become top-level folders, but only when there was more than one. */
-    private fun notebookFolders(p: Libraries2Package): List<L2Notebook> = if (p.notebooks.size > 1) p.notebooks else emptyList()
+    /** Libraries 2 notebooks become top-level folders, but only when there was more than one live notebook. */
+    private fun notebookFolders(p: Libraries2Package): List<L2Notebook> = p.notebooks.filter { !it.deleted }.let { if (it.size > 1) it else emptyList() }
 
     suspend fun import(p: Libraries2Package, now: Long = System.currentTimeMillis()): ImportReport {
         val nbFolders = notebookFolders(p).associateBy { it.id }
-        var added = 0; var updated = 0; var unchanged = 0
+        val live = liveFolders(p)
+        var added = 0; var updated = 0; var unchanged = 0; var versions = 0
         db.withTransaction {
             for (nb in nbFolders.values) {
-                db.folders().upsert(FolderEntity(notebookFolderId(nb.id), nb.name + if (nb.deleted) " (deleted notebook)" else "", null, 0, now, null))
+                db.folders().upsert(FolderEntity(notebookFolderId(nb.id), nb.name, null, 0, now, null))
             }
             for (f in p.folders) {
+                if (f.key !in live) continue
                 val parent = f.parentKey?.let(::folderId) ?: f.notebookId?.takeIf { it in nbFolders }?.let(::notebookFolderId)
-                db.folders().upsert(FolderEntity(folderId(f.key), f.name, parent, 0, f.createdAt ?: now, f.trashedAt))
+                db.folders().upsert(FolderEntity(folderId(f.key), f.name, parent, 0, f.createdAt ?: now, null))
             }
             for (n in p.notes) {
                 if (n.locked) continue
-                val folder = n.folderKey?.let(::folderId) ?: n.notebookId?.takeIf { it in nbFolders }?.let(::notebookFolderId)
+                val trashedAt = effectiveTrash(n, p, live, now)
+                val folder = n.folderKey?.takeIf { it in live }?.let(::folderId)
+                    ?: n.notebookId?.takeIf { it in nbFolders && n.folderKey == null }?.let(::notebookFolderId)
                 val created = n.createdAt ?: n.updatedAt ?: now
                 val note = Note(
                     id = noteId(n.key), title = n.title, body = n.body, folderId = folder, tags = n.tags,
                     pinned = false, favorite = n.favorite, createdAt = created, updatedAt = n.updatedAt ?: created,
-                    trashedAt = n.trashedAt,
+                    trashedAt = trashedAt,
                 )
                 val existing = notes.getNote(note.id)
                 when {
-                    existing == null -> { notes.save(note, sourceId = sourceId(n.key)); added++ }
+                    existing == null -> {
+                        notes.save(note, sourceId = sourceId(n.key)); added++
+                        // Version history comes with a note the first time it's imported.
+                        val vs = p.versions.filter { it.noteKey == n.key }
+                        if (vs.isNotEmpty()) {
+                            db.notes().insertVersions(vs.map { com.daffyderp.rhylotic.core.database.NoteVersionEntity(noteId = note.id, title = it.title, body = it.body, savedAt = it.at) })
+                            versions += vs.size
+                        }
+                    }
                     // Newer in Libraries 2 than what was imported last time, and not edited in Rhylotic since.
                     note.updatedAt > existing.updatedAt -> {
                         notes.save(note.copy(pinned = existing.pinned), sourceId = sourceId(n.key)); updated++
                     }
                     else -> unchanged++
+                }
+            }
+            if (p.templates.isNotEmpty()) {
+                if (db.folders().get(templatesFolderId) == null) {
+                    db.folders().upsert(FolderEntity(templatesFolderId, "Templates", null, 0, now, null))
+                }
+                for (t in p.templates) {
+                    val id = "l2tpl:" + t.name.trim().lowercase()
+                    if (notes.getNote(id) == null) {
+                        notes.save(Note(id, t.name, t.body, templatesFolderId, emptyList(), false, false, now, now), sourceId = "libraries2-template:${t.name}")
+                    }
                 }
             }
         }
@@ -103,9 +164,12 @@ class Libraries2Importer(
         }
         return ImportReport(
             added = added, updated = updated, unchanged = unchanged,
-            folders = p.folders.size + nbFolders.size, attachments = files,
+            folders = live.size + nbFolders.size, attachments = files,
             lockedSkipped = p.notes.filter { it.locked }.map { it.title.ifBlank { "Locked note" } },
             encryptedAttachmentsSkipped = p.attachments.count { it.encrypted },
+            versions = versions,
+            templates = p.templates.size,
+            encryptedVersionsSkipped = p.encryptedVersions,
         )
     }
 }

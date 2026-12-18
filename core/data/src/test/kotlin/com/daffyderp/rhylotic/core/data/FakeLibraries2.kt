@@ -59,29 +59,60 @@ object FakeLibraries2 {
                 put("id", "old1"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", "2026-09-01T00:00:00.000Z")
                 put("md", md("Old idea", null, emptyList(), "2025-12-01T00:00:00.000Z", "2025-12-02T00:00:00.000Z", body = "maybe not"))
             })
+            // Locked notes exactly as HE()/zZ() store them: a placeholder md carrying the real title
+            // (or "Locked note" when hidden) and props.locked, plus a lock with no title in it.
             put(JSONObject().apply {
-                put("id", "lk1"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL)
-                put("md", "---\ntitle: Locked note\n---\n")
-                put("lock", JSONObject().apply { put("title", "Diary"); put("hideTitle", false); put("iv", "AAAA"); put("data", "BBBB") })
+                put("id", "lk1"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL); put("trashGroup", JSONObject.NULL)
+                put("md", "---\ntitle: Diary\ncreated: '2026-04-01T00:00:00.000Z'\nupdated: '2026-04-02T00:00:00.000Z'\nlocked: true\n---\n")
+                put("lock", JSONObject().apply { put("v", 1); put("payload", JSONObject().apply { put("iv", "AAAA"); put("data", "BBBB") }); put("hideTitle", false); put("atts", JSONArray()); put("tasks", JSONArray()); put("renamesSeen", 0) })
+            })
+            put(JSONObject().apply {
+                put("id", "lk2"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL); put("trashGroup", JSONObject.NULL)
+                put("md", "---\ntitle: Locked note\ncreated: '2026-04-01T00:00:00.000Z'\nupdated: '2026-04-02T00:00:00.000Z'\nlocked: true\n---\n")
+                put("lock", JSONObject().apply { put("v", 1); put("payload", JSONObject()); put("hideTitle", true); put("atts", JSONArray()); put("tasks", JSONArray()); put("renamesSeen", 0) })
+            })
+            // In a folder that was trashed (the note itself has no trashedAt, as with grouped trash).
+            put(JSONObject().apply {
+                put("id", "inTrashedFolder"); put("notebookId", "nbP"); put("folderId", "fOld"); put("trashedAt", JSONObject.NULL); put("trashGroup", "tg1")
+                put("md", md("Old folder note", "Old stuff", emptyList(), "2025-01-01T00:00:00.000Z", "2025-01-02T00:00:00.000Z", body = "archived"))
+            })
+            // In a notebook that was deleted.
+            put(JSONObject().apply {
+                put("id", "inDeletedNotebook"); put("notebookId", "nbX"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL); put("trashGroup", "tg2")
+                put("md", md("From a deleted notebook", null, emptyList(), "2025-02-01T00:00:00.000Z", "2025-02-02T00:00:00.000Z", body = "gone"))
             })
         })
         put("folders", JSONArray().apply {
             put(JSONObject().apply { put("id", "fGarden"); put("notebookId", "nbP"); put("name", "Garden"); put("parentId", JSONObject.NULL); put("color", 3); put("created", "2026-01-01T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
             put(JSONObject().apply { put("id", "fBeds"); put("notebookId", "nbP"); put("name", "Beds"); put("parentId", "fGarden"); put("color", 1); put("created", "2026-01-02T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
             put(JSONObject().apply { put("id", "fProj"); put("notebookId", "nbW"); put("name", "Projects"); put("parentId", JSONObject.NULL); put("color", 0); put("created", "2026-01-03T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
+            put(JSONObject().apply { put("id", "fOld"); put("notebookId", "nbP"); put("name", "Old stuff"); put("parentId", JSONObject.NULL); put("color", 0); put("created", "2025-01-01T00:00:00.000Z"); put("trashedAt", "2026-06-01T00:00:00.000Z"); put("trashGroup", "tg1"); put("trashTop", true) })
         })
         put("meta", JSONObject().apply {
             put("notebooks", JSONArray().apply {
                 put(JSONObject().apply { put("id", "nbP"); put("name", "Personal"); put("color", 2); put("icon", "book"); put("created", "2026-01-01"); put("deletedAt", JSONObject.NULL) })
                 put(JSONObject().apply { put("id", "nbW"); put("name", "Work"); put("color", 4); put("icon", "briefcase"); put("created", "2026-01-01"); put("deletedAt", JSONObject.NULL) })
+                put(JSONObject().apply { put("id", "nbX"); put("name", "Old notebook"); put("color", 1); put("icon", "book"); put("created", "2025-01-01"); put("deletedAt", "2026-05-01T00:00:00.000Z"); put("trashGroup", "tg2") })
             })
-            put("templates", JSONArray())
+            put("templates", JSONArray().apply {
+                put(JSONObject().apply { put("name", "Daily page"); put("body", "## Today\n\n- [ ] \n"); put("newTitle", ""); put("description", ""); put("props", JSONObject.NULL) })
+            })
         })
         put("attachments", JSONArray().apply {
             put(JSONObject().apply { put("id", "a1"); put("name", "cover photo.png"); put("mime", "image/png"); put("size", PNG.size); put("created", "2026-03-01T10:05:00.000Z"); put("file", "attachments/a1-cover-photo.png") })
             put(JSONObject().apply { put("id", "a2"); put("name", "secret.m4a"); put("mime", "audio/mp4"); put("size", 10); put("created", "2026-03-02T00:00:00.000Z"); put("file", "attachments/a2-secret.m4a"); put("enc", JSONObject().apply { put("iv", "x") }) })
         })
-        put("versions", JSONArray())
+        // Versions as KO() saves them: {id, noteId, at, name, title, size, md}; with encryption on, a lock instead of md.
+        put("versions", JSONArray().apply {
+            put(JSONObject().apply {
+                put("id", "v1"); put("noteId", "k3x9a1"); put("at", 1_759_000_000_000L); put("name", JSONObject.NULL); put("title", "North bed"); put("size", 60)
+                put("md", md("North bed", "Garden/Beds", listOf("garden"), "2026-03-01T10:00:00.000Z", "2026-09-27T00:00:00.000Z", body = "Older text about foxgloves."))
+            })
+            put(JSONObject().apply {
+                put("id", "v2"); put("noteId", "k3x9a1"); put("at", 1_759_100_000_000L); put("name", JSONObject.NULL); put("title", ""); put("size", 60)
+                put("lock", JSONObject().apply { put("v", 1); put("iv", "x"); put("data", "y") })
+            })
+        })
     }
 
     fun backupZip(json: JSONObject = backupJson()): ByteArray = zip(
