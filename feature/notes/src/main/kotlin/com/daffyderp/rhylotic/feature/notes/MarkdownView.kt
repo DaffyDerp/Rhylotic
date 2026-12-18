@@ -1,6 +1,8 @@
 package com.daffyderp.rhylotic.feature.notes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -52,11 +54,14 @@ internal sealed interface MdBlock {
     data class Quote(val text: String) : MdBlock
     data class Code(val text: String) : MdBlock
     data class Table(val rows: List<List<String>>) : MdBlock
+    /** Another note shown inside this one: `![[Title]]` or `![[Title#Heading]]` on its own line. */
+    data class Embed(val title: String, val heading: String?) : MdBlock
     /** An image on its own line: `![alt](att:id)` or `![alt](https://…)`. */
     data class Image(val alt: String, val target: String) : MdBlock
     data object Rule : MdBlock
 }
 
+private val embedLineRe = Regex("""^!\[\[([^\]|#\n]+)(?:#([^\]|\n]*))?(?:\|[^\]\n]*)?]]$""")
 private val imageLineRe = Regex("""^!\[([^\]\n]*)]\(([^)\s]+)\)$""")
 private val headingRe = Regex("^(#{1,6})\\s+(.*)$")
 private val listRe = Regex("^(\\s*)([-*+]|\\d+[.)])\\s+(\\[([ xX])]\\s+)?(.*)$")
@@ -116,6 +121,11 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                 )
             }
             t.startsWith(">") -> { flush(); out += MdBlock.Quote(t.removePrefix(">").trim()) }
+            embedLineRe.matches(t) -> {
+                flush()
+                val m = embedLineRe.find(t)!!
+                out += MdBlock.Embed(m.groupValues[1].trim(), m.groupValues[2].trim().ifEmpty { null })
+            }
             imageLineRe.matches(t) -> {
                 flush()
                 val m = imageLineRe.find(t)!!
@@ -177,6 +187,8 @@ internal fun MarkdownView(
     /** Called with the source line of the tapped checkbox. */
     onToggleTask: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** How many embeds deep this view is; embeds stop at [MAX_EMBED_DEPTH] so A→B→A can't loop. */
+    embedDepth: Int = 0,
 ) {
     val blocks = remember(md) { parseBlocks(md) }
     val colors = MaterialTheme.colorScheme
@@ -249,6 +261,7 @@ internal fun MarkdownView(
                 }
                 MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
                 is MdBlock.Image -> NoteImage(b, attachments)
+                is MdBlock.Embed -> EmbeddedNote(b, embedDepth, onWikiLink)
             }
         }
     }
@@ -326,4 +339,81 @@ private fun decodeSampled(file: java.io.File): androidx.compose.ui.graphics.Imag
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_MAX_PX) sample *= 2
     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
     return android.graphics.BitmapFactory.decodeFile(file.path, opts)?.asImageBitmap()
+}
+
+
+/** Finds notes by title for embeds; provided by the editor. */
+fun interface NoteLookup {
+    suspend fun byTitle(title: String): EmbeddedNoteText?
+}
+
+data class EmbeddedNoteText(val title: String, val body: String)
+
+val LocalNoteLookup = androidx.compose.runtime.staticCompositionLocalOf<NoteLookup?> { null }
+
+private sealed interface EmbedLoad {
+    data object Loading : EmbedLoad
+    data class Found(val note: EmbeddedNoteText) : EmbedLoad
+    data object Missing : EmbedLoad
+}
+
+/** Two levels is enough to quote a quote; deeper embeds show as a link. */
+const val MAX_EMBED_DEPTH = 2
+
+/** Just the part of [md] under [heading], down to the next heading of the same or a higher level. */
+internal fun sectionOf(md: String, heading: String): String? {
+    val lines = sourceLines(md)
+    val start = lines.indexOfFirst { l -> headingRe.find(l.trim())?.groupValues?.get(2)?.trim().equals(heading.trim(), ignoreCase = true) }
+    if (start < 0) return null
+    val level = headingRe.find(lines[start].trim())!!.groupValues[1].length
+    val end = (start + 1 until lines.size).firstOrNull { i -> headingRe.find(lines[i].trim())?.groupValues?.get(1)?.length?.let { it <= level } == true } ?: lines.size
+    return lines.subList(start + 1, end).joinToString("\n").trim()
+}
+
+@Composable
+private fun EmbeddedNote(block: MdBlock.Embed, depth: Int, onWikiLink: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val lookup = LocalNoteLookup.current
+    val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    // Loading / found / missing; previews and screenshots resolve at once so they show the real card.
+    val initial: EmbedLoad = if (inspection || lookup == null) {
+        lookup?.let { kotlinx.coroutines.runBlocking { it.byTitle(block.title) } }?.let { EmbedLoad.Found(it) } ?: EmbedLoad.Missing
+    } else EmbedLoad.Loading
+    val load = androidx.compose.runtime.produceState(initial, block.title) {
+        if (value == EmbedLoad.Loading) value = lookup?.byTitle(block.title)?.let { EmbedLoad.Found(it) } ?: EmbedLoad.Missing
+    }.value
+    val label = block.title + (block.heading?.let { " › $it" } ?: "")
+    Column(
+        Modifier.fillMaxWidth()
+            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.medium)
+            .background(colors.surfaceContainerLow, MaterialTheme.shapes.medium)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.primary,
+            modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 14.dp)
+                .clickable(onClickLabel = "Open ${block.title}") { onWikiLink(block.title) },
+        )
+        when (load) {
+            EmbedLoad.Loading -> Unit
+            EmbedLoad.Missing -> Text(
+                "No note called “${block.title}” yet. Tap the name to create it.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+            )
+            is EmbedLoad.Found -> if (depth >= MAX_EMBED_DEPTH) {
+                Text("Embedded too deeply to show here.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            } else {
+                val note = load.note
+                val text = block.heading?.let { sectionOf(note.body, it) } ?: note.body
+                if (block.heading != null && sectionOf(note.body, block.heading) == null) {
+                    Text("“${block.heading}” isn't a heading in that note.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                } else {
+                    MarkdownView(md = text, onWikiLink = onWikiLink, onToggleTask = {}, embedDepth = depth + 1)
+                }
+            }
+        }
+    }
 }

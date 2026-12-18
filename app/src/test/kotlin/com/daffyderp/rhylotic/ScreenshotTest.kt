@@ -13,6 +13,7 @@ import com.daffyderp.rhylotic.core.model.UserSettings
 import com.daffyderp.rhylotic.feature.notes.EditorActions
 import com.daffyderp.rhylotic.feature.notes.EditorContent
 import com.daffyderp.rhylotic.feature.notes.LocalAttachments
+import com.daffyderp.rhylotic.feature.notes.LocalNoteLookup
 import com.daffyderp.rhylotic.feature.notes.EditorState
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
@@ -71,6 +72,18 @@ class ScreenshotTest {
                 EditorActions(suggestTitles = { listOf("Seed list", "Seed swap 2026", "Sweet pea trial") }),
                 initialCursor = body.length,
             )
+        },
+        "editor-embed" to {
+            CompositionLocalProvider(
+                LocalNoteLookup provides com.daffyderp.rhylotic.feature.notes.NoteLookup { t ->
+                    if (t == "Seed list") com.daffyderp.rhylotic.feature.notes.EmbeddedNoteText("Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium") else null
+                },
+            ) {
+                EditorContent(
+                    SampleData.editorFormatted.copy(body = "Sowing this weekend:\n\n![[Seed list]]\n\nAnd the plan:\n\n![[Spring plan]]"),
+                    emptyList(), emptyList(), EditorActions(),
+                )
+            }
         },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },

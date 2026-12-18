@@ -139,7 +139,10 @@ fun EditorScreen(
             }
         }
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalAttachments provides resolver) {
+    val lookup = remember(data) {
+        NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, it.body) } }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalAttachments provides resolver, LocalNoteLookup provides lookup) {
     EditorContent(
         state = state,
         backlinks = backlinks,

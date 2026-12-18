@@ -55,3 +55,18 @@ class ImageBlockTest {
         assert(blocks[2] is MdBlock.Paragraph)
     }
 }
+
+class EmbedTest {
+    @Test fun embedLinesParseWithOptionalHeading() {
+        val blocks = parseBlocks("![[Seed list]]\n\n![[North bed#To do]]\n\ntext ![[inline]] stays")
+        assertEquals(MdBlock.Embed("Seed list", null), blocks[0])
+        assertEquals(MdBlock.Embed("North bed", "To do"), blocks[1])
+        assert(blocks[2] is MdBlock.Paragraph)
+    }
+
+    @Test fun sectionStopsAtTheNextHeadingOfTheSameLevel() {
+        val md = "# A\nintro\n## To do\n- one\n### Detail\nmore\n## Done\n- two"
+        assertEquals("- one\n### Detail\nmore", sectionOf(md, "to do"))
+        assertEquals(null, sectionOf(md, "Missing"))
+    }
+}
