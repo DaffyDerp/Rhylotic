@@ -9,10 +9,8 @@ missing features → UX states → visual polish → performance/accessibility �
 ## Waiting on the owner
 - [ ] Create tag `legacy-libraries2-final` on branch `legacy-libraries2` (see Done → Step 1).
 
-## Safety work (in progress; no new features until done)
-4. Screenshot tests (Roborazzi) of list, editor raw/formatted, settings, empty/loading/error in Paper/Ink/Night garden at phone and small-phone sizes; run in CI and upload PNGs. Compose UI tests: create → type → back → note exists; empty existing note → it's in the trash.
-5. Spec fixes: every touch target ≥48dp (task checkboxes, folder options on long-press); toggleTask skips code/front matter and matches renderer indexes; bundle Literata, Work Sans, IBM Plex Mono.
-6. Scale: list projection (id, title, 200-char preview, dates, pinned, folder) with Paging 3; search ranked by FTS4 matchinfo relevance with title boost, then recency; 5,000-note test.
+## Safety work
+Items 1–6 from the 2026-12-18 review are done; see Done below. CI status for the final commit is recorded in Done once the run finishes.
 
 ## Done
 - 2026-12-18 Step 1: the archived `EmotionalLeaves/Writing` repo held only novel work (never Libraries 2), so Rhylotic moved to this fresh repo, `EmotionalLeaves/writing-`. Libraries 2 source recovered from the last APK is on branch `legacy-libraries2` (verified with `git ls-remote`, commit ab18a55; AI binaries left out). **No tag exists**: this session's git proxy refuses tag pushes and GitHub API writes, so the owner must create `legacy-libraries2-final` (Releases → Draft a new release → tag `legacy-libraries2-final`, target `legacy-libraries2`).
@@ -32,6 +30,10 @@ missing features → UX states → visual polish → performance/accessibility �
   - 2c Explicit and inline tags stored separately; inline recomputed every save; DB v2 migration (TagsTest, MigrationTest).
   - 2d Rename rewrites [[Old]], [[Old|alias]], [[Old#h]], ![[Old]] in all linking notes in one transaction, after a confirmation with the count (RenameLinksTest, RenameTest, EditorRenameTest).
   - 2e Version snapshot + save in one transaction (SaveTransactionTest).
+- 2026-12-18 CI run #4 (fixes 2b–2d) passed; run #5 failed on a real bug the new UI test caught (navigate() called from Room's thread after "New note"); fixed, and run #6 passed (verified via the Actions API).
+- 2026-12-18 Screenshot tests (Roborazzi 1.39): 9 screens/states × Paper, Ink, Night garden × 411dp and 360dp = 54 PNGs, recorded in CI and uploaded as the `screenshots` artifact; reviewed locally after every UI change. Compose UI tests through the real app: create → type → back → note exists; empty an existing note → trashed with its text kept; first-run and no-results empty states appear instead of a spinner.
+- 2026-12-18 Spec fixes: all clickables ≥48dp (TouchTargetTest); folder options on long-press; task toggling by source line, skipping code and front matter (TaskToggleTest); Literata, Work Sans and IBM Plex Mono bundled (Latin, Latin Extended, Vietnamese). Release APK ≈2.1 MB (local build).
+- 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
 ## Next (in build order, after the safety work)
@@ -51,4 +53,5 @@ missing features → UX states → visual polish → performance/accessibility �
 14. Polish: first-run, motion pass, phone-size consistency checks.
 
 ## Known issues / ideas
+- Screenshot artifacts can't be downloaded from this session's proxy, so review happens on locally recorded images made from the same commit.
 - A rename saved by ON_STOP or a process kill (without leaving through Back) skips the link prompt; links to the old title then create a new note when tapped. Consider storing a pending rename.

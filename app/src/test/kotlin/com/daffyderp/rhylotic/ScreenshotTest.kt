@@ -42,10 +42,10 @@ class ScreenshotTest {
     private val themes = listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)
 
     private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
-        "notes-list" to { NotesListContent(SampleData.list, NotesListActions()) },
-        "notes-loading" to { NotesListContent(SampleData.listLoading, NotesListActions()) },
-        "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, NotesListActions()) },
-        "search-no-results" to { NotesListContent(SampleData.searchNoResults, NotesListActions(), initialSearchOpen = true) },
+        "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
+        "notes-loading" to { NotesListContent(SampleData.listLoading, SampleData.paged(emptyList()), NotesListActions()) },
+        "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
+        "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },

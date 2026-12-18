@@ -1,6 +1,16 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
+import androidx.paging.PagingData
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.daffyderp.rhylotic.core.model.Folder
+import com.daffyderp.rhylotic.core.model.Markdown
+import com.daffyderp.rhylotic.core.model.NoteSummary
+import kotlinx.coroutines.flow.flowOf
 import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteSort
 import com.daffyderp.rhylotic.feature.notes.EditorState
@@ -47,10 +57,22 @@ object SampleData {
         Note("n6", "Frost dates", "Last frost around mid-April. First frost early October.", null, emptyList(), false, false, now - 900 * H, now - 900 * H),
     )
 
-    val list = NotesListState(loading = false, notes = notes, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size)
+    val summaries = notes.map {
+        NoteSummary(it.id, it.title, Markdown.preview(it.body, NoteSummary.PREVIEW_CHARS, title = it.title), it.folderId, it.pinned, it.createdAt, it.updatedAt, it.allTags)
+    }
+
+    val list = NotesListState(loading = false, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size)
     val listLoading = NotesListState(loading = true)
     val listEmpty = NotesListState(loading = false)
     val searchNoResults = NotesListState(loading = false, query = "lavender", totalNotes = notes.size)
+
+    /** Paged items for list screens; empty list for the empty and no-results states. */
+    @Composable
+    fun paged(items: List<NoteSummary>): LazyPagingItems<NoteSummary> =
+        remember(items) {
+            val done = LoadState.NotLoading(endOfPaginationReached = true)
+            flowOf(PagingData.from(items, sourceLoadStates = LoadStates(done, done, done)))
+        }.collectAsLazyPagingItems()
 
     val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, formatted = true)
     val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)

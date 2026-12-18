@@ -2,27 +2,31 @@ package com.daffyderp.rhylotic.feature.notes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.daffyderp.rhylotic.core.data.NotesRepository
 import com.daffyderp.rhylotic.core.data.SettingsRepository
 import com.daffyderp.rhylotic.core.model.Folder
-import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteSort
+import com.daffyderp.rhylotic.core.model.NoteSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Everything about the list except the notes themselves, which are paged separately. */
 data class NotesListState(
     val loading: Boolean = true,
-    val notes: List<Note> = emptyList(),
     val folders: List<Folder> = emptyList(),
     val folderId: String? = null,
     val query: String = "",
@@ -41,35 +45,37 @@ class NotesListViewModel(
 ) : ViewModel() {
     private val query = MutableStateFlow("")
     private val folderId = MutableStateFlow<String?>(null)
+    private val sort = settings.settings.map { it.sort }.distinctUntilChanged()
 
     /**
      * 150 ms while typing: fast enough to feel live, slow enough not to run a
      * query on every keystroke. An empty query (the normal list, including at
      * launch) goes through at once so the list never waits on a timer.
      */
-    private val results = query.debounce { if (it.isBlank()) 0L else 150L }.flatMapLatest { q ->
-        if (q.isBlank()) flowOf(null) else notes.search(q) ?: flowOf(emptyList())
-    }
+    private val debouncedQuery = query.debounce { if (it.isBlank()) 0L else 150L }.distinctUntilChanged()
+
+    /** The visible notes: the current folder in the chosen order, or ranked search results across all folders. */
+    val pagedNotes: Flow<PagingData<NoteSummary>> =
+        combine(debouncedQuery, folderId, sort) { q, f, s -> Triple(q, f, s) }
+            .flatMapLatest { (q, f, s) ->
+                if (q.isBlank()) notes.pagedNotes(f, s) else notes.pagedSearch(q) ?: flowOf(PagingData.empty())
+            }
+            .cachedIn(viewModelScope)
 
     val state: StateFlow<NotesListState> = combine(
-        notes.activeNotes, notes.folderList, results, settings.settings.map { it.sort },
-        combine(query, folderId) { q, f -> q to f },
-    ) { all, folders, found, sort, (q, f) ->
-        val list = when {
-            found != null -> found
-            else -> sortNotes(all.filter { it.folderId == f }, sort)
-        }
-        NotesListState(false, list, folders, f, q, sort, all.size)
+        notes.folderList, sort, notes.activeCount, query, folderId,
+    ) { folders, s, count, q, f ->
+        NotesListState(loading = false, folders = folders, folderId = f, query = q, sort = s, totalNotes = count)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesListState())
 
     fun setQuery(value: String) { query.value = value }
     fun openFolder(id: String?) { folderId.value = id }
     fun setSort(sort: NoteSort) = viewModelScope.launch { settings.setSort(sort) }
-    fun togglePin(note: Note) = viewModelScope.launch { notes.setPinned(note.id, !note.pinned) }
-    fun duplicate(note: Note) = viewModelScope.launch { notes.duplicate(note.id) }
-    fun trash(note: Note) = viewModelScope.launch { notes.trash(note.id) }
-    fun restore(note: Note) = viewModelScope.launch { notes.restore(note.id) }
-    fun move(note: Note, folder: String?) = viewModelScope.launch { notes.moveToFolder(note.id, folder) }
+    fun togglePin(note: NoteSummary) = viewModelScope.launch { notes.setPinned(note.id, !note.pinned) }
+    fun duplicate(note: NoteSummary) = viewModelScope.launch { notes.duplicate(note.id) }
+    fun trash(note: NoteSummary) = viewModelScope.launch { notes.trash(note.id) }
+    fun restore(note: NoteSummary) = viewModelScope.launch { notes.restore(note.id) }
+    fun move(note: NoteSummary, folder: String?) = viewModelScope.launch { notes.moveToFolder(note.id, folder) }
     fun createFolder(name: String) = viewModelScope.launch { notes.createFolder(name, folderId.value) }
     fun renameFolder(id: String, name: String) = viewModelScope.launch { notes.renameFolder(id, name) }
     fun deleteFolder(id: String) = viewModelScope.launch {
@@ -79,15 +85,4 @@ class NotesListViewModel(
     }
 
     suspend fun newNote(): String = notes.createNote(folderId = folderId.value)
-
-    companion object {
-        fun sortNotes(list: List<Note>, sort: NoteSort): List<Note> {
-            val bySort = when (sort) {
-                NoteSort.UPDATED -> list.sortedByDescending { it.updatedAt }
-                NoteSort.CREATED -> list.sortedByDescending { it.createdAt }
-                NoteSort.TITLE -> list.sortedBy { it.displayTitle.lowercase() }
-            }
-            return bySort.sortedByDescending { it.pinned }
-        }
-    }
 }

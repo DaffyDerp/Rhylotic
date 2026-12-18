@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         NoteLinkEntity::class,
         NoteVersionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class RhyloticDatabase : RoomDatabase() {

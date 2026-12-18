@@ -22,6 +22,28 @@ data class NoteEntity(
     val trashedAt: Long?,
     /** Where the note came from, e.g. "libraries2:<old id>", so a repeated import doesn't duplicate it. */
     val sourceId: String?,
+    /** Plain-text preview (NoteSummary.PREVIEW_CHARS), written on every save so the list never reads bodies. */
+    @androidx.room.ColumnInfo(defaultValue = "") val preview: String = "",
+)
+
+/** List projection: everything a list row needs, nothing more. */
+data class NoteListRow(
+    val id: String,
+    val title: String,
+    val preview: String,
+    val folderId: String?,
+    val pinned: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    /** Tags joined by spaces (explicit first), or null. */
+    val tagLine: String?,
+)
+
+/** One full-text match with its FTS4 matchinfo('pcnalx') blob, used for ranking. */
+data class SearchMatch(
+    val id: String,
+    val updatedAt: Long,
+    val info: ByteArray,
 )
 
 /** Full-text index over notes; Room keeps it in sync with [NoteEntity] through triggers. */

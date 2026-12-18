@@ -3,6 +3,7 @@ package com.daffyderp.rhylotic.core.database
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.daffyderp.rhylotic.core.model.Markdown
+import com.daffyderp.rhylotic.core.model.NoteSummary
 
 object Migrations {
     /**
@@ -26,5 +27,18 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /** v2 -> v3: a stored plain-text preview so the paged list never reads note bodies. */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notes ADD COLUMN preview TEXT NOT NULL DEFAULT ''")
+            db.query("SELECT id, title, body FROM notes").use { c ->
+                while (c.moveToNext()) {
+                    val preview = Markdown.preview(c.getString(2) ?: "", NoteSummary.PREVIEW_CHARS, title = c.getString(1))
+                    db.execSQL("UPDATE notes SET preview = ? WHERE id = ?", arrayOf(preview, c.getString(0)))
+                }
+            }
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

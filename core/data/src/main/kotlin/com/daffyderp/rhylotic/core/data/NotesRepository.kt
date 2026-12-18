@@ -2,6 +2,7 @@ package com.daffyderp.rhylotic.core.data
 
 import com.daffyderp.rhylotic.core.database.FolderEntity
 import com.daffyderp.rhylotic.core.database.NoteEntity
+import com.daffyderp.rhylotic.core.database.NoteListRow
 import com.daffyderp.rhylotic.core.database.NoteLinkEntity
 import com.daffyderp.rhylotic.core.database.NoteTagEntity
 import com.daffyderp.rhylotic.core.database.NoteVersionEntity
@@ -12,6 +13,12 @@ import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteVersion
+import com.daffyderp.rhylotic.core.model.NoteSort
+import com.daffyderp.rhylotic.core.model.NoteSummary
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.map
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,8 +35,30 @@ class NotesRepository(private val db: RhyloticDatabase) {
     fun note(id: String): Flow<Note?> = notes.observe(id).map { it?.toModel() }
     suspend fun getNote(id: String): Note? = notes.get(id)?.toModel()
 
-    fun search(text: String): Flow<List<Note>>? =
-        SearchQuery.toMatch(text)?.let { q -> notes.search(q).map { list -> list.map { it.toModel() } } }
+    val activeCount: Flow<Int> = notes.observeActiveCount()
+
+    /** The notes list for one folder (null = top level), paged, with no bodies loaded. */
+    fun pagedNotes(folderId: String?, sort: NoteSort): Flow<PagingData<NoteSummary>> =
+        Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) {
+            when (sort) {
+                NoteSort.UPDATED -> notes.pageByUpdated(folderId)
+                NoteSort.CREATED -> notes.pageByCreated(folderId)
+                NoteSort.TITLE -> notes.pageByTitle(folderId)
+            }
+        }.flow.map { data -> data.map { it.toSummary() } }
+
+    /** Search across all folders, most relevant first (title matches boosted), then most recent. Null for a blank query. */
+    fun pagedSearch(text: String): Flow<PagingData<NoteSummary>>? =
+        SearchQuery.toMatch(text)?.let { match ->
+            Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { RankedSearchPagingSource(db, match) }
+                .flow.map { data -> data.map { it.toSummary() } }
+        }
+
+    /** Search results as a plain ranked list of ids (for tests and non-UI callers). */
+    suspend fun rankedSearchIds(text: String): List<String> {
+        val match = SearchQuery.toMatch(text) ?: return emptyList()
+        return SearchRanking.rank(notes.searchMatches(match), { it.info }, { it.updatedAt }, { it.id })
+    }
 
     fun backlinks(title: String): Flow<List<Note>> =
         notes.observeBacklinks(title.trim().lowercase()).map { list -> list.map { it.toModel() } }
@@ -81,7 +110,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
     suspend fun save(note: Note, sourceId: String? = null) {
         db.withTransaction {
             val existingSource = if (sourceId == null) notes.get(note.id)?.note?.sourceId else sourceId
-            notes.upsert(note.toEntity(existingSource))
+            notes.upsert(note.toEntity(existingSource, Markdown.preview(note.body, NoteSummary.PREVIEW_CHARS, title = note.title)))
             notes.clearTags(note.id)
             val explicit = note.tags.map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
             val explicitKeys = explicit.map { it.lowercase() }.toSet()
@@ -162,6 +191,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
         /** Per-note cap so history never bloats the database. */
         const val MAX_VERSIONS = 50
+
+        /** Rows per page: about three screens of the list, so scrolling rarely waits. */
+        const val PAGE_SIZE = 40
     }
 }
 
@@ -179,8 +211,14 @@ private fun NoteWithTags.toModel() = Note(
     trashedAt = note.trashedAt,
 )
 
-private fun Note.toEntity(sourceId: String?) = NoteEntity(
-    id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId,
+private fun Note.toEntity(sourceId: String?, preview: String) = NoteEntity(
+    id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview,
+)
+
+private fun NoteListRow.toSummary() = NoteSummary(
+    id = id, title = title, preview = preview, folderId = folderId, pinned = pinned,
+    createdAt = createdAt, updatedAt = updatedAt,
+    tags = tagLine?.split(' ')?.filter { it.isNotEmpty() } ?: emptyList(),
 )
 
 private fun FolderEntity.toModel() = Folder(id, name, parentId, color, createdAt)

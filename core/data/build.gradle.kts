@@ -22,6 +22,7 @@ dependencies {
     api(project(":core:model"))
     api(project(":core:database"))
     implementation(libs.room.ktx)
+    testImplementation(libs.paging.testing)
     implementation(project(":core:datastore"))
     implementation(libs.coroutines.android)
     testImplementation(libs.coroutines.test)

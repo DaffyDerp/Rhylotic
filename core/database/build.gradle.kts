@@ -28,6 +28,8 @@ dependencies {
     api(project(":core:model"))
     api(libs.room.runtime)
     implementation(libs.room.ktx)
+    api(libs.room.paging)
+    api(libs.paging.runtime)
     ksp(libs.room.compiler)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)

@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.core.database
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -32,22 +33,43 @@ interface NoteDao {
     @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND lower(title) = lower(:title) LIMIT 1")
     suspend fun idForTitle(title: String): String?
 
+    // ----- List projection (paged) -----
+    // `folderId IS :folderId` matches NULL to NULL, so one query serves the top level and folders.
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, updatedAt DESC, id")
+    fun pageByUpdated(folderId: String?): PagingSource<Int, NoteListRow>
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, createdAt DESC, id")
+    fun pageByCreated(folderId: String?): PagingSource<Int, NoteListRow>
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
+    fun pageByTitle(folderId: String?): PagingSource<Int, NoteListRow>
+
+    @Query("$ROW_SELECT WHERE id IN (:ids)")
+    suspend fun rowsByIds(ids: List<String>): List<NoteListRow>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE trashedAt IS NULL")
+    fun observeActiveCount(): Flow<Int>
+
     /**
-     * Full-text search. [query] must already be an FTS MATCH expression
-     * (see SearchQuery in :core:data). Results are ranked roughly by how many
-     * columns matched, then by recency.
+     * Every live note matching an FTS MATCH expression (built by SearchQuery in
+     * :core:data), with its matchinfo blob. Ranking (BM25 with a title boost,
+     * then recency) happens in SearchRanking, because Android's SQLite has no
+     * ranking function. Only ids, dates and the small blob are read here.
+     *
+     * CROSS JOIN is deliberate: it makes SQLite drive the query from the FTS
+     * index. With a plain JOIN and a bound MATCH parameter the planner scans
+     * every note and re-runs the full-text match per row (measured: 4.9 s
+     * versus 9 ms for 5,000 notes; see ScaleTest).
      */
-    @Transaction
     @Query(
         """
-        SELECT notes.* FROM notes
-        JOIN notes_fts ON notes.rowid = notes_fts.rowid
+        SELECT notes.id AS id, notes.updatedAt AS updatedAt, matchinfo(notes_fts, 'pcnalx') AS info
+        FROM notes_fts CROSS JOIN notes ON notes.rowid = notes_fts.rowid
         WHERE notes_fts MATCH :query AND notes.trashedAt IS NULL
-        ORDER BY notes.pinned DESC, notes.updatedAt DESC
-        LIMIT 200
         """,
     )
-    fun search(query: String): Flow<List<NoteWithTags>>
+    suspend fun searchMatches(query: String): List<SearchMatch>
 
     @Upsert suspend fun upsert(note: NoteEntity)
 
@@ -124,6 +146,11 @@ interface NoteDao {
 }
 
 data class TagCount(val tag: String, val count: Int)
+
+private const val ROW_SELECT =
+    "SELECT id, title, preview, folderId, pinned, createdAt, updatedAt, " +
+        "(SELECT group_concat(tag, ' ') FROM (SELECT tag FROM note_tags WHERE noteId = notes.id ORDER BY isInline, tag)) AS tagLine " +
+        "FROM notes"
 
 @Dao
 interface FolderDao {

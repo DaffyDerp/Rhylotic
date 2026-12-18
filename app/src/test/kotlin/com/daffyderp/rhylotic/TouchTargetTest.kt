@@ -44,7 +44,7 @@ class TouchTargetTest {
     }
 
     @Test fun notesList() {
-        compose.setContent { RhyloticTheme { NotesListContent(SampleData.list, NotesListActions()) } }
+        compose.setContent { RhyloticTheme { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) } }
         assertAllClickablesAtLeast48dp("notes list")
     }
 

@@ -80,7 +80,12 @@ import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.Markdown
-import com.daffyderp.rhylotic.core.model.Note
+import com.daffyderp.rhylotic.core.model.NoteSummary
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
+import androidx.compose.material.icons.outlined.ErrorOutline
 import com.daffyderp.rhylotic.core.model.NoteSort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,10 +102,10 @@ class NotesListActions(
     val onCreateNote: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onOpenTrash: () -> Unit = {},
-    val onPin: (Note) -> Unit = {},
-    val onDuplicate: (Note) -> Unit = {},
-    val onTrash: (Note) -> Unit = {},
-    val onMove: (Note, String?) -> Unit = { _, _ -> },
+    val onPin: (NoteSummary) -> Unit = {},
+    val onDuplicate: (NoteSummary) -> Unit = {},
+    val onTrash: (NoteSummary) -> Unit = {},
+    val onMove: (NoteSummary, String?) -> Unit = { _, _ -> },
     val onCreateFolder: (String) -> Unit = {},
     val onRenameFolder: (String, String) -> Unit = { _, _ -> },
     val onDeleteFolder: (String) -> Unit = {},
@@ -116,6 +121,7 @@ fun NotesListScreen(
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val notes = vm.pagedNotes.collectAsLazyPagingItems()
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val snackbar = remember { SnackbarHostState() }
@@ -143,13 +149,14 @@ fun NotesListScreen(
             onDeleteFolder = { vm.deleteFolder(it) },
         )
     }
-    NotesListContent(state, actions, snackbar)
+    NotesListContent(state, notes, actions, snackbar)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesListContent(
     state: NotesListState,
+    notes: LazyPagingItems<NoteSummary>,
     actions: NotesListActions,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     initialSearchOpen: Boolean = false,
@@ -218,9 +225,15 @@ fun NotesListContent(
             AnimatedVisibility(searchOpen) {
                 SearchField(state.query, actions.onQuery)
             }
+            val refreshing = notes.loadState.refresh is LoadState.Loading && notes.itemCount == 0
             when {
-                state.loading -> LoadingState()
-                state.searching && state.notes.isEmpty() -> MessageState(
+                state.loading || refreshing -> LoadingState()
+                notes.loadState.refresh is LoadState.Error && notes.itemCount == 0 -> MessageState(
+                    Icons.Outlined.ErrorOutline, "Couldn't load notes",
+                    "Something went wrong reading your notes. They are still saved.",
+                    actionLabel = "Try again", onAction = notes::retry,
+                )
+                state.searching && notes.itemCount == 0 -> MessageState(
                     Icons.Outlined.SearchOff, "Nothing found",
                     "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
                 )
@@ -232,6 +245,7 @@ fun NotesListContent(
                 )
                 else -> NoteList(
                     state = state,
+                    notes = notes,
                     onOpenNote = actions.onOpenNote,
                     onOpenFolder = actions.onOpenFolder,
                     onNewFolder = { newFolderDialog = true },
@@ -281,13 +295,14 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 @Composable
 private fun NoteList(
     state: NotesListState,
+    notes: LazyPagingItems<NoteSummary>,
     onOpenNote: (String) -> Unit,
     onOpenFolder: (String?) -> Unit,
     onNewFolder: () -> Unit,
-    onPin: (Note) -> Unit,
-    onDuplicate: (Note) -> Unit,
-    onTrash: (Note) -> Unit,
-    onMove: (Note, String?) -> Unit,
+    onPin: (NoteSummary) -> Unit,
+    onDuplicate: (NoteSummary) -> Unit,
+    onTrash: (NoteSummary) -> Unit,
+    onMove: (NoteSummary, String?) -> Unit,
     onRenameFolder: (String, String) -> Unit,
     onDeleteFolder: (String) -> Unit,
 ) {
@@ -321,7 +336,7 @@ private fun NoteList(
                     }
                 }
             }
-            if (state.notes.isEmpty()) {
+            if (notes.itemCount == 0) {
                 item(key = "empty-folder") {
                     Text(
                         "No notes in this folder yet.",
@@ -332,7 +347,8 @@ private fun NoteList(
                 }
             }
         }
-        items(state.notes, key = { it.id }) { note ->
+        items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
+            val note = notes[index] ?: return@items
             NoteRow(
                 note = note,
                 folders = state.folders,
@@ -411,7 +427,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NoteRow(
-    note: Note,
+    note: NoteSummary,
     folders: List<Folder>,
     onOpen: () -> Unit,
     onPin: () -> Unit,
@@ -423,7 +439,7 @@ private fun NoteRow(
     val s = Rhy.spacing
     var menu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
-    val preview = remember(note.body, note.title) { Markdown.preview(note.body, title = note.title) }
+    val preview = note.preview
     Box(modifier) {
         Column(
             Modifier
@@ -466,9 +482,9 @@ private fun NoteRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (note.allTags.isNotEmpty()) {
+            if (note.tags.isNotEmpty()) {
                 Text(
-                    note.allTags.take(4).joinToString("  ") { "#$it" },
+                    note.tags.take(4).joinToString("  ") { "#$it" },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary,
                     maxLines = 1,

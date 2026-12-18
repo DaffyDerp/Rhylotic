@@ -24,6 +24,28 @@ data class Note(
     val allTags: List<String> get() = (tags + inlineTags).distinctBy { it.lowercase() }
 }
 
+/**
+ * What the notes list shows for one note: no body, just a short preview, so
+ * scrolling thousands of notes never loads their full text.
+ */
+data class NoteSummary(
+    val id: String,
+    val title: String,
+    val preview: String,
+    val folderId: String?,
+    val pinned: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val tags: List<String>,
+) {
+    val displayTitle: String get() = title.ifBlank { "Untitled" }
+
+    companion object {
+        /** Length of the stored preview: enough for two lines on a wide phone. */
+        const val PREVIEW_CHARS = 200
+    }
+}
+
 data class Folder(
     val id: String,
     val name: String,

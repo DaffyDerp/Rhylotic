@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -58,6 +59,15 @@ class NoteSafetyUiTest {
         settle {
             compose.onAllNodesWithTextSafe("Remember the cat food")
         }
+    }
+
+    @Test fun realEmptyStatesAppearInsteadOfASpinner() {
+        settle { compose.onAllNodesWithTextSafe("A blank page") }
+        runBlocking { data.notes.createNote(title = "Moss", body = "on the north wall") }
+        settle { compose.onAllNodesWithTextSafe("Moss") }
+        compose.onNodeWithContentDescription("Search notes").performClick()
+        compose.onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zzqx")
+        settle { compose.onAllNodesWithTextSafe("Nothing found") }
     }
 
     @Test fun emptyingAnExistingNotePutsItInTheTrash() {

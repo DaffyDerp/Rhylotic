@@ -32,3 +32,24 @@ class MigrationTest {
 
     private companion object { const val DB = "migration-test" }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration2to3Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v2ToV3BackfillsPreviews() {
+        helper.createDatabase("m23", 2).use { db ->
+            db.execSQL(
+                "INSERT INTO notes (id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId) " +
+                    "VALUES ('n1', 'Bed', '# Bed\nMoved the **foxgloves**.', NULL, 0, 0, 1, 1, NULL, NULL)",
+            )
+        }
+        helper.runMigrationsAndValidate("m23", 3, true, *Migrations.ALL).use { db ->
+            db.query("SELECT preview FROM notes WHERE id = 'n1'").use { c ->
+                c.moveToFirst()
+                assertEquals("Moved the foxgloves.", c.getString(0))
+            }
+        }
+    }
+}
