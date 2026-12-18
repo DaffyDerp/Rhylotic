@@ -71,3 +71,11 @@ fun LoadingState(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Selected chips everywhere use the primary (moss/sage) container, never the rust accent, which reads as a warning. */
+@Composable
+fun rhyFilterChipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+)

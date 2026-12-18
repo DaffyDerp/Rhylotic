@@ -22,6 +22,28 @@ class SettingsStore(private val context: Context) {
         val font = stringPreferencesKey("font")
         val sort = stringPreferencesKey("sort")
         val onboarded = booleanPreferencesKey("onboarded")
+        val recentSearches = stringPreferencesKey("recentSearches")
+    }
+
+    /** Newest first, at most [RECENT_MAX]. Stored as one newline-separated string to keep the order. */
+    val recentSearches: Flow<List<String>> = context.dataStore.data.map { p ->
+        p[Keys.recentSearches]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().replace('\n', ' ')
+        if (q.isEmpty()) return
+        context.dataStore.edit { p ->
+            val old = p[Keys.recentSearches]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+            p[Keys.recentSearches] = (listOf(q) + old.filterNot { it.equals(q, ignoreCase = true) }).take(RECENT_MAX).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() { context.dataStore.edit { it.remove(Keys.recentSearches) } }
+
+    companion object {
+        /** Five fits on one line of chips on a small phone without scrolling much. */
+        const val RECENT_MAX = 5
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { p ->

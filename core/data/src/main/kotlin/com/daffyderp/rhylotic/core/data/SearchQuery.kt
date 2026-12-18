@@ -11,6 +11,11 @@ object SearchQuery {
     private val phrase = Regex("\"([^\"]+)\"")
     private val token = Regex("""[\p{L}\p{N}_]+""")
 
+    /** The words a search looks for (lower case), for highlighting titles. */
+    fun terms(input: String): List<String> =
+        token.findAll(input.replace("\"", " ")).map { it.value.lowercase() }
+            .filterNot { it.uppercase() in setOf("AND", "OR", "NOT", "NEAR") }.distinct().toList()
+
     fun toMatch(input: String): String? {
         val parts = mutableListOf<String>()
         var rest = input

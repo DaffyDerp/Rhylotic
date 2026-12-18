@@ -36,6 +36,11 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.text.SpanStyle
 import com.daffyderp.rhylotic.core.database.TagCount
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -114,6 +119,10 @@ class NotesListActions(
     val onRenameFolder: (String, String) -> Unit = { _, _ -> },
     val onDeleteFolder: (String) -> Unit = {},
     val onFilterTag: (String?) -> Unit = {},
+    val onSearchHere: (Boolean) -> Unit = {},
+    /** Called when a search was useful (a result opened, or Search pressed): it joins the recent list. */
+    val onRememberSearch: () -> Unit = {},
+    val onClearRecentSearches: () -> Unit = {},
 )
 
 @Composable
@@ -153,6 +162,9 @@ fun NotesListScreen(
             onRenameFolder = { id, name -> vm.renameFolder(id, name) },
             onDeleteFolder = { vm.deleteFolder(it) },
             onFilterTag = vm::filterByTag,
+            onSearchHere = vm::setSearchHere,
+            onRememberSearch = { vm.rememberSearch() },
+            onClearRecentSearches = { vm.clearRecentSearches() },
         )
     }
     NotesListContent(state, notes, actions, snackbar)
@@ -236,7 +248,10 @@ fun NotesListContent(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             AnimatedVisibility(searchOpen) {
-                SearchField(state.query, actions.onQuery)
+                Column {
+                    SearchField(state.query, actions.onQuery, onSubmit = actions.onRememberSearch)
+                    SearchExtras(state, actions)
+                }
             }
             val refreshing = notes.loadState.refresh is LoadState.Loading && notes.itemCount == 0
             when {
@@ -275,6 +290,7 @@ fun NotesListContent(
                     onMove = actions.onMove,
                     onRenameFolder = actions.onRenameFolder,
                     onDeleteFolder = actions.onDeleteFolder,
+                    onRememberSearch = actions.onRememberSearch,
                 )
             }
         }
@@ -300,8 +316,40 @@ fun NotesListContent(
     }
 }
 
+/** Under the search field: recent searches when it's empty, and where to look once typing. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
+    val s = Rhy.spacing
+    when {
+        state.query.isBlank() && state.recentSearches.isNotEmpty() -> Column(Modifier.padding(horizontal = s.gutter)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Recent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = actions.onClearRecentSearches, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                state.recentSearches.forEach { q ->
+                    SuggestionChip(onClick = { actions.onQuery(q) }, label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.heightIn(min = 48.dp))
+                }
+            }
+        }
+        state.query.isNotBlank() && state.scopeLabel != null -> Row(
+            horizontalArrangement = Arrangement.spacedBy(s.sm),
+            modifier = Modifier.padding(horizontal = s.gutter),
+        ) {
+            FilterChip(selected = !state.searchHere, onClick = { actions.onSearchHere(false) }, label = { Text("Everywhere") }, colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+            FilterChip(
+                selected = state.searchHere, onClick = { actions.onSearchHere(true) },
+                label = { Text(if (state.tagFilter != null) "Only ${state.scopeLabel}" else "In ${state.scopeLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(),
+                modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () -> Unit = {}) {
     val s = Rhy.spacing
     TextField(
         value = query,
@@ -310,6 +358,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit() }),
         shape = MaterialTheme.shapes.extraLarge,
         colors = TextFieldDefaults.colors(
             focusedIndicatorColor = Color.Transparent,
@@ -336,6 +385,7 @@ private fun NoteList(
     onMove: (NoteSummary, String?) -> Unit,
     onRenameFolder: (String, String) -> Unit,
     onDeleteFolder: (String) -> Unit,
+    onRememberSearch: () -> Unit = {},
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
@@ -409,7 +459,8 @@ private fun NoteList(
             NoteRow(
                 note = note,
                 folders = state.folders,
-                onOpen = { onOpenNote(note.id) },
+                terms = if (state.searching) state.searchTerms else emptyList(),
+                onOpen = { if (state.searching) onRememberSearch(); onOpenNote(note.id) },
                 onPin = { onPin(note) },
                 onDuplicate = { onDuplicate(note) },
                 onTrash = { onTrash(note) },
@@ -486,6 +537,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
 private fun NoteRow(
     note: NoteSummary,
     folders: List<Folder>,
+    terms: List<String> = emptyList(),
     onOpen: () -> Unit,
     onPin: () -> Unit,
     onDuplicate: () -> Unit,
@@ -496,7 +548,13 @@ private fun NoteRow(
     val s = Rhy.spacing
     var menu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
-    val preview = note.preview
+    // Search results: snippet markers (from FTS) or the typed words are highlighted, like a pencil underline.
+    val mark = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    val title = remember(note.displayTitle, terms) { Highlight.annotate(note.displayTitle, Highlight.termRanges(note.displayTitle, terms), mark) }
+    val preview = remember(note.preview, terms) {
+        val (clean, ranges) = Highlight.markers(note.preview)
+        Highlight.annotate(clean, ranges.ifEmpty { Highlight.termRanges(clean, terms) }, mark)
+    }
     Box(modifier) {
         Column(
             Modifier
@@ -518,7 +576,7 @@ private fun NoteRow(
                     Spacer(Modifier.width(s.xs))
                 }
                 Text(
-                    note.displayTitle,
+                    title,
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

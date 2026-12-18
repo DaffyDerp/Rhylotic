@@ -85,12 +85,25 @@ interface NoteDao {
      */
     @Query(
         """
-        SELECT notes.id AS id, notes.updatedAt AS updatedAt, matchinfo(notes_fts, 'pcnalx') AS info
+        SELECT notes.id AS id, notes.updatedAt AS updatedAt, matchinfo(notes_fts, 'pcnalx') AS info, notes.folderId AS folderId
         FROM notes_fts CROSS JOIN notes ON notes.rowid = notes_fts.rowid
         WHERE notes_fts MATCH :query AND notes.trashedAt IS NULL
         """,
     )
     suspend fun searchMatches(query: String): List<SearchMatch>
+
+    /** Body snippets for one page of results (column 1 = body), about 16 words around the best match. */
+    @Query(
+        """
+        SELECT notes.id AS id, snippet(notes_fts, char(1), char(2), '…', 1, 16) AS snippet
+        FROM notes_fts CROSS JOIN notes ON notes.rowid = notes_fts.rowid
+        WHERE notes_fts MATCH :query AND notes.id IN (:ids)
+        """,
+    )
+    suspend fun snippets(query: String, ids: List<String>): List<SearchSnippet>
+
+    @Query("SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)")
+    suspend fun idsWithTag(tag: String): List<String>
 
     // ----- Whole-database access for backup and restore -----
 

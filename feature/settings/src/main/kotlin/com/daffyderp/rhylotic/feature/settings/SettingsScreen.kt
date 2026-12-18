@@ -96,7 +96,7 @@ fun SettingsContent(
                             onClick = { onTheme(t) },
                             label = { Text(t.label) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                            colors = selectedChipColors(),
+                            colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(),
                         )
                     }
                 }
@@ -109,7 +109,7 @@ fun SettingsContent(
                             onClick = { onFont(f) },
                             label = { Text(f.label, fontFamily = f.family()) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                            colors = selectedChipColors(),
+                            colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(),
                         )
                     }
                 }
@@ -124,12 +124,6 @@ fun SettingsContent(
         }
     }
 }
-
-@Composable
-private fun selectedChipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-)
 
 @Composable
 fun Section(title: String, subtitle: String? = null, content: @Composable () -> Unit) {

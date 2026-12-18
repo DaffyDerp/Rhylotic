@@ -77,7 +77,11 @@ data class SearchMatch(
     val id: String,
     val updatedAt: Long,
     val info: ByteArray,
+    val folderId: String? = null,
 )
+
+/** A short passage around the match, with matched words between \u0001 and \u0002. */
+data class SearchSnippet(val id: String, val snippet: String)
 
 /** Full-text index over notes; Room keeps it in sync with [NoteEntity] through triggers. */
 @Fts4(contentEntity = NoteEntity::class)

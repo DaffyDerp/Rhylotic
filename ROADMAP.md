@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** roadmap item 8, Search polish: highlight matched words in result previews (use the FTS terms from SearchQuery), let search be narrowed to the current tag or folder, and keep the last 5 searches (DataStore) shown when the search field opens empty. Then item 9, Web (mind map of linked notes).
+- **Next task:** roadmap item 9, Web (mind map of linked notes), then a quality pass (consistency, motion, 5,000-note performance, TalkBack).
 - **How work is checked:** `./gradlew testDebugUnitTest :core:model:test` (Robolectric unit, UI and touch-target tests); screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'` → `app/build/outputs/roborazzi/<Phone|SmallPhone>/<light|dark|night>/*.png`. After a push, CI's `screenshots` artifact can be downloaded with `gh api repos/EmotionalLeaves/writing-/actions/artifacts/<id>/zip` and reviewed.
 - **Conventions:** stateless `*Content` composables for every screen (screenshots render them with sample data in `app/src/test/.../SampleData.kt`); UI coroutine scopes use `Dispatchers.Main.immediate`; previews/screenshots use `LocalInspectionMode` for still frames and synchronous loads; each DB change gets a migration + `MigrationTestHelper` test; tests run against real in-memory Room.
 - **Limits of the build session:** tag pushes and GitHub API writes are refused by the session proxy; tags are made by GitHub Actions instead (see .github/workflows/tag-legacy.yml). Release signing uses the repo secrets.
@@ -51,6 +51,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Cover pictures (`cover: att:<id>` in front matter, shown 16:9 above the title; add/change/remove from the menu via the photo picker; imported Libraries 2 covers show) and outlines (tap a heading to fold its section, sub-headings included; 48dp, TalkBack labels); word count ignores front matter (CoverTest, WordCountTest, OutlineFoldTest; editor-cover screenshot).
 - 2026-12-18 Legacy tag: .github/workflows/tag-legacy.yml created `legacy-libraries2-final` on ab18a55 (Actions run "Tag legacy Libraries 2 source" #1 succeeded; verified with `git ls-remote --tags`).
 - 2026-12-18 Importer checked line by line against legacy app.js (HE, zZ, Bb, Bv, buildZip, ML, KO, ib/lJ): fixed locked-note titles (taken from the placeholder md, not the lock), trashed folders and deleted notebooks (not recreated; their notes arrive in the trash), version history imported (encrypted versions counted and skipped), templates imported into a Templates folder. Fixture rebuilt to the exact record shapes (Libraries2ImportTest, 6 tests).
+- 2026-12-18 Search polish: results show an FTS snippet around the match with matched words highlighted (title too); search can be narrowed to the current folder tree or tag; the last 5 searches show under an empty field (SearchPolishTest, HighlightTest; search-results, search-recent, search-scoped screenshots). Selected chips share one moss/sage style (rhyFilterChipColors).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
 
 
@@ -62,7 +63,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 5. **Tags**: done (see Done).
 6. **Editor toolbar**: done (see Done).
 7. **Embedding, covers, outlines**: done (see Done).
-8. **Search polish**: highlight matches, filter by tag/folder, recent searches.
+8. **Search polish**: done (see Done).
 9. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
 10. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
 11. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.

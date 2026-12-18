@@ -15,6 +15,7 @@ import com.daffyderp.rhylotic.core.database.RhyloticDatabase
 internal class RankedSearchPagingSource(
     private val db: RhyloticDatabase,
     private val match: String,
+    private val scope: SearchScope = SearchScope.Everywhere,
 ) : PagingSource<Int, NoteListRow>() {
     private var ranked: List<String>? = null
 
@@ -28,13 +29,23 @@ internal class RankedSearchPagingSource(
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, NoteListRow> = try {
-        val ids = ranked ?: db.notes().searchMatches(match)
-            .let { SearchRanking.rank(it, { m -> m.info }, { m -> m.updatedAt }, { m -> m.id }) }
-            .also { ranked = it }
+        val ids = ranked ?: run {
+            val all = db.notes().searchMatches(match)
+            val inScope = when (scope) {
+                SearchScope.Everywhere -> all
+                is SearchScope.InFolder -> all.filter { it.folderId in scope.folderIds }
+                is SearchScope.WithTag -> db.notes().idsWithTag(scope.tag).toHashSet().let { tagged -> all.filter { it.id in tagged } }
+            }
+            SearchRanking.rank(inScope, { m -> m.info }, { m -> m.updatedAt }, { m -> m.id })
+        }.also { ranked = it }
         val start = params.key ?: 0
         val pageIds = ids.drop(start).take(params.loadSize)
         val byId = db.notes().rowsByIds(pageIds).associateBy { it.id }
-        val rows = pageIds.mapNotNull(byId::get)
+        // Show where the words matched: a snippet with markers replaces the stored opening preview.
+        val snippets = db.notes().snippets(match, pageIds).associate { it.id to Snippets.tidy(it.snippet) }
+        val rows = pageIds.mapNotNull { id ->
+            byId[id]?.let { row -> snippets[id]?.takeIf { s -> Snippets.START in s }?.let { row.copy(preview = it) } ?: row }
+        }
         val next = start + pageIds.size
         LoadResult.Page(
             data = rows,

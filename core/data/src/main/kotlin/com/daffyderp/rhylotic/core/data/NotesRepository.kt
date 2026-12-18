@@ -59,9 +59,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
         }.flow.map { data -> data.map { it.toSummary() } }
 
     /** Search across all folders, most relevant first (title matches boosted), then most recent. Null for a blank query. */
-    fun pagedSearch(text: String): Flow<PagingData<NoteSummary>>? =
+    fun pagedSearch(text: String, scope: SearchScope = SearchScope.Everywhere): Flow<PagingData<NoteSummary>>? =
         SearchQuery.toMatch(text)?.let { match ->
-            Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { RankedSearchPagingSource(db, match) }
+            Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { RankedSearchPagingSource(db, match, scope) }
                 .flow.map { data -> data.map { it.toSummary() } }
         }
 

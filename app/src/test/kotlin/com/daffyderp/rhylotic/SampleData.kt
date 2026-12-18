@@ -65,6 +65,14 @@ object SampleData {
     val tags = listOf(TagCount("garden", 14), TagCount("reading", 9), TagCount("people", 4), TagCount("spring", 3), TagCount("work", 2))
     val list = NotesListState(loading = false, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size, tags = tags)
     val tagFiltered = list.copy(tagFilter = "garden")
+    val searching = list.copy(query = "foxglove")
+    val searchResults = listOf(
+        summaries[0].copy(preview = "…Moved the \u0001foxgloves\u0002 to the shade by the wall. See Seed list…"),
+        summaries[2].copy(preview = "\u0001Foxglove\u0002 Sweet pea Nasturtium (trailing) Calendula"),
+        summaries[5].copy(title = "Foxglove care", preview = "…keep \u0001foxgloves\u0002 out of full sun after June…"),
+    )
+    val recent = list.copy(recentSearches = listOf("foxglove", "frost dates", "letters", "#garden moss"))
+    val scoped = list.copy(query = "foxglove", folderId = "f1", recentSearches = emptyList())
     val listLoading = NotesListState(loading = true)
     val listEmpty = NotesListState(loading = false)
     val searchNoResults = NotesListState(loading = false, query = "lavender", totalNotes = notes.size)

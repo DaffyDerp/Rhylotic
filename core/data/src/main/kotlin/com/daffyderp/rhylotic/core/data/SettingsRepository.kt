@@ -13,4 +13,7 @@ class SettingsRepository(private val store: SettingsStore) {
     suspend fun setFont(value: FontChoice) { store.setFont(value) }
     suspend fun setSort(value: NoteSort) { store.setSort(value) }
     suspend fun setOnboarded(value: Boolean) { store.setOnboarded(value) }
+    val recentSearches: Flow<List<String>> = store.recentSearches
+    suspend fun addRecentSearch(query: String) = store.addRecentSearch(query)
+    suspend fun clearRecentSearches() = store.clearRecentSearches()
 }
