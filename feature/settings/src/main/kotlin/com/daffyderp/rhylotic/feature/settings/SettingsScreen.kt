@@ -37,6 +37,7 @@ import com.daffyderp.rhylotic.core.designsystem.family
 import com.daffyderp.rhylotic.core.model.FontChoice
 import com.daffyderp.rhylotic.core.model.ThemeChoice
 import com.daffyderp.rhylotic.core.model.UserSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -51,7 +52,8 @@ fun SettingsScreen(
 ) {
     val data = (LocalContext.current.applicationContext as DataContainerOwner).data
     val settings by data.settings.settings.collectAsState(initial = UserSettings())
-    val scope = rememberCoroutineScope()
+    // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     SettingsContent(
         settings = settings,
         versionName = versionName,

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 private sealed interface UpdateUi {
@@ -34,7 +35,8 @@ private sealed interface UpdateUi {
 @Composable
 fun UpdateSection(updater: Updater) {
     var ui by remember { mutableStateOf<UpdateUi>(UpdateUi.Idle) }
-    val scope = rememberCoroutineScope()
+    // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
 
     fun install(info: ReleaseInfo) {
         if (!updater.canInstall()) { updater.openInstallPermission(); return }

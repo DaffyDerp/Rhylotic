@@ -80,6 +80,7 @@ import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteSort
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -113,7 +114,8 @@ fun NotesListScreen(
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val snackbar = remember { SnackbarHostState() }
     val actions = remember(vm) {
         NotesListActions(

@@ -39,6 +39,7 @@ import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Trashed notes: restore them, or delete them for good (each permanent step asks first). */
@@ -47,7 +48,8 @@ import kotlinx.coroutines.launch
 fun TrashScreen(onBack: () -> Unit) {
     val data = dataContainer()
     val trashed by data.notes.trashedNotes.collectAsState(initial = null)
-    val scope = rememberCoroutineScope()
+    // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var confirmEmpty by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Note?>(null) }
     val s = Rhy.spacing

@@ -66,6 +66,7 @@ import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteVersion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -96,7 +97,8 @@ fun EditorScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val versions by vm.versions.collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
+    // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
 
     DisposableEffect(Unit) { onDispose { vm.flush() } }
