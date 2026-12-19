@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** New direction (2026-12-19, "Rhylotic: become the best notes and writing app"): sections in order 0 → 1 → 2 → 4 → 3 → 5, one `[release]` per finished section. 0 (remove the Garden) is done; 1 (fix what's broken) is in progress: themes and version done; drop cap + duplicate title, notes-list buttons/bars and APK size are being built on branches `dropcap-title`, `notes-bars` and `apk-size`.
+- **Next task:** Section 1 fixes from the Critic before releasing it: Trash reachable everywhere, New note set into the dock (nothing floating over cards), large-text first run, labelled selection actions, contrast and one-accent fixes, collapsing title, a true places dock on every top-level screen (branch `notes-dock`); Web palettes per theme and drop cap line-length/hanging-quote fixes (branch `reading-web`); scanner readers requested when Capture opens and the photo kept for a retry, Paper naming, settings screenshots (main). Then the live editor (branch `live-editor`, section 2) moves the header into the same native scroll as the text.
   - Working method from 2026-12-19: the lead splits each batch into up to 3 independent pieces, each built by a subagent in its own git worktree (`/home/claude/wt/<branch>`), reviewed and merged by the lead, who then runs the full suite and screenshots. A fresh Critic subagent reviews screenshots and diff before each release, and a Verifier checks every claim before it goes in this file.
   - Phase 1 (design language) released 2026-12-19 (v0.1.64). Phases 2 and 3 released together (Phase 2's own release run failed on a Robolectric download flake; CI now retries tests once and groups runs per commit).
   - Phase 3 order: notes list states → editor states → search → tasks → capture → collections editors → trash/activity → settings/backups/import/restore/locks → welcome/app lock → dialogs → LargeText and Tablet passes.
@@ -32,9 +32,9 @@ Run 50478786324 (2026-12-19, with the Baseline Profile and all fixes):
 | Cold start to first frame | < 400 ms | Application 345 ms, activity onCreate 115 ms, first frame 364 ms (medians) | 1,303 ms (900–1,884) | **Not met on CI.** Most of it is process start and the first frame waiting on software GL. The parts the app controls were cut: no seeding on the measured path, fonts and the paper-grain shader prepared on a background thread, upkeep (reminders, widget) deferred 5 s, Baseline Profile. A phone measurement is still owed. |
 | Scrolling 5,000 notes | 0 janky frames | about 3 ms a frame (measure-and-layout 1.1, draw recording 1.3, recompose 0.8) | P90 overrun 49 ms | App work is well inside a 120 Hz frame; the jank on CI is the software renderer. |
 | Web, 2,000 nodes | 120 fps (8.3 ms) | 1.7 ms average per frame, worst 27 ms (first frames and GC); physics 7 ms a tick on a background core | P90 frame 391 ms | **Met on average**, not on the worst frame. Was 4.9 ms + 10.5 ms of main-thread physics before: threads are one batched drawLines call, drift needs four trig calls a frame instead of 4,000, physics moved off the main thread. |
-| Garden | < 4 ms a frame | 3.2 ms average, worst 28 ms | (frame timing not collectable: the library fails on frames this slow) | **Met on average.** The room is now recorded once in its own layer and only the plants redraw. On CI the engraving shader runs in software, so raw frames take ~1 s. |
+| Garden | < 4 ms a frame | (removed in section 0, 2026-12-19) | | |
 
-Still to do for performance: measure on a real phone; bring the worst Web and Garden frames (first frames, GC) under target; cut the first frame's text and shader setup further.
+Still to do for performance: measure on a real phone; bring the worst Web frames (first frames, GC) under target; cut the first frame's text and shader setup further; benchmark typing in a 100,000-word note in the live editor.
 
 ## Safety work
 Items 1–6 from the 2026-12-18 review are done; see Done below.
@@ -140,7 +140,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 11. **Tasks**: done, with reminders (see Done).
 12. **Capture**: done (see Done).
 13. **Privacy**: done: activity log, print to PDF, locked notes (with Libraries 2 unlock), recovery key, Lock Rhylotic. Whole-database encryption decided against (see Done).
-14. **Garden**: done (see Done).
+14. **Garden**: built, then removed on 2026-12-19 (the app is now about notes and writing).
 15. Polish. Audit (2026-12-18, as a demanding user and designer), in order:
     a. Collections editing: done (see Done).
     b. Swipe to pin and trash: done (see Done).
@@ -164,7 +164,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
     a. Word goal: done (see Done).
     b. Notes list: "Recently opened" alongside sort orders, so jumping back to what you were just reading is one tap.
     c. Folders: drag a note onto a folder chip to move it (with the existing Move to as the accessible route).
-    d. Daily page: a "Today" button that opens or creates today's note (title YYYY-MM-DD, from a "Daily page" template if there is one), which also feeds the Garden's meadow.
+    d. Daily page (now section 4 of the new direction): a "Today" button that opens or creates today's note (title YYYY-MM-DD, from a "Daily page" template if there is one).
     e. Backups: show the list of backups in the folder with their dates and sizes, and restore one straight from the list.
     f. Settings: export all notes as Markdown files in a zip (folders as directories, attachments alongside), readable without Rhylotic.
 

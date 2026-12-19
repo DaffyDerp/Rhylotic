@@ -75,6 +75,25 @@ object Scanner {
         }
     }
 
+    /**
+     * Asks Play services for both readers ahead of the first scan. The manifest's install-time
+     * request only works for Play Store installs; Rhylotic is installed from GitHub, so Capture
+     * calls this when it opens. Quiet and best-effort: nothing is shown, nothing fails.
+     */
+    suspend fun prepare(context: Context) {
+        runCatching {
+            if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) return
+            val text = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val codes = BarcodeScanning.getClient()
+            try {
+                val installer = ModuleInstall.getClient(context)
+                if (!installer.areModulesAvailable(text, codes).await().areModulesAvailable()) {
+                    installer.installModules(ModuleInstallRequest.newBuilder().addApi(text).addApi(codes).build()).await()
+                }
+            } finally { text.close(); codes.close() }
+        }
+    }
+
     internal fun downloadingMessage(kind: Kind) =
         "${kind.label} is still being downloaded by Google Play services. Stay online and try again in a minute."
 
