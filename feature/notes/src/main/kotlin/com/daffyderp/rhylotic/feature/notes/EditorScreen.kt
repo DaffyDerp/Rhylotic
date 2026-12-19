@@ -94,6 +94,7 @@ class EditorActions(
     val onPickCover: () -> Unit = {},
     val onShowInWeb: () -> Unit = {},
     val onSaveAsTemplate: () -> Unit = {},
+    val onPickFieldPicture: (com.daffyderp.rhylotic.core.model.CollectionField) -> Unit = {},
     val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
     val suggestTitles: suspend (String) -> List<String> = { emptyList() },
@@ -146,14 +147,19 @@ fun EditorScreen(
             }
         }
     }
+    val collection by remember(state.note?.folderId) { data.collections.collectionForFolder(state.note?.folderId) }.collectAsState(initial = null)
+    // The photo picker serves the cover and picture fields; this says which asked.
+    var pictureFor by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.CollectionField?>(null) }
     val pickCover = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        val forField = pictureFor.also { pictureFor = null }
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
             val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
             val id = java.util.UUID.randomUUID().toString()
             data.attachments.put(id, "cover." + (android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"), mime, System.currentTimeMillis(), bytes)
-            vm.setBody(Markdown.setCover(vm.state.value.body, "att:$id"))
+            val body = vm.state.value.body
+            vm.setBody(if (forField != null) com.daffyderp.rhylotic.core.model.Props.write(body, forField.key, com.daffyderp.rhylotic.core.model.PropValue.One("att:$id")) else Markdown.setCover(body, "att:$id"))
         }
     }
     val lookup = remember(data) {
@@ -166,7 +172,9 @@ fun EditorScreen(
         versions = versions,
         knownTags = knownTags.map { it.tag },
         initialCursor = startCursor,
+        collection = collection,
         actions = EditorActions(
+            onPickFieldPicture = { f -> pictureFor = f; pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onBack = leave,
             onTitle = vm::setTitle,
             onBody = vm::setBody,
@@ -227,6 +235,8 @@ fun EditorContent(
     knownTags: List<String> = emptyList(),
     /** For previews/screenshots: start with the cursor at this offset in raw mode. */
     initialCursor: Int? = null,
+    /** The collection this note is an item of, if any: shows its fields. */
+    collection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
@@ -339,6 +349,14 @@ fun EditorContent(
                         onRemove = actions.onRemoveTag,
                         modifier = Modifier.padding(bottom = s.lg),
                     )
+                    if (collection != null) {
+                        PropertiesPanel(
+                            collection, field.text,
+                            onBody = { b -> applyEdit(Edit(b, minOf(field.selection.start, b.length), minOf(field.selection.start, b.length))) },
+                            onPickPicture = actions.onPickFieldPicture,
+                            modifier = Modifier.padding(bottom = s.lg),
+                        )
+                    }
                     if (state.formatted) {
                         if (state.body.isBlank()) {
                             Text(

@@ -34,6 +34,24 @@ class CollectionsRepository(private val db: RhyloticDatabase, private val notes:
             )
         }
 
+    /**
+     * The collection a note in [folderId] belongs to: its own folder's, or the nearest
+     * ancestor's whose collection includes subfolders (Libraries 2's rule).
+     */
+    fun collectionForFolder(folderId: String?): Flow<NoteCollection?> = db.folders().observeActive().map { folders ->
+        val byId = folders.associateBy { it.id }
+        var cur = folderId?.let(byId::get)
+        var direct = true
+        var found: NoteCollection? = null
+        while (cur != null && found == null) {
+            val c = CollectionJson.parse(cur.collection)
+            if (c != null && (direct || c.deep)) found = c
+            direct = false
+            cur = cur.parentId?.let(byId::get)
+        }
+        found
+    }
+
     private fun descendants(root: String, pairs: List<Pair<String, String?>>): Set<String> {
         val out = mutableSetOf(root)
         var grew = true

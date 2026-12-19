@@ -100,6 +100,8 @@ private object Routes {
     const val EDITOR = "note/{id}?new={new}&cursor={cursor}"
     const val SETTINGS = "settings"
     const val TRASH = "trash"
+    const val COLLECTION = "collection/{folder}"
+    fun collection(folder: String) = "collection/$folder"
     const val WEB = "web?focus={focus}"
     fun web(focus: String? = null) = if (focus == null) "web" else "web?focus=$focus"
     fun editor(id: String, isNew: Boolean = false, cursor: Int? = null) = "note/$id?new=$isNew" + (cursor?.let { "&cursor=$it" } ?: "")
@@ -127,9 +129,18 @@ private fun RhyloticNavHost() {
                 onOpenTrash = { nav.navigate(Routes.TRASH) },
                 onOpenWeb = { nav.navigate(Routes.web()) },
                 onOpenNewNoteAt = { id, cursor -> nav.navigate(Routes.editor(id, isNew = true, cursor = cursor)) },
+                onOpenCollection = { nav.navigate(Routes.collection(it)) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.COLLECTION, arguments = listOf(navArgument("folder") { type = NavType.StringType })) { entry ->
+            com.daffyderp.rhylotic.feature.notes.CollectionScreen(
+                folderId = entry.arguments?.getString("folder").orEmpty(),
+                onBack = { nav.popBackStack() },
+                onOpenNote = { nav.navigate(Routes.editor(it)) },
+                onOpenNewNote = { nav.navigate(Routes.editor(it, isNew = true)) },
+            )
+        }
         composable(Routes.WEB, arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
             WebScreen(
                 focusId = entry.arguments?.getString("focus"),

@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -115,6 +117,8 @@ class NotesListActions(
     val onOpenNote: (String) -> Unit = {},
     val onCreateNote: () -> Unit = {},
     val onNewFromTemplate: () -> Unit = {},
+    val onOpenCollection: (String) -> Unit = {},
+    val onMakeCollection: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onOpenTrash: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
@@ -132,6 +136,7 @@ class NotesListActions(
     val onClearRecentSearches: () -> Unit = {},
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NotesListScreen(
     onOpenNote: (String) -> Unit,
@@ -141,6 +146,7 @@ fun NotesListScreen(
     onOpenWeb: () -> Unit = {},
     /** A note made from a template: open it with the cursor where the template asked. */
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
+    onOpenCollection: (String) -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -149,6 +155,7 @@ fun NotesListScreen(
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val snackbar = remember { SnackbarHostState() }
+    var makingCollection by rememberSaveable { mutableStateOf<String?>(null) }
     val templates = rememberTemplateFlow(folderId = { vm.state.value.folderId }, onOpenNote = onOpenNewNoteAt, onEditTemplate = onOpenNote)
     val actions = remember(vm) {
         NotesListActions(
@@ -158,6 +165,8 @@ fun NotesListScreen(
             onOpenNote = onOpenNote,
             onCreateNote = { scope.launch { onCreateNote(vm.newNote()) } },
             onNewFromTemplate = { templates.show() },
+            onOpenCollection = onOpenCollection,
+            onMakeCollection = { makingCollection = it },
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
             onOpenWeb = onOpenWeb,
@@ -180,7 +189,16 @@ fun NotesListScreen(
             onClearRecentSearches = { vm.clearRecentSearches() },
         )
     }
-    NotesListContent(state, notes, actions, snackbar)
+    val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection)
+    makingCollection?.let { fid ->
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
+                makingCollection = null
+                scope.launch { data.collections.makeCollection(fid, starter); onOpenCollection(fid) }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -192,6 +210,8 @@ fun NotesListContent(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     initialSearchOpen: Boolean = false,
     initialTagSheetOpen: Boolean = false,
+    /** The open folder's collection, if it is one. */
+    folderCollection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -306,6 +326,25 @@ fun NotesListContent(
                     onOpenFolder = actions.onOpenFolder,
                     onNewFolder = { newFolderDialog = true },
                     onOpenTags = { tagSheet = true },
+                    folderExtra = {
+                        val fid = state.folderId ?: return@NoteList
+                        if (folderCollection != null) {
+                            AssistChip(
+                                onClick = { actions.onOpenCollection(fid) },
+                                label = { Text("Open as ${folderCollection.items}") },
+                                leadingIcon = { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        } else {
+                            AssistChip(
+                                onClick = { actions.onMakeCollection(fid) },
+                                label = { Text("Make a collection") },
+                                leadingIcon = { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        }
+                    },
                     onClearTag = { actions.onFilterTag(null) },
                     onPin = actions.onPin,
                     onDuplicate = actions.onDuplicate,
@@ -401,6 +440,7 @@ private fun NoteList(
     onOpenFolder: (String?) -> Unit,
     onNewFolder: () -> Unit,
     onOpenTags: () -> Unit,
+    folderExtra: @Composable () -> Unit = {},
     onClearTag: () -> Unit,
     onPin: (NoteSummary) -> Unit,
     onDuplicate: (NoteSummary) -> Unit,
@@ -448,6 +488,7 @@ private fun NoteList(
                             )
                         }
                     }
+                    if (state.folderId != null) item(key = "collection-chip") { folderExtra() }
                     items(state.childFolders, key = { it.id }) { folder ->
                         FolderChip(
                             folder = folder,

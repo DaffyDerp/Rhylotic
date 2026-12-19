@@ -398,12 +398,12 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
     }
 }
 
-private fun decodeSampled(file: java.io.File): androidx.compose.ui.graphics.ImageBitmap? {
+internal fun decodeSampled(file: java.io.File, maxPx: Int = IMAGE_MAX_PX): androidx.compose.ui.graphics.ImageBitmap? {
     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     android.graphics.BitmapFactory.decodeFile(file.path, bounds)
     if (bounds.outWidth <= 0) return null
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_MAX_PX) sample *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
     return android.graphics.BitmapFactory.decodeFile(file.path, opts)?.asImageBitmap()
 }

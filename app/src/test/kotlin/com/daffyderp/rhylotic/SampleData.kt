@@ -121,4 +121,36 @@ object SampleData {
         )
         EditorState(loading = false, note = notes[0].copy(id = "d1", title = f.title, body = f.body), title = f.title, body = f.body, formatted = true)
     }
+
+    // ---- Collections ----
+    val books: com.daffyderp.rhylotic.core.model.NoteCollection by lazy {
+        val c = com.daffyderp.rhylotic.core.model.CollectionStarters.build("books")
+        val finished = c.field("finished on")!!.id
+        c.copy(views = c.views + com.daffyderp.rhylotic.core.model.CollectionStarters.view("vcal", com.daffyderp.rhylotic.core.model.ViewType.CALENDAR, "Finished", c.fields, date = finished) +
+            com.daffyderp.rhylotic.core.model.CollectionStarters.view("vlist", com.daffyderp.rhylotic.core.model.ViewType.LIST, "List", c.fields))
+    }
+    private val bookItems: List<com.daffyderp.rhylotic.core.data.CollectionItem> by lazy {
+        listOf(
+            "The Name of the Rose" to "status: Finished\nauthor: Umberto Eco\nrating: 5\ngenre: [Fiction, Mystery]\nfinished on: 2026-12-04\ncover: att:fern",
+            "Labyrinths" to "status: Reading\nauthor: Jorge Luis Borges\nrating: 4.5\ngenre: [Fiction]\nprogress: 60",
+            "The Overstory" to "status: Want to read\nauthor: Richard Powers\ngenre: [Fiction]",
+            "Braiding Sweetgrass" to "status: Finished\nauthor: Robin Wall Kimmerer\nrating: 4\ngenre: [Non-fiction, Biography]\nfinished on: 2026-12-11",
+            "Piranesi" to "status: Reading\nauthor: Susanna Clarke\nrating: 4\ngenre: [Fantasy]\nprogress: 25",
+            "The Hidden Life of Trees" to "status: Stopped\nauthor: Peter Wohlleben\ngenre: [Non-fiction]",
+            "A Wizard of Earthsea" to "status: Finished\nauthor: Ursula K. Le Guin\nrating: 5\ngenre: [Fantasy]\nfinished on: 2026-12-18",
+        ).mapIndexed { i, (t, fm) ->
+            val body = "---\n$fm\n---\nNotes on $t."
+            com.daffyderp.rhylotic.core.data.CollectionItem(notes[0].copy(id = "b$i", title = t, body = body), com.daffyderp.rhylotic.core.model.Props.read(body))
+        }
+    }
+    fun collection(viewType: com.daffyderp.rhylotic.core.model.ViewType, empty: Boolean = false): com.daffyderp.rhylotic.feature.notes.CollectionUi {
+        val c = books.copy(view = books.views.first { it.type == viewType }.id)
+        return com.daffyderp.rhylotic.feature.notes.CollectionUi.Ready(
+            com.daffyderp.rhylotic.core.data.CollectionState(com.daffyderp.rhylotic.core.model.Folder("fb", "Books", null, 0, 0), c, if (empty) emptyList() else bookItems),
+        )
+    }
+    val editorItem: EditorState by lazy {
+        val b = bookItems[1].note
+        EditorState(loading = false, note = b, title = b.title, body = b.body, formatted = true)
+    }
 }
