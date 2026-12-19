@@ -52,6 +52,15 @@ import kotlin.math.roundToInt
  * actual typefaces. The cap's font size is chosen so that its cap height spans
  * (b3 − b1) + body cap height; its baseline is put on b3, so its top lands on line 1's cap top.
  * The paragraph runs beside it a fifth of an em from its ink, then full width from line 4.
+ *
+ * The column beside the cap must hold a real line: at least [MIN_SIDE_CHARS] average characters of
+ * the body at its current size, with no line beside the cap falling short of [MIN_SIDE_FILL] of it,
+ * or the paragraph is set without a cap (at large text sizes a narrow column breaks into a ragged
+ * stack of single words, which no book setter would allow).
+ *
+ * An opening quote hangs into the margin, as in fine book typography: the letter's ink sits on the
+ * text edge and the quote, smaller and top-aligned with it, hangs to its left. Only as much hangs
+ * as the margin can take; if the quote is too wide even at its smallest, the rest is set inside.
  */
 
 /** The cap and the paragraph around it, in pixels from the paragraph's top left. */
@@ -69,9 +78,13 @@ internal data class DropCapGeometry(
     /** The letter's cap-height line and baseline. */
     val capTop: Float,
     val capBaseline: Float,
-    /** Left and right edges of the cap's ink (opener included). */
+    /** Left and right edges of the cap's ink (opener included: a hanging quote's left is negative). */
     val capInkLeft: Float,
     val capInkRight: Float,
+    /** Left edge of the letter's own ink: the text edge (0) unless a quote was too wide to hang. */
+    val letterInkLeft: Float,
+    /** Right edge of the opening quote's ink; equals [letterInkLeft] when there is none. */
+    val openerInkRight: Float,
     val bodyCapHeight: Float,
     val line1Baseline: Float,
     val line3Baseline: Float,
@@ -100,11 +113,27 @@ internal const val DROP_CAP_LINES = 3
 /** Space between the cap's ink and the text beside it, in ems of the body. */
 private const val GAP_EM = 0.2f
 
-/** Narrowest column beside the cap, in ems of the body: below it lines would hold a word or two. */
-private const val MIN_SIDE_EM = 5f
+/** Narrowest column beside the cap, in average characters of the body: below it lines rag badly. */
+internal const val MIN_SIDE_CHARS = 18f
 
-/** An opening quote is set at this fraction of the cap's size. */
+/** A line beside the cap shorter than this share of the column (a long word pushed down) is a rag. */
+private const val MIN_SIDE_FILL = 0.6f
+
+/**
+ * Ordinary prose, measured to find the body's average character width at its size (lowercase,
+ * spaces and punctuation in their usual proportions, as a setter's character count assumes).
+ */
+internal const val AVERAGE_SAMPLE = "and by noon the light had gone round to the gate, so the bed was in shadow again, which is just what they want."
+
+/** An opening quote is set at this fraction of the cap's size, or down to [MIN_OPENER_SCALE] to hang in a narrow margin. */
 private const val OPENER_SCALE = 0.42f
+private const val MIN_OPENER_SCALE = 0.30f
+
+/** Space between a hanging quote's ink and the letter's, in fractions of the cap's size. */
+private const val OPENER_GAP = 0.035f
+
+/** How much of the reading gutter a hanging quote may fill. */
+internal const val HANG_ROOM_OF_GUTTER = 0.8f
 
 /** Outlines are measured at this size and scaled, so rounding never shows. */
 private const val REF_PX = 1000f
@@ -130,10 +159,15 @@ internal fun inkBounds(typeface: Typeface, s: String): RectF {
 /** Cap height (of a capital H) per pixel of font size. */
 internal fun capHeightRatio(typeface: Typeface): Float = -inkBounds(typeface, "H").top / REF_PX
 
+/** The body's average character width in pixels at its current size, from [AVERAGE_SAMPLE]. */
+internal fun averageCharWidth(measurer: TextMeasurer, style: TextStyle): Float =
+    measurer.measure(AnnotatedString(AVERAGE_SAMPLE), style, softWrap = false).size.width.toFloat() / AVERAGE_SAMPLE.length
+
 /**
  * Where everything goes, or null when the paragraph should be set plainly: it doesn't open with
  * a letter or figure (after at most two opening marks), it wraps to fewer than three lines at
- * [widthPx], the page is right-to-left, or the column beside the cap would be too narrow to read.
+ * [widthPx], the page is right-to-left, or the column beside the cap would hold fewer than
+ * [MIN_SIDE_CHARS] average characters or set a line shorter than [MIN_SIDE_FILL] of itself. An opening quote hangs up to [hangRoomPx] into the margin.
  */
 internal fun dropCapGeometry(
     text: AnnotatedString,
@@ -143,6 +177,7 @@ internal fun dropCapGeometry(
     density: Density,
     resolver: FontFamily.Resolver,
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    hangRoomPx: Float = Float.POSITIVE_INFINITY,
 ): DropCapGeometry? {
     if (layoutDirection == LayoutDirection.Rtl || widthPx <= 0) return null
     val s = text.text
@@ -179,14 +214,24 @@ internal fun dropCapGeometry(
     val spacing = probe.getLineBaseline(2) - probe.getLineBaseline(0)
     var capPx = (spacing + bodyCapHeight) / capRatio
     val scale = capPx / REF_PX
-    val openerPx = capPx * OPENER_SCALE
-    val openerW = openerInk?.let { it.width() * openerPx / REF_PX + 0.04f * capPx } ?: 0f
-    val inkRight = openerW + letterInk.width() * scale
+    // A hanging quote: as large as it should be, smaller if the margin is narrow, and whatever
+    // still doesn't fit pushes the letter in from the text edge.
+    val room = hangRoomPx.coerceAtLeast(0f)
+    val openerGap = OPENER_GAP * capPx
+    var openerScale = OPENER_SCALE
+    var hang = 0f
+    if (openerInk != null) {
+        val inkPerScale = openerInk.width() * capPx / REF_PX
+        if (inkPerScale * OPENER_SCALE + openerGap > room) openerScale = ((room - openerGap) / inkPerScale).coerceIn(MIN_OPENER_SCALE, OPENER_SCALE)
+        hang = inkPerScale * openerScale + openerGap
+    }
+    val letterLeft = (hang - room).coerceAtLeast(0f)
+    val inkRight = letterLeft + letterInk.width() * scale
     // The gap is measured ink to ink: the first letter beside the cap has its own side bearing.
     val sideBearing = rest.text.firstOrNull()?.takeIf { !it.isWhitespace() }?.let { inkBounds(bodyFace, it.toString()).left * bodyPx / REF_PX } ?: 0f
     val sideX = (inkRight + GAP_EM * bodyPx - sideBearing).roundToInt()
     val sideWidth = widthPx - sideX
-    if (sideWidth < bodyPx * MIN_SIDE_EM) return null
+    if (sideWidth < MIN_SIDE_CHARS * averageCharWidth(measurer, bodyStyle)) return null
 
     // The three lines beside the cap. Set on their own they must break exactly as they did in the
     // paragraph; if the line breaker would rebalance them, both are set greedily instead.
@@ -200,6 +245,12 @@ internal fun dropCapGeometry(
     }
     val sideStyle = if (split(bodyStyle) != null) bodyStyle else bodyStyle.copy(lineBreak = LineBreak.Simple)
     val (side, sideLayout) = split(sideStyle) ?: return null
+    // Even a wide enough column rags when a long word falls short of a line: then no cap.
+    val lastIsEnd = side.length == rest.length
+    for (line in 0 until DROP_CAP_LINES) {
+        if (line == DROP_CAP_LINES - 1 && lastIsEnd) break
+        if (sideLayout.getLineRight(line) - sideLayout.getLineLeft(line) < MIN_SIDE_FILL * sideWidth) return null
+    }
 
     val b1 = sideLayout.getLineBaseline(0)
     val b3 = sideLayout.getLineBaseline(DROP_CAP_LINES - 1)
@@ -207,16 +258,20 @@ internal fun dropCapGeometry(
     val capLayout = measurer.measure(AnnotatedString(letter), capStyle(capPx), density = capDensity)
     val capTop = b1 - bodyCapHeight
     val k = capPx / REF_PX
-    val capOrigin = Offset(openerW - letterInk.left * k, b3 - capLayout.firstBaseline)
+    val capOrigin = Offset(letterLeft - letterInk.left * k, b3 - capLayout.firstBaseline)
 
     var openerLayout: TextLayoutResult? = null
     var openerOrigin = Offset.Zero
+    var openerInkLeft = letterLeft
+    var openerInkRight = letterLeft
     if (openerInk != null) {
-        val ok = (capPx * OPENER_SCALE) / REF_PX
-        val laid = measurer.measure(AnnotatedString(opener), capStyle(capPx * OPENER_SCALE), density = capDensity)
-        // Its ink starts at the margin and its top is level with the cap's.
+        val ok = (capPx * openerScale) / REF_PX
+        val laid = measurer.measure(AnnotatedString(opener), capStyle(capPx * openerScale), density = capDensity)
+        // Its ink ends just before the letter's and its top is level with the cap's.
+        openerInkRight = letterLeft - openerGap
+        openerInkLeft = openerInkRight - openerInk.width() * ok
         val baseline = capTop - openerInk.top * ok
-        openerOrigin = Offset(-openerInk.left * ok, baseline - laid.firstBaseline)
+        openerOrigin = Offset(openerInkLeft - openerInk.left * ok, baseline - laid.firstBaseline)
         openerLayout = laid
     }
 
@@ -236,7 +291,8 @@ internal fun dropCapGeometry(
     return DropCapGeometry(
         letter = letter, opener = opener, capFontSizePx = capPx,
         capLayout = capLayout, capOrigin = capOrigin, openerLayout = openerLayout, openerOrigin = openerOrigin,
-        capTop = capTop, capBaseline = b3, capInkLeft = 0f, capInkRight = openerW + letterInk.width() * k,
+        capTop = capTop, capBaseline = b3, capInkLeft = openerInkLeft, capInkRight = letterLeft + letterInk.width() * k,
+        letterInkLeft = letterLeft, openerInkRight = openerInkRight,
         bodyCapHeight = bodyCapHeight, line1Baseline = b1, line3Baseline = b3,
         sideInkLeft = sideX + sideBearing, side = side, sideStyle = sideStyle, sideX = sideX, sideWidth = sideWidth,
         rest = restText, restY = restY, height = height,
@@ -256,10 +312,12 @@ internal fun DropCapParagraph(text: AnnotatedString, style: TextStyle) {
     val resolver = LocalFontFamilyResolver.current
     val direction = LocalLayoutDirection.current
     val capFamily = dropCapFamily(merged.fontFamily)
+    // A hanging quote may use most of the page's side margin, never all of it.
+    val hangRoom = with(density) { Rhy.spacing.gutter.toPx() } * HANG_ROOM_OF_GUTTER
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = constraints.maxWidth
-        val g = remember(text, merged, capFamily, width, density, resolver, direction) {
-            if (constraints.hasBoundedWidth) dropCapGeometry(text, merged, capFamily, width, density, resolver, direction) else null
+        val g = remember(text, merged, capFamily, width, density, resolver, direction, hangRoom) {
+            if (constraints.hasBoundedWidth) dropCapGeometry(text, merged, capFamily, width, density, resolver, direction, hangRoom) else null
         }
         if (g == null) {
             Text(text, style = style)

@@ -88,10 +88,19 @@ class DropCapScreenshotTest {
         shoot("smallphone-light-serif-2.0", Size.SmallPhone, scale = 2f)
         shoot("smallphone-ink-sans-2.0", Size.SmallPhone, ThemeChoice.DARK, FontChoice.SANS, scale = 2f)
         shoot("phone-light-mono-2.0", Size.Phone, font = FontChoice.MONO, scale = 2f)
+        // Room for a real line beside the cap only on a wide page: phones set the paragraph plainly.
+        shoot("phone-light-serif-2.0", Size.Phone, scale = 2f)
+        shoot("tablet-light-serif-2.0", Size.Tablet, scale = 2f)
     }
 
     @Test fun openingQuoteAndShortParagraph() {
+        // The quote hangs in the margin; the letter keeps the text edge.
         shoot("phone-light-serif-quote", Size.Phone, body = quoted)
+        shoot("phone-night-serif-quote", Size.Phone, ThemeChoice.NIGHT, body = quoted)
+        shoot("phone-light-sans-quote", Size.Phone, font = FontChoice.SANS, body = quoted)
+        shoot("phone-light-mono-quote", Size.Phone, font = FontChoice.MONO, body = quoted)
+        shoot("phone-light-serif-quote-1.3", Size.Phone, scale = 1.3f, body = quoted)
+        shoot("tablet-light-serif-quote", Size.Tablet, body = quoted)
         shoot("phone-light-serif-short", Size.Phone, body = short)
     }
 }

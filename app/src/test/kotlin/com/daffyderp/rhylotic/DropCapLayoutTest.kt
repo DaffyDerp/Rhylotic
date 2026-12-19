@@ -1,6 +1,9 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -67,7 +70,14 @@ class DropCapLayoutTest {
             density = Density(app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { fontScale = scale }))
             font = choice
             compose.waitForIdle()
-            val m = measureInk(paragraphPixels(capitals))
+            val px = paragraphPixels(capitals)
+            if (!hasAccent(px)) {
+                // At 2.0 a phone's column is too narrow for a real line beside the cap: set plainly.
+                println("$choice at $scale: no drop cap")
+                if (scale < 2f) problems += "$choice at $scale: no drop cap"
+                continue
+            }
+            val m = measureInk(px)
             val label = "$choice at $scale: cap rows ${m.capTop}..${m.capBottom}, line 1 top ${m.line1Top}, line 3 bottom ${m.line3Bottom}, gap ${m.gap}px"
             println(label)
             if (abs(m.capTop - m.line1Top) > 1 || abs(m.capBottom - m.line3Bottom) > 1) problems += label
@@ -75,17 +85,21 @@ class DropCapLayoutTest {
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
-    /** The window drawn into a bitmap, cut to the paragraph's bounds, as rows of RGB. */
-    private fun paragraphPixels(text: String): Array<IntArray> {
+    /** The window drawn into a bitmap, cut to the paragraph's bounds (and [leftExtra] px of margin), as rows of RGB. */
+    private fun paragraphPixels(text: String, leftExtra: Int = 0): Array<IntArray> {
         val view = compose.activity.window.decorView
         val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
         val b = compose.onNode(hasText(text)).fetchSemanticsNode().boundsInWindow
-        val left = b.left.toInt(); val top = b.top.toInt()
+        val left = b.left.toInt() - leftExtra; val top = b.top.toInt()
         val w = (b.right.toInt() - left).coerceAtMost(bmp.width - left)
         val h = (b.bottom.toInt() - top).coerceAtMost(bmp.height - top)
         return Array(h) { y -> IntArray(w) { x -> bmp.getPixel(left + x, top + y) and 0xFFFFFF } }
     }
+
+    /** Paper's oxblood accent: red well above green, unlike the near-black ink or the ivory page. */
+    private fun accentLike(c: Int) = ((c shr 16) and 0xFF) - ((c shr 8) and 0xFF) > 45
+    private fun hasAccent(px: Array<IntArray>) = px.any { row -> row.any(::accentLike) }
 
     private data class Ink(val capTop: Int, val capBottom: Int, val line1Top: Int, val line3Bottom: Int, val gap: Int)
 
@@ -113,6 +127,81 @@ class DropCapLayoutTest {
         for (y in inkRows) if (bands.isNotEmpty() && bands.last().last == y - 1) bands[bands.size - 1] = bands.last().first..y else bands += y..y
         val sideLeft = (capRight + 2 until w).first { x -> inkRows.any { y -> y <= bands[2].last && inkCov(px[y][x]) >= 0.5f && accentCov(px[y][x]) < 0.25f } }
         return Ink(capRows.first(), capRows.last(), bands[0].first, bands[2].last, sideLeft - capRight - 1)
+    }
+
+    /** The review's case: font scale 2.0 on a 360dp phone, where the cap left "oved the / foxgloves / to the shade". */
+    @Test fun atTheLargestTextOnASmallPhoneTheParagraphIsSetWithoutARaggedCap() {
+        val para = "Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, " +
+            "staked against the wind that comes over the field in March. The soil there is heavy, so each hole got a spadeful of grit."
+        var font by mutableStateOf(FontChoice.SERIF)
+        var density by mutableStateOf<Density?>(null)
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides (density ?: LocalDensity.current)) {
+                RhyloticTheme(font = font) {
+                    // A small phone's width inside the tall test window.
+                    Surface(Modifier.width(360.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
+                        EditorContent(note(para), emptyList(), emptyList(), EditorActions())
+                    }
+                }
+            }
+        }
+        val app = ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (scale in listOf(1f, 2f)) for (choice in FontChoice.entries) {
+            density = Density(app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { fontScale = scale }))
+            font = choice
+            compose.waitForIdle()
+            val px = paragraphPixels(para)
+            if (scale == 1f) {
+                // At normal size the small phone has room: the cap is there.
+                assertTrue("$choice at 1.0 should have a drop cap", hasAccent(px))
+            } else {
+                assertTrue("$choice at 2.0 on a small phone should be set plainly", !hasAccent(px))
+                // Plain: the first line's ink starts at the text edge (give or take a side bearing), not beside a cap.
+                val bg = px[0][px[0].size - 1]
+                fun lum(c: Int) = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+                val inkRows = px.indices.filter { y -> px[y].any { lum(bg) - lum(it) > 80 } }
+                val firstLine = inkRows.takeWhile { it - inkRows.first() < 20 }
+                val left = px[0].indices.first { x -> firstLine.any { y -> lum(bg) - lum(px[y][x]) > 80 } }
+                assertTrue("$choice at 2.0: first line starts at x=$left", left <= 10)
+            }
+        }
+    }
+
+    @Test fun anOpeningQuoteHangsInTheMarginAndTheCapKeepsTheTextEdge() {
+        val quoted = "\u201C" + capitals
+        var font by mutableStateOf(FontChoice.SERIF)
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme(font = font) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        EditorContent(note(quoted), emptyList(), emptyList(), EditorActions())
+                    }
+                }
+            }
+        }
+        val margin = with(compose.density) { 20.dp.toPx() }.toInt()
+        for (choice in FontChoice.entries) {
+            font = choice
+            compose.waitForIdle()
+            // The paragraph and the whole gutter to its left; x = margin is the text edge.
+            val px = paragraphPixels(quoted, leftExtra = margin)
+            val accentRows = px.indices.filter { y -> px[y].any(::accentLike) }
+            assertTrue("$choice: a drop cap", accentRows.isNotEmpty())
+            val top = accentRows.first(); val bottom = accentRows.last()
+            // The letter is the accent in the cap's lower half (the quote sits at the top only).
+            val lower = (top + bottom) / 2..bottom
+            val letterLeft = px[0].indices.first { x -> lower.any { y -> accentLike(px[y][x]) } }
+            val quoteCols = (0 until letterLeft - 1).filter { x -> accentRows.any { y -> accentLike(px[y][x]) } }
+            val label = "$choice: quote x ${quoteCols.firstOrNull()}..${quoteCols.lastOrNull()}, letter from $letterLeft, text edge $margin"
+            println(label)
+            assertTrue(label, quoteCols.isNotEmpty())
+            assertTrue(label, abs(letterLeft - margin) <= 1 || choice == FontChoice.MONO && letterLeft in margin..margin + 8)
+            assertTrue(label, quoteCols.last() < margin)
+            assertTrue("$label: the quote stays off the screen edge", quoteCols.first() >= 2)
+            // Top-aligned with the cap.
+            val quoteTop = accentRows.first { y -> quoteCols.any { x -> accentLike(px[y][x]) } }
+            assertTrue(label, abs(quoteTop - top) <= 1)
+        }
     }
 
     @Test fun talkBackReadsTheParagraphOnceAndWhole() {

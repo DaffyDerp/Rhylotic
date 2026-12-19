@@ -36,13 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -108,8 +106,9 @@ internal fun WebChart(
 
     // Folders → colours: the largest folders get the strongest hues.
     val groupIndex = remember(graph) { groupIndexOf(graph) }
-    val colours = remember(p) { webColours(p) }
-    val paints = remember(p) { WebPaints(p, colours) }
+    val style = remember(p) { webStyle(p) }
+    val colours = style.stars
+    val paints = remember(style) { WebPaints(style) }
 
     var frame by remember { mutableIntStateOf(0) }
     var clock by remember { mutableLongStateOf(0L) }
@@ -212,7 +211,7 @@ internal fun WebChart(
         }
 
         val scope = rememberCoroutineScope()
-        val background = remember(p) { WebBackground(p) }
+        val background = remember(p) { WebBackground(style) }
         // Threads as batched line segments, two per thread through its bow's midpoint: one
         // drawLines call for thousands of threads, where stroking one long path was the most
         // expensive thing on the render thread (benchmark traces, Phase 4).
@@ -282,7 +281,7 @@ internal fun WebChart(
             val f = focus.value
             val shown = reveal.value
             android.os.Trace.beginSection("web.sky")
-            background.draw(this, offset, scale, clock / 1e9f, inspection)
+            background.draw(this, offset, scale, clock / 1e9f, inspection, px)
             android.os.Trace.endSection()
 
             // ---- threads
@@ -326,7 +325,7 @@ internal fun WebChart(
                 buckets.forEach { colour, sizeLevel, dim, pts, start, count ->
                     val r = NodeBuckets.levelRadius(sizeLevel) * px
                     val fade = shown * (if (dim) 1f - 0.75f * f else 1f)
-                    paints.drawStars(canvas, colour, r, fade, pts, start, count)
+                    paints.drawStars(canvas, colour, r, fade, pts, start, count, spikes = sizeLevel >= SPIKE_LEVEL)
                 }
             }
             android.os.Trace.endSection()
@@ -401,40 +400,49 @@ private fun groupIndexOf(graph: WebGraph): IntArray {
 
 private const val WEB_HUES = 9
 
-/** Eight folder hues tuned to each theme, then a neutral for notes outside folders. */
-internal fun webColours(p: RhyPalette): List<Color> = if (!p.dark) listOf(
-    Color(0xFF7B2C30), Color(0xFF2F5040), Color(0xFFA27A32), Color(0xFF3E5873),
-    Color(0xFF6A3C5E), Color(0xFF2E6A6A), Color(0xFF9A5634), Color(0xFF6B6B2E), Color(0xFF5E554A),
-) else listOf(
-    Color(0xFFE7B08F), Color(0xFF9DCBA6), Color(0xFFE8C67E), Color(0xFFA3BCDF),
-    Color(0xFFD0A6CA), Color(0xFF8ED0C8), Color(0xFFE9A880), Color(0xFFCDCE8E), Color(0xFFCFC8B6),
-)
+/** Stars at this size level and above carry diffraction spikes in crisp skies. */
+private const val SPIKE_LEVEL = 3
 
-private class WebPaints(val p: RhyPalette, colours: List<Color>) {
-    val edgeAlpha = if (p.dark) 0.30f else 0.34f
-    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (if (p.dark) p.ink else p.inkSoft).toArgb(); strokeCap = Paint.Cap.BUTT }
-    val edgeLit = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = p.accent.toArgb(); strokeCap = Paint.Cap.ROUND }
-    val labelBack = (if (p.dark) p.canvas else p.page).copy(alpha = 0.78f)
-    private val core = colours.map { c -> Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE } }
-    private val glow = colours.map { c -> Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE } }
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (if (p.dark) Color.Black else p.ink).toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
-    private val heart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (if (p.dark) Color(0xFFFFF6E4) else p.raised).toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+/** Paints for one theme's stars and threads, made once per palette (see [WebStyle]). */
+private class WebPaints(private val st: WebStyle) {
+    val edgeAlpha = st.threadAlpha
+    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.thread.toArgb(); strokeCap = Paint.Cap.BUTT }
+    val edgeLit = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.accent.toArgb(); strokeCap = Paint.Cap.ROUND }
+    val labelBack = st.labelBack
+    private fun dot(c: Color) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+    private val core = st.stars.map(::dot)
+    private val glow = st.stars.map(::dot)
+    private val rim = st.rim?.let(::dot)
+    private val heart = dot(st.heart)
+    private val spike = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = st.heart.toArgb(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val halos = st.halos.map { it.first }.toFloatArray()
+    private val haloAlphas = st.halos.map { it.second }.toFloatArray()
+    /** Spike segments for one bucket; grows to the largest bucket once, then is reused. */
+    private var spikeLines = FloatArray(0)
 
-    /** One bucket of stars: a soft wash (paper) or glow (dark), an ink rim, the body, a bright heart. */
-    fun drawStars(canvas: android.graphics.Canvas, colour: Int, r: Float, fade: Float, pts: FloatArray, start: Int, count: Int) {
+    /** One bucket of stars: halos (or a paper wash and ink rim), the body, a bright heart, and spikes in crisp air. */
+    fun drawStars(canvas: android.graphics.Canvas, colour: Int, r: Float, fade: Float, pts: FloatArray, start: Int, count: Int, spikes: Boolean) {
         if (count == 0) return
         val off = start * 2; val len = count * 2
         val g = glow[colour]
-        if (p.dark) {
-            g.strokeWidth = r * 8.4f; g.alpha = (255 * 0.06f * fade).toInt(); canvas.drawPoints(pts, off, len, g)
-            g.strokeWidth = r * 4.2f; g.alpha = (255 * 0.15f * fade).toInt(); canvas.drawPoints(pts, off, len, g)
-        } else {
-            g.strokeWidth = r * 3.8f; g.alpha = (255 * 0.16f * fade).toInt(); canvas.drawPoints(pts, off, len, g)
-            rim.strokeWidth = r * 2f + 2.2f; rim.alpha = (255 * 0.55f * fade).toInt(); canvas.drawPoints(pts, off, len, rim)
-        }
+        for (k in halos.indices) { g.strokeWidth = r * halos[k]; g.alpha = (255 * haloAlphas[k] * fade).toInt(); canvas.drawPoints(pts, off, len, g) }
+        rim?.let { it.strokeWidth = r * 2f + 2.2f; it.alpha = (255 * 0.55f * fade).toInt(); canvas.drawPoints(pts, off, len, it) }
         val c = core[colour]
         c.strokeWidth = r * 2f; c.alpha = (255 * fade).toInt(); canvas.drawPoints(pts, off, len, c)
-        heart.strokeWidth = r * 0.7f; heart.alpha = (255 * (if (p.dark) 0.75f else 0.5f) * fade).toInt(); canvas.drawPoints(pts, off, len, heart)
+        heart.strokeWidth = r * st.heartSize; heart.alpha = (255 * st.heartAlpha * fade).toInt(); canvas.drawPoints(pts, off, len, heart)
+        if (spikes && st.crisp) {
+            // A fine cross of starlight, as a lens draws it: thin, long, faint at the tips.
+            if (spikeLines.size < count * 8) spikeLines = FloatArray(count * 8)
+            val arm = r * 2.9f
+            var o = 0
+            for (k in 0 until count) {
+                val x = pts[off + k * 2]; val y = pts[off + k * 2 + 1]
+                spikeLines[o++] = x - arm; spikeLines[o++] = y; spikeLines[o++] = x + arm; spikeLines[o++] = y
+                spikeLines[o++] = x; spikeLines[o++] = y - arm; spikeLines[o++] = x; spikeLines[o++] = y + arm
+            }
+            spike.strokeWidth = (r * 0.16f).coerceAtLeast(1f); spike.alpha = (255 * 0.34f * fade).toInt()
+            canvas.drawLines(spikeLines, 0, o, spike)
+        }
     }
 }
 
@@ -492,32 +500,112 @@ private class NodeBuckets(capacity: Int) {
 // ------------------------------------------------------------------ background
 
 /**
- * The chart's ground: an engraved graticule (rings every 160 units around the centre, a radial
- * line every 30°) that moves with pan and zoom, and in dark themes a night sky with faint nebula
- * and twinkling dust at a slower parallax. AGSL on Android 13+, simple drawing elsewhere.
+ * The chart's ground, laid over the window's own canvas (so Lamplight's lamp pool, grain and
+ * vignette show through): an engraved graticule (rings every 160 units around the centre with a
+ * tick every 10°, a radial line every 30°) that moves with pan and zoom, and in dark themes a sky
+ * of faint nebula in the theme's own tints and dust at a slower parallax. AGSL on Android 13+,
+ * plain drawing elsewhere and in previews. Everything is made once per palette; drawing a frame
+ * allocates nothing.
  */
-private class WebBackground(val p: RhyPalette) {
-    private val shader: Any? = if (Build.VERSION.SDK_INT >= 33) runCatching { Agsl.make(p) }.getOrNull() else null
+private class WebBackground(private val st: WebStyle) {
+    private val shader: Any? = if (Build.VERSION.SDK_INT >= 33) runCatching { Agsl.make(st) }.getOrNull() else null
 
-    fun draw(scope: DrawScope, origin: Offset, scale: Float, time: Float, inspection: Boolean) {
+    fun draw(scope: DrawScope, origin: Offset, scale: Float, time: Float, inspection: Boolean, px: Float) {
         val s = shader
         if (!inspection && s != null && Build.VERSION.SDK_INT >= 33) {
-            Agsl.update(s, scope.size, origin, scale, time)
+            Agsl.update(s, scope.size, origin, scale, time, px)
             scope.drawRect(ShaderBrush(s as RuntimeShader))
-        } else fallback(scope, origin, scale)
+        } else scope.drawIntoCanvas { fallback(it.nativeCanvas, scope.size, origin, scale, px) }
     }
 
-    private fun fallback(scope: DrawScope, origin: Offset, scale: Float) = with(scope) {
-        if (p.dark) drawRect(Brush.radialGradient(listOf(lerp(p.canvas, p.accent, 0.05f), p.canvas), center = Offset(size.width * 0.5f, size.height * 0.4f), radius = size.maxDimension * 0.8f))
-        val line = p.ink.copy(alpha = if (p.dark) 0.07f else 0.09f)
+    // ---- the plain-drawing sky
+
+    private val matrix = android.graphics.Matrix()
+    private fun cloud(c: Color, a: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(c.copy(alpha = a).toArgb(), c.copy(alpha = a * 0.45f).toArgb(), c.copy(alpha = 0f).toArgb()),
+            floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP,
+        )
+    }
+    private val nebulaA = cloud(st.nebulaA, st.nebulaAlpha)
+    private val nebulaB = cloud(st.nebulaB, st.nebulaAlpha * 0.85f)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.graticule.copy(alpha = st.graticuleAlpha).toArgb() }
+
+    /** Dust: three brightness classes of points in a unit tile, scattered once. */
+    private val dustUnit: Array<FloatArray> = run {
+        val rnd = java.util.Random(1618)
+        arrayOf(90, 26, 7).map { n -> FloatArray(n * 2) { rnd.nextFloat() } }.toTypedArray()
+    }
+    private val dustPaints = (if (st.crisp) floatArrayOf(1.1f, 1.7f, 2.4f) else floatArrayOf(1.5f, 2.2f, 3.2f)).zip(floatArrayOf(0.30f, 0.55f, 0.85f)).map { (w, a) ->
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = w; color = st.dust.copy(alpha = a * st.dustAlpha).toArgb() }
+    }
+    private var dustScreen = Array(3) { FloatArray(0) }
+    private var ticks = FloatArray(0)
+
+    private fun fallback(canvas: android.graphics.Canvas, size: Size, origin: Offset, scale: Float, px: Float) {
+        val w = size.width; val h = size.height
+        if (st.dark) {
+            // Nebula at half parallax, anchored to the chart so it drifts with the stars.
+            val cx = w / 2f; val cy = h / 2f
+            val ox = cx + (origin.x - cx) * NEBULA_PARALLAX; val oy = cy + (origin.y - cy) * NEBULA_PARALLAX
+            val k = sqrt(scale.coerceAtLeast(0.05f)) * px
+            fun blob(paint: Paint, wx: Float, wy: Float, r: Float) {
+                matrix.setScale(r * k, r * k); matrix.postTranslate(ox + wx * k, oy + wy * k)
+                paint.shader.setLocalMatrix(matrix)
+                canvas.drawRect(0f, 0f, w, h, paint)
+            }
+            blob(nebulaA, -120f, -150f, 300f)
+            blob(nebulaB, 150f, 130f, 250f)
+            blob(nebulaA, 210f, -40f, 150f)
+
+            // Dust at a third of the chart's motion, tiled across the window.
+            val tile = DUST_TILE_DP * px
+            val sx = ((origin.x * DUST_PARALLAX) % tile + tile) % tile
+            val sy = ((origin.y * DUST_PARALLAX) % tile + tile) % tile
+            val cols = (w / tile).toInt() + 2; val rows = (h / tile).toInt() + 2
+            for (c in 0 until 3) {
+                val unit = dustUnit[c]
+                val need = unit.size * cols * rows
+                if (dustScreen[c].size < need) dustScreen[c] = FloatArray(need)
+                val out = dustScreen[c]
+                var o = 0
+                for (ty in 0 until rows) for (tx in 0 until cols) {
+                    val bx = sx + (tx - 1) * tile; val by = sy + (ty - 1) * tile
+                    var j = 0
+                    while (j < unit.size) { out[o++] = bx + unit[j] * tile; out[o++] = by + unit[j + 1] * tile; j += 2 }
+                }
+                canvas.drawPoints(out, 0, o, dustPaints[c])
+            }
+        }
+
+        // The graticule.
         val step = 160f * scale
-        if (step < 18f) return@with
-        val far = hypot(maxOf(origin.x, size.width - origin.x), maxOf(origin.y, size.height - origin.y))
+        if (step < 18f) return
+        line.strokeWidth = px * 0.75f
+        val far = hypot(maxOf(origin.x, w - origin.x), maxOf(origin.y, h - origin.y))
+        val near = maxOf(0f, maxOf(maxOf(-origin.x, origin.x - w), maxOf(-origin.y, origin.y - h)))
+        val tickLen = (step * 0.035f).coerceIn(2f * px, 5f * px)
+        val showTicks = step >= 70f * px
+        var nt = 0
         var r = step
-        while (r < far) { drawCircle(line, r, origin, style = Stroke(1f)); r += step }
-        for (k in 0 until 12) {
-            val a = k * PI / 6
-            drawLine(line, origin + Offset((cos(a) * step).toFloat(), (sin(a) * step).toFloat()), origin + Offset((cos(a) * far).toFloat(), (sin(a) * far).toFloat()), strokeWidth = 1f)
+        while (r < far) {
+            if (r + tickLen >= near) {
+                canvas.drawCircle(origin.x, origin.y, r, line)
+                if (showTicks) {
+                    if (ticks.size < nt + 36 * 4) ticks = ticks.copyOf(nt + 36 * 4 * 8)
+                    for (t in 0 until 36) {
+                        val c = TICK_COS[t]; val sn = TICK_SIN[t]
+                        ticks[nt++] = origin.x + c * r; ticks[nt++] = origin.y + sn * r
+                        ticks[nt++] = origin.x + c * (r + tickLen); ticks[nt++] = origin.y + sn * (r + tickLen)
+                    }
+                }
+            }
+            r += step
+        }
+        if (nt > 0) canvas.drawLines(ticks, 0, nt, line)
+        for (t in 0 until 36 step 3) {
+            canvas.drawLine(origin.x + TICK_COS[t] * step, origin.y + TICK_SIN[t] * step, origin.x + TICK_COS[t] * far, origin.y + TICK_SIN[t] * far, line)
         }
     }
 
@@ -528,62 +616,86 @@ private class WebBackground(val p: RhyPalette) {
             uniform float2 origin;
             uniform float scale;
             uniform float time;
+            uniform float px;
             uniform float dark;
-            layout(color) uniform half4 inkC;
-            layout(color) uniform half4 skyA;
-            layout(color) uniform half4 skyB;
+            uniform float lineA;
+            uniform float nebA;
+            uniform float dustA;
+            layout(color) uniform half4 lineC;
+            layout(color) uniform half4 nebC1;
+            layout(color) uniform half4 nebC2;
+            layout(color) uniform half4 dustC;
             float hash(float2 q) { q = fract(q * float2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
             float noise(float2 q) {
                 float2 i = floor(q); float2 f = fract(q); f = f * f * (3.0 - 2.0 * f);
                 return mix(mix(hash(i), hash(i + float2(1, 0)), f.x), mix(hash(i + float2(0, 1)), hash(i + float2(1, 1)), f.x), f.y);
             }
+            // src over dst, both premultiplied
+            half4 over(half4 src, half4 dst) { return src + dst * (1.0 - src.a); }
             half4 main(float2 xy) {
                 float2 w = (xy - origin) / scale;
                 float r = length(w);
-                float ringPx = abs(fract(r / 160.0 + 0.5) - 0.5) * 160.0 * scale;
-                float ring = (1.0 - smoothstep(0.0, 1.1, ringPx)) * step(80.0, r);
-                float seg = 0.5235988;
+                float ringD = fract(r / 160.0 + 0.5) - 0.5;
+                float ringPx = abs(ringD) * 160.0 * scale;
+                float ring = (1.0 - smoothstep(0.0, 0.9 * px, ringPx)) * step(80.0, r);
                 float ang = atan(w.y, w.x);
+                float seg = 0.5235988;
                 float radPx = abs(fract(ang / seg + 0.5) - 0.5) * seg * r * scale;
-                float radial = (1.0 - smoothstep(0.0, 0.9, radPx)) * smoothstep(60.0, 200.0, r);
-                float lines = max(ring, radial * 0.7) * smoothstep(14.0, 40.0, 160.0 * scale);
+                float radial = (1.0 - smoothstep(0.0, 0.8 * px, radPx)) * smoothstep(60.0, 200.0, r);
+                // Ticks every 10 degrees, just outside each ring, once the rings are far enough apart.
+                float tseg = 0.1745329;
+                float tickPx = abs(fract(ang / tseg + 0.5) - 0.5) * tseg * r * scale;
+                float outPx = (fract(r / 160.0) * 160.0) * scale;
+                float tickLen = clamp(160.0 * scale * 0.035, 2.0 * px, 5.0 * px);
+                float tick = (1.0 - smoothstep(0.0, 0.8 * px, tickPx)) * step(outPx, tickLen) * step(80.0, r) * smoothstep(60.0 * px, 80.0 * px, 160.0 * scale);
+                float lines = max(max(ring, radial), tick) * smoothstep(14.0, 40.0, 160.0 * scale);
+                half4 col = half4(0.0);
                 if (dark > 0.5) {
-                    float2 nq = w * 0.0035;
-                    float neb = noise(nq + 3.7) * 0.65 + noise(nq * 2.7 + 9.1) * 0.35;
-                    float2 uv = xy / res - 0.5;
-                    float vig = 1.0 - smoothstep(0.25, 0.85, length(uv * float2(1.0, 0.8)));
-                    half3 col = mix(skyA.rgb, skyB.rgb, half(smoothstep(0.35, 0.95, neb)));
-                    col *= half(0.72 + 0.28 * vig);
-                    float2 dq = (xy - origin * 0.35) / 7.0;
+                    float2 cxy = res * 0.5;
+                    float2 nw = (xy - (cxy + (origin - cxy) * 0.5)) / (sqrt(max(scale, 0.05)) * px);
+                    float2 nq = nw * 0.004;
+                    float n1 = noise(nq + 3.7) * 0.65 + noise(nq * 2.7 + 9.1) * 0.35;
+                    float n2 = noise(nq * 1.6 + 21.3) * 0.6 + noise(nq * 4.1 + 2.2) * 0.4;
+                    col = nebC1 * half(smoothstep(0.40, 0.95, n1) * nebA);
+                    col = over(nebC2 * half(smoothstep(0.50, 1.0, n2) * nebA * 0.85), col);
+                    float2 dq = (xy - origin * 0.33) / (7.0 * px);
                     float hcell = hash(floor(dq));
                     float d = length(fract(dq) - 0.5);
-                    float twinkle = 0.55 + 0.45 * sin(time * 1.3 + hcell * 60.0);
-                    float star = step(0.986, hcell) * (1.0 - smoothstep(0.05, 0.22, d)) * twinkle;
-                    col += half3(star * 0.55);
-                    col = mix(col, inkC.rgb, half(lines * 0.13));
-                    return half4(col, 1.0);
+                    float twinkle = 0.6 + 0.4 * sin(time * 1.3 + hcell * 60.0);
+                    float star = step(0.985, hcell) * (1.0 - smoothstep(0.04, 0.2, d)) * twinkle * mix(0.35, 1.0, fract(hcell * 91.7));
+                    col = over(dustC * half(star * dustA), col);
                 }
-                float a = lines * 0.11;
-                return half4(inkC.rgb * half(a), half(a));
+                return over(lineC * half(lines * lineA), col);
             }
         """
 
-        fun make(p: RhyPalette): RuntimeShader = RuntimeShader(SRC).apply {
-            setFloatUniform("dark", if (p.dark) 1f else 0f)
-            setColorUniform("inkC", p.ink.toArgb())
-            setColorUniform("skyA", p.canvas.toArgb())
-            setColorUniform("skyB", lerp(p.canvas, lerp(p.forest, p.accent, 0.4f), 0.16f).toArgb())
+        fun make(st: WebStyle): RuntimeShader = RuntimeShader(SRC).apply {
+            setFloatUniform("dark", if (st.dark) 1f else 0f)
+            setFloatUniform("lineA", st.graticuleAlpha * 1.15f)
+            setFloatUniform("nebA", st.nebulaAlpha * 1.6f)
+            setFloatUniform("dustA", st.dustAlpha)
+            setColorUniform("lineC", st.graticule.toArgb())
+            setColorUniform("nebC1", st.nebulaA.toArgb())
+            setColorUniform("nebC2", st.nebulaB.toArgb())
+            setColorUniform("dustC", st.dust.toArgb())
         }
 
-        fun update(s: Any, size: Size, origin: Offset, scale: Float, time: Float) {
+        fun update(s: Any, size: Size, origin: Offset, scale: Float, time: Float, px: Float) {
             val sh = s as RuntimeShader
             sh.setFloatUniform("res", size.width, size.height)
             sh.setFloatUniform("origin", origin.x, origin.y)
             sh.setFloatUniform("scale", scale)
             sh.setFloatUniform("time", time)
+            sh.setFloatUniform("px", px)
         }
     }
 }
+
+private const val NEBULA_PARALLAX = 0.5f
+private const val DUST_PARALLAX = 0.33f
+private const val DUST_TILE_DP = 420f
+private val TICK_COS = FloatArray(36) { cos(it * PI / 18).toFloat() }
+private val TICK_SIN = FloatArray(36) { sin(it * PI / 18).toFloat() }
 
 // ------------------------------------------------------------------ layout helpers
 
