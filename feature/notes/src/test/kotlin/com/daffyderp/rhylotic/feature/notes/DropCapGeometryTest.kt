@@ -51,8 +51,25 @@ class DropCapGeometryTest {
             "so each hole got a spadeful of grit and a little leaf mould before planting.",
     )
 
-    /** The column of a 411dp phone with the reading gutters, in pixels. */
-    private fun width(d: Density) = with(d) { (411 - 2 * 20).toFloat() * density }.toInt()
+    /** The column of a 411dp phone (or [screenDp]) with the reading gutters, in pixels. */
+    private fun width(d: Density, screenDp: Int = 411) = with(d) { (screenDp - 2 * 20).toFloat() * density }.toInt()
+
+    /** The room a quote may hang into, as the paragraph gives it: most of the 20dp gutter. */
+    private fun hangRoom(d: Density) = 20f * d.density * HANG_ROOM_OF_GUTTER
+
+    /** The body's average character width, measured here from ordinary prose (not the code's own sample). */
+    private fun averageChar(d: Density, body: TextStyle): Float {
+        val prose = "the soil there is heavy, so each hole got a spadeful of grit and a little leaf mould before planting."
+        return TextMeasurer(resolver, d, LayoutDirection.Ltr, 0).measure(AnnotatedString(prose), body, softWrap = false).size.width.toFloat() / prose.length
+    }
+
+    /** Ink bounds of [s] in [font] at [px], from its outline; y grows downwards. */
+    private fun ink(font: androidx.compose.ui.text.font.FontFamily, s: String, px: Float): RectF {
+        val face = resolveTypeface(resolver, font, null, null)
+        val path = Path()
+        Paint().apply { typeface = face; textSize = px }.getTextPath(s, 0, s.length, 0f, 0f, path)
+        return RectF().also { path.computeBounds(it, true) }
+    }
 
     @After fun resetScale() = RuntimeEnvironment.setFontScale(1f)
 
@@ -70,13 +87,18 @@ class DropCapGeometryTest {
     }
 
     @Test fun capSpansLineOneCapHeightToLineThreeBaselineInEveryFontAndScale() {
+        var checked = 0
         for (scale in listOf(1f, 1.3f, 2f)) for (font in FontChoice.entries) {
             val d = density(scale)
             val body = reading(font)
             val capFamily = dropCapFamily(body.fontFamily)
             val g = dropCapGeometry(paragraph, body, capFamily, width(d), d, resolver)
             val label = "$font at $scale"
-            assertNotNull(label, g); g!!
+            println("$label: ${g?.let { "side ${it.sideWidth}px = ${"%.1f".format(it.sideWidth / averageChar(d, body))} chars" } ?: "no cap"}")
+            // Up to 1.3 every font has room for the cap on a phone; at 2.0 it may give way (tested below).
+            if (scale < 2f) assertNotNull(label, g)
+            if (g == null) continue
+            checked++
 
             val m = TextMeasurer(resolver, d, LayoutDirection.Ltr, 0)
             val side = m.measure(g.side, g.sideStyle, constraints = Constraints(maxWidth = g.sideWidth))
@@ -101,6 +123,38 @@ class DropCapGeometryTest {
             // Nothing lost or doubled at the seams.
             assertEquals(label, paragraph.text.replace(" ", ""), (g.letter + g.side.text + g.rest.text).replace(" ", ""))
         }
+        assertTrue("caps checked: $checked", checked >= 2 * FontChoice.entries.size)
+    }
+
+    @Test fun theColumnBesideTheCapHoldsARealLineOrThereIsNoCap() {
+        for (screen in listOf(360, 411)) for (scale in listOf(1f, 1.3f, 2f)) for (font in FontChoice.entries) {
+            val d = density(scale)
+            val body = reading(font)
+            val g = dropCapGeometry(paragraph, body, dropCapFamily(body.fontFamily), width(d, screen), d, resolver, hangRoomPx = hangRoom(d))
+            val label = "$font at $scale on ${screen}dp"
+            println("$label: ${g?.let { "side ${it.sideWidth}px, lines ${it.side.text.length / 3f} chars" } ?: "no cap"}")
+            if (g == null) continue
+            val avg = averageChar(d, body)
+            assertTrue("$label: column ${g.sideWidth / avg} average characters", g.sideWidth / avg >= MIN_SIDE_CHARS - 1f)
+            // As set: each of the three lines beside the cap holds a phrase, not a word.
+            val m = TextMeasurer(resolver, d, LayoutDirection.Ltr, 0)
+            val side = m.measure(g.side, g.sideStyle, constraints = Constraints(maxWidth = g.sideWidth))
+            for (line in 0 until 3) {
+                val chars = side.getLineEnd(line, visibleEnd = true) - side.getLineStart(line)
+                assertTrue("$label: line ${line + 1} holds $chars characters", chars >= 12)
+                assertTrue("$label: line ${line + 1} fills ${(side.getLineRight(line) - side.getLineLeft(line)) / g.sideWidth}", side.getLineRight(line) - side.getLineLeft(line) >= 0.55f * g.sideWidth)
+            }
+        }
+    }
+
+    @Test fun atTheLargestTextOnASmallPhoneTheCapGivesWayRatherThanRag() {
+        // The review's case: 2.0 on a 360dp phone left "oved the / foxgloves / to the shade" beside the cap.
+        val d = density(2f)
+        for (font in FontChoice.entries) {
+            val body = reading(font)
+            val g = dropCapGeometry(paragraph, body, dropCapFamily(body.fontFamily), width(d, 360), d, resolver, hangRoomPx = hangRoom(d))
+            assertNull("$font at 2.0 on a small phone: ${g?.side}", g)
+        }
     }
 
     @Test fun literataUsesItsDisplayCutOtherFontsThemselves() {
@@ -118,18 +172,57 @@ class DropCapGeometryTest {
         assertNull(dropCapGeometry(two, body, dropCapFamily(body.fontFamily), width(d), d, resolver))
     }
 
-    @Test fun anOpeningQuoteGoesWithTheLetter() {
+    @Test fun anOpeningQuoteGoesWithTheLetterAndHangsIntoTheMargin() {
+        for (scale in listOf(1f, 1.3f, 2f)) for (font in FontChoice.entries) {
+            val d = density(scale)
+            val body = reading(font)
+            val capFamily = dropCapFamily(body.fontFamily)
+            val quoted = AnnotatedString("\u201C" + paragraph.text)
+            val room = hangRoom(d)
+            val g = dropCapGeometry(quoted, body, capFamily, width(d), d, resolver, hangRoomPx = room) ?: continue
+            val label = "$font at $scale"
+            assertEquals("\u201C", g.opener)
+            assertEquals("H", g.letter)
+            assertTrue(g.side.text.startsWith("ollyhocks"))
+
+            // Measured as drawn: the letter's ink from its layout origin, the quote's from its own.
+            val letterInk = ink(capFamily, "H", g.capFontSizePx)
+            val letterLeft = g.capOrigin.x + letterInk.left
+            val openerPx = g.openerLayout!!.layoutInput.style.fontSize.value * d.density
+            val q = ink(capFamily, "\u201C", openerPx)
+            val quoteLeft = g.openerOrigin.x + q.left
+            val quoteRight = g.openerOrigin.x + q.right
+            val quoteTop = g.openerOrigin.y + g.openerLayout!!.firstBaseline + q.top
+            println("$label: quote ink ${quoteLeft}..$quoteRight, letter ink from $letterLeft, room $room")
+            // The letter stands on the text edge and the quote hangs outside it, within the margin; only
+            // when the margin is full does the letter step in, by no more than the quote couldn't hang.
+            assertTrue("$label: quote left $quoteLeft vs room $room", quoteLeft >= -room - 1f)
+            assertTrue("$label: letter ink left $letterLeft", abs(letterLeft) <= 1f || (letterLeft > 0f && abs(quoteLeft + room) <= 1f))
+            assertTrue("$label: quote right $quoteRight", quoteRight < letterLeft - 1f)
+            assertTrue("$label: quote hangs ${-quoteLeft}", -quoteLeft > 0.5f * room)
+            assertTrue("$label: quote top $quoteTop vs cap top ${g.capTop}", abs(quoteTop - g.capTop) <= 1f)
+            // And the column beside the cap is where it would be without the quote.
+            val plain = dropCapGeometry(paragraph, body, capFamily, width(d), d, resolver, hangRoomPx = room)!!
+            assertTrue("$label: column at ${g.sideX} vs ${plain.sideX} unquoted", abs(g.sideX - plain.sideX - g.letterInkLeft) <= 1f)
+        }
+    }
+
+    @Test fun aQuoteTooWideForTheMarginShrinksThenSetsTheRestInside() {
         val d = density(1f)
         val body = reading(FontChoice.SERIF)
+        val capFamily = dropCapFamily(body.fontFamily)
         val quoted = AnnotatedString("\u201C" + paragraph.text)
-        val g = dropCapGeometry(quoted, body, dropCapFamily(body.fontFamily), width(d), d, resolver)!!
-        assertEquals("\u201C", g.opener)
-        assertEquals("H", g.letter)
-        assertTrue(g.side.text.startsWith("ollyhocks"))
-        // The quote sits inside the cap's box, top-aligned, before the letter.
-        assertNotNull(g.openerLayout)
-        assertTrue(g.openerOrigin.x + 0.5f >= -g.openerLayout!!.size.width)
-        assertTrue(g.capOrigin.x > g.openerOrigin.x)
+        val room = 3f * d.density
+        val g = dropCapGeometry(quoted, body, capFamily, width(d), d, resolver, hangRoomPx = room)!!
+        val openerPx = g.openerLayout!!.layoutInput.style.fontSize.value * d.density
+        val q = ink(capFamily, "\u201C", openerPx)
+        // It hangs only as far as the margin allows; the letter steps in to make up the rest.
+        assertTrue(abs(g.openerOrigin.x + q.left + room) <= 1f)
+        assertTrue(g.letterInkLeft > 0f)
+        assertTrue(g.capOrigin.x + ink(capFamily, "H", g.capFontSizePx).left > g.openerOrigin.x + q.right)
+        // Smaller than a quote with room to hang.
+        val roomy = dropCapGeometry(quoted, body, capFamily, width(d), d, resolver)!!
+        assertTrue(openerPx < roomy.openerLayout!!.layoutInput.style.fontSize.value * d.density)
     }
 
     @Test fun aParagraphNotOpeningWithALetterIsSetPlainly() {
