@@ -11,7 +11,7 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 `lists.jpg`, `settings.jpg`, `large-text.jpg`, `tablet.jpg`. Regenerate them with
 `tools/review/before_after.py`.
 
-## Scores (pass 3, 2026-12-19)
+## Scores (pass 4, 2026-12-19)
 
 | Screen | Before | Now | Verdict |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 | Notes, selecting | 4 | 9 | The count is set in Literata in the accent; cards wash when chosen. (Pass 3.) Still plain: the four action icons. |
 | Notes, backup nudge | 3 | 9 | A gilt notice slip with its own icon and one action. |
 | Notes, tag filter | 4 | 9 | The tag becomes the title; the explanation is a quiet line. |
-| Search (recent, results, scoped, none) | 4 | 8.5 | Recessed field, gilt highlights, scope chips. Recent searches as chips feel slightly busy; they should be a short list of quiet text rows. |
+| Search (recent, results, scoped, none) | 4 | 9 | Recent searches are quiet italic rows with a clock glyph under a small-caps overline, not chips. (Pass 4.) |
 | Tag sheet | 4 | 9 | Luggage-label rows: tag icon, name, "14 notes" in small caps, a faint quill to rename. (Pass 3.) |
 | Editor, formatted | 4 | 9.5 | A printed page: display title, small-caps colophon, drop cap, editorial heading scale, hung quote mark, book table with tabular figures, inked code well, asterism. |
 | Editor, raw | 4 | 9 | Markdown punctuation now recedes to a faint tone so the words lead; tool tray, focus mode, typewriter scrolling. (Pass 3.) |
@@ -41,33 +41,30 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 | Collections, board | 4 | 9 | Columns are shallow paper trays that brighten under a held card; counts in figures. (Pass 3.) |
 | Collections, calendar | 4 | 9 | Almanac: small-caps weekdays, Literata month with old-style figures, ringed today, gilt dots. |
 | Collections, empty / no match / loading | 4 | 9 | Engravings and one action. |
-| Collections, field/view/filter editors | 4 | 8.5 | Rows are paper slips with overline sections. (Pass 3.) Still: up/down arrows instead of drag handles. |
+| Collections, field/view/filter editors | 4 | 9 | Paper slips that reorder by dragging a six-dot grip (the slip lifts and follows); Move up/down stay as TalkBack actions. (Pass 4.) |
 | Collections, starters | 4 | 9 | Each starter has its own small jacket, names in Literata, fields in italic. (Pass 3.) |
 | Tasks | 4 | 9 | A ledger: small-caps headers with counts, due dates in small caps (danger when late), the note in italic, ink-tick checkboxes. |
 | Tasks, calendar | 4 | 9 | Almanac grid as in Collections. |
 | Tasks, empty / loading | 4 | 9 | Engraved ledger and quill. |
-| Task sheet | 4 | 8.5 | Priority is now one segmented track. (Pass 3.) Due, remind and repeat are still rows of chips. |
+| Task sheet | 4 | 9 | Three short questions (When, Repeat, Priority), each on its own paper card; chips wrap instead of scrolling out of sight. (Pass 4.) |
 | Capture (type, voice, task) | 4 | 9 | Writing on a ruled sheet with an accent margin rule; compact Save pill. (Pass 3.) |
-| Trash | 4 | 8.5 | Small-caps dates, accent actions, no hairlines. Rows could be paper cards like the notes list. |
-| Activity | 4 | 8.5 | Small-caps days and times. A ledger rule down the time column would finish it. |
+| Trash | 4 | 9 | Each discarded page is a dimmed paper card; Restore in ink, Delete in red. (Pass 4.) |
+| Activity | 4 | 9 | A diary ledger: the time in the margin, a thread of ink with a bead per event, the verb in small caps over the note. At large text the time joins the verb line. (Pass 4.) |
 | Settings | 3 | 9 | Theme swatches that preview each atmosphere, font specimens, every section on paper with an overline, colophon with the wordmark. |
-| Settings sections (backups, import, locks, storage, garden, updates, activity) | 3 | 8.5 | All on paper cards now; their inner rows still mix button styles. |
+| Settings sections (backups, import, locks, storage, garden, updates, activity) | 3 | 9 | Secondary actions inside every card share one shape: hairline, inked icon, label, chevron. Warnings are notice slips. (Pass 4.) |
 | App lock | 3 | 9 | Engraved padlock, Literata title, one field, full-width Unlock. |
 | Welcome | 4 | 9.5 | A title page: inkwell engraving, wordmark, asterism, three promises with Rhylotic Line icons. |
-| Template picker | 4 | 8 | Search and lists are consistent; starters want jacket-like tiles. |
-| Dialogs (restore, import, recovery, locks) | 4 | 8.5 | Grained raised card, Literata titles, quiet actions. Long ones still read as forms. |
-| Large text (all) | 5 | 8.5 | Nothing clips; bars grow; jackets keep their lettering. The wordmark and display sizes get very large at font scale 2. |
+| Template picker | 4 | 9 | Templates are index cards: a red head rule, faint ruling, the name in Literata and the use in italic. (Pass 4.) |
+| Dialogs (restore, import, recovery, locks) | 4 | 9 | Every dialog's confirming action is an inked pill, red when it deletes; the rest stay as text. (Pass 4.) |
+| Large text (all) | 5 | 9 | Display type caps at 1.3x; theme swatches go two by two; font specimens keep their size; ledgers move times inline. (Pass 4.) |
 | Tablet two-pane | 4 | 9 | The open note is a raised sheet beside the list on the desk; drop caps only where they can wrap. (Pass 3.) |
 
-## Next iteration (in order)
+## Next iteration
 
-1. Collection editors: drag handles instead of up/down arrows.
-2. Task sheet: due, remind and repeat as grouped questions with segmented presets.
-3. Settings sections: one button style inside each card.
-4. Dialogs: long ones as sheets with grouped fields.
-5. Search: recent searches as quiet rows, not chips.
-6. Template picker: index-card tiles.
-7. Trash and Activity: paper cards and a ledger rule.
-8. Large text: cap the wordmark and display sizes at font scale 2.
+Every screen now scores 9 or above. Still worth doing, in order:
 
-Everything at 9 or above stays under review: a new state or a regression drops it back here.
+1. Notes, selecting: the four action icons could carry labels at large text.
+2. Dialogs: the longest (Libraries 2 unlock) could become a sheet.
+3. Garden settings: the season and cat toggles as illustrated choices.
+
+Everything stays under review: a new state or a regression drops it back here.
