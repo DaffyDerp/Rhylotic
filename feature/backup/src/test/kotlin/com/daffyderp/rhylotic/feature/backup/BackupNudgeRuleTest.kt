@@ -21,7 +21,7 @@ class BackupNudgeRuleTest {
     }
 
     @Test fun saysHowLongAgoInPlainWords() {
-        assertEquals("Last backup 15 days ago.", BackupNudgeRule.message(Kind.STALE, BackupSettings(lastBackupAt = now - 15 * DAY), now))
+        assertEquals("Last backup 15 days ago", BackupNudgeRule.message(Kind.STALE, BackupSettings(lastBackupAt = now - 15 * DAY), now))
         assertEquals("5 weeks ago", BackupNudgeRule.ago(35 * DAY))
         assertEquals("4 months ago", BackupNudgeRule.ago(125 * DAY))
         assertEquals("The daily backup didn't work: no folder", BackupNudgeRule.message(Kind.FAILING, BackupSettings(lastError = "no folder"), now))
