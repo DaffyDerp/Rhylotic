@@ -43,10 +43,13 @@ fun LiveMarkdownEditor(
     saveHistory: (key: String, history: UndoHistory, text: String) -> Unit = { _, _, _ -> },
     onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null,
     onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null,
-    /** Space inside the scrolling text: room for a header drawn over the top, and the page margins. */
+    /** Page margins around the text, and room after its last line. */
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
-    /** The text's scroll position in px, for content that scrolls with it (the header). */
-    onScroll: (Int) -> Unit = {},
+    /**
+     * Content above the text (cover, title, tags) that scrolls with it. It lives in the same native
+     * scroll container as the text, so the two move together in the same frame.
+     */
+    header: (@Composable () -> Unit)? = null,
     onView: (LiveEditText) -> Unit = {},
 ) {
     val theme = rememberLiveTheme()
@@ -56,7 +59,8 @@ fun LiveMarkdownEditor(
     val latestShortcut = rememberUpdatedState(onShortcut)
     val latestSave = rememberUpdatedState(saveHistory)
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
-    val latestScroll = rememberUpdatedState(onScroll)
+    val latestHeader = rememberUpdatedState(header)
+    val parentComposition = androidx.compose.runtime.rememberCompositionContext()
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     val density = LocalDensity.current
     val padPx = with(density) {
@@ -65,7 +69,8 @@ fun LiveMarkdownEditor(
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            LiveEditText(ctx).also { v ->
+            val v = LiveEditText(ctx)
+            run {
                 holder[0] = v
                 v.theme = theme
                 v.hint = hint
@@ -78,17 +83,29 @@ fun LiveMarkdownEditor(
                 }
                 v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
-                v.setPadding(padPx[0], 0, padPx[2], 0)
-                v.setEdgeInsets(padPx[1], padPx[3])
-                v.setOnScrollChangeListener { _, _, y, _, _ -> latestScroll.value(y) }
+                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
                 onView(v)
             }
+            if (header == null) return@AndroidView v
+            // Header and text in one scroll container: the header is a ComposeView sharing this composition's locals.
+            val scroll = androidx.core.widget.NestedScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false }
+            val column = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL }
+            val headerView = androidx.compose.ui.platform.ComposeView(ctx).apply {
+                setParentCompositionContext(parentComposition)
+                setContent { latestHeader.value?.invoke() }
+            }
+            column.addView(headerView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            column.addView(v, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            scroll.addView(column, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            v.scrollHost = scroll
+            scroll.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> v.onViewportScrolled() })
+            scroll
         },
-        update = { v ->
+        update = { root ->
+            val v = (root as? LiveEditText) ?: holder[0]!!
             holder[0] = v
             if (v.theme != theme) v.theme = theme
-            if (v.paddingLeft != padPx[0] || v.paddingRight != padPx[2]) v.setPadding(padPx[0], v.paddingTop, padPx[2], v.paddingBottom)
-            v.setEdgeInsets(padPx[1], padPx[3])
+            if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
             v.focusMode = focusMode
             v.typewriter = typewriter
             val cur = v.text.toString()

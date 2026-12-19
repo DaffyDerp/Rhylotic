@@ -185,3 +185,12 @@ internal fun withoutEdgeInsets(p: Paint, top: Int, baseline: Int, bottom: Int, t
     val b = if (end >= text.length) minOf(bottom.toFloat(), baseline + fm.descent + pad) else bottom.toFloat()
     return t to b
 }
+
+/** Space above a heading (on its first line), so sections breathe as they do in the reading view. */
+internal class SpaceAboveSpan(private val px: Int) : android.text.style.LineHeightSpan, LiveMark {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        if (start == 0) return
+        if (text is android.text.Spanned && text.getSpanStart(this) != start) return
+        fm.ascent -= px; fm.top -= px
+    }
+}

@@ -72,6 +72,29 @@ class LiveEditText(context: Context) : EditText(context) {
         edgeSpan = EdgeInsetSpan(insetTop, insetBottom).also { e.setSpan(it, 0, e.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }
     }
 
+    /**
+     * The scrolling parent when the text sits in one (with a header above it, so both move in the
+     * same frame); null when this view scrolls its own text.
+     */
+    var scrollHost: android.view.View? = null
+
+    /** This view's top inside [scrollHost]'s content. */
+    private fun offsetInHost(): Int {
+        val host = scrollHost ?: return 0
+        var y = 0; var v: android.view.View = this
+        while (v !== host) { y += v.top; v = v.parent as? android.view.View ?: return y }
+        return y
+    }
+    /** The top of the visible part, in this view's coordinates. */
+    private val viewportTop: Int get() = scrollHost?.let { it.scrollY - offsetInHost() } ?: scrollY
+    private val viewportHeight: Int get() = scrollHost?.height ?: height
+    private fun scrollViewportTo(y: Int) { val h = scrollHost; if (h != null) h.scrollTo(0, (y + offsetInHost()).coerceAtLeast(0)) else scrollTo(0, y.coerceAtLeast(0)) }
+
+    /** The parent scrolled: move the styled window along. */
+    fun onViewportScrolled() {
+        if (!followingViewport) { followingViewport = true; try { followViewport() } finally { followingViewport = false } }
+    }
+
     /** Smart quotes, dashes and the ellipsis as you type. */
     var smartTypography = true
 
@@ -169,7 +192,11 @@ class LiveEditText(context: Context) : EditText(context) {
         setTextColor(t.ink)
         setHintTextColor(t.inkFaint)
         highlightColor = t.accentWash
-        setLineSpacing(0f, t.lineHeight)
+        // The platform multiplies the font's own line height (about 1.3 em for Literata), not the size:
+        // work out the multiplier that gives exactly the reading style's leading.
+        val fm = paint.fontMetricsInt
+        val natural = (fm.descent - fm.ascent).coerceAtLeast(1)
+        setLineSpacing(0f, (t.lineHeight * t.textSize) / natural)
         if (t.fontFeatures.isNotEmpty()) fontFeatureSettings = t.fontFeatures
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             textCursorDrawable = android.graphics.drawable.GradientDrawable().apply {
@@ -269,13 +296,13 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun restyleAll() {
         val e = editableText ?: return
         if (e.isEmpty() && parsed.lineCount <= 1) { parsed.update(""); return }
-        val a = selectionStart.coerceAtLeast(0); val b = selectionEnd.coerceAtLeast(0); val y = scrollY
+        val a = selectionStart.coerceAtLeast(0); val b = selectionEnd.coerceAtLeast(0); val y = viewportTop
         val styled = styledCopy(e.toString(), a, b)
         applyingHistory = true
         internal++
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
         setSelection(a.coerceAtMost(styled.length), b.coerceAtMost(styled.length))
-        scrollTo(0, y)
+        scrollViewportTo(y)
         overlays.clear()
         applyEdgeInsets()
         updateFocus()
@@ -296,8 +323,9 @@ class LiveEditText(context: Context) : EditText(context) {
             if (window != 0 until parsed.lineCount && parsed.lineCount > 0) { val missing = (0 until parsed.lineCount).filter { it !in window }; window = 0 until parsed.lineCount; if (missing.isNotEmpty()) restyle(missing.first()..missing.last()) }
             return
         }
-        val firstVisibleLayoutLine = l.getLineForVertical((scrollY - totalPaddingTop).coerceAtLeast(0))
-        val lastVisibleLayoutLine = l.getLineForVertical(scrollY + height)
+        val top = viewportTop
+        val firstVisibleLayoutLine = l.getLineForVertical((top - totalPaddingTop).coerceAtLeast(0))
+        val lastVisibleLayoutLine = l.getLineForVertical((top - totalPaddingTop + viewportHeight).coerceAtLeast(0))
         val first = parsed.lineAt(l.getLineStart(firstVisibleLayoutLine))
         val last = parsed.lineAt(l.getLineStart(lastVisibleLayoutLine))
         val cur = parsed.lineAt(selectionStart.coerceAtLeast(0))
@@ -307,7 +335,7 @@ class LiveEditText(context: Context) : EditText(context) {
         if (next == window) return
         // Keep the first visible character where it is while lines above it change height.
         val anchor = l.getLineStart(firstVisibleLayoutLine)
-        val anchorDy = l.getLineTop(firstVisibleLayoutLine) - scrollY
+        val anchorDy = l.getLineTop(firstVisibleLayoutLine) - top
         val s = editableText as? Spannable ?: return
         val old = window
         window = next
@@ -318,12 +346,12 @@ class LiveEditText(context: Context) : EditText(context) {
         if (entering.isNotEmpty()) restyle(entering.first()..entering.last())
         val l2 = layout ?: return
         val newTop = l2.getLineTop(l2.getLineForOffset(anchor))
-        if (newTop - anchorDy != scrollY) scrollTo(0, (newTop - anchorDy).coerceAtLeast(0))
+        if (newTop - anchorDy != top) scrollViewportTo(newTop - anchorDy)
     }
 
     override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
         super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
-        if (!followingViewport) { followingViewport = true; try { followViewport() } finally { followingViewport = false } }
+        if (scrollHost == null) onViewportScrolled()
     }
     private var followingViewport = false
 
@@ -427,12 +455,12 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun keepCursorCentred(animate: Boolean) {
         val l = layout ?: return
         val line = l.getLineForOffset(selectionStart.coerceAtLeast(0))
-        val target = (l.getLineTop(line) + totalPaddingTop - (height * 0.42f).toInt()).coerceIn(0, maxOf(0, l.height + totalPaddingTop + totalPaddingBottom - height))
+        val target = (l.getLineTop(line) + totalPaddingTop - (viewportHeight * 0.42f).toInt()).coerceAtLeast(if (scrollHost != null) -offsetInHost() else 0)
         scroller?.cancel()
-        if (!animate) { scrollTo(0, target); return }
-        scroller = ValueAnimator.ofInt(scrollY, target).apply {
+        if (!animate) { scrollViewportTo(target); return }
+        scroller = ValueAnimator.ofInt(viewportTop, target).apply {
             duration = 220; interpolator = DecelerateInterpolator()
-            addUpdateListener { scrollTo(0, it.animatedValue as Int) }
+            addUpdateListener { scrollViewportTo(it.animatedValue as Int) }
             start()
         }
     }

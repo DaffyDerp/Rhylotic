@@ -54,7 +54,11 @@ internal object LiveStyler {
         for (sp in line.spans) {
             val a = sp.start.coerceIn(0, len); val b = sp.end.coerceIn(0, len)
             when (sp.kind) {
-                Kind.Heading -> { headingLevel = sp.level; put(SizeSpan(t.headingScale[(sp.level - 1).coerceIn(0, 5)]), 0, len) }
+                Kind.Heading -> {
+                    headingLevel = sp.level
+                    put(SizeSpan(t.headingScale[(sp.level - 1).coerceIn(0, 5)]), 0, len)
+                    para(SpaceAboveSpan((t.textSize * (if (sp.level <= 2) 0.9f else 0.6f)).toInt()))
+                }
                 Kind.Bold -> for (i in a until b) bold[i] = true
                 Kind.Italic -> for (i in a until b) italic[i] = true
                 Kind.Strike -> put(StrikeSpan(), a, b)

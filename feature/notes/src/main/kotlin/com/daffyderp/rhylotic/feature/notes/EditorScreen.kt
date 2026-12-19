@@ -522,41 +522,29 @@ fun EditorContent(
                             Spacer(Modifier.height(s.xxxl * 2))
                         }
                     } else {
-                        // Writing: the native live-preview editor scrolls the page; the header rides
-                        // on top of it, moving with the text, in the space the editor leaves free.
-                        var textScroll by remember { mutableStateOf(0) }
-                        var headerHeight by remember { mutableStateOf(0) }
-                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        // Writing: the native live-preview editor; the header scrolls with the text in the
+                        // same native scroll container, so the two move together frame for frame.
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                        // Clipped, so the header scrolling up slides under the top bar instead of over it.
-                        Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.TopCenter) {
-                            com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
-                                value = field,
-                                onValueChange = {
-                                    pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
-                                    field = it; if (it.text != state.body) actions.onBody(it.text)
-                                },
-                                modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().semantics { contentDescription = "Note text" },
-                                hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
-                                focusMode = reading.focus,
-                                typewriter = reading.typewriter,
-                                matches = matches,
-                                currentMatch = current,
-                                historyKey = state.note?.takeIf { !state.isLocked }?.id,
-                                loadHistory = undoStore::load,
-                                saveHistory = undoStore::save,
-                                onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
-                                padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, top = with(density) { headerHeight.toDp() }, bottom = s.xxxl * 2),
-                                onScroll = { textScroll = it },
-                                onView = { liveView.value = it },
-                            )
-                            Column(
-                                Modifier.widthIn(max = s.readingWidth).fillMaxWidth()
-                                    .offset { androidx.compose.ui.unit.IntOffset(0, -textScroll) }
-                                    .onSizeChanged { headerHeight = it.height }
-                                    .padding(horizontal = s.gutter),
-                            ) { header() }
-                        }
+                        com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
+                            value = field,
+                            onValueChange = {
+                                pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
+                                field = it; if (it.text != state.body) actions.onBody(it.text)
+                            },
+                            modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().semantics { contentDescription = "Note text" },
+                            hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
+                            focusMode = reading.focus,
+                            typewriter = reading.typewriter,
+                            matches = matches,
+                            currentMatch = current,
+                            historyKey = state.note?.takeIf { !state.isLocked }?.id,
+                            loadHistory = undoStore::load,
+                            saveHistory = undoStore::save,
+                            onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
+                            padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
+                            header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
+                            onView = { liveView.value = it },
+                        )
                     }
                 }
             }
