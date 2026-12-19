@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -297,8 +298,16 @@ private fun ChoiceRow(o: ChoiceOption, canUp: Boolean, canDown: Boolean, onColor
         }
         OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.weight(1f).onFocusChanged { if (!it.isFocused) onRename(text) }.semantics { contentDescription = "Choice ${o.name}" },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onRename(text) }))
-        MoveButtons(o.name, canUp, canDown, onMove)
-        IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Remove choice ${o.name}") }
+        // Reorder and remove live in a menu, so the name gets the room on small phones.
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Options for ${o.name}") }
+            androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Move up") }, enabled = canUp, onClick = { menu = false; onMove(-1) })
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Move down") }, enabled = canDown, onClick = { menu = false; onMove(1) })
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; onRemove() })
+            }
+        }
     }
 }
 

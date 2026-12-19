@@ -177,9 +177,10 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
     var moreMenu by remember { mutableStateOf(false) }
     var unmaking by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(initialPage) }
+    val filtered = remember(ready?.state, view) { if (ready != null && c != null && view != null) CollectionFilters.apply(ready.state.items, { it.props }, { it.note.title }, c, view, today) else emptyList() }
     if (ready != null && c != null && view != null && page != null) {
         val s = ready.state
-        val shown = remember(s, view) { CollectionFilters.apply(s.items, { it.props }, { it.note.title }, c, view, today).size }
+        val shown = filtered.size
         val back = { page = when (page) { is CollectionPage.Field, CollectionPage.NewField -> CollectionPage.Fields; CollectionPage.NewView -> CollectionPage.Views; is CollectionPage.Filter -> CollectionPage.Filters; else -> null } }
         when (val p = page!!) {
             CollectionPage.Fields -> FieldsPage(c, onBack = back, onOpen = { page = it }, onEdit = actions.onEdit)
@@ -213,7 +214,8 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                         Text(ready?.state?.folder?.name ?: "Collection", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (ready != null) {
                             val n = ready.state.items.size
-                            Text("$n ${if (n == 1) c!!.item else c!!.items}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // Filtered, it says how many show out of how many there are, so nothing seems lost.
+                            Text((if (filtered.size != n) "${filtered.size} of " else "") + "$n ${if (n == 1) c!!.item else c!!.items}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -290,7 +292,6 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                             if (activeFilters.size > 1) Text(if (view!!.matchAny) "any" else "all", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    val filtered = remember(s, view) { CollectionFilters.apply(s.items, { it.props }, { it.note.title }, c, view!!, today) }
                     if (s.items.isEmpty()) {
                         MessageState(
                             Icons.Outlined.CollectionsBookmark, "No ${c.items} yet",
