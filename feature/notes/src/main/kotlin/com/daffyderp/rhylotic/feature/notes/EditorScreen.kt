@@ -490,6 +490,7 @@ fun EditorContent(
                                 onWikiLink = actions.onWikiLink,
                                 onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
                                 dropCap = reading.dropCap,
+                                title = state.title,
                             )
                         }
                         if (backlinks.isNotEmpty()) {

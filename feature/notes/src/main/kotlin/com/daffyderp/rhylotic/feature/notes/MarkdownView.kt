@@ -229,8 +229,10 @@ internal fun MarkdownView(
     embedDepth: Int = 0,
     /** Open the first paragraph with a drop cap, as a book chapter does. */
     dropCap: Boolean = false,
+    /** The note's title, shown above: an opening heading that repeats it is not drawn again. */
+    title: String? = null,
 ) {
-    val blocks = remember(md) { parseBlocks(md) }
+    val blocks = remember(md, title) { withoutRepeatedTitle(parseBlocks(md), title) }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
