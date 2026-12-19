@@ -68,9 +68,17 @@ class StartupBenchmark {
 class NotesScrollBenchmark {
     @get:Rule val rule = MacrobenchmarkRule()
 
+    @OptIn(ExperimentalMetricApi::class)
     @Test fun scroll5000Notes() = rule.measureRepeated(
         packageName = PACKAGE,
-        metrics = listOf(FrameTimingMetric()),
+        // Frame timing includes software rendering on CI; measure (where the list composes and
+        // places the cards coming into view) and recomposition are the app's own work per frame.
+        metrics = listOf(
+            FrameTimingMetric(),
+            TraceSectionMetric("measure", TraceSectionMetric.Mode.Average, label = "notes.measure"),
+            TraceSectionMetric("measure", TraceSectionMetric.Mode.Max, label = "notes.measure"),
+            TraceSectionMetric("Recomposer:recompose", TraceSectionMetric.Mode.Average, label = "notes.recompose"),
+        ),
         iterations = 5,
         startupMode = StartupMode.WARM,
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
