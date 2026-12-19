@@ -186,6 +186,35 @@ class NotesRepository(private val db: RhyloticDatabase) {
         }
     }
 
+    /**
+     * Benchmark builds only: a manuscript of about [words] words (chapters, paragraphs, a little
+     * emphasis, a few links and footnotes, like real long-form writing), for measuring typing in
+     * the editor. Returns its id; made once.
+     */
+    suspend fun seedLongNoteForBenchmark(words: Int): String {
+        val title = "Long manuscript"
+        db.notes().allTitles().firstOrNull { it.title == title }?.let { return it.id }
+        val rnd = java.util.Random(11)
+        val lexicon = listOf("the", "lantern", "harbour", "and", "of", "a", "quiet", "road", "she", "remembered", "letters", "under", "frost",
+            "margin", "was", "in", "to", "morning", "library", "he", "said", "nothing", "about", "rain", "garden", "wall", "between", "them", "it", "light")
+        val body = StringBuilder(words * 7)
+        var written = 0; var chapter = 1
+        while (written < words) {
+            body.append("# Chapter ").append(chapter++).append("\n\n")
+            repeat(18) {
+                val n = 60 + rnd.nextInt(80)
+                for (w in 0 until n) {
+                    val word = lexicon[rnd.nextInt(lexicon.size)]
+                    when (rnd.nextInt(60)) { 0 -> body.append("*").append(word).append("*"); 1 -> body.append("**").append(word).append("**"); 2 -> body.append("[[Note ").append(rnd.nextInt(50)).append("]]"); else -> body.append(word) }
+                    body.append(if (w == n - 1) "." else if (rnd.nextInt(14) == 0) ", " else " ")
+                }
+                if (rnd.nextInt(8) == 0) body.append("[^").append(written).append("]")
+                body.append("\n\n"); written += n
+            }
+        }
+        return createNote(title = title, body = body.toString())
+    }
+
     suspend fun createNote(
         folderId: String? = null,
         title: String = "",

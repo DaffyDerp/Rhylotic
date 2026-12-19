@@ -33,6 +33,8 @@ targets = {
     "web.frameAverageMs": "< 8.3 ms (120 fps)",
     "web.frameMaxMs": "< 8.3 ms (120 fps)",
     "notes.measureAndLayoutAverageMs": "< 8.3 ms with record and recompose",
+    "keystrokeAverageMs": "< 8 ms (100,000-word note)",
+    "keystrokeMaxMs": "< 16 ms",
     "frameOverrunMs P90": "<= 0 (no janky frames)",
     "frameDurationCpuMs P90": "< 8.3 ms (Web)",
 }

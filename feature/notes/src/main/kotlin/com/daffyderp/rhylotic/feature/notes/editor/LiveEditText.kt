@@ -174,6 +174,10 @@ class LiveEditText(context: Context) : EditText(context) {
                 }
             }
             override fun afterTextChanged(s: Editable) {
+                android.os.Trace.beginSection("live.afterTextChanged")
+                try { afterChange(s) } finally { android.os.Trace.endSection() }
+            }
+            fun afterChange(s: Editable) {
                 pending?.let { p -> pending = null; internal++; try { p() } finally { internal-- } }
                 if (internal > 0) return
                 // The inset span lives on the text; it goes when the text is emptied and comes back after.

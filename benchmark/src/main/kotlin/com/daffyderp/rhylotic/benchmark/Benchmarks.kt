@@ -142,6 +142,43 @@ class WebBenchmark {
 }
 
 
+/**
+ * Typing in a 100,000-word manuscript in the live editor: the app's own work per keystroke
+ * (re-parse and restyle, `live.afterTextChanged`) and frame timing while typing and scrolling.
+ */
+@RunWith(AndroidJUnit4::class)
+class LongNoteTypingBenchmark {
+    @get:Rule val rule = MacrobenchmarkRule()
+
+    @OptIn(ExperimentalMetricApi::class)
+    @Test fun type100kWordNote() = rule.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(
+            FrameTimingMetric(),
+            TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Average, label = "keystroke"),
+            TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Max, label = "keystroke"),
+        ),
+        iterations = 3,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
+        setupBlock = {
+            startActivityAndWait { intent: Intent -> intent.putExtra("benchRoute", "longnote"); intent.putExtra("longNoteWords", 100_000) }
+            device.wait(Until.findObject(By.desc("Edit Markdown")), 30_000)?.click()
+        },
+    ) {
+        val editor = need("editor")
+        editor.click()
+        // Type a sentence, then scroll through some of the manuscript and type again.
+        device.executeShellCommand("input text Another%sline%sfor%sthe%sbenchmark%sof%styping.")
+        editor.setGestureMargin(device.displayWidth / 6)
+        editor.swipe(Direction.UP, 0.8f, 2500)
+        editor.swipe(Direction.UP, 0.8f, 2500)
+        editor.click()
+        device.executeShellCommand("input text More%swords%sin%sthe%smiddle%sof%sthe%schapter.")
+        SystemClock.sleep(500)
+    }
+}
+
 /** Writes app/src/main/generated/baselineProfiles/baseline-prof.txt from the paths people take most. */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {

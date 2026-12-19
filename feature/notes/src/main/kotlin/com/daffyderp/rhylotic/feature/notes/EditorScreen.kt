@@ -77,6 +77,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.offset
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
@@ -531,7 +532,7 @@ fun EditorContent(
                                 pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
                                 field = it; if (it.text != state.body) actions.onBody(it.text)
                             },
-                            modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().semantics { contentDescription = "Note text" },
+                            modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
                             hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
                             focusMode = reading.focus,
                             typewriter = reading.typewriter,

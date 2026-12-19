@@ -224,6 +224,10 @@ private fun RhyloticNavHost() {
         // Benchmark builds only: open a screen directly for measuring.
         if (BuildConfig.BENCHMARK) when (intent.getStringExtra("benchRoute")) {
             "web" -> nav.navigate(Routes.web())
+            "longnote" -> {
+                val app = activity.application as RhyloticApplication
+                nav.navigate(Routes.editor(app.data.notes.seedLongNoteForBenchmark(intent.getIntExtra("longNoteWords", 100_000))))
+            }
         }
         // A note tapped in the Notes widget.
         intent.getStringExtra(NotesWidget.EXTRA_OPEN_NOTE)?.let { id -> intent.removeExtra(NotesWidget.EXTRA_OPEN_NOTE); nav.navigate(Routes.editor(id)) }
