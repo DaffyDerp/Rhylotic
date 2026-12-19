@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -91,6 +92,8 @@ import java.util.Date
 
 class EditorActions(
     val onBack: () -> Unit = {},
+    /** Ctrl+N: a new note. */
+    val onNewNote: () -> Unit = {},
     val onTitle: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFormatted: (Boolean) -> Unit = {},
@@ -130,6 +133,8 @@ fun EditorScreen(
     startCursor: Int? = null,
     /** A word to find and highlight as the note opens (from a search result). */
     find: String? = null,
+    /** Opens a note just created (Ctrl+N), as a new note. */
+    onCreateNote: (String) -> Unit = onOpenNote,
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
@@ -217,6 +222,7 @@ fun EditorScreen(
                 onRemoveTag = vm::removeTag,
                 suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
                 onShowInWeb = onShowInWeb,
+                onNewNote = { scope.launch { onCreateNote(data.notes.createNote()) } },
                 onUnlock = vm::unlockWith,
                 onLock = vm::lock,
                 onRemoveLock = vm::removeLock,
@@ -290,6 +296,7 @@ fun EditorContent(
     /** A bare web address just pasted, offered as a Markdown link until the next edit. */
     var pastedLink by remember { mutableStateOf<IntRange?>(null) }
     var goalDialog by remember { mutableStateOf(false) }
+    var shortcutsOpen by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
@@ -577,6 +584,15 @@ fun EditorContent(
                             padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
                             header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
                             onView = { liveView.value = it },
+                            onShortcut = { key, _ ->
+                                when (key) {
+                                    android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
+                                    android.view.KeyEvent.KEYCODE_F -> { findOpen = true; true }
+                                    android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
+                                    android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
+                                    else -> false
+                                }
+                            },
                         )
                     }
                 }
@@ -584,6 +600,7 @@ fun EditorContent(
         }
     }
 
+    if (shortcutsOpen) RhySheet(onDismissRequest = { shortcutsOpen = false }) { ShortcutsSheet() }
     if (goalDialog) {
         val current = com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text)
         NameDialog(
@@ -732,3 +749,24 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
 }
 
 
+
+/** Ctrl+/ : the keyboard shortcuts, set like a reference card. */
+@Composable
+internal fun ShortcutsSheet() {
+    val s = Rhy.spacing
+    val rows = listOf(
+        "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
+        "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
+        "Ctrl F" to "Find in this note", "Ctrl E" to "Read (formatted view)",
+        "Ctrl N" to "New note", "Ctrl /" to "This list",
+    )
+    Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
+        Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md).semantics { heading() })
+        rows.forEach { (keys, what) ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(what, style = Rhy.type.reading.copy(fontSize = 16.sp), color = Rhy.palette.ink, modifier = Modifier.weight(1f))
+                Text(keys, style = Rhy.type.meta, color = Rhy.palette.inkSoft)
+            }
+        }
+    }
+}

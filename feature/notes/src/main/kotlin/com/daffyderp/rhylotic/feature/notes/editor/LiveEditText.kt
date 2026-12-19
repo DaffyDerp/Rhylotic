@@ -526,29 +526,30 @@ class LiveEditText(context: Context) : EditText(context) {
         return onShortcut?.invoke(keyCode, shift) == true || super.onKeyShortcut(keyCode, event)
     }
 
-    /** Wraps the selection in [mark] (or unwraps it if already wrapped); with no selection, inserts a pair. */
+    /** Wraps the selection in [mark] (or unwraps it if already wrapped); with no selection, inserts a pair. One undo step either way. */
     fun wrapSelection(mark: String) {
         val s = text.toString()
         val a = minOf(selectionStart, selectionEnd).coerceAtLeast(0); val b = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
         val n = mark.length
+        history.seal()
         if (a >= n && b + n <= s.length && s.substring(a - n, a) == mark && s.substring(b, b + n) == mark) {
-            history.seal()
-            editableText.replace(b, b + n, ""); editableText.replace(a - n, a, "")
-            setSelection(a - n, b - n); return
+            editableText.replace(a - n, b + n, s.substring(a, b))
+            setSelection(a - n, b - n)
+        } else {
+            editableText.replace(a, b, mark + s.substring(a, b) + mark)
+            if (a == b) setSelection(a + n) else setSelection(a + n, b + n)
         }
         history.seal()
-        editableText.insert(b, mark); editableText.insert(a, mark)
-        if (a == b) setSelection(a + n) else setSelection(a + n, b + n)
     }
 
     /** Ctrl+K: wraps the selection as `[[…]]`, or inserts `[[]]` with the cursor inside. */
-    fun insertLink() = wrapSelectionAs("[[", "]]")
-
-    private fun wrapSelectionAs(open: String, close: String) {
+    fun insertLink() {
+        val s = text.toString()
         val a = minOf(selectionStart, selectionEnd).coerceAtLeast(0); val b = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
         history.seal()
-        editableText.insert(b, close); editableText.insert(a, open)
-        if (a == b) setSelection(a + open.length) else setSelection(b + open.length + close.length)
+        editableText.replace(a, b, "[[" + s.substring(a, b) + "]]")
+        if (a == b) setSelection(a + 2) else setSelection(b + 4)
+        history.seal()
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); attached += this }

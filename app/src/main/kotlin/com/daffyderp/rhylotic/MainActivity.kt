@@ -300,6 +300,7 @@ private fun RhyloticNavHost() {
                             onBack = { open = null },
                             onOpenNote = { show(it) },
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
+                            onCreateNote = { show(it, isNew = true) },
                         )
                       }
                     }
@@ -354,6 +355,7 @@ private fun RhyloticNavHost() {
                 onBack = { nav.popBackStack() },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onShowInWeb = { nav.navigate(Routes.web(id)) },
+                onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
             )
         }
         rhyComposable(Routes.SETTINGS) {
