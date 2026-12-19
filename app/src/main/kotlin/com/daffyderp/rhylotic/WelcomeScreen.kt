@@ -1,5 +1,9 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,15 +33,26 @@ import com.daffyderp.rhylotic.core.designsystem.Rhy
 @Composable
 fun WelcomeContent(onImport: () -> Unit, onStartFresh: () -> Unit) {
     val s = Rhy.spacing
-    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(s.xxl), contentAlignment = Alignment.Center) {
+    // Scrolls, so at the largest text sizes the buttons are never out of reach.
+    Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(s.xxl), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(s.lg)) {
             Icon(Icons.Outlined.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
             Text("Welcome to Rhylotic", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
             Text(
-                "A quiet place for notes, linked thoughts and lists. Everything stays on this phone.",
+                "A quiet place for notes, linked thoughts and lists.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Column(verticalArrangement = Arrangement.spacedBy(s.sm)) {
+                for ((icon, line) in listOf(
+                    Icons.Outlined.Link to "Markdown notes that link to each other, with tags, folders and search.",
+                    Icons.Outlined.TaskAlt to "Tasks with reminders, collections for books and recipes, quick capture.",
+                    Icons.Outlined.Lock to "Private: everything stays on this phone, with locks and your own backups.",
+                )) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.Top) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+                    Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = s.md))
+                }
+            }
             Text(
                 "Coming from Libraries 2? Choose its backup (.zip, with or without a password) or its Markdown export, and your notes, folders, tags, links and pictures come across.",
                 style = MaterialTheme.typography.bodyMedium,

@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** Polish 15g: first run. The welcome screen says what Rhylotic does in three short lines and offers the Libraries 2 import first, then Start fresh; check it at normal and large text. Then 15h (two panes from 600dp), then quality pass 8, then a fresh audit for the next polish list.
+- **Next task:** Polish 15h: tablet and landscape. From 600dp wide, the notes list and the open note side by side (list about 360dp, note filling the rest); tapping a note opens it in the right pane, Back closes the note pane first. Screenshots at w840dp. Then quality pass 8, then a fresh audit (as a demanding user and designer) for the next polish list.
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.
   - Collections follow-ups worth doing in that pass: editing fields/views themselves (add, rename, reorder a field; add a view), filters (Libraries 2 `filters`/`match` are kept in the JSON but not applied yet), board drag-and-drop (moving works from the card menu today), totals row in tables.
@@ -85,6 +85,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Quality pass 7 (after 15c and 15d): find on a 50,000-word note took 161 ms, too slow to redo on each keystroke; plain ASCII now skips Unicode folding and other characters are folded once each, so it takes 8 ms (TextFindTest.fiftyThousandWordsFindQuickly). The find bar's field is labelled for TalkBack and its count is a polite live region; Search → note round trip tested end to end through the route argument.
 - 2026-12-18 Polish 15e: a gentle backup reminder at the top of All notes: if no backup has ever been made, the last is over 14 days old, or the daily backup is failing (with its reason). "Back up now" backs up at once to the chosen folder (or opens Settings to choose one), and × quiets it for 14 days. Never on an empty notebook, in a folder, tag or search. (BackupNudgeRuleTest; notes-backup-nudge screenshot.)
 - 2026-12-18 Polish 15f, large text: every screen is now also shot at the largest system text size (font scale 2.0, small phone, light theme; app/build/outputs/roborazzi/LargeText). Fixed what that showed: every top bar grows with the text instead of clipping its title (rhyBarHeight); button and chip rows (capture, the lock screens, the Web, the template picker header) flow onto a second line instead of crushing labels to "Un/lo/ck" or "Phot"; the backup reminder and the overdue-tasks banner stack their message over the button (largeText()); table columns widen with the text up to 1.5× so titles don't break mid-word.
+- 2026-12-18 Polish 15g, first run: the welcome screen says what Rhylotic does in three short lines with icons (linked Markdown notes; tasks, collections, capture; private on this phone with locks and backups), offers the Libraries 2 import first and a blank page second, and scrolls, so at the largest text both choices stay reachable. (WelcomeUiTest; welcome-first-run screenshots incl. LargeText.)
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
@@ -108,7 +109,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
     d. Search results open with the word found: done (see Done).
     e. Backup reminder: done (see Done).
     f. Large text: done (see Done).
-    g. First run: welcome screen shows what Rhylotic does in three lines and offers the Libraries 2 import first.
+    g. First run: done (see Done).
     h. Tablet and landscape: two panes (list and note) from 600dp wide.
 
 ## Known issues / ideas
