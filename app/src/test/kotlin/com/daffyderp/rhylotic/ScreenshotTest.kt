@@ -160,6 +160,7 @@ class ScreenshotTest {
         "activity-empty" to { com.daffyderp.rhylotic.feature.notes.ActivityContent(emptyList()) },
         "editor-locked" to { EditorContent(EditorState(loading = false, note = SampleData.notes[0].copy(title = "Codes", body = "", lockPayload = "rv1:x"), title = "Codes", lockedClosed = true, formatted = true), emptyList(), emptyList(), EditorActions()) },
         "editor-locked-wrong" to { EditorContent(EditorState(loading = false, note = SampleData.notes[0].copy(title = "Locked note", body = "", lockPayload = "rv1:x"), title = "Locked note", lockedClosed = true, formatted = true, lockError = "That isn't the lock password."), emptyList(), emptyList(), EditorActions(vault = { Triple(true, false, true) })) },
+        "settings-locked-notes" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(fingerprintOn = true, fingerprintAvailable = true, message = null, onChangePassword = {}, onFingerprint = {}, onLockNow = {}); com.daffyderp.rhylotic.feature.notes.ActivityLink {} }) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },

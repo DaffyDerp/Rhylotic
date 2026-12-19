@@ -42,7 +42,8 @@ import com.daffyderp.rhylotic.feature.backup.rememberLibraries2Import
 import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.feature.update.Updater
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity (still a ComponentActivity) so the fingerprint prompt can attach to it. */
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val relock = android.os.Handler(android.os.Looper.getMainLooper())
     private val relockNow = Runnable { (application as RhyloticApplication).data.locks.close() }
 
@@ -239,6 +240,7 @@ private fun RhyloticNavHost() {
                     BackupSection((context.applicationContext as RhyloticApplication).backupManager)
                     ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
                     UpdateSection(updater)
+                    com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
                     com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
                 },
             )

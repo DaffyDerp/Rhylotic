@@ -197,6 +197,8 @@ class EditorViewModel(
         }
     }
 
+    fun showLockError(message: String) { _state.value = _state.value.copy(lockError = message) }
+
     /** After a fingerprint opened the vault. */
     fun reloadLocked() { viewModelScope.launch { notes.getNote(noteId)?.let { openLocked(it) } } }
 

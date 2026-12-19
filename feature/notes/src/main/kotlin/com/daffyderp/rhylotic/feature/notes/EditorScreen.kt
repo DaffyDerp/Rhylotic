@@ -202,7 +202,12 @@ fun EditorScreen(
             onUnlock = vm::unlockWith,
             onLock = vm::lock,
             onRemoveLock = vm::removeLock,
-            vault = { Triple(data.locks.isSetUp, data.locks.isOpen, false) },
+            vault = { Triple(data.locks.isSetUp, data.locks.isOpen, BiometricLock.enabled(data.locks) && BiometricLock.available(context)) },
+            onFingerprint = {
+                (context as? androidx.fragment.app.FragmentActivity)?.let { act ->
+                    BiometricLock.unlock(act, data.locks) { err -> if (err == null) vm.reloadLocked() else vm.showLockError(err) }
+                }
+            },
             onPrint = {
                 val s = vm.state.value
                 (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }

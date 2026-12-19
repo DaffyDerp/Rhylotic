@@ -163,9 +163,9 @@ private fun ActivityRow(e: ActivityEntry, zone: ZoneId, onOpenNote: (String) -> 
 @Composable
 fun ActivityLink(onOpen: () -> Unit) {
     Column(Modifier.padding(top = Rhy.spacing.lg)) {
-        Text("Activity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).semantics { heading() })
+        Text("Activity", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Open the activity list", onClick = onOpen).padding(horizontal = Rhy.spacing.gutter),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Open the activity list", onClick = onOpen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("What happened to your notes and when. Stays on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

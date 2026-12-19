@@ -31,6 +31,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(libs.work.runtime.ktx)
+    implementation(libs.biometric)
     // On-device text and barcode reading; bundled models, nothing downloaded.
     implementation(libs.mlkit.text)
     implementation(libs.mlkit.barcode)
