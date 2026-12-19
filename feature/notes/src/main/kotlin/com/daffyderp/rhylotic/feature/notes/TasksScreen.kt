@@ -250,7 +250,8 @@ private fun TaskList(tasks: List<TaskItem>, today: LocalDate, actions: TasksActi
                     modifier = Modifier.padding(start = Rhy.spacing.gutter, top = Rhy.spacing.lg, bottom = Rhy.spacing.xs).semantics { heading() },
                 )
             }
-            items(list, key = { it.key }) { t -> TaskRow(t, today, actions.onToggle, onOpen) }
+            // Ticked tasks glide down to Done rather than vanishing.
+            items(list, key = { it.key }) { t -> TaskRow(t, today, actions.onToggle, onOpen, Modifier.animateItem()) }
         }
     }
 }
@@ -258,9 +259,10 @@ private fun TaskList(tasks: List<TaskItem>, today: LocalDate, actions: TasksActi
 private fun priorityRank(p: String?) = when (p) { "high" -> 0; "medium" -> 1; "low" -> 2; else -> 3 }
 
 @Composable
-private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit, onOpen: (TaskItem) -> Unit) {
+private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit, onOpen: (TaskItem) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val overdue = t.bucket(today, LocalNow.current) == TaskBucket.OVERDUE
+    Column(modifier) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit task") { onOpen(t) }.padding(start = 8.dp, end = Rhy.spacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
@@ -283,6 +285,7 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
         }
     }
     HorizontalDivider(Modifier.padding(start = 56.dp), color = colors.outlineVariant.copy(alpha = 0.5f))
+    }
 }
 
 @Composable

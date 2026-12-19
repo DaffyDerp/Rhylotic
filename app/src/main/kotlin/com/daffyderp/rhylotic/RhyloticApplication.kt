@@ -26,9 +26,10 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
         super.onCreate()
         appScope.launch {
             data.tasks.tasks
+                // Typing autosaves often; wait for a pause before working out reminders.
+                .debounce(2_000)
                 .map { list -> com.daffyderp.rhylotic.core.model.Reminders.upcoming(list, java.time.LocalDateTime.now()).map { it.key to it.at } }
                 .distinctUntilChanged()
-                .debounce(1_500)
                 .collect { runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) } }
         }
     }
