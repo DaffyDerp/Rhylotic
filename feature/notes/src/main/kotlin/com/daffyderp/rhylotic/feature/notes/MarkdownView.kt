@@ -229,19 +229,21 @@ internal fun MarkdownView(
     embedDepth: Int = 0,
     /** Open the first paragraph with a drop cap, as a book chapter does. */
     dropCap: Boolean = false,
+    /** The note's title, shown above: an opening heading that repeats it is not drawn again. */
+    title: String? = null,
 ) {
-    val blocks = remember(md) { parseBlocks(md) }
+    val blocks = remember(md, title) { withoutRepeatedTitle(parseBlocks(md), title) }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
     val rhyType = com.daffyderp.rhylotic.core.designsystem.Rhy.type
     val reading = rhyType.reading.copy(color = pal.ink)
-    // The paragraph that gets the drop cap: the first one, if it opens the note and is long enough to wrap around it.
+    // The paragraph that may get the drop cap: the first one, if it opens the note. DropCapParagraph
+    // sets it plainly when it is too short to wrap three lines or doesn't open with a letter.
     val capIndex = remember(blocks, dropCap) {
         if (!dropCap || embedDepth > 0) -1
         else blocks.indexOfFirst { it is MdBlock.Paragraph }.takeIf { i ->
-            i >= 0 && blocks.take(i).none { it is MdBlock.Paragraph || it is MdBlock.ListItem || it is MdBlock.Quote } &&
-                (blocks[i] as MdBlock.Paragraph).text.let { t -> t.length >= 90 && t.first().isLetter() }
+            i >= 0 && blocks.take(i).none { it is MdBlock.Paragraph || it is MdBlock.ListItem || it is MdBlock.Quote }
         } ?: -1
     }
     val uri = LocalUriHandler.current
@@ -551,43 +553,6 @@ private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
         }
         if (b.text.isNotEmpty()) {
             Text(ann(b.text), style = MaterialTheme.typography.bodyMedium.copy(color = p.ink), modifier = Modifier.padding(top = 6.dp))
-        }
-    }
-}
-
-/**
- * A drop cap: the paragraph's first letter set three lines tall in Literata display, in the
- * accent, with the opening lines wrapped beside it and the rest running full width beneath.
- */
-@Composable
-private fun DropCapParagraph(text: AnnotatedString, style: androidx.compose.ui.text.TextStyle) {
-    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val lines = 3
-    val lineH = with(density) { style.lineHeight.toPx() }
-    val capSize = with(density) { (lineH * lines * 0.92f).toSp() }
-    val capStyle = com.daffyderp.rhylotic.core.designsystem.Rhy.type.display.copy(
-        fontSize = capSize, lineHeight = capSize, color = p.accent, fontWeight = FontWeight.Normal,
-        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Top, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
-    )
-    val first = text.text.take(1)
-    val rest = text.subSequence(1, text.length)
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }) {
-        val capW = remember(first, capStyle) { measurer.measure(first, capStyle).size.width }
-        val gap = with(density) { 6.dp.toPx() }
-        val sideW = (constraints.maxWidth - capW - gap).toInt().coerceAtLeast(1)
-        // Where the third line beside the cap ends: the split between the wrapped lines and the rest.
-        val measured = remember(rest, style, sideW) { measurer.measure(rest, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = sideW)) }
-        // Too short to wrap three lines round the cap (a wide page): set it plainly instead.
-        if (measured.lineCount < lines) { Text(text, style = style); return@BoxWithConstraints }
-        val split = if (measured.lineCount <= lines) rest.length else measured.getLineEnd(lines - 1, visibleEnd = false)
-        Column {
-            Row {
-                Text(first, style = capStyle, modifier = Modifier.padding(end = with(density) { gap.toDp() }, top = 3.dp))
-                Text(rest.subSequence(0, split), style = style, modifier = Modifier.weight(1f))
-            }
-            if (split < rest.length) Text(rest.subSequence(split, rest.length).let { r -> if (r.text.startsWith(" ")) r.subSequence(1, r.length) else r }, style = style)
         }
     }
 }

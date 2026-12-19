@@ -1,0 +1,97 @@
+package com.daffyderp.rhylotic
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
+import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
+import com.daffyderp.rhylotic.core.model.FontChoice
+import com.daffyderp.rhylotic.core.model.ThemeChoice
+import com.daffyderp.rhylotic.feature.notes.EditorActions
+import com.daffyderp.rhylotic.feature.notes.EditorContent
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The reading view's opening: a three-line drop cap in each reading font, theme and text size,
+ * and the title heading shown once. Images go to app/build/outputs/roborazzi/DropCap/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DropCapScreenshotTest {
+
+    private enum class Size(val qualifiers: String) {
+        Phone("w411dp-h891dp-normal-long-notround-port-hdpi"),
+        SmallPhone("w360dp-h640dp-normal-notlong-notround-port-hdpi"),
+        Tablet("w1024dp-h768dp-large-notlong-notround-land-mdpi"),
+    }
+
+    /** A chapter opening; the body repeats the title as its first heading, as imported notes often do. */
+    private val chapter = """
+        # The north bed
+
+        Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, staked against the wind that comes over the field in March. The soil there is heavy, so each hole got a spadeful of grit and a little leaf mould before planting. See [[Seed list]] for what is left to sow.
+
+        By noon the light had gone round to the gate and the bed was in shadow again, which is what they want. Next year the sweet peas go on the south fence instead.
+
+        ## To do
+        - [ ] Order *Digitalis* seed
+        - [ ] Mend the gate
+    """.trimIndent()
+
+    private val quoted = chapter.replace("Moved the foxgloves", "\u201CMove the foxgloves,\u201D she said, so I moved the foxgloves")
+
+    private val short = "# The north bed\n\nMoved the foxgloves to the shade.\n\nThe rest of the bed stays as it is until the frost has passed and the soil is dry enough to work."
+
+    private fun shoot(name: String, size: Size, theme: ThemeChoice = ThemeChoice.LIGHT, font: FontChoice = FontChoice.SERIF, scale: Float = 1f, body: String = chapter) {
+        RuntimeEnvironment.setQualifiers(size.qualifiers)
+        RuntimeEnvironment.setFontScale(scale)
+        val state = SampleData.editorFormatted.copy(title = "The north bed", body = body)
+        captureRoboImage("build/outputs/roborazzi/DropCap/$name.png") {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme(theme = theme, font = font) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        EditorContent(state, emptyList(), emptyList(), EditorActions())
+                    }
+                }
+            }
+        }
+    }
+
+    @After fun reset() = RuntimeEnvironment.setFontScale(1f)
+
+    @Test fun serif() {
+        shoot("phone-light-serif", Size.Phone)
+        shoot("phone-ink-serif", Size.Phone, ThemeChoice.DARK)
+        shoot("phone-night-serif", Size.Phone, ThemeChoice.NIGHT)
+        shoot("smallphone-light-serif", Size.SmallPhone)
+        shoot("tablet-light-serif", Size.Tablet)
+    }
+
+    @Test fun sansAndMono() {
+        shoot("phone-light-sans", Size.Phone, font = FontChoice.SANS)
+        shoot("phone-ink-sans", Size.Phone, ThemeChoice.DARK, FontChoice.SANS)
+        shoot("phone-light-mono", Size.Phone, font = FontChoice.MONO)
+    }
+
+    @Test fun largerText() {
+        shoot("phone-light-serif-1.3", Size.Phone, scale = 1.3f)
+        shoot("smallphone-light-serif-2.0", Size.SmallPhone, scale = 2f)
+        shoot("smallphone-ink-sans-2.0", Size.SmallPhone, ThemeChoice.DARK, FontChoice.SANS, scale = 2f)
+        shoot("phone-light-mono-2.0", Size.Phone, font = FontChoice.MONO, scale = 2f)
+    }
+
+    @Test fun openingQuoteAndShortParagraph() {
+        shoot("phone-light-serif-quote", Size.Phone, body = quoted)
+        shoot("phone-light-serif-short", Size.Phone, body = short)
+    }
+}
