@@ -94,6 +94,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.sp
 import com.daffyderp.rhylotic.core.designsystem.paperGrain
+import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 import kotlinx.coroutines.launch
@@ -405,7 +406,7 @@ private fun PlantCard(p: GardenPlant, onOpen: () -> Unit, onClose: () -> Unit) {
         Row(verticalAlignment = Alignment.Top) {
             val density = LocalDensity.current
             // The plant on its own scrap of rag paper, as it appears in the plate.
-            Box(Modifier.size(80.dp, 96.dp).background(EngravePaper, RoundedCornerShape(8.dp)).padding(4.dp)) {
+            Box(Modifier.size(80.dp, 96.dp).sharedElement(com.daffyderp.rhylotic.core.designsystem.SharedKeys.note(p.id)).background(EngravePaper, RoundedCornerShape(8.dp)).padding(4.dp)) {
                 Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
                     val pen = with(density) { Pen(0.9.dp.toPx(), Garden.Season.SUMMER) }
                     drawPlant(p.plant, Offset(size.width / 2, size.height - 2.dp.toPx()), size.height * 0.96f, pen)

@@ -48,6 +48,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.RhyFonts
 
@@ -221,33 +227,52 @@ internal fun MarkdownView(
     modifier: Modifier = Modifier,
     /** How many embeds deep this view is; embeds stop at [MAX_EMBED_DEPTH] so A→B→A can't loop. */
     embedDepth: Int = 0,
+    /** Open the first paragraph with a drop cap, as a book chapter does. */
+    dropCap: Boolean = false,
 ) {
     val blocks = remember(md) { parseBlocks(md) }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val rhyType = com.daffyderp.rhylotic.core.designsystem.Rhy.type
+    val reading = rhyType.reading.copy(color = pal.ink)
+    // The paragraph that gets the drop cap: the first one, if it opens the note and is long enough to wrap around it.
+    val capIndex = remember(blocks, dropCap) {
+        if (!dropCap || embedDepth > 0) -1
+        else blocks.indexOfFirst { it is MdBlock.Paragraph }.takeIf { i ->
+            i >= 0 && blocks.take(i).none { it is MdBlock.Paragraph || it is MdBlock.ListItem || it is MdBlock.Quote } &&
+                (blocks[i] as MdBlock.Paragraph).text.let { t -> t.length >= 90 && t.first().isLetter() }
+        } ?: -1
+    }
     val uri = LocalUriHandler.current
     val attachments = LocalAttachments.current
     val open: (String) -> Unit = { url ->
         if (url.startsWith("att:")) attachments?.open(url.removePrefix("att:")) else runCatching { uri.openUri(url) }
     }
-    fun ann(t: String) = inline(t, colors.primary, colors.surfaceContainerHigh, onWikiLink, open)
+    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
     var hideBelow: Int? = null
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for ((index, b) in blocks.withIndex()) {
             if (b is MdBlock.Heading && hideBelow != null && b.level <= hideBelow!!) hideBelow = null
             if (hideBelow != null) continue
             when (b) {
                 is MdBlock.Heading -> {
                     val folded = index in collapsed
-                    val style = when (b.level) { 1 -> type.headlineMedium; 2 -> type.headlineSmall; 3 -> type.titleLarge; else -> type.titleMedium }
+                    // An editorial scale: two Literata sizes, then small capitals, then italic.
+                    val style = when (b.level) {
+                        1 -> type.headlineMedium
+                        2 -> type.headlineSmall
+                        3 -> rhyType.meta.copy(fontSize = 14.5.sp, letterSpacing = 0.08.em)
+                        else -> rhyType.caption.copy(fontSize = 16.sp, lineHeight = 22.sp)
+                    }.copy(color = pal.ink)
                     if (embedDepth > 0) {
                         Text(ann(b.text), style = style, modifier = Modifier.semantics { heading() })
                     } else {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = if (b.level <= 2) 8.dp else 4.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = if (b.level <= 2) 14.dp else 6.dp)
                                 .clickable(onClickLabel = if (folded) "Unfold section" else "Fold section") {
                                     collapsed = if (folded) collapsed - index else collapsed + index
                                 }
@@ -257,14 +282,14 @@ internal fun MarkdownView(
                             androidx.compose.material3.Icon(
                                 if (folded) RhyIcons.ChevronRight else RhyIcons.ChevronDown,
                                 contentDescription = if (folded) "Folded" else null,
-                                tint = colors.outline,
-                                modifier = Modifier.size(20.dp),
+                                tint = pal.inkFaint.copy(alpha = 0.6f),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                     if (folded) hideBelow = b.level
                 }
-                is MdBlock.Paragraph -> Text(ann(b.text), style = type.bodyLarge)
+                is MdBlock.Paragraph -> if (index == capIndex) DropCapParagraph(ann(b.text), reading) else Text(ann(b.text), style = reading)
                 is MdBlock.ListItem -> {
                     Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = if (b.checked != null) Alignment.CenterVertically else Alignment.Top) {
                         if (b.checked != null) {
@@ -278,49 +303,46 @@ internal fun MarkdownView(
 )
                         } else {
                             Text(
-                                if (b.marker.first().isDigit()) b.marker else "•",
-                                style = type.bodyLarge,
-                                color = colors.secondary,
-                                modifier = Modifier.width(22.dp),
+                                if (b.marker.first().isDigit()) b.marker else "–",
+                                style = reading.copy(color = pal.accent, fontFeatureSettings = "onum"),
+                                modifier = Modifier.width(24.dp),
                             )
                         }
                         Text(
                             ann(b.text),
-                            style = type.bodyLarge.let { if (b.checked == true) it.copy(color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough) else it },
+                            style = reading.let { if (b.checked == true) it.copy(color = pal.inkFaint, textDecoration = TextDecoration.LineThrough) else it },
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
                 is MdBlock.Callout -> CalloutCard(b, ::ann)
-                is MdBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
-                    Box(Modifier.width(3.dp).fillMaxHeight().background(colors.tertiary, MaterialTheme.shapes.extraSmall))
-                    Text(ann(b.text), style = type.bodyLarge.copy(fontStyle = FontStyle.Italic), color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+                // A block quote set in italic, its opening mark hung in the margin like a book's.
+                is MdBlock.Quote -> Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                    Text(
+                        "\u201C", style = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp, color = pal.accent.copy(alpha = 0.55f)),
+                        modifier = Modifier.offset(x = (-24).dp, y = (-6).dp).clearAndSetSemantics { },
+                    )
+                    Text(ann(b.text), style = reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft))
                 }
-                is MdBlock.Code -> Text(
-                    b.text,
-                    style = type.bodyMedium.copy(fontFamily = RhyFonts.PlexMono),
-                    modifier = Modifier.fillMaxWidth().background(colors.surfaceContainerHigh, MaterialTheme.shapes.small)
-                        .horizontalScroll(rememberScrollState()).padding(12.dp),
-                )
-                is MdBlock.Table -> Column(
-                    Modifier.horizontalScroll(rememberScrollState())
-                        .clip(MaterialTheme.shapes.small)
-                        .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small),
+                // Code in a recessed well, Plex Mono, with a thin accent margin rule like a ledger.
+                is MdBlock.Code -> Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.sunken)
+                        .drawBehind { drawRect(pal.accent.copy(alpha = 0.5f), size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) },
                 ) {
-                    b.rows.forEachIndexed { r, row ->
-                        Row(Modifier.background(if (r == 0) colors.surfaceContainer else Color.Transparent)) {
-                            row.forEach { cell ->
-                                Text(
-                                    ann(cell),
-                                    style = if (r == 0) type.titleSmall else type.bodyMedium,
-                                    modifier = Modifier.widthIn(min = 96.dp, max = 220.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                        if (r < b.rows.lastIndex) RhyRule()
-                    }
+                    Text(
+                        b.text,
+                        style = rhyType.mono.copy(color = pal.ink),
+                        softWrap = false,
+                        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                    )
                 }
-                MdBlock.Rule -> RhyRule(Modifier.padding(vertical = 8.dp))
+                is MdBlock.Table -> BookTable(b.rows, ::ann)
+                // A section break: an asterism, centred, as between a book's scenes.
+                MdBlock.Rule -> Text(
+                    "\u2042", style = rhyType.display.copy(fontSize = 22.sp, lineHeight = 28.sp, color = pal.inkFaint),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "Section break" },
+                )
                 is MdBlock.Image -> NoteImage(b, attachments)
                 is MdBlock.Embed -> EmbeddedNote(b, embedDepth, onWikiLink)
             }
@@ -508,23 +530,94 @@ internal fun spokenText(md: String): String = md
 
 @Composable
 private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
-    val c = MaterialTheme.colorScheme
-    val (bg, fg, icon) = when (b.kind) {
-        CalloutKind.Note -> Triple(c.secondaryContainer, c.onSecondaryContainer, RhyIcons.Info)
-        CalloutKind.Tip -> Triple(c.primaryContainer, c.onPrimaryContainer, RhyIcons.Lightbulb)
-        CalloutKind.Warning -> Triple(c.tertiaryContainer, c.onTertiaryContainer, RhyIcons.Warning)
-        CalloutKind.Danger -> Triple(c.errorContainer, c.onErrorContainer, RhyIcons.Error)
-        CalloutKind.Quote -> Triple(c.surfaceContainerHigh, c.onSurfaceVariant, RhyIcons.Quote)
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val t = com.daffyderp.rhylotic.core.designsystem.Rhy.type
+    val (wash, ink, icon) = when (b.kind) {
+        CalloutKind.Note -> Triple(p.forestWash, p.forest, RhyIcons.Info)
+        CalloutKind.Tip -> Triple(p.giltWash, p.gilt, RhyIcons.Lightbulb)
+        CalloutKind.Warning -> Triple(p.accentWash, p.accent, RhyIcons.Warning)
+        CalloutKind.Danger -> Triple(p.dangerWash, p.danger, RhyIcons.Error)
+        CalloutKind.Quote -> Triple(p.sunken, p.inkSoft, RhyIcons.Quote)
     }
-    androidx.compose.material3.Surface(color = bg.copy(alpha = 0.55f), contentColor = fg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(ann(b.title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
-            }
-            if (b.text.isNotEmpty()) {
-                Text(ann(b.text), style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.padding(top = 6.dp))
-            }
+    // A marginal note: a wash with an inked edge, its kind in small capitals.
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(wash.copy(alpha = if (p.dark) 0.7f else 0.6f))
+            .drawBehind { drawRect(ink, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+            .padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+            Text(ann(b.title), style = t.meta.copy(color = ink), modifier = Modifier.padding(start = 8.dp))
         }
+        if (b.text.isNotEmpty()) {
+            Text(ann(b.text), style = MaterialTheme.typography.bodyMedium.copy(color = p.ink), modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/**
+ * A drop cap: the paragraph's first letter set three lines tall in Literata display, in the
+ * accent, with the opening lines wrapped beside it and the rest running full width beneath.
+ */
+@Composable
+private fun DropCapParagraph(text: AnnotatedString, style: androidx.compose.ui.text.TextStyle) {
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val lines = 3
+    val lineH = with(density) { style.lineHeight.toPx() }
+    val capSize = with(density) { (lineH * lines * 0.92f).toSp() }
+    val capStyle = com.daffyderp.rhylotic.core.designsystem.Rhy.type.display.copy(
+        fontSize = capSize, lineHeight = capSize, color = p.accent, fontWeight = FontWeight.Normal,
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Top, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+    )
+    val first = text.text.take(1)
+    val rest = text.subSequence(1, text.length)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }) {
+        val capW = remember(first, capStyle) { measurer.measure(first, capStyle).size.width }
+        val gap = with(density) { 6.dp.toPx() }
+        val sideW = (constraints.maxWidth - capW - gap).toInt().coerceAtLeast(1)
+        // Where the third line beside the cap ends: the split between the wrapped lines and the rest.
+        val split = remember(rest, style, sideW) {
+            val l = measurer.measure(rest, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = sideW))
+            if (l.lineCount <= lines) rest.length else l.getLineEnd(lines - 1, visibleEnd = false)
+        }
+        Column {
+            Row {
+                Text(first, style = capStyle, modifier = Modifier.padding(end = with(density) { gap.toDp() }, top = 3.dp))
+                Text(rest.subSequence(0, split), style = style, modifier = Modifier.weight(1f))
+            }
+            if (split < rest.length) Text(rest.subSequence(split, rest.length).let { r -> if (r.text.startsWith(" ")) r.subSequence(1, r.length) else r }, style = style)
+        }
+    }
+}
+
+/**
+ * A table set like a book's: no box, a header in small capitals over a single rule, rows parted
+ * by space, figures tabular and right-aligned, a hairline under the last row. Scrolls sideways.
+ */
+@Composable
+private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString) {
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val t = com.daffyderp.rhylotic.core.designsystem.Rhy.type
+    val numeric = remember(rows) {
+        val cols = rows.maxOfOrNull { it.size } ?: 0
+        BooleanArray(cols) { c -> rows.drop(1).mapNotNull { it.getOrNull(c)?.trim() }.filter { it.isNotEmpty() }.let { v -> v.isNotEmpty() && v.all { it.matches(Regex("""[-+]?[$£€]?\d[\d.,]*\s*(%|cm|mm|m|kg|g)?""")) } } }
+    }
+    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+        rows.forEachIndexed { r, row ->
+            Row(Modifier.padding(vertical = if (r == 0) 0.dp else 5.dp)) {
+                row.forEachIndexed { c, cell ->
+                    Text(
+                        ann(cell),
+                        style = if (r == 0) t.meta.copy(color = p.inkSoft) else MaterialTheme.typography.bodyMedium.copy(color = p.ink, fontFeatureSettings = if (numeric.getOrElse(c) { false }) "tnum, lnum" else "onum"),
+                        textAlign = if (numeric.getOrElse(c) { false }) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
+                        modifier = Modifier.widthIn(min = 84.dp, max = 220.dp).padding(end = 18.dp, bottom = if (r == 0) 6.dp else 0.dp),
+                    )
+                }
+            }
+            if (r == 0) Box(Modifier.padding(bottom = 4.dp).height(1.dp).width((row.size * 102).dp).background(p.ink.copy(alpha = 0.55f)))
+        }
+        Box(Modifier.padding(top = 6.dp).height(0.6.dp).width(((rows.firstOrNull()?.size ?: 1) * 102).dp).background(p.inkFaint.copy(alpha = 0.5f)))
     }
 }

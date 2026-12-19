@@ -70,6 +70,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
@@ -271,6 +274,7 @@ fun EditorContent(
     /** For previews/screenshots: open with the find bar showing this query. */
     initialFind: String? = null,
 ) {
+    val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(initialFind != null) }
     var query by remember { mutableStateOf(initialFind.orEmpty()) }
@@ -351,6 +355,19 @@ fun EditorContent(
                             DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
                             DropdownMenuItem(text = { Text("Find in note") }, onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
+                            if (state.formatted) DropdownMenuItem(
+                                text = { Text("Drop cap") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
+                                onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
+                            ) else {
+                                DropdownMenuItem(
+                                    text = { Text("Focus mode") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.focus, null) },
+                                    onClick = { menu = false; reading.chooseFocus(!reading.focus) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Typewriter scrolling") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.typewriter, null) },
+                                    onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
+                                )
+                            }
                             if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
                             DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
@@ -410,20 +427,21 @@ fun EditorContent(
                 onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
             )
             else -> Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+                val pageScroll = rememberScrollState()
                 Column(
                     Modifier
                         .widthIn(max = s.readingWidth)
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(pageScroll)
                         .padding(horizontal = s.gutter),
                 ) {
                     Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
                     TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
                     Text(
                         metaLine(state.note?.updatedAt, state.body, state.saved),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = s.xs, bottom = s.sm),
+                        style = Rhy.type.meta,
+                        color = Rhy.palette.inkFaint,
+                        modifier = Modifier.padding(top = s.sm, bottom = s.md),
                     )
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
                     TagRow(
@@ -442,7 +460,20 @@ fun EditorContent(
                             modifier = Modifier.padding(bottom = s.lg),
                         )
                     }
-                    if (state.formatted) {
+                    // Raw and formatted cross over with a soft spring, not a cut.
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = state.formatted,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)) +
+                                androidx.compose.animation.scaleIn(com.daffyderp.rhylotic.core.designsystem.RhyMotion.gentle(), initialScale = 0.985f)) togetherWith
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) using
+                                androidx.compose.animation.SizeTransform(clip = false)
+                        },
+                        label = "morph",
+                    ) { formatted ->
+                    // AnimatedContent stacks its children; the branch is a column like the page around it.
+                    Column(Modifier.fillMaxWidth()) {
+                    if (formatted) {
                         if (state.body.isBlank()) {
                             Text(
                                 "Nothing written yet. Tap the pencil to start.",
@@ -455,6 +486,7 @@ fun EditorContent(
                                 md = state.body,
                                 onWikiLink = actions.onWikiLink,
                                 onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
+                                dropCap = reading.dropCap,
                             )
                         }
                         if (backlinks.isNotEmpty()) {
@@ -462,15 +494,15 @@ fun EditorContent(
                             RhyRule()
                             Text(
                                 "Linked from",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = Rhy.type.overline,
+                                color = Rhy.palette.inkSoft,
                                 modifier = Modifier.padding(top = s.lg, bottom = s.sm),
                             )
                             backlinks.forEach { n ->
                                 Text(
                                     n.displayTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                                    color = Rhy.palette.accent,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { actions.onOpenNote(n.id) }.padding(vertical = s.md),
                                 )
                             }
@@ -482,7 +514,10 @@ fun EditorContent(
                                 field = it; if (it.text != state.body) actions.onBody(it.text)
                             },
                             highlights = matches, current = current, scrollTo = scrollTo,
+                            focusMode = reading.focus, typewriter = reading.typewriter, pageScroll = pageScroll,
                         )
+                    }
+                    }
                     }
                     Spacer(Modifier.height(s.xxxl * 2))
                 }
@@ -536,7 +571,7 @@ fun EditorContent(
 
 @Composable
 private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Boolean, onTapReadOnly: () -> Unit) {
-    val style = MaterialTheme.typography.headlineLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    val style = MaterialTheme.typography.displaySmall.copy(color = Rhy.palette.ink)
     if (readOnly) {
         Text(
             value.ifBlank { "Untitled" },
@@ -563,15 +598,25 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BodyField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, highlights: List<IntRange> = emptyList(), current: Int = 0, scrollTo: IntRange? = null) {
-    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+private fun BodyField(
+    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, highlights: List<IntRange> = emptyList(), current: Int = 0, scrollTo: IntRange? = null,
+    focusMode: Boolean = false, typewriter: Boolean = false, pageScroll: androidx.compose.foundation.ScrollState? = null,
+) {
+    val style = Rhy.type.reading.copy(color = Rhy.palette.ink, fontFeatureSettings = "kern, liga")
+    val faded = SpanStyle(color = Rhy.palette.inkFaint.copy(alpha = 0.55f))
+    // Focus mode: everything but the paragraph being written fades back.
+    val focusRange = if (focusMode) paragraphAround(value.text, value.selection.start) else null
     val all = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
     val here = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary)
     // Find matches are painted over the text without changing it (offsets map one to one).
-    val marks = remember(highlights, current, all, here) {
-        if (highlights.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None
+    val marks = remember(highlights, current, all, here, focusRange, faded) {
+        if (highlights.isEmpty() && focusRange == null) androidx.compose.ui.text.input.VisualTransformation.None
         else androidx.compose.ui.text.input.VisualTransformation { t ->
             val b = androidx.compose.ui.text.AnnotatedString.Builder(t)
+            if (focusRange != null) {
+                if (focusRange.first > 0) b.addStyle(faded, 0, focusRange.first.coerceAtMost(t.length))
+                if (focusRange.last + 1 < t.length) b.addStyle(faded, focusRange.last + 1, t.length)
+            }
             highlights.forEachIndexed { i, r -> if (r.last < t.length) b.addStyle(if (i == current) here else all, r.first, r.last + 1) }
             androidx.compose.ui.text.input.TransformedText(b.toAnnotatedString(), androidx.compose.ui.text.input.OffsetMapping.Identity)
         }
@@ -585,15 +630,27 @@ private fun BodyField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit,
         val box = l.getBoundingBox(r.first)
         bring.bringIntoView(androidx.compose.ui.geometry.Rect(box.left, box.top - 120f, box.right, box.bottom + 240f))
     }
+    // Typewriter scrolling: the line being written stays a little above the middle of the screen.
+    var fieldTop by remember { mutableStateOf(0f) }
+    LaunchedEffect(value.selection.start, value.text.length, typewriter) {
+        if (!typewriter || pageScroll == null) return@LaunchedEffect
+        val l = layout ?: return@LaunchedEffect
+        val at = value.selection.start.coerceIn(0, l.layoutInput.text.length)
+        val line = l.getCursorRect(at)
+        val target = (fieldTop + line.top - pageScroll.viewportSize * 0.42f).toInt().coerceIn(0, pageScroll.maxValue)
+        pageScroll.animateScrollTo(target, com.daffyderp.rhylotic.core.designsystem.RhyMotion.settle())
+    }
     BasicTextField(
         value = value,
         onValueChange = onChange,
         visualTransformation = marks,
         onTextLayout = { layout = it },
         textStyle = style,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        cursorBrush = SolidColor(Rhy.palette.accent),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).bringIntoViewRequester(bring).semantics { contentDescription = "Note text" },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).bringIntoViewRequester(bring)
+            .onGloballyPositioned { fieldTop = it.positionInParent().y }
+            .semantics { contentDescription = "Note text" },
         decorationBox = { inner ->
             Box {
                 if (value.text.isEmpty()) {
