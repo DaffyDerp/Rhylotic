@@ -191,6 +191,13 @@ private fun FieldFrame(
     }
 }
 
+/** The colour of a field's placeholder: inkSoft, which reaches 4.5:1 on the sunken well. */
+fun placeholderColor(p: RhyPalette): androidx.compose.ui.graphics.Color = p.inkSoft
+
+/** A placeholder's type: the field's own size, in italics. */
+@Composable
+fun placeholderStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+
 @Composable
 private fun FieldInner(
     empty: Boolean,
@@ -207,7 +214,9 @@ private fun FieldInner(
         if (prefix != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { prefix() }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (empty && placeholder != null) {
-                CompositionLocalProvider(LocalContentColor provides p.inkFaint, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { placeholder() } // faint-ok: placeholder
+                // A placeholder is often a field's only label ("Add a task"), so it reads at 4.5:1:
+                // inkSoft, in italics to keep it apart from typed text (DESIGN.md §3, Contrast).
+                CompositionLocalProvider(LocalContentColor provides placeholderColor(p), LocalTextStyle provides placeholderStyle()) { placeholder() }
             }
             inner()
         }
