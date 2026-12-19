@@ -78,7 +78,8 @@ fun LiveMarkdownEditor(
                 }
                 v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
-                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
+                v.setPadding(padPx[0], 0, padPx[2], 0)
+                v.setEdgeInsets(padPx[1], padPx[3])
                 v.setOnScrollChangeListener { _, _, y, _, _ -> latestScroll.value(y) }
                 onView(v)
             }
@@ -86,12 +87,8 @@ fun LiveMarkdownEditor(
         update = { v ->
             holder[0] = v
             if (v.theme != theme) v.theme = theme
-            if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) {
-                // A taller header pushes the text down without moving what is on screen.
-                val dy = padPx[1] - v.paddingTop
-                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
-                if (dy != 0 && v.scrollY > 0) v.scrollBy(0, dy)
-            }
+            if (v.paddingLeft != padPx[0] || v.paddingRight != padPx[2]) v.setPadding(padPx[0], v.paddingTop, padPx[2], v.paddingBottom)
+            v.setEdgeInsets(padPx[1], padPx[3])
             v.focusMode = focusMode
             v.typewriter = typewriter
             val cur = v.text.toString()

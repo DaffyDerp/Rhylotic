@@ -48,6 +48,30 @@ class LiveEditText(context: Context) : EditText(context) {
     var typewriter = false
         set(value) { field = value; if (value) keepCursorCentred(animate = true) }
 
+    /** Space above the first line (a header drawn over the text) and below the last, in px; scrolls with the text. */
+    fun setEdgeInsets(top: Int, bottom: Int) {
+        if (top == insetTop && bottom == insetBottom) return
+        insetTop = top; insetBottom = bottom
+        applyEdgeInsets()
+    }
+    private var insetTop = 0
+    private var insetBottom = 0
+    private var edgeSpan: EdgeInsetSpan? = null
+
+    private fun applyEdgeInsets() {
+        val e = editableText ?: return
+        edgeSpan?.let { e.removeSpan(it) }
+        edgeSpan = null
+        if (e.isEmpty()) {
+            // An empty text has no line to stretch: pad it instead (nothing scrolls yet anyway).
+            setPadding(paddingLeft, insetTop, paddingRight, insetBottom)
+            return
+        }
+        if (paddingTop != 0 || paddingBottom != 0) setPadding(paddingLeft, 0, paddingRight, 0)
+        if (insetTop == 0 && insetBottom == 0) return
+        edgeSpan = EdgeInsetSpan(insetTop, insetBottom).also { e.setSpan(it, 0, e.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }
+    }
+
     /** Smart quotes, dashes and the ellipsis as you type. */
     var smartTypography = true
 
@@ -129,6 +153,10 @@ class LiveEditText(context: Context) : EditText(context) {
             override fun afterTextChanged(s: Editable) {
                 pending?.let { p -> pending = null; internal++; try { p() } finally { internal-- } }
                 if (internal > 0) return
+                // The inset span lives on the text; it goes when the text is emptied and comes back after.
+                val span = edgeSpan
+                if (span == null && s.isNotEmpty() && (insetTop > 0 || insetBottom > 0)) applyEdgeInsets()
+                else if (span != null && (s.isEmpty() || s.getSpanStart(span) != 0 || s.getSpanEnd(span) != s.length)) applyEdgeInsets()
                 reparse()
                 onChange?.invoke(s.toString(), selectionStart, selectionEnd)
             }
@@ -168,6 +196,7 @@ class LiveEditText(context: Context) : EditText(context) {
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
         setSelection(a, b)
         overlays.clear()
+        applyEdgeInsets()
         updateFocus()
     }
 
@@ -248,6 +277,7 @@ class LiveEditText(context: Context) : EditText(context) {
         setSelection(a.coerceAtMost(styled.length), b.coerceAtMost(styled.length))
         scrollTo(0, y)
         overlays.clear()
+        applyEdgeInsets()
         updateFocus()
     }
 

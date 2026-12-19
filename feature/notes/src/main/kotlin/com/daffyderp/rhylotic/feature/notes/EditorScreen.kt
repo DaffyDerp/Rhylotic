@@ -77,6 +77,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.offset
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.model.Markdown
@@ -527,7 +528,8 @@ fun EditorContent(
                         var headerHeight by remember { mutableStateOf(0) }
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        // Clipped, so the header scrolling up slides under the top bar instead of over it.
+                        Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.TopCenter) {
                             com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
                                 value = field,
                                 onValueChange = {

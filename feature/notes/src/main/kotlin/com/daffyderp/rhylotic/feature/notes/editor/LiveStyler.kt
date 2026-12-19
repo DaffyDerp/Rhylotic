@@ -88,6 +88,13 @@ internal object LiveStyler {
                 Kind.TableRow -> mono = true
             }
         }
+        // A blank line (not inside a fence) is a paragraph break, set short.
+        if (len == 0 && line.spans.isEmpty() && end < s.length) s.setSpan(ShortLineSpan(0.55f), o, o + 1, FLAGS)
+        // Tables: the pipes and the divider row recede so the cells lead.
+        if (line.spans.any { it.kind == Kind.TableRow }) {
+            val divider = (0 until len).all { s[o + it] in "|-: \t" }
+            for (i in 0 until len) if (divider || s[o + i] == '|') put(InkSpan(t.inkFaint), i, i + 1)
+        }
         // Faces: one span per run of the same (bold, italic) state.
         val role = when { mono -> LiveTheme.Role.Mono; headingLevel > 0 -> LiveTheme.Role.Heading; else -> LiveTheme.Role.Body }
         val baseWeight = if (headingLevel > 0) (if (headingLevel <= 2) 500 else 600) else 400

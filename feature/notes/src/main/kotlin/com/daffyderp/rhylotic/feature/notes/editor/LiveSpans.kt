@@ -104,7 +104,8 @@ internal class QuoteBarSpan(private val color: Int, private val width: Float, pr
     override fun drawLeadingMargin(c: Canvas, p: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout) {
         val old = p.color; val style = p.style
         p.color = color; p.style = Paint.Style.FILL
-        c.drawRect(x.toFloat(), top.toFloat(), x + dir * width, bottom.toFloat(), p)
+        val (t, b) = withoutEdgeInsets(p, top, baseline, bottom, text, start, end)
+        c.drawRect(x.toFloat(), t, x + dir * width, b, p)
         p.color = old; p.style = style
     }
 }
@@ -114,7 +115,8 @@ internal class BlockSpan(private val color: Int, private val radius: Float, priv
     override fun drawBackground(c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
         val old = p.color
         p.color = color
-        val r = RectF(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
+        val (t, b) = withoutEdgeInsets(p, top, baseline, bottom, text, start, end)
+        val r = RectF(left.toFloat(), t, right.toFloat(), b)
         if (first || last) {
             c.save(); c.clipRect(r)
             val grown = RectF(r.left, if (first) r.top else r.top - radius * 2, r.right, if (last) r.bottom else r.bottom + radius * 2)
@@ -144,4 +146,42 @@ internal class MatchSpan(color: Int) : BackgroundColorSpan(color), OverlayMark
 /** Focus mode: everything but the paragraph being written recedes. */
 internal class FadeSpan(private val color: Int) : CharacterStyle(), OverlayMark {
     override fun updateDrawState(tp: TextPaint) { tp.color = color }
+}
+
+/**
+ * A blank line between paragraphs is set at a fraction of a full line, so paragraphs read as
+ * separated, not double-spaced.
+ */
+internal class ShortLineSpan(private val factor: Float) : android.text.style.LineHeightSpan, LiveMark {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val h = fm.descent - fm.ascent
+        val target = (h * factor).toInt()
+        val cut = h - target
+        fm.ascent += cut / 2; fm.descent -= cut - cut / 2
+        fm.top = minOf(fm.top, fm.ascent).let { fm.ascent }; fm.bottom = fm.descent
+    }
+}
+
+/**
+ * Room above the first line and below the last, as line height rather than view padding: a text
+ * view clips scrolling text at its padding, which would leave dead bands under a header drawn over
+ * the top and above the toolbar. Covering the whole text, it survives every edit.
+ */
+internal class EdgeInsetSpan(val top: Int, val bottom: Int) : android.text.style.LineHeightSpan {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        if (start == 0) { fm.ascent -= top; fm.top -= top }
+        if (end >= text.length) { fm.descent += bottom; fm.bottom += bottom }
+    }
+}
+
+/**
+ * The first and last lines carry the editor's edge insets in their height; backgrounds and margin
+ * rules drawn on those lines stop at the text, not at the inset.
+ */
+internal fun withoutEdgeInsets(p: Paint, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int): Pair<Float, Float> {
+    val fm = p.fontMetrics
+    val pad = p.textSize * 0.35f
+    val t = if (start == 0) maxOf(top.toFloat(), baseline + fm.ascent - pad) else top.toFloat()
+    val b = if (end >= text.length) minOf(bottom.toFloat(), baseline + fm.descent + pad) else bottom.toFloat()
+    return t to b
 }
