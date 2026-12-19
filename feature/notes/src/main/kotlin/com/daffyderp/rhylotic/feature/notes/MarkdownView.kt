@@ -73,6 +73,18 @@ internal sealed interface MdBlock {
     /** An image on its own line: `![alt](att:id)` or `![alt](https://…)`. */
     data class Image(val alt: String, val target: String) : MdBlock
     data object Rule : MdBlock
+    /** The note's footnotes, gathered at the end like a book's notes: (number, label, text). */
+    data class Footnotes(val notes: List<Triple<Int, String, String>>) : MdBlock
+}
+
+private val footDefRe = Regex("""^\[\^([^\]\s]+)]:\s?(.*)$""")
+private val footRefRe = Regex("""\[\^([^\]\s]+)](?!:)""")
+
+/** Footnote labels numbered 1, 2, 3… in the order they are first referred to in [md]. */
+internal fun footnoteNumbers(md: String): Map<String, Int> {
+    val out = LinkedHashMap<String, Int>()
+    for (m in footRefRe.findAll(md)) out.getOrPut(m.groupValues[1]) { out.size + 1 }
+    return out
 }
 
 internal enum class CalloutKind { Note, Tip, Warning, Danger, Quote }
@@ -103,6 +115,7 @@ internal fun parseBlocks(md: String): List<MdBlock> {
     }
     val para = StringBuilder()
     fun flush() { if (para.isNotBlank()) out += MdBlock.Paragraph(para.toString().trim()); para.clear() }
+    val defs = LinkedHashMap<String, String>()
     while (i < lines.size) {
         val line = lines[i]
         val t = line.trim()
@@ -159,6 +172,14 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                 } else MdBlock.Quote(text)
                 continue
             }
+            footDefRe.matches(t) -> {
+                flush()
+                // The definition and any indented lines under it.
+                val m = footDefRe.find(t)!!
+                val body = StringBuilder(m.groupValues[2].trim())
+                while (i + 1 < lines.size && lines[i + 1].isNotBlank() && (lines[i + 1].startsWith("  ") || lines[i + 1].startsWith("\t"))) { i++; body.append(' ').append(lines[i].trim()) }
+                defs[m.groupValues[1]] = body.toString()
+            }
             embedLineRe.matches(t) -> {
                 flush()
                 val m = embedLineRe.find(t)!!
@@ -174,11 +195,17 @@ internal fun parseBlocks(md: String): List<MdBlock> {
         i++
     }
     flush()
+    if (defs.isNotEmpty()) {
+        val numbers = footnoteNumbers(md)
+        val ordered = defs.keys.sortedBy { numbers[it] ?: Int.MAX_VALUE }
+        var next = (numbers.values.maxOrNull() ?: 0)
+        out += MdBlock.Footnotes(ordered.map { k -> Triple(numbers[k] ?: ++next, k, defs.getValue(k)) })
+    }
     return out
 }
 
 internal val inlineRe = Regex(
-    """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~""",
+    """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~|==([^=\n]+)==|\[\^([^\]\s]+)](?!:)""",
 )
 
 /** Inline Markdown to an AnnotatedString with tappable wiki links and URLs. */
@@ -188,6 +215,10 @@ internal fun inline(
     codeBg: Color,
     onWikiLink: (String) -> Unit,
     openUrl: (String) -> Unit,
+    /** Highlighter wash for `==marked==` words. */
+    markBg: Color = Color.Unspecified,
+    /** Footnote label → its number, from [footnoteNumbers]. */
+    footnotes: Map<String, Int> = emptyMap(),
 ): AnnotatedString = buildAnnotatedString {
     var last = 0
     val linkStyle = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
@@ -209,6 +240,11 @@ internal fun inline(
             g[7].isNotEmpty() || g[8].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[7] + g[8]) }
             g[9].isNotEmpty() -> withStyle(SpanStyle(fontFamily = RhyFonts.PlexMono, background = codeBg)) { append(" ${g[9]} ") }
             g[10].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[10]) }
+            g[11].isNotEmpty() -> withStyle(SpanStyle(background = markBg)) { append(g[11]) }
+            // A footnote reference: a small raised figure, as in print.
+            g[12].isNotEmpty() -> withStyle(SpanStyle(color = linkColor, fontSize = 0.68.em, baselineShift = androidx.compose.ui.text.style.BaselineShift(0.42f), fontFeatureSettings = "lnum")) {
+                append((footnotes[g[12]] ?: g[12]).toString())
+            }
         }
         last = m.range.last + 1
     }
@@ -251,7 +287,8 @@ internal fun MarkdownView(
     val open: (String) -> Unit = { url ->
         if (url.startsWith("att:")) attachments?.open(url.removePrefix("att:")) else runCatching { uri.openUri(url) }
     }
-    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open)
+    val noteNumbers = remember(md) { footnoteNumbers(md) }
+    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
     var hideBelow: Int? = null
@@ -347,6 +384,7 @@ internal fun MarkdownView(
                 )
                 is MdBlock.Image -> NoteImage(b, attachments)
                 is MdBlock.Embed -> EmbeddedNote(b, embedDepth, onWikiLink)
+                is MdBlock.Footnotes -> FootnotesBlock(b, ::ann)
             }
         }
     }
@@ -584,5 +622,25 @@ private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString
             if (r == 0) Box(Modifier.padding(bottom = 4.dp).height(1.dp).width((row.size * 102).dp).background(p.ink.copy(alpha = 0.55f)))
         }
         Box(Modifier.padding(top = 6.dp).height(0.6.dp).width(((rows.firstOrNull()?.size ?: 1) * 102).dp).background(p.inkFaint.copy(alpha = 0.5f)))
+    }
+}
+
+/** Notes at the end of the chapter: a short rule, then each note with its figure hung in the margin. */
+@Composable
+private fun FootnotesBlock(b: MdBlock.Footnotes, ann: (String) -> AnnotatedString) {
+    val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val t = com.daffyderp.rhylotic.core.designsystem.Rhy.type
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = "Notes" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth(0.28f).height(1.dp).background(pal.inkFaint))
+        for ((n, _, text) in b.notes) {
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    n.toString(), style = t.reading.copy(fontSize = 13.sp, color = pal.accent, fontFeatureSettings = "lnum, tnum"),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    modifier = Modifier.width(22.dp).padding(end = 6.dp),
+                )
+                Text(ann(text), style = t.reading.copy(fontSize = 14.sp, lineHeight = 21.sp, color = pal.inkSoft), modifier = Modifier.weight(1f))
+            }
+        }
     }
 }

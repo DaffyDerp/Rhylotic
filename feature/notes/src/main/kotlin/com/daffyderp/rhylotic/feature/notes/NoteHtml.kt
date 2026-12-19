@@ -7,7 +7,7 @@ package com.daffyderp.rhylotic.feature.notes
 object NoteHtml {
     fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    fun inline(text: String): String {
+    fun inline(text: String, footnotes: Map<String, Int> = emptyMap()): String {
         val sb = StringBuilder()
         var last = 0
         for (m in inlineRe.findAll(text)) {
@@ -19,7 +19,9 @@ object NoteHtml {
                 g[5].isNotEmpty() || g[6].isNotEmpty() -> "<strong>${escape(g[5] + g[6])}</strong>"
                 g[7].isNotEmpty() || g[8].isNotEmpty() -> "<em>${escape(g[7] + g[8])}</em>"
                 g[9].isNotEmpty() -> "<code>${escape(g[9])}</code>"
-                else -> "<s>${escape(g[10])}</s>"
+                g[10].isNotEmpty() -> "<s>${escape(g[10])}</s>"
+                g[11].isNotEmpty() -> "<mark>${escape(g[11])}</mark>"
+                else -> "<sup class=\"fn\">${footnotes[g[12]] ?: escape(g[12])}</sup>"
             })
             last = m.range.last + 1
         }
@@ -32,6 +34,8 @@ object NoteHtml {
         out.append("<h1 class=\"title\">").append(escape(title.ifBlank { "Untitled" })).append("</h1>")
         var list: String? = null
         fun closeList() { list?.let { out.append("</$it>") }; list = null }
+        val notes = footnoteNumbers(body)
+        fun inline(t: String) = inline(t, notes)
         for (b in parseBlocks(body)) {
             if (b !is MdBlock.ListItem) closeList()
             when (b) {
@@ -55,6 +59,11 @@ object NoteHtml {
                     }
                     out.append("</table>")
                 }
+                is MdBlock.Footnotes -> {
+                    out.append("<hr class=\"fn\"><ol class=\"notes\">")
+                    b.notes.forEach { (n, _, text) -> out.append("<li value=\"$n\">").append(inline(text)).append("</li>") }
+                    out.append("</ol>")
+                }
                 is MdBlock.Embed -> out.append("<p class=\"embed\">↳ ").append(escape(b.title)).append(b.heading?.let { " › " + escape(it) } ?: "").append("</p>")
                 is MdBlock.Image -> {
                     val src = if (b.target.startsWith("att:")) image(b.target.removePrefix("att:")) else null
@@ -71,6 +80,8 @@ object NoteHtml {
     /** Paper-like and plain: serif text, moss accents, nothing that wastes ink. */
     private const val CSS = """
         @page { margin: 18mm 16mm; }
+        mark { background: #f2e6c9; } sup.fn { font-size: 0.7em; color: #7b2c30; }
+        hr.fn { width: 28%; margin: 18pt 0 6pt; border: 0; border-top: 0.6pt solid #b9b2a6; } ol.notes { font-size: 10pt; color: #4a4741; padding-left: 18pt; }
         body { font-family: 'Noto Serif', Georgia, serif; font-size: 11.5pt; line-height: 1.5; color: #1d1f1c; }
         h1.title { font-size: 22pt; margin: 0 0 12pt; } h2 { font-size: 16pt; } h3 { font-size: 13.5pt; } h4, h5, h6, h7 { font-size: 12pt; }
         h2, h3, h4 { margin: 14pt 0 6pt; page-break-after: avoid; }
