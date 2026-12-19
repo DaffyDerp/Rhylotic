@@ -312,7 +312,16 @@ private val GROUND_H = 26.dp
 private fun Bed(bed: GardenBed, sky: GardenSky, sway: (String) -> Float, onSelect: (GardenPlant) -> Unit) {
     val s = Rhy.spacing
     Column(Modifier.fillMaxWidth().padding(top = s.md)) {
-        Row(Modifier.padding(horizontal = s.lg), verticalAlignment = Alignment.CenterVertically) {
+        val kind = when (bed.type) { GardenBed.Type.ORCHARD -> "Orchard"; GardenBed.Type.MEADOW -> "Meadow of daily pages"; GardenBed.Type.POTS -> "Pots"; GardenBed.Type.FIELD -> "Open field"; GardenBed.Type.BED -> "Bed" }
+        val noun = if (bed.type == GardenBed.Type.ORCHARD) "tree" else "plant"
+        // Read as one heading: "Bed: Garden, 12 plants".
+        Row(
+            Modifier.padding(horizontal = s.lg).clearAndSetSemantics {
+                heading()
+                contentDescription = (if (kind == bed.label) kind else "$kind: ${bed.label}") + ", " + plural(bed.plants.size, noun)
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BedSign(bed)
             Text(
                 "  ${plural(bed.plants.size, if (bed.type == GardenBed.Type.ORCHARD) "tree" else "plant")}",

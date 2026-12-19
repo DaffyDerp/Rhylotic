@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -528,6 +529,22 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
     val target = dragging?.let { columnUnderFinger() }
     val columnOf = { item: CollectionItem -> grouped.entries.firstOrNull { item in it.value }?.key ?: "" }
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+    // What TalkBack says after a move, by drag or by the Move to menu.
+    var announcement by remember { mutableStateOf("") }
+    val moved: (CollectionItem, String) -> Unit = { item, to ->
+        announcement = "Moved ${item.note.title.ifBlank { "Untitled" }} to " + (to.ifEmpty { "No ${field.name.lowercase()}" })
+    }
+    val boardActions = remember(actions, field) {
+        CollectionActions(
+            onBack = actions.onBack, onOpenNote = actions.onOpenNote, onNewItem = actions.onNewItem,
+            onSetValue = { id, f, v ->
+                actions.onSetValue(id, f, v)
+                items.firstOrNull { it.note.id == id }?.let { moved(it, (v as? PropValue.One)?.value.orEmpty()) }
+            },
+            onChooseView = actions.onChooseView, onSort = actions.onSort, onEdit = actions.onEdit, onRenameChoice = actions.onRenameChoice,
+            countValues = actions.countValues, onRemoveField = actions.onRemoveField, onUnmake = actions.onUnmake,
+        )
+    }
     LaunchedEffect(dragging) {
         // Near the left or right edge, the board scrolls toward the column you're reaching for.
         while (dragging != null) {
@@ -558,14 +575,14 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
                     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
                         items(inCol, key = { it.note.id }) { item ->
                             BoardCard(
-                                item, s, field, cover, shown, actions, today, lifted = dragging?.note?.id == item.note.id,
+                                item, s, field, cover, shown, boardActions, today, lifted = dragging?.note?.id == item.note.id,
                                 onDragStart = { p -> haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); dragging = item; dragPos = p },
                                 onDrag = { d -> dragPos += d },
                                 onDragEnd = {
                                     val to = columnUnderFinger()
                                     val moving = dragging
                                     dragging = null
-                                    if (moving != null && to != null && to != columnOf(moving)) actions.onSetValue(moving.note.id, field, to.takeIf { it.isNotEmpty() }?.let { PropValue.One(it) })
+                                    if (moving != null && to != null && to != columnOf(moving)) boardActions.onSetValue(moving.note.id, field, to.takeIf { it.isNotEmpty() }?.let { PropValue.One(it) })
                                 },
                                 onDragCancel = { dragging = null },
                             )
@@ -574,6 +591,7 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
                 }
             }
         }
+        Box(Modifier.size(1.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite; if (announcement.isNotEmpty()) contentDescription = announcement })
         dragging?.let { item ->
             // The card under your finger while you carry it.
             val density = androidx.compose.ui.platform.LocalDensity.current

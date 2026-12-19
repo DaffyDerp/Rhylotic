@@ -36,6 +36,8 @@ class CollectionUiTest {
         assertEquals("b2", moved!!.first)
         assertEquals("status", moved!!.second.key)
         assertEquals(PropValue.One("Reading"), moved!!.third)
+        // TalkBack hears where it went.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Moved The Overstory to Reading")).assertExists()
     }
 
     @Test fun tableRowsOpenTheirNote() {

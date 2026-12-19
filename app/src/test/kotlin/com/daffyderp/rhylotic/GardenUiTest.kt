@@ -54,7 +54,8 @@ class GardenUiTest {
     @Test fun beyondTheCornerEveryNoteIsInABed() {
         compose.setContent { GardenContent(GardenUi.Ready(data), SampleGarden.day, cat = false, southern = false, animate = false, actions = GardenActions()) }
         val last = data.beds.last().plants.last()
-        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(androidx.compose.ui.test.hasText("Open field"))
+        compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasContentDescription("Open field, ", substring = true))
+        compose.onNode(hasContentDescription("Open field, 3 plants")).assertExists() // a bed reads as one heading
         compose.onNode(hasContentDescription(last.label)).assertExists()
         // No cat when it's turned off.
         assertTrue(compose.onAllNodes(hasContentDescription("The cat")).fetchSemanticsNodes().isEmpty())

@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** Polish 16g: TalkBack. Garden bed rows announce "Bed: Garden, 12 plants"; when a board card is dropped or moved with Move to, announce "Moved The Overstory to Reading" (and from selection/tag/rename snackbars, which already speak). Then quality pass 11 and a third audit.
+- **Next task:** quality pass 11 (after 16f–g): full screenshot review (three themes, two phones, large text, tablet), then write the third polish audit (17) under Next with at least 5 tasks and work through it.
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.
   - Collections follow-ups worth doing in that pass: editing fields/views themselves (add, rename, reorder a field; add a view), filters (Libraries 2 `filters`/`match` are kept in the JSON but not applied yet), board drag-and-drop (moving works from the card menu today), totals row in tables.
@@ -96,6 +96,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-19 Polish 16e: Settings → Storage shows notes (and how many in the trash), attachments and their size, and the notes database size. "Find unused attachments" lists files no note, trashed note, saved version or locked note uses (with a closed locked note it asks for them to be opened first rather than guess), and deletes them only after asking, re-checking at that moment. (StorageRepositoryTest; settings-storage screenshot.)
 - 2026-12-19 Quality pass 10 (after 16d–e): the storage check over 5,000 notes and 2,000 attachments takes about 145 ms (StorageRepositoryTest.fiveThousandNotesAndTwoThousandAttachmentsCheckQuickly); tag sheet and storage screenshots reviewed in all themes and at large text; 248 tests pass.
 - 2026-12-19 Polish 16f: a second home-screen widget, "Notes": pinned notes first (📌) then the most recently edited, twenty in a scrolling list, each opening its note; the pencil starts a quick note and the title opens Rhylotic. It follows edits (after a pause in typing) and refreshes daily. With Lock Rhylotic on it shows "Rhylotic is locked" and no titles. (NotesWidgetTest.)
+- 2026-12-19 Polish 16g, TalkBack: each Garden bed reads as one heading ("Bed: Garden, 12 plants", "Open field, 3 plants", "Orchard: Books, 3 trees"); moving a board card, by dragging or with Move to, is announced ("Moved The Overstory to Reading") through a polite live region. (CollectionUiTest, GardenUiTest.)
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
@@ -129,7 +130,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
     d. Rename and merge tags: done (see Done).
     e. Storage and unused attachments: done (see Done).
     f. Notes widget: done (see Done).
-    g. Accessibility: a TalkBack pass on the Garden beds and the board drag announcing where a card was moved.
+    g. TalkBack on Garden beds and board moves: done (see Done).
 
 ## Known issues / ideas
 - Robolectric: an AlertDialog holding a text field never lets Compose go idle (even with the clock paused), so UI tests don't open such dialogs (New folder, Tag selected); their logic is tested below the UI. Plain confirm dialogs are fine.
