@@ -262,7 +262,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
     }
 }
 
-private fun NoteWithTags.toModel() = Note(
+internal fun NoteWithTags.toModel() = Note(
     id = note.id,
     title = note.title,
     body = note.body,

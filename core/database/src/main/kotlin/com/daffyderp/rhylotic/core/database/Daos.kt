@@ -19,6 +19,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND folderId = :folderId ORDER BY updatedAt DESC")
     fun observeInFolder(folderId: String): Flow<List<NoteWithTags>>
 
+    @Transaction
+    @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND folderId IN (:folderIds) ORDER BY updatedAt DESC")
+    fun observeInFolders(folderIds: List<String>): Flow<List<NoteWithTags>>
+
     @Query("SELECT title FROM notes WHERE trashedAt IS NULL AND folderId = :folderId")
     suspend fun titlesInFolder(folderId: String): List<String>
 

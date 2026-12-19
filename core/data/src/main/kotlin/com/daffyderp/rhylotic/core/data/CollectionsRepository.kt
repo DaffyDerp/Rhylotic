@@ -10,7 +10,9 @@ import com.daffyderp.rhylotic.core.model.NoteCollection
 import com.daffyderp.rhylotic.core.model.PropValue
 import com.daffyderp.rhylotic.core.model.Props
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** One item of a collection: the note and its parsed properties. */
@@ -22,16 +24,20 @@ class CollectionsRepository(private val db: RhyloticDatabase, private val notes:
     fun collectionOf(folderId: String): Flow<NoteCollection?> = db.folders().observe(folderId).map { CollectionJson.parse(it?.collection) }
 
     /** The collection, its folder and items (notes in subfolders too, unless the collection says not). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun state(folderId: String): Flow<CollectionState?> =
-        combine(db.folders().observeActive(), notes.activeNotes) { folders, all ->
-            val f = folders.firstOrNull { it.id == folderId } ?: return@combine null
-            val c = CollectionJson.parse(f.collection) ?: return@combine null
+        db.folders().observeActive().map { folders ->
+            val f = folders.firstOrNull { it.id == folderId } ?: return@map null
+            val c = CollectionJson.parse(f.collection) ?: return@map null
             val ids = if (c.deep) descendants(folderId, folders.map { it.id to it.parentId }) else setOf(folderId)
-            CollectionState(
-                Folder(f.id, f.name, f.parentId, f.color, f.createdAt),
-                c,
-                all.filter { it.folderId in ids }.map { CollectionItem(it, Props.read(it.body)) },
-            )
+            Triple(f, c, ids)
+        }.distinctUntilChanged().flatMapLatest { t ->
+            if (t == null) return@flatMapLatest flowOf(null)
+            val (f, c, ids) = t
+            // Only this collection's notes are read, so edits elsewhere don't reload thousands of bodies.
+            db.notes().observeInFolders(ids.toList()).map { rows ->
+                CollectionState(Folder(f.id, f.name, f.parentId, f.color, f.createdAt), c, rows.map { r -> r.toModel().let { CollectionItem(it, Props.read(it.body)) } })
+            }
         }
 
     /**

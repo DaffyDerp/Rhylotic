@@ -207,12 +207,15 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                         )
                     } else {
                         val sorted = remember(s, view) { FieldValues.sort(s.items, { it.props }, { it.note.title }, view!!.sort.firstOrNull(), c) }
-                        when (view!!.type) {
-                            ViewType.TABLE -> TableView(s, view, sorted, actions, today)
-                            ViewType.BOARD -> BoardView(s, view, sorted, actions, today)
-                            ViewType.LIST -> ListView(s, view, sorted, actions, today)
-                            ViewType.GALLERY -> GalleryView(s, view, sorted, actions, today)
-                            ViewType.CALENDAR -> CalendarView(s, view, sorted, actions, today)
+                        // A quick fade between views, so switching tabs reads as one screen changing shape.
+                        androidx.compose.animation.Crossfade(targetState = view!!, animationSpec = androidx.compose.animation.core.tween(180), label = "collection view") { v ->
+                            when (v.type) {
+                                ViewType.TABLE -> TableView(s, v, sorted, actions, today)
+                                ViewType.BOARD -> BoardView(s, v, sorted, actions, today)
+                                ViewType.LIST -> ListView(s, v, sorted, actions, today)
+                                ViewType.GALLERY -> GalleryView(s, v, sorted, actions, today)
+                                ViewType.CALENDAR -> CalendarView(s, v, sorted, actions, today)
+                            }
                         }
                     }
                 }
@@ -357,7 +360,9 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
     val cover = v.cover?.let { s.collection.field(it) }
     val shown = visibleFields(s, v).filter { it.id != field.id && it.type != FieldType.PICTURE }
     val columns = field.options.map { it.name to it.color } + listOf("" to 0)
-    val grouped = items.groupBy { item -> FieldValues.choices(item.props, field).firstOrNull()?.let { val m = field.options.firstOrNull { o -> o.name.equals(it, true) }; m?.name ?: it } ?: "" }
+    val grouped = remember(items, field) {
+        items.groupBy { item -> FieldValues.choices(item.props, field).firstOrNull()?.let { val m = field.options.firstOrNull { o -> o.name.equals(it, true) }; m?.name ?: it } ?: "" }
+    }
     val extra = grouped.keys.filter { k -> k.isNotEmpty() && field.options.none { it.name == k } }.map { it to 0 }
     LazyRow(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
         items(columns.dropLast(1) + extra + columns.takeLast(1), key = { "col:" + it.first }) { (name, color) ->
@@ -368,8 +373,9 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
                     if (name.isEmpty()) Text("No ${field.name.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) else ChoicePill(name, color)
                     Text("  ${inCol.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Bottom), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-                    for (item in inCol) BoardCard(item, s, field, cover, shown, actions, today)
+                // Lazy, so a column of a thousand cards only builds what's on screen.
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                    items(inCol, key = { it.note.id }) { item -> BoardCard(item, s, field, cover, shown, actions, today) }
                 }
             }
         }
