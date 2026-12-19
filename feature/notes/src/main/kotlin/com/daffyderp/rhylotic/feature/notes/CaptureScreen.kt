@@ -133,8 +133,11 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
     // Scans take their own photo; the picture itself isn't kept, only what was read from it.
     val scanFile = remember { File(context.cacheDir, "exports/capture-scan.jpg") }
     var scanKind by rememberSaveable { mutableStateOf("text") }
-    val takeScan = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (!ok || scanFile.length() == 0L) return@rememberLauncherForActivityResult
+    /** A photo taken while the reader wasn't ready, waiting for "Try again". */
+    var scanPending by rememberSaveable { mutableStateOf(false) }
+    // Installed from GitHub, Play services won't have fetched the readers at install: ask now, quietly.
+    LaunchedEffect(Unit) { Scanner.prepare(context) }
+    fun readScan() {
         val uri = Uri.fromFile(scanFile)
         scanning = if (scanKind == "text") "Reading the text…" else "Looking for codes…"
         scope.launch {
@@ -142,14 +145,20 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
                 if (scanKind == "text") Scanner.text(context, uri) else Scanner.codes(context, uri).joinToString("\n")
             }.getOrElse { e ->
                 // The reader lives in Google Play services: say plainly when it is missing or still downloading.
-                if (e is Scanner.Unavailable) { scanning = null; scanFile.delete(); message = e.message; return@launch }
+                // The photo is kept, so "Try again" reads it once the reader is ready; no retaking it.
+                if (e is Scanner.Unavailable) { scanning = null; scanPending = true; message = e.message; return@launch }
                 ""
             }
             scanning = null
             scanFile.delete()
+            scanPending = false
             if (found.isBlank()) message = if (scanKind == "text") "No text found in that photo. Try closer, with more light." else "No barcode or QR code found. Fill the frame with it and hold steady."
             else { message = null; text = if (text.isBlank()) found else text.trimEnd() + "\n\n" + found }
         }
+    }
+    val takeScan = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (!ok || scanFile.length() == 0L) return@rememberLauncherForActivityResult
+        readScan()
     }
     fun scan(kind: String) {
         scanKind = kind
@@ -190,6 +199,7 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
         recordingMs = if (recorder != null) elapsed else null,
         message = message,
         busy = scanning,
+        onRetryScan = if (scanPending && scanning == null && scanFile.length() > 0L) ({ message = null; readScan() }) else null,
         actions = CaptureActions(
             onCancel = onCancel, onText = { text = it }, onAsTask = { asTask = it },
             onTakePhoto = ::launchCamera,
@@ -211,7 +221,7 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, recordingMs: Long?, message: String?, actions: CaptureActions, busy: String? = null) {
+fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, recordingMs: Long?, message: String?, actions: CaptureActions, busy: String? = null, onRetryScan: (() -> Unit)? = null) {
     val s = Rhy.spacing
     val canSave = text.isNotBlank() || (!asTask && (items.isNotEmpty() || recordingMs != null))
     RhyScaffold(
@@ -289,6 +299,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                 Text("Attachments stay out of tasks. Switch to New note to keep them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            if (onRetryScan != null) com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton(onClick = onRetryScan, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again with the same photo") }
         }
     }
 }

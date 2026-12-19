@@ -199,19 +199,19 @@ class ScreenshotTest {
         "tablet-no-note" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = null) },
         "trash" to { com.daffyderp.rhylotic.feature.notes.TrashContent(SampleData.trashed, SampleData.folders) },
         "trash-empty" to { com.daffyderp.rhylotic.feature.notes.TrashContent(emptyList(), emptyList()) },
-        "settings-storage" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, listOf(com.daffyderp.rhylotic.core.data.Attachment("a", "a.jpg", "image/jpeg", 2_100_000, 0), com.daffyderp.rhylotic.core.data.Attachment("b", "b.jpg", "image/jpeg", 2_000_000, 0)), 0), checked = true, message = null) }) },
-        "settings-locks-new" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = false, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = false, message = null) }) },
+        "settings-storage" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, listOf(com.daffyderp.rhylotic.core.data.Attachment("a", "a.jpg", "image/jpeg", 2_100_000, 0), com.daffyderp.rhylotic.core.data.Attachment("b", "b.jpg", "image/jpeg", 2_000_000, 0)), 0), checked = true, message = null) }) },
+        "settings-locks-new" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = false, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = false, message = null) }) },
         "app-lock" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = null, fingerprint = true, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
         "app-lock-wrong" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = "That isn't the lock password.", fingerprint = false, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
-        "settings-locked-notes" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = true, appLockOn = true, fingerprintOn = true, fingerprintAvailable = true, hasRecoveryKey = true, message = null); com.daffyderp.rhylotic.feature.notes.ActivityLink {} }) },
+        "settings-locked-notes" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = true, appLockOn = true, fingerprintOn = true, fingerprintAvailable = true, hasRecoveryKey = true, message = null); com.daffyderp.rhylotic.feature.notes.ActivityLink {} }) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
-        "settings" to { SettingsContent(UserSettings(), versionName = "0.1.7") },
+        "settings" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME) },
         "welcome-first-run" to { WelcomeContent(onImport = {}, onStartFresh = {}) },
-        "settings-import" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { ImportSectionContent(onImport = {}) }) },
+        "settings-import" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { ImportSectionContent(onImport = {}) }) },
         "settings-backups" to {
-            SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = {
+            SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = {
                 BackupSectionContent(
                     BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = System.currentTimeMillis() - 3_600_000),
                     status = "Saved “Rhylotic backup 2026-12-18.sealed”.", busy = false, actions = BackupActions(),
@@ -233,9 +233,13 @@ class ScreenshotTest {
         try { shootAll(Size.SmallPhone, listOf(ThemeChoice.LIGHT), dir = "LargeText") } finally { RuntimeEnvironment.setFontScale(1f) }
     }
 
+    /** The theme being shot, so Settings shows that theme's swatch as chosen. */
+    private var shooting = ThemeChoice.LIGHT
+
     private fun shootAll(size: Size, themes: List<ThemeChoice> = this.themes, dir: String = size.name, only: String? = null) {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         for (theme in themes) {
+            shooting = theme
             val wanted = screens.filter { (n, _) -> if (only != null) n.startsWith(only) else !n.startsWith("tablet-") }
             for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
                 captureRoboImage("build/outputs/roborazzi/$dir/${theme.name.lowercase()}/$name.png") {

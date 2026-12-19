@@ -98,7 +98,7 @@ fun SettingsContent(
             verticalArrangement = Arrangement.spacedBy(s.xl),
         ) {
             com.daffyderp.rhylotic.core.designsystem.SettingsCard("Appearance") {
-                Text("Each theme is drawn on its own, not inverted.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
+                Text("Each theme is drawn on its own, not inverted. Follow system uses Paper by day and Ink at night.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
                 // Four abreast; at large text, two by two so each name fits on its own line.
                 val perRow = if (com.daffyderp.rhylotic.core.designsystem.largeText()) 2 else 4
                 Column(verticalArrangement = Arrangement.spacedBy(s.md)) {
