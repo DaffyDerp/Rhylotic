@@ -664,27 +664,12 @@ fun EditorContent(
     }
     if (historyOpen) {
         RhySheet(onDismissRequest = { historyOpen = false }) {
-            Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.sm)) {
-                Text("Version history", style = MaterialTheme.typography.headlineSmall)
-                if (versions.isEmpty()) {
-                    Text(
-                        "Earlier versions appear here as you edit. One is kept every ten minutes of writing.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    LazyColumn(Modifier.heightIn(max = 480.dp)) {
-                        items(versions, key = { it.id }) { v ->
-                            Column(Modifier.fillMaxWidth().padding(vertical = s.sm)) {
-                                Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(v.savedAt)), style = MaterialTheme.typography.titleSmall)
-                                Text(Markdown.preview(v.body, 120).ifEmpty { "(empty)" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                RhyTextButton(onClick = { actions.onRestoreVersion(v); historyOpen = false }) { Text("Restore this version") }
-                            }
-                            RhyRule()
-                        }
-                    }
-                }
-            }
+            VersionHistoryPanel(
+                versions = versions, current = field.text,
+                onRestoreWhole = { v -> actions.onRestoreVersion(v); historyOpen = false },
+                // One paragraph back: an ordinary edit, so Undo takes it out again.
+                onRestoreParagraph = { r -> applyEdit(Edit(r.text, r.at, r.at)) },
+            )
         }
     }
 }
