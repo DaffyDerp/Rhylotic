@@ -18558,8 +18558,6 @@ Lcom/daffyderp/rhylotic/core/data/SettingsRepository;
 HSPLcom/daffyderp/rhylotic/core/data/SettingsRepository;-><init>(Lcom/daffyderp/rhylotic/core/datastore/SettingsStore;)V
 HSPLcom/daffyderp/rhylotic/core/data/SettingsRepository;->getRecentSearches()Lkotlinx/coroutines/flow/Flow;
 HSPLcom/daffyderp/rhylotic/core/data/SettingsRepository;->getSettings()Lkotlinx/coroutines/flow/Flow;
-HSPLcom/daffyderp/rhylotic/core/data/SettingsRepository;->setGarden$default(Lcom/daffyderp/rhylotic/core/data/SettingsRepository;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-HSPLcom/daffyderp/rhylotic/core/data/SettingsRepository;->setGarden(Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 HSPLcom/daffyderp/rhylotic/core/data/SettingsRepository;->setOnboarded(ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 Lcom/daffyderp/rhylotic/core/data/StorageRepository;
 HSPLcom/daffyderp/rhylotic/core/data/StorageRepository;-><init>(Landroid/content/Context;Lcom/daffyderp/rhylotic/core/database/RhyloticDatabase;Lcom/daffyderp/rhylotic/core/data/AttachmentRepository;Lcom/daffyderp/rhylotic/core/data/LockRepository;)V
@@ -18856,7 +18854,6 @@ HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore;-><clinit>()V
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore;-><init>(Landroid/content/Context;)V
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore;->getRecentSearches()Lkotlinx/coroutines/flow/Flow;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore;->getSettings()Lkotlinx/coroutines/flow/Flow;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore;->setGarden(Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore;->setOnboarded(ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 Lcom/daffyderp/rhylotic/core/datastore/SettingsStore$Companion;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Companion;-><init>()V
@@ -18866,19 +18863,10 @@ HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;-><clinit>()V
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;-><init>()V
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getAppLock()Landroidx/datastore/preferences/core/Preferences$Key;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getFont()Landroidx/datastore/preferences/core/Preferences$Key;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getGardenCat()Landroidx/datastore/preferences/core/Preferences$Key;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getGardenShown()Landroidx/datastore/preferences/core/Preferences$Key;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getGardenSouthern()Landroidx/datastore/preferences/core/Preferences$Key;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getOnboarded()Landroidx/datastore/preferences/core/Preferences$Key;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getRecentSearches()Landroidx/datastore/preferences/core/Preferences$Key;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getSort()Landroidx/datastore/preferences/core/Preferences$Key;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$Keys;->getTheme()Landroidx/datastore/preferences/core/Preferences$Key;
-Lcom/daffyderp/rhylotic/core/datastore/SettingsStore$setGarden$2;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setGarden$2;-><init>(Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)V
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setGarden$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setGarden$2;->invoke(Landroidx/datastore/preferences/core/MutablePreferences;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setGarden$2;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setGarden$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lcom/daffyderp/rhylotic/core/datastore/SettingsStore$setOnboarded$2;
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setOnboarded$2;-><init>(ZLkotlin/coroutines/Continuation;)V
 HSPLcom/daffyderp/rhylotic/core/datastore/SettingsStore$setOnboarded$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
@@ -19540,7 +19528,6 @@ HSPLcom/daffyderp/rhylotic/core/model/UserSettings;-><init>(Lcom/daffyderp/rhylo
 HSPLcom/daffyderp/rhylotic/core/model/UserSettings;-><init>(Lcom/daffyderp/rhylotic/core/model/ThemeChoice;Lcom/daffyderp/rhylotic/core/model/FontChoice;Lcom/daffyderp/rhylotic/core/model/NoteSort;ZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 HSPLcom/daffyderp/rhylotic/core/model/UserSettings;->getAppLock()Z
 HSPLcom/daffyderp/rhylotic/core/model/UserSettings;->getFont()Lcom/daffyderp/rhylotic/core/model/FontChoice;
-PLcom/daffyderp/rhylotic/core/model/UserSettings;->getGardenShown()Z
 HSPLcom/daffyderp/rhylotic/core/model/UserSettings;->getOnboarded()Z
 HSPLcom/daffyderp/rhylotic/core/model/UserSettings;->getSort()Lcom/daffyderp/rhylotic/core/model/NoteSort;
 HSPLcom/daffyderp/rhylotic/core/model/UserSettings;->getTheme()Lcom/daffyderp/rhylotic/core/model/ThemeChoice;
