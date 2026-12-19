@@ -143,8 +143,22 @@ All live in `core:designsystem` and are the only versions used.
 - **Buttons:** *Primary* is accent fill with a subtle top sheen and a 1 dp darker bottom edge
   (pressed: sinks 1 dp). *Secondary* is `raised` with the soft shadow. *Quiet* is text in accent.
   Heights 52 dp (primary) and 44 dp; radius 14 dp.
-- **Floating action:** an accent "ink drop" pill with the quill icon, docked above the bottom inset,
-  shrinking to a circle on scroll; the list always leaves 96 dp at the end so nothing is covered.
+- **Places dock:** the one bottom bar, on Notes, Tasks, Web and Settings alike (they are tabs:
+  each keeps its state, back always returns to Notes, none has a back arrow). A paper strip under
+  a hairline with four labelled places in small caps that grow with font scale. The current place
+  is in the accent under a small silk bookmark ribbon hanging from the dock's top rule, over a
+  soft round wash; no Material pill. Cells share the width; long labels size cells by their
+  width, and only past that does the dock stack (primary across the full width, places two to a
+  row).
+- **Primary action (New note):** an accent pill at the centre of the dock with a small chevron
+  saying it holds more. Tap: new note. Hold: the fan opens over a warm scrim (55% brown on
+  Paper, 66% black on the dark themes) with the button cut out of it, and the other ways (Quick
+  capture, From template, Photo, Voice note) sit on one paper card with small-caps labels;
+  slide to choose. Each way is also a TalkBack action. Nothing floats over content: the list
+  ends with breathing room, not a 96 dp hole.
+- **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
+  Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
+  than truncating.
 - **Sheets:** paper sheet with grain, 28 dp top radius, a short gilt grabber, title in Title 2.
 - **Dialogs:** a raised card centred over a warm 40% scrim, title in Title 2, actions as quiet
   buttons right-aligned, destructive action in `danger`.
@@ -161,7 +175,8 @@ All live in `core:designsystem` and are the only versions used.
   a magnifier over a blank page, a sleeping cat on a closed ledger, …), a Title 2 line and one
   sentence in Caption italics.
 - **Top bars:** no bar chrome. Large Display title that settles into a compact Title 3 title on
-  scroll, over the grained canvas; actions are bare Rhylotic Line icons.
+  scroll (and starts compact at large text), over the grained canvas with a soft fade beneath;
+  actions are bare Rhylotic Line icons, at most two (Search and a labelled More menu) on Notes.
 - **Snackbars:** a small dark "ink slip" (Paper) or parchment slip (dark themes) with Label type.
 
 ---
