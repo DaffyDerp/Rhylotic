@@ -78,11 +78,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         val data = (application as RhyloticApplication).data
         // Benchmark builds only: seed sample notes so the list, Web and Garden can be measured at size.
+        // Seeded once per install (a flag in plain prefs), so later launches measure the app, not the seeding.
         if (BuildConfig.BENCHMARK) intent.getIntExtra("seedNotes", 0).takeIf { it > 0 }?.let { count ->
-            kotlinx.coroutines.runBlocking {
+            val prefs = getSharedPreferences("benchmark", MODE_PRIVATE)
+            if (prefs.getInt("seeded", 0) != count) kotlinx.coroutines.runBlocking {
                 data.notes.seedForBenchmark(count, intent.getIntExtra("seedLinked", 0))
                 data.settings.setOnboarded(true)
                 data.settings.setGarden(shown = true)
+                prefs.edit().putInt("seeded", count).commit()
             }
         }
         setContent {

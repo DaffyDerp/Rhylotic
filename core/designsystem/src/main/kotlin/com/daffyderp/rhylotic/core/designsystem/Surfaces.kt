@@ -115,14 +115,22 @@ private object GrainShader {
     """
     private val cache = HashMap<Pair<Float, Boolean>, ShaderBrush>()
 
-    fun brush(amount: Float, dark: Boolean): ShaderBrush = cache.getOrPut(amount to dark) {
-        val shader = RuntimeShader(SRC).apply {
+    /** Compiling AGSL takes tens of ms; [RhyWarmup] does it off the main thread at launch. */
+    @Volatile private var compiled: RuntimeShader? = null
+    fun compile(): RuntimeShader = compiled ?: synchronized(this) { compiled ?: RuntimeShader(SRC).also { compiled = it } }
+
+    fun brush(amount: Float, dark: Boolean): ShaderBrush = synchronized(cache) { cache.getOrPut(amount to dark) {
+        // Each strength needs its own uniforms; the first is the warmed shader itself.
+        val shader = (if (cache.isEmpty()) compile() else RuntimeShader(SRC)).apply {
             setFloatUniform("amount", amount * 1.6f)
             setFloatUniform("darkTheme", if (dark) 1f else 0f)
         }
         ShaderBrush(shader)
-    }
+    } }
 }
+
+@androidx.annotation.RequiresApi(33)
+internal fun warmGrain() { GrainShader.compile() }
 
 /** A 128px noise tile, generated once per strength, repeated across the surface. */
 private object GrainTile {

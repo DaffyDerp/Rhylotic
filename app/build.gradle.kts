@@ -101,6 +101,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(platform(libs.compose.bom))
+    // Names each composable in system traces when (and only when) tracing is on: the benchmark
+    // traces then say which screen part a slow frame spent its time in.
+    implementation(libs.compose.runtime.tracing)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.work.runtime.ktx)

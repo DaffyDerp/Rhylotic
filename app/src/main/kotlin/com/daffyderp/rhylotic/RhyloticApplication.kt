@@ -24,6 +24,8 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
 
     override fun onCreate() {
         super.onCreate()
+        // Fonts and the grain shader load on a background thread while the activity is created.
+        com.daffyderp.rhylotic.core.designsystem.RhyWarmup.start(this)
         appScope.launch {
             data.tasks.tasks
                 // Typing autosaves often; wait for a pause before working out reminders.
