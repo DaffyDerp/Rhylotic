@@ -54,6 +54,25 @@ class CollectionEditUiTest {
         return { ui.state.collection }
     }
 
+    @Test fun draggingAFieldsGripMovesItDown() {
+        val c = live(SampleData.collection(ViewType.TABLE) as CollectionUi.Ready, CollectionPage.Fields)
+        val first = c().fields[0].name; val second = c().fields[1].name
+        compose.onNodeWithContentDescription("Reorder $first", useUnmergedTree = true).performTouchInput {
+            down(center); moveBy(Offset(0f, 40.dp.toPx())); moveBy(Offset(0f, 40.dp.toPx())); up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(second, first), c().fields.take(2).map { it.name })
+    }
+
+    @Test fun aFieldMovesUpWithTheTalkBackAction() {
+        val c = live(SampleData.collection(ViewType.TABLE) as CollectionUi.Ready, CollectionPage.Fields)
+        val first = c().fields[0].name; val second = c().fields[1].name
+        val actions = compose.onNodeWithContentDescription("Reorder $second").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        compose.runOnUiThread { actions.first { it.label == "Move up" }.action() }
+        compose.waitForIdle()
+        assertEquals(listOf(second, first), c().fields.take(2).map { it.name })
+    }
+
     @Test fun addingAFieldPutsItOnTheTable() {
         val c = live(SampleData.collection(ViewType.TABLE) as CollectionUi.Ready, CollectionPage.Fields)
         compose.onNodeWithText("Add a field").performClick()

@@ -30,6 +30,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -102,10 +108,49 @@ internal fun EditorScaffold(title: String, onBack: () -> Unit, action: (@Composa
 )
 }
 
+/**
+ * Reordering a slip: a grip of six inked dots at its end. Drag it up or down and the slip moves
+ * one place for every slip-height dragged, following the finger; TalkBack offers "Move up" and
+ * "Move down" as actions on the grip instead.
+ */
 @Composable
-private fun MoveButtons(name: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit) {
-    IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(RhyIcons.ChevronUp, contentDescription = "Move $name up", tint = Rhy.palette.inkSoft) }
-    IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(RhyIcons.ChevronDown, contentDescription = "Move $name down", tint = Rhy.palette.inkSoft) }
+private fun DragGrip(name: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit, onDrag: (Float) -> Unit) {
+    val p = Rhy.palette
+    val step = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+    val latestUp by androidx.compose.runtime.rememberUpdatedState(canUp)
+    val latestDown by androidx.compose.runtime.rememberUpdatedState(canDown)
+    val latestMove by androidx.compose.runtime.rememberUpdatedState(onMove)
+    val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
+    Box(
+        Modifier.size(48.dp)
+            .pointerInput(Unit) {
+                var acc = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { acc = 0f; haptics.tick() },
+                    onDragEnd = { acc = 0f; onDrag(0f) },
+                    onDragCancel = { acc = 0f; onDrag(0f) },
+                ) { change, dy ->
+                    change.consume()
+                    acc += dy
+                    if (acc > step / 2 && latestDown) { latestMove(1); acc -= step; haptics.tick() }
+                    else if (acc < -step / 2 && latestUp) { latestMove(-1); acc += step; haptics.tick() }
+                    onDrag(acc)
+                }
+            }
+            .semantics {
+                contentDescription = "Reorder $name"
+                customActions = listOfNotNull(
+                    if (canUp) androidx.compose.ui.semantics.CustomAccessibilityAction("Move up") { onMove(-1); true } else null,
+                    if (canDown) androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { onMove(1); true } else null,
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 10.dp, height = 16.dp)) {
+            val r = 1.6.dp.toPx()
+            for (col in 0..1) for (row in 0..2) drawCircle(p.inkFaint, r, androidx.compose.ui.geometry.Offset(r + col * (size.width - 2 * r), r + row * (size.height - 2 * r) / 2))
+        }
+    }
 }
 
 @Composable
@@ -123,8 +168,9 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
             item { Text("Every ${c.item} has these. Values live in each note's front matter, so they travel with it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm)) }
             items(c.fields, key = { it.id }) { f ->
                 val i = c.fields.indexOf(f)
+                var drag by remember { mutableFloatStateOf(0f) }
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Edit ${f.name}") { onOpen(CollectionPage.Field(f.id)) }.padding(start = 16.dp),
+                    Modifier.fillMaxWidth().zIndex(if (drag != 0f) 1f else 0f).graphicsLayer { translationY = drag; shadowElevation = if (drag != 0f) 8.dp.toPx() else 0f; shape = com.daffyderp.rhylotic.core.designsystem.RhyShapes.control }.padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Edit ${f.name}") { onOpen(CollectionPage.Field(f.id)) }.padding(start = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -134,7 +180,7 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
                         }
                         Text(fieldSummary(f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    MoveButtons(f.name, i > 0, i < c.fields.size - 1) { by -> onEdit { CollectionEdits.moveField(it, f.id, by) } }
+                    DragGrip(f.name, i > 0, i < c.fields.size - 1, onMove = { by -> onEdit { CollectionEdits.moveField(it, f.id, by) } }, onDrag = { drag = it })
                 }
             }
             item {
@@ -309,12 +355,13 @@ fun ViewsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) ->
             item { Text("Each view shows the same ${c.items} a different way. The first is where the collection opens.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm)) }
             items(c.views, key = { it.id }) { v ->
                 val i = c.views.indexOf(v)
-                Row(Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Rename ${v.name}") { renaming = v }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                var drag by remember { mutableFloatStateOf(0f) }
+                Row(Modifier.fillMaxWidth().zIndex(if (drag != 0f) 1f else 0f).graphicsLayer { translationY = drag; shadowElevation = if (drag != 0f) 8.dp.toPx() else 0f; shape = com.daffyderp.rhylotic.core.designsystem.RhyShapes.control }.padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Rename ${v.name}") { renaming = v }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(v.name.ifBlank { v.type.label }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(viewSummary(c, v), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    MoveButtons(v.name, i > 0, i < c.views.size - 1) { by -> onEdit { CollectionEdits.moveView(it, v.id, by) } }
+                    DragGrip(v.name, i > 0, i < c.views.size - 1, onMove = { by -> onEdit { CollectionEdits.moveView(it, v.id, by) } }, onDrag = { drag = it })
                     IconButton(onClick = { onEdit { CollectionEdits.removeView(it, v.id) } }, enabled = c.views.size > 1) { Icon(RhyIcons.Delete, contentDescription = "Remove ${v.name}") }
                 }
             }
