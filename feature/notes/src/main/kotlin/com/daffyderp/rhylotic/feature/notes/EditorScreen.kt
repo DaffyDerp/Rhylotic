@@ -443,7 +443,7 @@ fun EditorContent(
                     Text(
                         metaLine(state.note?.updatedAt, state.body, state.saved),
                         style = Rhy.type.meta,
-                        color = Rhy.palette.inkFaint,
+                        color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
                     )
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
@@ -593,7 +593,7 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Title" },
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline))
+                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline)) // faint-ok: placeholder
                 inner()
             }
         },
@@ -607,13 +607,13 @@ private fun BodyField(
     focusMode: Boolean = false, typewriter: Boolean = false, pageScroll: androidx.compose.foundation.ScrollState? = null,
 ) {
     val style = Rhy.type.reading.copy(color = Rhy.palette.ink, fontFeatureSettings = "kern, liga")
-    val faded = SpanStyle(color = Rhy.palette.inkFaint.copy(alpha = 0.55f))
+    val faded = SpanStyle(color = Rhy.palette.inkFaint.copy(alpha = 0.55f)) // faint-ok: focus-mode fade
     // Focus mode: everything but the paragraph being written fades back.
     val focusRange = if (focusMode) paragraphAround(value.text, value.selection.start) else null
     val all = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
     val here = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary)
     // Find matches are painted over the text without changing it (offsets map one to one).
-    val syntax = SpanStyle(color = Rhy.palette.inkFaint)
+    val syntax = SpanStyle(color = Rhy.palette.inkFaint) // faint-ok: Markdown syntax ghost
     val marks = remember(highlights, current, all, here, focusRange, faded, syntax) {
         androidx.compose.ui.text.input.VisualTransformation { t ->
             val b = androidx.compose.ui.text.AnnotatedString.Builder(t)
@@ -662,7 +662,7 @@ private fun BodyField(
                 if (value.text.isEmpty()) {
                     Text(
                         "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
-                        style = style.copy(color = MaterialTheme.colorScheme.outline),
+                        style = style.copy(color = Rhy.palette.inkSoft),
                     )
                 }
                 inner()
@@ -710,7 +710,7 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
             modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
+            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } }, // faint-ok: placeholder
         )
         Text(
             when { query.isBlank() -> ""; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },

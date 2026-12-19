@@ -80,13 +80,47 @@ and glowing (brown-black under an amber lamp, cream type, a deep vignette).
 | `sunken` (wells, fields) | #EAE1D1 | #060910 | #0C0804 |
 | `ink` (primary text) | #1D1A15 | #E6ECF4 ice white | #F1E4C9 cream |
 | `inkSoft` (secondary) | #5E554A | #9AA7BA | #BCA682 |
-| `inkFaint` (tertiary, rules) | #9A8F80 | #586579 | #7A6749 |
+| `inkFaint` (marks, rules, placeholders; never text) | #887E71 | #5E6A7E | #7A6749 |
 | `accent` | #7B2C30 oxblood | #86AEF0 fountain-pen blue | #F0A445 lamp amber |
 | `onAccent` | #FCF3EC | #07122A | #221303 |
 | `accentWash` (selection, highlight) | #F0DCD6 | #1C2B47 | #3E2A12 |
 | `forest` (growth, done) | #2F5040 | #7FC4B8 | #B4BE7E |
 | `gilt` (rare ornament) | #A27A32 | #B8C6DA steel | #E0B862 |
 | `danger` | #9C3225 | #F2A2A0 | #F09A82 |
+
+### Contrast
+Checked by `PaletteContrastTest` (WCAG 2 ratios, computed in `Contrast.kt`) on page, raised and sunken
+in every theme.
+- **Text that carries information** (body, meta, dates, captions, previews, totals, weekday letters,
+  checked-off tasks) reaches **4.5:1** against its surface: `ink` or `inkSoft`, never `inkFaint`.
+  `inkSoft` measures 5.6–7.1:1 on Paper, 6.9–8.2:1 on Ink, 7.3–8.5:1 on Lamplight.
+- **3:1** is enough only for large text (18sp, or 14sp bold), placeholders of empty fields, and marks
+  that are not text.
+- **`inkFaint` is for marks:** rules, hairlines, grips, chevrons, Markdown's syntax ghosts, ornaments
+  (the `⁂`), and empty-field placeholders. It measures at least 3:1 on every surface (Paper 3.07–3.89,
+  Ink 3.05–3.31, Lamplight 3.14–3.67). The focus-mode fade is a deliberate exception. Lines that use it
+  near text say why with a `// faint-ok:` note; `InkFaintUsageTest` fails on any other use as a text colour.
+- `accent` on page and `onAccent` on accent reach 4.5:1 (accent is used for text); so do `accentDeep`
+  on `accentWash` (selected chips) and the danger pill's text (`onDanger`: white on Paper, the dark
+  ground on Ink and Lamplight).
+- Labels in the Web reach 4.5:1; dimmed (unfocused) labels may drop to 3:1, never lower.
+
+### One accent
+The accent marks **the one primary action** on a screen (the dock's primary button, a dialog's confirm
+pill, Save, Add) **or the current selection** (a selected chip's wash, today in a calendar, the
+selected theme). Everything else speaks in ink:
+- Secondary actions (Restore, Empty trash, Clear, Move to today, Scan text, a dialog's Cancel) are
+  `ink`; destructive ones are `danger`. `RhyTextButton` is accent by default, so secondary uses pass
+  `contentColor = ink`; in a dialog's dismiss slot it is ink by itself.
+- Metadata is `inkSoft`: dates are `inkSoft` small caps (`Rhy.type.meta`), `danger` only when overdue.
+  Priority flags: high `danger`, medium `inkSoft`, low `inkFaint`. Activity icons and calendar dots
+  are `inkSoft`.
+- Chips: selected keeps the accent wash with `accentDeep` text and a dot; unselected is `ink` on sunken.
+- Warnings use their own tone, not the accent: the overdue notice is a danger slip with an ink action.
+- Progress bars are `forest` (growth), not accent.
+
+This matters most in Lamplight, where the amber accent would otherwise light every date and button,
+but it sharpens Paper and Ink too: the one accented thing is the thing to do.
 
 ### Surfaces and depth
 - **Paper:** canvas → page → raised, each lighter. Raised cards carry a **soft layered shadow**:

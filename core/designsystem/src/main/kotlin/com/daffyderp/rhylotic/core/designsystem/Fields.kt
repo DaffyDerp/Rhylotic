@@ -207,7 +207,7 @@ private fun FieldInner(
         if (prefix != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { prefix() }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (empty && placeholder != null) {
-                CompositionLocalProvider(LocalContentColor provides p.inkFaint, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { placeholder() }
+                CompositionLocalProvider(LocalContentColor provides p.inkFaint, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { placeholder() } // faint-ok: placeholder
             }
             inner()
         }

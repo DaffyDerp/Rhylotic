@@ -326,7 +326,7 @@ fun RhyAlertDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (dismissButton != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft) { dismissButton() }
+                if (dismissButton != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalDismissSlot provides true) { dismissButton() }
                 CompositionLocalProvider(LocalConfirmSlot provides true) { confirmButton() }
             }
         }

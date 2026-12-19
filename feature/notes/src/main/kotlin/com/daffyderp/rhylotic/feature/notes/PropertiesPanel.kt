@@ -126,7 +126,7 @@ fun PropertiesPanel(
 
 @Composable
 private fun Placeholder(text: String = "Empty") {
-    Text(text, style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkFaint)
+    Text(text, style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkFaint) // faint-ok: placeholder of an empty value
 }
 
 /** Edits one field in the way its type asks for. Save with null clears the field. */
