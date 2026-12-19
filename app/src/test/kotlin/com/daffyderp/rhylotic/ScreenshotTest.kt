@@ -73,6 +73,7 @@ class ScreenshotTest {
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
         "editor-find" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "the") },
+        "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/seeds/heirloom-tomatoes", {}, {}) } },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         "editor-image" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {

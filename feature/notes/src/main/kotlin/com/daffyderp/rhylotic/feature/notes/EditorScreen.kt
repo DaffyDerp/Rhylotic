@@ -650,14 +650,21 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
 
 /** After pasting a bare address: offer to make it a Markdown link named after the page's address. */
 @Composable
-internal fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
+fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = Rhy.spacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
+        if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column(Modifier.weight(1f).padding(top = Rhy.spacing.xs)) {
+            // At large text the address gets its own line, with the button under it.
+            Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
+        } else {
+            Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
+        }
         IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Keep as plain address") }
     }
 }
