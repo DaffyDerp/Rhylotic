@@ -579,12 +579,13 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
                 val highlight = target == name && dragging?.let(columnOf) != name
                 Column(
                     Modifier.width(264.dp).fillMaxHeight().clip(MaterialTheme.shapes.large)
-                        .background(if (highlight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                        // A shallow paper tray per column; it brightens when a card is held over it.
+                        .background(if (highlight) Rhy.palette.accentWash else Rhy.palette.sunken.copy(alpha = if (Rhy.palette.dark) 0.7f else 0.55f))
                         .onGloballyPositioned { colBounds[name] = it.boundsInRoot() }.padding(Rhy.spacing.sm),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp).semantics(mergeDescendants = true) { heading() }) {
                         if (name.isEmpty()) Text("No ${field.name.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) else ChoicePill(name, color)
-                        Text("  ${inCol.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("  ${inCol.size}", style = Rhy.type.figures.copy(fontSize = 13.sp), color = Rhy.palette.inkSoft)
                     }
                     if (inCol.isEmpty()) Text(if (dragging != null) "Drop here" else "Nothing here", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
                     // Lazy, so a column of a thousand cards only builds what's on screen.
@@ -812,23 +813,27 @@ private fun CalendarView(s: CollectionState, v: CollectionView, items: List<Coll
 fun CollectionStarterContent(folderName: String, onPick: (String) -> Unit) {
     val s = Rhy.spacing
     Column(Modifier.padding(horizontal = s.gutter)) {
-        Text("Make “$folderName” a collection", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text("Make “$folderName” a collection", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text(
             "Its notes become items with fields to sort, filter and see as a table, board, gallery or calendar. Notes and text stay as they are.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.sm),
         )
         LazyColumn(Modifier.heightIn(max = 520.dp)) {
             items(com.daffyderp.rhylotic.core.model.CollectionStarters.all, key = { it.id }) { st ->
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Use ${st.name}") { onPick(st.id) }.padding(vertical = s.sm),
+                // Each starter with its own small jacket, as if choosing a binding.
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClickLabel = "Use ${st.name}") { onPick(st.id) }.padding(vertical = s.sm),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (st.id == "blank") "Start empty" else st.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (st.fields.isEmpty()) "Add your own fields later" else st.fields.filter { !it.hidden }.joinToString(" · ") { it.name },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
+                    BookCover(if (st.id == "blank") "Blank" else st.name, null, Modifier.size(width = 40.dp, height = 58.dp))
+                    Column(Modifier.weight(1f).padding(start = s.md)) {
+                        Text(if (st.id == "blank") "Start empty" else st.name, style = MaterialTheme.typography.titleMedium, color = Rhy.palette.ink)
+                        Text(
+                            if (st.fields.isEmpty()) "Add your own fields later" else st.fields.filter { !it.hidden }.joinToString(" · ") { it.name },
+                            style = Rhy.type.caption, color = Rhy.palette.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                RhyRule()
             }
             item { Spacer(Modifier.height(s.xl)) }
         }
