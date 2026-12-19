@@ -24,16 +24,21 @@ object NoteVault {
     private val unb64 = Base64.getDecoder()
 
     /** What's kept on disk: nothing here opens a note without the password or the fingerprint. */
-    data class Vault(val salt: ByteArray, val iterations: Int, val byPassword: ByteArray, val byBiometric: ByteArray? = null) {
+    data class Vault(val salt: ByteArray, val iterations: Int, val byPassword: ByteArray, val byBiometric: ByteArray? = null, val byRecovery: ByteArray? = null) {
         fun toJson(): String = JSONObject().put("v", 1).put("salt", b64.encodeToString(salt)).put("iterations", iterations)
-            .put("byPassword", b64.encodeToString(byPassword)).apply { byBiometric?.let { put("byBiometric", b64.encodeToString(it)) } }.toString()
+            .put("byPassword", b64.encodeToString(byPassword)).apply {
+                byBiometric?.let { put("byBiometric", b64.encodeToString(it)) }
+                byRecovery?.let { put("byRecovery", b64.encodeToString(it)) }
+            }.toString()
+        private fun ByteArray?.same(o: ByteArray?) = if (this == null) o == null else o != null && contentEquals(o)
         override fun equals(other: Any?) = other is Vault && salt.contentEquals(other.salt) && iterations == other.iterations &&
-            byPassword.contentEquals(other.byPassword) && (byBiometric?.contentEquals(other.byBiometric ?: byteArrayOf()) ?: (other.byBiometric == null))
+            byPassword.contentEquals(other.byPassword) && byBiometric.same(other.byBiometric) && byRecovery.same(other.byRecovery)
         override fun hashCode() = salt.contentHashCode()
         companion object {
             fun fromJson(s: String?): Vault? = runCatching {
                 val o = JSONObject(s ?: return null)
-                Vault(unb64.decode(o.getString("salt")), o.getInt("iterations"), unb64.decode(o.getString("byPassword")), o.optString("byBiometric").ifEmpty { null }?.let(unb64::decode))
+                Vault(unb64.decode(o.getString("salt")), o.getInt("iterations"), unb64.decode(o.getString("byPassword")), o.optString("byBiometric").ifEmpty { null }?.let(unb64::decode),
+                    o.optString("byRecovery").ifEmpty { null }?.let(unb64::decode))
             }.getOrNull()
         }
     }
@@ -72,6 +77,21 @@ object NoteVault {
     fun changePassword(v: Vault, key: SecretKey, newPassword: CharArray): Vault {
         val salt = ByteArray(16).also(random::nextBytes)
         return v.copy(salt = salt, byPassword = encrypt(passwordKey(newPassword, salt, v.iterations), key.encoded))
+    }
+
+    /**
+     * A new recovery key for this vault (replacing any old one, which stops working).
+     * Returns the vault with the recovery wrap and the key as text to write down.
+     */
+    fun withRecoveryKey(v: Vault, key: SecretKey): Pair<Vault, String> {
+        val raw = RecoveryKey.random()
+        return v.copy(byRecovery = encrypt(SecretKeySpec(raw, "AES"), key.encoded)) to RecoveryKey.encode(raw)
+    }
+
+    /** The vault key from a recovery key, or null if it's wrong or the vault has none. */
+    fun unlockWithRecovery(v: Vault, text: String): SecretKey? {
+        val raw = RecoveryKey.decode(text).takeIf { it.size == RecoveryKey.BYTES } ?: return null
+        return decrypt(SecretKeySpec(raw, "AES"), v.byRecovery ?: return null)?.let { SecretKeySpec(it, "AES") }
     }
 
     /** Wraps the vault key with a cipher the biometric prompt has unlocked (ENCRYPT mode, GCM). */

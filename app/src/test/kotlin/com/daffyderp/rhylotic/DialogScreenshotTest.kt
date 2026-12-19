@@ -61,6 +61,11 @@ abstract class DialogScreenshotBase(private val size: String) {
         "import-preview" to ImportStep.Preview(pkg, ImportPreview(notes = 412, alreadyImported = 0, folders = 23, attachments = 57, lockedNotes = 2, encryptedAttachments = 1, trashedNotes = 9)),
         "import-preview-again" to ImportStep.Preview(pkg, ImportPreview(notes = 412, alreadyImported = 405, folders = 23, attachments = 57, lockedNotes = 0, encryptedAttachments = 0, trashedNotes = 9)),
         "import-done" to ImportStep.Done(ImportReport(added = 410, updated = 0, unchanged = 0, folders = 23, attachments = 57, lockedSkipped = listOf("Diary", "Passwords"), encryptedAttachmentsSkipped = 1)),
+        "import-done-unlock" to ImportStep.Done(ImportReport(added = 410, updated = 0, unchanged = 0, folders = 23, attachments = 57, lockedSkipped = listOf("Diary", "Passwords"), encryptedAttachmentsSkipped = 0), lockedToOpen = 2),
+        "import-unlock" to ImportStep.UnlockLocked(count = 2, rhyloticSetUp = false, rhyloticOpen = false),
+        "import-unlock-wrong" to ImportStep.UnlockLocked(count = 2, rhyloticSetUp = true, rhyloticOpen = true, error = "That PIN didn't open the Libraries 2 vault."),
+        "import-unlocking" to ImportStep.Unlocking,
+        "import-unlocked" to ImportStep.UnlockedDone(count = 2, asked = 2),
         "import-failed" to ImportStep.Failed("That's a backup from the original Libraries app. Restore it in Libraries 2 first, then export from there."),
     )
 
@@ -80,6 +85,32 @@ abstract class DialogScreenshotBase(private val size: String) {
                 theme = t; step = s
                 repeat(3) { compose.mainClock.advanceTimeBy(400); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
                 captureScreenRoboImage("build/outputs/roborazzi/$size/${t.name.lowercase()}/$name.png")
+            }
+        }
+    }
+
+    private val lockDialogs: List<Pair<String, @androidx.compose.runtime.Composable () -> Unit>> = listOf(
+        "recovery-key" to { com.daffyderp.rhylotic.feature.notes.RecoveryKeyDialog(com.daffyderp.rhylotic.core.data.RecoveryKey.encode(ByteArray(32) { (it * 37 + 11).toByte() }), onDone = {}) },
+        "recovery-reset" to { com.daffyderp.rhylotic.feature.notes.ResetWithRecoveryKeyDialog(onReset = { _, _ -> null }, onDismiss = {}) },
+        "lock-password-choose" to { com.daffyderp.rhylotic.feature.notes.ChooseLockPasswordDialog(onChoose = {}, onDismiss = {}) },
+    )
+
+    @Test fun lockDialogs() {
+        compose.mainClock.autoAdvance = false
+        var theme by mutableStateOf(ThemeChoice.LIGHT)
+        var which by mutableStateOf(0)
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme(theme = theme) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { androidx.compose.runtime.key(which) { lockDialogs[which].second() } }
+                }
+            }
+        }
+        for (t in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)) {
+            for (i in lockDialogs.indices) {
+                theme = t; which = i
+                repeat(3) { compose.mainClock.advanceTimeBy(400); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+                captureScreenRoboImage("build/outputs/roborazzi/$size/${t.name.lowercase()}/${lockDialogs[i].first}.png")
             }
         }
     }

@@ -18,7 +18,6 @@ object Libraries2Vault {
     data class Unlocked(val title: String, val body: String, val props: Map<String, Any?>, val tags: List<String>)
 
     private val b64 = Base64.getDecoder()
-    private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
     private fun gcmOpen(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray? = runCatching {
         Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv)) }.doFinal(data)
@@ -56,15 +55,7 @@ object Libraries2Vault {
 
     /** The recovery key as Libraries 2 printed it (groups of four, letters and digits). */
     fun recoveryBytes(text: String): ByteArray {
-        val t = text.uppercase().replace(Regex("[^0-9A-Z]"), "").replace('O', '0').replace('I', '1').replace('L', '1')
-        var bits = 0; var acc = 0
-        val out = mutableListOf<Byte>()
-        for (ch in t) {
-            val v = ALPHABET.indexOf(ch); if (v < 0) continue
-            acc = (acc shl 5) or v; bits += 5
-            if (bits >= 8) { out += ((acc ushr (bits - 8)) and 255).toByte(); bits -= 8 }
-        }
-        return out.toByteArray()
+        return com.daffyderp.rhylotic.core.data.RecoveryKey.decode(text)
     }
 
     fun unlockWithRecovery(vaultJson: String, recoveryText: String): ByteArray? {

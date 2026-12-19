@@ -1,5 +1,8 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,14 +49,23 @@ import com.daffyderp.rhylotic.core.designsystem.Rhy
 
 /** In place of a locked note's text until the vault is opened. */
 @Composable
-fun LockedGate(title: String, error: String?, fingerprint: Boolean, onUnlock: (CharArray) -> Unit, onFingerprint: () -> Unit, modifier: Modifier = Modifier) {
+fun LockedGate(title: String, error: String?, fingerprint: Boolean, onUnlock: (CharArray) -> Unit, onFingerprint: () -> Unit, modifier: Modifier = Modifier) =
+    PasswordGate(title.ifBlank { "Locked note" }, "This note is locked. Its text is encrypted on this phone.", error, fingerprint, onUnlock, onFingerprint, null, modifier)
+
+/** Over the whole app while "Lock Rhylotic" is on. */
+@Composable
+fun AppLockGate(error: String?, fingerprint: Boolean, onUnlock: (CharArray) -> Unit, onFingerprint: () -> Unit, onForgot: () -> Unit, modifier: Modifier = Modifier) =
+    PasswordGate("Rhylotic is locked", "Enter your lock password to open your notes.", error, fingerprint, onUnlock, onFingerprint, onForgot, modifier)
+
+@Composable
+private fun PasswordGate(title: String, message: String, error: String?, fingerprint: Boolean, onUnlock: (CharArray) -> Unit, onFingerprint: () -> Unit, onForgot: (() -> Unit)?, modifier: Modifier) {
     var pw by remember { mutableStateOf("") }
     val submit = { if (pw.isNotEmpty()) { onUnlock(pw.toCharArray()); pw = "" } }
     Column(modifier.fillMaxSize().padding(Rhy.spacing.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
         Spacer(Modifier.size(Rhy.spacing.md))
-        Text(title.ifBlank { "Locked note" }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Text("This note is locked. Its text is encrypted on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Rhy.spacing.xs, bottom = Rhy.spacing.lg))
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Rhy.spacing.xs, bottom = Rhy.spacing.lg))
         OutlinedTextField(
             pw, { pw = it }, singleLine = true, label = { Text("Lock password") },
             visualTransformation = PasswordVisualTransformation(),
@@ -69,6 +81,7 @@ fun LockedGate(title: String, error: String?, fingerprint: Boolean, onUnlock: (C
             }
             Button(onClick = submit, enabled = pw.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Unlock") }
         }
+        if (onForgot != null) TextButton(onClick = onForgot, modifier = Modifier.padding(top = Rhy.spacing.sm).heightIn(min = 48.dp)) { Text("Forgot it? Use the recovery key") }
     }
 }
 
@@ -119,70 +132,216 @@ fun LockDialog(setUp: Boolean, open: Boolean, onLock: (hideTitle: Boolean, passw
     )
 }
 
-/** Settings → Locked notes. Shown once a lock password exists. */
+/** Settings → Locks: the lock password, its recovery key, fingerprint, and locking the whole app. */
 @Composable
 fun LockedNotesSection() {
     val data = dataContainer()
     val context = androidx.compose.ui.platform.LocalContext.current
     val locks = data.locks
-    if (!locks.isSetUp) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val settings by data.settings.settings.collectAsState(initial = null)
     var tick by remember { mutableStateOf(0) } // re-read vault state after changes
-    var changing by remember { mutableStateOf(false) }
-    var askForFingerprint by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<LockDialogKind?>(null) }
+    var afterPassword by remember { mutableStateOf<(() -> Unit)?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val setUp = remember(tick) { locks.isSetUp }
     val bio = remember(tick) { BiometricLock.enabled(locks) }
+    val hasRecovery = remember(tick) { locks.hasRecoveryKey }
     val canBio = remember { BiometricLock.available(context) }
+    fun withOpenVault(then: () -> Unit) { if (locks.isOpen) then() else { afterPassword = then; dialog = LockDialogKind.PASSWORD } }
     fun turnOnFingerprint() {
         val act = context as? androidx.fragment.app.FragmentActivity ?: return
         BiometricLock.enable(act, locks) { err -> message = err ?: "Fingerprint unlock is on."; tick++ }
     }
     LockedNotesSectionContent(
-        fingerprintOn = bio, fingerprintAvailable = canBio, message = message,
-        onChangePassword = { changing = true },
+        setUp = setUp, appLockOn = settings?.appLock == true, fingerprintOn = bio, fingerprintAvailable = canBio, hasRecoveryKey = hasRecovery, message = message,
+        onSetUp = { dialog = LockDialogKind.SET_UP },
+        onAppLock = { on ->
+            scope.launch { data.settings.setAppLock(on) }
+            if (on) locks.appLocked.value = false // already inside: don't lock until next time
+            message = if (on) "Rhylotic will ask for the lock password when you come back." else "Rhylotic opens without a password."
+        },
+        onChangePassword = { dialog = LockDialogKind.CHANGE },
         onFingerprint = { on ->
             if (!on) { BiometricLock.disable(locks); message = "Fingerprint unlock is off."; tick++ }
-            else if (locks.isOpen) turnOnFingerprint() else askForFingerprint = true
+            else withOpenVault(::turnOnFingerprint)
         },
         onLockNow = { locks.close(); message = "Locked notes are locked." },
+        onRecoveryKey = { withOpenVault { locks.newRecoveryKey(); tick++ } },
+        onForgot = { dialog = LockDialogKind.FORGOT },
     )
-    if (changing) ChangeLockPasswordDialog(
-        onChange = { current, new ->
-            when {
-                !locks.open(current) -> "That isn't the current lock password."
-                !locks.changePassword(new) -> "Couldn't change the password."
-                else -> { message = "Lock password changed."; null }
-            }
-        },
-        onDismiss = { changing = false },
-    )
-    if (askForFingerprint) PasswordPrompt(
-        title = "Enter your lock password", onSubmit = { pw -> if (locks.open(pw)) { askForFingerprint = false; turnOnFingerprint(); null } else "That isn't the lock password." },
-        onDismiss = { askForFingerprint = false },
-    )
+    when (dialog) {
+        LockDialogKind.SET_UP -> ChooseLockPasswordDialog(
+            onChoose = { pw -> locks.setUp(pw); pw.fill(' '); message = "Lock password set."; tick++ },
+            onDismiss = { dialog = null },
+        )
+        LockDialogKind.CHANGE -> ChangeLockPasswordDialog(
+            onChange = { current, new ->
+                when {
+                    !locks.open(current) -> "That isn't the current lock password."
+                    !locks.changePassword(new) -> "Couldn't change the password."
+                    else -> { message = "Lock password changed."; null }
+                }
+            },
+            onDismiss = { dialog = null },
+        )
+        LockDialogKind.FORGOT -> ResetWithRecoveryKeyDialog(
+            onReset = { key, pw -> if (locks.resetWithRecoveryKey(key, pw)) { message = "New lock password set."; tick++; null } else "That recovery key doesn't fit this lock." },
+            onDismiss = { dialog = null },
+        )
+        LockDialogKind.PASSWORD -> PasswordPrompt(
+            title = "Enter your lock password",
+            onSubmit = { pw -> if (locks.open(pw)) { dialog = null; afterPassword?.invoke(); afterPassword = null; null } else "That isn't the lock password." },
+            onDismiss = { dialog = null; afterPassword = null },
+        )
+        null -> Unit
+    }
 }
 
+private enum class LockDialogKind { SET_UP, CHANGE, FORGOT, PASSWORD }
+
 @Composable
-fun LockedNotesSectionContent(fingerprintOn: Boolean, fingerprintAvailable: Boolean, message: String?, onChangePassword: () -> Unit, onFingerprint: (Boolean) -> Unit, onLockNow: () -> Unit) {
+fun LockedNotesSectionContent(
+    setUp: Boolean, appLockOn: Boolean, fingerprintOn: Boolean, fingerprintAvailable: Boolean, hasRecoveryKey: Boolean, message: String?,
+    onSetUp: () -> Unit = {}, onAppLock: (Boolean) -> Unit = {}, onChangePassword: () -> Unit = {}, onFingerprint: (Boolean) -> Unit = {},
+    onLockNow: () -> Unit = {}, onRecoveryKey: () -> Unit = {}, onForgot: () -> Unit = {},
+) {
     val s = Rhy.spacing
     Column(Modifier.padding(top = s.lg)) {
-        Text("Locked notes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text("They lock again 30 seconds after you leave Rhylotic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (fingerprintAvailable) Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Switch) { onFingerprint(!fingerprintOn) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Unlock with fingerprint", style = MaterialTheme.typography.bodyLarge)
-                Text("The password always works too.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            androidx.compose.material3.Switch(checked = fingerprintOn, onCheckedChange = null)
+        Text("Locks", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        if (!setUp) {
+            Text("One lock password locks single notes (from a note's menu) or the whole app. It comes with a recovery key in case you forget it.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs))
+            OutlinedButton(onClick = onSetUp, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Choose a lock password") }
+            message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
+            return@Column
         }
+        Text("Locked notes lock again 30 seconds after you leave Rhylotic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SwitchRow("Lock Rhylotic", "Ask for the lock password whenever you come back after 30 seconds. Also hides your notes from the recent-apps view.", appLockOn, onAppLock)
+        if (fingerprintAvailable) SwitchRow("Unlock with fingerprint", "The password always works too.", fingerprintOn, onFingerprint)
         Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             OutlinedButton(onClick = onChangePassword, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("New password", maxLines = 1) }
             OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Lock now", maxLines = 1) }
         }
+        Row(Modifier.padding(top = s.xs), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            OutlinedButton(onClick = onRecoveryKey, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (hasRecoveryKey) "New recovery key" else "Make a recovery key", maxLines = 1) }
+            TextButton(onClick = onForgot, enabled = hasRecoveryKey, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Forgot password?", maxLines = 1) }
+        }
+        if (!hasRecoveryKey) Text("No recovery key yet: if you forget the password, locked notes can't be opened.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
     }
+}
+
+@Composable
+private fun SwitchRow(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Switch) { onChange(!on) }.padding(vertical = Rhy.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = Rhy.spacing.sm)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+    }
+}
+
+/** First lock password from Settings. */
+@Composable
+fun ChooseLockPasswordDialog(onChoose: (CharArray) -> Unit, onDismiss: () -> Unit) {
+    var pw by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val mismatch = again.isNotEmpty() && again != pw
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a lock password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                Text("Locked notes are encrypted with it. Next you'll get a recovery key: keep it somewhere safe, because nothing else can open locked notes if the password is forgotten.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text("Lock password") }, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(again, { again = it }, singleLine = true, label = { Text("The same again") }, isError = mismatch,
+                    supportingText = { Text(if (mismatch) "The two don't match." else "At least 4 characters.") },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(enabled = pw.length >= 4 && pw == again, onClick = { onChoose(pw.toCharArray()); onDismiss() }) { Text("Set password") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Shows a just-made recovery key once, wherever the lock password was chosen. */
+@Composable
+fun RecoveryKeyPrompt() {
+    val locks = dataContainer().locks
+    val key by locks.freshRecoveryKey.collectAsState()
+    key?.let { RecoveryKeyDialog(it, onDone = { locks.freshRecoveryKey.value = null }) }
+}
+
+@Composable
+fun RecoveryKeyDialog(key: String, onDone: () -> Unit) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = {}, // it must be acknowledged: this is the only time it's shown
+        title = { Text("Your recovery key") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                Text("If you forget the lock password, this key sets a new one. It's shown only now. Write it down or keep it in a password manager, away from this phone.", style = MaterialTheme.typography.bodyMedium)
+                // Cut out of the dialog in the page colour with a rule, like a slip of paper to copy from.
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.background, shape = MaterialTheme.shapes.medium,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        // 13 groups: rows of 4, 4 and 5 keep the block even instead of leaving one group alone.
+                        key.split('-').let { g -> listOf(g.take(4), g.drop(4).take(4), g.drop(8)) }.filter { it.isNotEmpty() }.joinToString("\n") { it.joinToString(" ") },
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(Rhy.spacing.md).fillMaxWidth().semantics { contentDescription = "Recovery key: " + key.replace("-", " ").toCharArray().joinToString(" ") },
+                    )
+                }
+                OutlinedButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(key)); copied = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (copied) "Copied" else "Copy")
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { saved = !saved }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(saved, null); Text("I've kept it somewhere safe", Modifier.padding(start = Rhy.spacing.sm), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = saved, onClick = onDone) { Text("Done") } },
+    )
+}
+
+/** Forgotten lock password: the recovery key, then a new password twice. [onReset] returns an error, or null when done. */
+@Composable
+fun ResetWithRecoveryKeyDialog(onReset: (String, CharArray) -> String?, onDismiss: () -> Unit) {
+    var key by remember { mutableStateOf("") }
+    var pw by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val mismatch = again.isNotEmpty() && again != pw
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Use the recovery key") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                OutlinedTextField(key, { key = it; error = null }, label = { Text("Recovery key") }, minLines = 2,
+                    supportingText = { Text("Spaces, dashes and capitals don't matter.") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text("New lock password") }, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(again, { again = it }, singleLine = true, label = { Text("The same again") }, isError = mismatch,
+                    supportingText = { Text(if (mismatch) "The two don't match." else "Locked notes stay as they are.") },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            }
+        },
+        confirmButton = { TextButton(enabled = key.isNotBlank() && pw.length >= 4 && pw == again, onClick = { val e = onReset(key, pw.toCharArray()); if (e == null) onDismiss() else error = e }) { Text("Set password") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** Current password, then the new one twice. [onChange] returns an error message, or null when done. */

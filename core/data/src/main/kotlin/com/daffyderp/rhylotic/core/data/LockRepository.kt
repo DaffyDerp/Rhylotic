@@ -24,16 +24,48 @@ class LockRepository(private val db: RhyloticDatabase, private val notes: NotesR
     companion object { const val HIDDEN_TITLE = "Locked note" }
 
     @Volatile private var key: SecretKey? = null
+
+    /**
+     * A recovery key made just now and not yet shown. The app shows it once, wherever the lock
+     * password was chosen, then clears it; it is never stored anywhere else.
+     */
+    val freshRecoveryKey = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** True while "Lock Rhylotic" is on and the app hasn't been opened since it last locked. */
+    val appLocked = kotlinx.coroutines.flow.MutableStateFlow(true)
+    val hasRecoveryKey: Boolean get() = store.read()?.byRecovery != null
     val isSetUp: Boolean get() = store.read() != null
     val isOpen: Boolean get() = key != null
     val vault: NoteVault.Vault? get() = store.read()
 
-    /** First time: choose the lock password. */
-    fun setUp(password: CharArray) {
+    /** First time: choose the lock password. Also makes the recovery key, returned and offered in [freshRecoveryKey]. */
+    fun setUp(password: CharArray): String {
         check(!isSetUp) { "The vault already exists" }
         val (v, k) = NoteVault.create(password, iterations)
-        store.write(v); key = k
+        val (withRecovery, text) = NoteVault.withRecoveryKey(v, k)
+        store.write(withRecovery); key = k
+        freshRecoveryKey.value = text
+        return text
     }
+
+    /** A new recovery key (the old one stops working). Needs the vault open. */
+    fun newRecoveryKey(): String? {
+        val k = key ?: return null
+        val (v, text) = NoteVault.withRecoveryKey(store.read() ?: return null, k)
+        store.write(v); freshRecoveryKey.value = text
+        return text
+    }
+
+    /** Forgotten password: the recovery key sets a new one. Locked notes and fingerprint unlock keep working. */
+    fun resetWithRecoveryKey(text: String, newPassword: CharArray): Boolean {
+        val v = store.read() ?: return false
+        val k = NoteVault.unlockWithRecovery(v, text) ?: return false
+        store.write(NoteVault.changePassword(v, k, newPassword)); key = k
+        return true
+    }
+
+    /** Checks the password without opening locked notes (for "Lock Rhylotic"). */
+    fun checkPassword(password: CharArray): Boolean = store.read()?.let { NoteVault.unlock(it, password) } != null
 
     /** Opens with the password; false when it's wrong. */
     fun open(password: CharArray): Boolean = store.read()?.let { NoteVault.unlock(it, password) }?.also { key = it } != null

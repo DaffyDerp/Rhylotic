@@ -90,4 +90,6 @@ data class UserSettings(
     val font: FontChoice = FontChoice.SERIF,
     val sort: NoteSort = NoteSort.UPDATED,
     val onboarded: Boolean = false,
+    /** "Lock Rhylotic": the lock password (or fingerprint) opens the app. */
+    val appLock: Boolean = false,
 )

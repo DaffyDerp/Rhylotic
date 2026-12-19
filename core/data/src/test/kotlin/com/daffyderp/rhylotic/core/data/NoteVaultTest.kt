@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.core.data
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -51,5 +52,23 @@ class NoteVaultTest {
         val dec = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, hw, GCMParameterSpec(128, NoteVault.biometricIv(wrapped))) }
         assertEquals(key.encoded.toList(), NoteVault.unwrapWithBiometric(wrapped, dec)!!.encoded.toList())
         assertEquals(wrapped, NoteVault.Vault.fromJson(wrapped.toJson()))
+    }
+
+    @Test fun recoveryKeyOpensTheVaultAndForgivesHowItIsTyped() {
+        val (v0, key) = NoteVault.create("moss".toCharArray(), iterations = 1000)
+        val (v, text) = NoteVault.withRecoveryKey(v0, key)
+        assertEquals(52 + 12, text.length) // 52 characters in groups of four
+        val back = NoteVault.Vault.fromJson(v.toJson())!!
+        assertEquals(v, back)
+        assertArrayEquals(key.encoded, NoteVault.unlockWithRecovery(back, text)!!.encoded)
+        val sloppy = text.lowercase().replace("-", " ").replace('0', 'o').replace('1', 'l')
+        assertArrayEquals(key.encoded, NoteVault.unlockWithRecovery(back, sloppy)!!.encoded)
+        assertNull(NoteVault.unlockWithRecovery(back, text.dropLast(3) + "ZZZ"))
+        assertNull(NoteVault.unlockWithRecovery(back, "short"))
+        assertNull(NoteVault.unlockWithRecovery(v0, text)) // no recovery wrap
+    }
+
+    @Test fun recoveryKeyTextRoundTrips() {
+        repeat(50) { val raw = RecoveryKey.random(); assertArrayEquals(raw, RecoveryKey.decode(RecoveryKey.encode(raw))) }
     }
 }

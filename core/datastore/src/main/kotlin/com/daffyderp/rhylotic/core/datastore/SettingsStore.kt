@@ -22,6 +22,7 @@ class SettingsStore(private val context: Context) {
         val font = stringPreferencesKey("font")
         val sort = stringPreferencesKey("sort")
         val onboarded = booleanPreferencesKey("onboarded")
+        val appLock = booleanPreferencesKey("appLock")
         val recentSearches = stringPreferencesKey("recentSearches")
     }
 
@@ -52,6 +53,7 @@ class SettingsStore(private val context: Context) {
             font = p[Keys.font].toEnum(FontChoice.SERIF),
             sort = p[Keys.sort].toEnum(NoteSort.UPDATED),
             onboarded = p[Keys.onboarded] ?: false,
+            appLock = p[Keys.appLock] ?: false,
         )
     }
 
@@ -59,6 +61,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setFont(value: FontChoice) { context.dataStore.edit { it[Keys.font] = value.name } }
     suspend fun setSort(value: NoteSort) { context.dataStore.edit { it[Keys.sort] = value.name } }
     suspend fun setOnboarded(value: Boolean) { context.dataStore.edit { it[Keys.onboarded] = value } }
+    suspend fun setAppLock(value: Boolean) { context.dataStore.edit { it[Keys.appLock] = value } }
 }
 
 private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =

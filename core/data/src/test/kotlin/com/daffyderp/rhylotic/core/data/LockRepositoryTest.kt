@@ -64,6 +64,28 @@ class LockRepositoryTest : RepoTestBase() {
         assertFalse(back.locked)
         assertEquals(listOf(id), repo.rankedSearchIds("garage"))
     }
+
+    @Test fun forgottenPasswordIsResetWithTheRecoveryKey() = runBlocking {
+        val id = repo.createNote(title = "Garnet", body = "under the floorboard")
+        val recovery = locks.setUp("first".toCharArray())
+        assertEquals(recovery, locks.freshRecoveryKey.value)
+        assertTrue(locks.hasRecoveryKey)
+        locks.lock(id, hideTitle = false); locks.close()
+        assertFalse(locks.resetWithRecoveryKey("0000-0000", "second".toCharArray()))
+        assertTrue(locks.resetWithRecoveryKey(recovery, "second".toCharArray()))
+        locks.close()
+        assertFalse(locks.open("first".toCharArray()))
+        assertTrue(locks.open("second".toCharArray()))
+        assertEquals("under the floorboard", locks.read(id)!!.body)
+        // A new recovery key retires the old one.
+        val next = locks.newRecoveryKey()!!
+        assertFalse(locks.resetWithRecoveryKey(recovery, "third".toCharArray()))
+        assertTrue(locks.resetWithRecoveryKey(next, "third".toCharArray()))
+        // Checking the password for the app lock doesn't open locked notes.
+        locks.close()
+        assertTrue(locks.checkPassword("third".toCharArray()))
+        assertFalse(locks.isOpen)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

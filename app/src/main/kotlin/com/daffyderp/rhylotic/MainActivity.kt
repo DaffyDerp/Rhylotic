@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +46,11 @@ import com.daffyderp.rhylotic.feature.update.Updater
 /** A FragmentActivity (still a ComponentActivity) so the fingerprint prompt can attach to it. */
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val relock = android.os.Handler(android.os.Looper.getMainLooper())
-    private val relockNow = Runnable { (application as RhyloticApplication).data.locks.close() }
+    private val relockNow = Runnable {
+        val locks = (application as RhyloticApplication).data.locks
+        locks.close()
+        locks.appLocked.value = true // shown only if "Lock Rhylotic" is on
+    }
 
     /** Locked notes lock again 30 s after Rhylotic leaves the screen (long enough for the save on stop). */
     override fun onStop() {
@@ -75,6 +80,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val loaded by data.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val settings = loaded ?: UserSettings()
             val dark = settings.theme.isDark(isSystemInDarkTheme())
+            // With "Lock Rhylotic" on, the recent-apps view shows a blank card instead of a note.
+            androidx.compose.runtime.LaunchedEffect(settings.appLock) {
+                if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!settings.appLock)
+            }
             DisposableEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
@@ -83,14 +92,57 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             RhyloticTheme(theme = settings.theme, font = settings.font) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    FirstRunGate(loaded) {
-                        RhyloticNavHost()
-                        PendingRenameCheck(shouldCheck = (application as RhyloticApplication)::claimPendingRenameCheck)
+                    AppLock(loaded) {
+                        FirstRunGate(loaded) {
+                            RhyloticNavHost()
+                            PendingRenameCheck(shouldCheck = (application as RhyloticApplication)::claimPendingRenameCheck)
+                        }
                     }
+                    com.daffyderp.rhylotic.feature.notes.RecoveryKeyPrompt()
                 }
             }
         }
     }
+}
+
+/**
+ * "Lock Rhylotic": nothing of the app is drawn until the lock password or fingerprint is given.
+ * Opening the app doesn't open locked notes; they still ask for themselves.
+ */
+@Composable
+private fun AppLock(settings: UserSettings?, content: @Composable () -> Unit) {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? androidx.fragment.app.FragmentActivity
+    val locks = (activity?.application as? RhyloticApplication)?.data?.locks
+    val locked by (locks?.appLocked ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsStateWithLifecycle()
+    if (settings == null) return // unknown yet: draw nothing rather than the notes
+    if (!settings.appLock || locks == null || !locks.isSetUp || !locked) { content(); return }
+    var error by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var forgot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val fingerprint = androidx.compose.runtime.remember { com.daffyderp.rhylotic.feature.notes.BiometricLock.enabled(locks) && activity != null && com.daffyderp.rhylotic.feature.notes.BiometricLock.available(activity) }
+    val byFingerprint = {
+        val wasOpen = locks.isOpen
+        activity?.let { act ->
+            com.daffyderp.rhylotic.feature.notes.BiometricLock.unlock(act, locks) { err ->
+                if (err == null) { if (!wasOpen) locks.close(); locks.appLocked.value = false } else error = err
+            }
+        }
+        Unit
+    }
+    // Offer the fingerprint straight away when it's on.
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (fingerprint) byFingerprint() }
+    com.daffyderp.rhylotic.feature.notes.AppLockGate(
+        error = error, fingerprint = fingerprint,
+        onUnlock = { pw -> if (locks.checkPassword(pw)) { error = null; locks.appLocked.value = false } else error = "That isn't the lock password."; pw.fill(' ') },
+        onFingerprint = byFingerprint,
+        onForgot = { forgot = true },
+    )
+    if (forgot) com.daffyderp.rhylotic.feature.notes.ResetWithRecoveryKeyDialog(
+        onReset = { key, pw ->
+            val wasOpen = locks.isOpen
+            if (locks.resetWithRecoveryKey(key, pw)) { if (!wasOpen) locks.close(); locks.appLocked.value = false; null } else "That recovery key doesn't fit this lock."
+        },
+        onDismiss = { forgot = false },
+    )
 }
 
 /**
