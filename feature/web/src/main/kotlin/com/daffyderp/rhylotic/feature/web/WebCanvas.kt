@@ -160,7 +160,7 @@ internal fun WebChart(
             val start = withFrameNanos { it }
             while (true) {
                 withFrameNanos { now ->
-                    if (!layout.settled) layout.step()
+                    if (!layout.settled) { android.os.Trace.beginSection("web.layoutStep"); layout.step(); android.os.Trace.endSection() }
                     clock = now - start
                 }
                 frame++
@@ -197,8 +197,13 @@ internal fun WebChart(
 
         val scope = rememberCoroutineScope()
         val background = remember(p) { WebBackground(p) }
-        val edgePath = remember { android.graphics.Path() }
-        val litPath = remember { android.graphics.Path() }
+        // Threads as batched line segments, two per thread through its bow's midpoint: one
+        // drawLines call for thousands of threads, where stroking one long path was the most
+        // expensive thing on the render thread (benchmark traces, Phase 4).
+        val edgeA = remember(graph) { IntArray(graph.edges.size) { graph.edges[it].first } }
+        val edgeB = remember(graph) { IntArray(graph.edges.size) { graph.edges[it].second } }
+        val edgeLines = remember(graph) { FloatArray(graph.edges.size * 8) }
+        val litLines = remember(graph) { FloatArray(graph.edges.size * 8) }
         val buckets = remember(layout) { NodeBuckets(layout.size) }
         val taken = remember { ArrayList<Rect>(64) }
 
@@ -254,38 +259,50 @@ internal fun WebChart(
                 },
         ) {
             frame // each tick redraws
+            android.os.Trace.beginSection("web.place")
             place()
+            android.os.Trace.endSection()
             val f = focus.value
             val shown = reveal.value
+            android.os.Trace.beginSection("web.sky")
             background.draw(this, offset, scale, clock / 1e9f, inspection)
+            android.os.Trace.endSection()
 
             // ---- threads
+            android.os.Trace.beginSection("web.threads")
             val n = layout.size
-            edgePath.rewind(); litPath.rewind()
             val w = this.size.width; val h = this.size.height
-            for ((a, b) in graph.edges) {
+            var ne = 0; var nl = 0
+            for (k in edgeA.indices) {
+                val a = edgeA[k]; val b = edgeB[k]
                 val ax = sx[a]; val ay = sy[a]; val bx = sx[b]; val by = sy[b]
                 if ((ax < 0 && bx < 0) || (ay < 0 && by < 0) || (ax > w && bx > w) || (ay > h && by > h)) continue
-                // A gentle bow, always to the same side, like threads pinned between pins.
-                val mx = (ax + bx) / 2 - (by - ay) * 0.12f
-                val my = (ay + by) / 2 + (bx - ax) * 0.12f
+                // A gentle bow, always to the same side, like threads pinned between pins: the
+                // midpoint of the quadratic bow, (a + 2m + b) / 4, with m offset sideways.
+                val qx = (ax + bx) / 2 - (by - ay) * 0.06f
+                val qy = (ay + by) / 2 + (bx - ax) * 0.06f
                 val lit = highlighted != null && (a == selectedIndex || b == selectedIndex)
-                val path = if (lit) litPath else edgePath
-                path.moveTo(ax, ay); path.quadTo(mx, my, bx, by)
+                val arr = if (lit) litLines else edgeLines
+                var o = if (lit) nl else ne
+                arr[o++] = ax; arr[o++] = ay; arr[o++] = qx; arr[o++] = qy
+                arr[o++] = qx; arr[o++] = qy; arr[o++] = bx; arr[o++] = by
+                if (lit) nl = o else ne = o
             }
             val zoomFade = ((scale - MIN_SCALE) / 1.2f).coerceIn(0.35f, 1f)
             drawIntoCanvas { c ->
                 paints.edge.alpha = (255 * paints.edgeAlpha * zoomFade * shown * (1f - 0.82f * f)).toInt()
                 paints.edge.strokeWidth = (0.8f + 0.4f * zoomFade) * px
-                c.nativeCanvas.drawPath(edgePath, paints.edge)
-                if (f > 0f) {
+                if (ne > 0) c.nativeCanvas.drawLines(edgeLines, 0, ne, paints.edge)
+                if (f > 0f && nl > 0) {
                     paints.edgeLit.alpha = (255 * f * shown).toInt()
                     paints.edgeLit.strokeWidth = 1.8f * px
-                    c.nativeCanvas.drawPath(litPath, paints.edgeLit)
+                    c.nativeCanvas.drawLines(litLines, 0, nl, paints.edgeLit)
                 }
             }
+            android.os.Trace.endSection()
 
             // ---- stars, batched by colour, size and dimming
+            android.os.Trace.beginSection("web.stars")
             buckets.fill(n, groupIndex, colours.size, highlighted, sx, sy, w, h) { i -> radius(i) / px }
             drawIntoCanvas { c ->
                 val canvas = c.nativeCanvas
@@ -295,6 +312,7 @@ internal fun WebChart(
                     paints.drawStars(canvas, colour, r, fade, pts, start, count)
                 }
             }
+            android.os.Trace.endSection()
 
             // ---- the selection: a lamplit ring that breathes
             if (selectedIndex != null) {
@@ -306,6 +324,7 @@ internal fun WebChart(
             }
 
             // ---- labels: more appear as you zoom in; the selection's neighbours first when focused
+            android.os.Trace.beginSection("web.labels")
             taken.clear()
             val budget = labelBudget(scale, initial.first)
             var drawn = 0
@@ -335,6 +354,7 @@ internal fun WebChart(
                 val dim = if (highlighted != null) 1f - 0.8f * f else 1f
                 label(i, shown * edge * dim)
             }
+            android.os.Trace.endSection()
         }
 
         // The selected star as a shared element: opening the note grows its page out of the star.
@@ -374,7 +394,7 @@ internal fun webColours(p: RhyPalette): List<Color> = if (!p.dark) listOf(
 
 private class WebPaints(val p: RhyPalette, colours: List<Color>) {
     val edgeAlpha = if (p.dark) 0.30f else 0.34f
-    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (if (p.dark) p.ink else p.inkSoft).toArgb(); strokeCap = Paint.Cap.ROUND }
+    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (if (p.dark) p.ink else p.inkSoft).toArgb(); strokeCap = Paint.Cap.BUTT }
     val edgeLit = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = p.accent.toArgb(); strokeCap = Paint.Cap.ROUND }
     val labelBack = (if (p.dark) p.canvas else p.page).copy(alpha = 0.78f)
     private val core = colours.map { c -> Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE } }

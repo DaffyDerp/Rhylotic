@@ -67,16 +67,16 @@ jobs:
           path: |
             bench-summary.md
             benchmark/build/outputs/
-            app/src/main/generated/baselineProfiles/
+            app/src/*/generated/baselineProfiles/
           if-no-files-found: warn
 
       - name: Commit the Baseline Profile
         if: always()
         run: |
-          if [ -n "$(git status --porcelain app/src/main/generated)" ]; then
+          if [ -n "$(git status --porcelain --untracked-files=all app/src | grep generated/baselineProfiles)" ]; then
             git config user.name "rhylotic-ci"
             git config user.email "rhylotic-ci@users.noreply.github.com"
-            git add app/src/main/generated
+            git add app/src/*/generated
             git commit -m "Baseline Profile from the benchmark job [skip ci]"
             git push || echo "::warning::Couldn't push the Baseline Profile."
           fi

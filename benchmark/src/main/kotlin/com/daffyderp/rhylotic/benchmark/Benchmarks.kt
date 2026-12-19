@@ -34,6 +34,19 @@ private fun MacrobenchmarkScope.open(route: String? = null) {
     }
 }
 
+/**
+ * Waits for the node tagged [res]. If it never shows, fails with the window hierarchy in the
+ * message (and in logcat), so a CI failure says what was on screen instead of just "not found".
+ */
+private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): androidx.test.uiautomator.UiObject2 =
+    device.wait(Until.findObject(By.res(res)), timeoutMs) ?: run {
+        val out = java.io.ByteArrayOutputStream()
+        runCatching { device.dumpWindowHierarchy(out) }
+        val screen = out.toString().lines().filter { "text=\"\"" !in it || "resource-id=\"\"" !in it }.joinToString("\n").take(8_000)
+        android.util.Log.e("RhyBench", "$res not found; screen:\n$screen")
+        error("$res not found. On screen:\n$screen")
+    }
+
 /** Cold start: target under 400 ms to first frame. */
 @RunWith(AndroidJUnit4::class)
 class StartupBenchmark {
@@ -62,7 +75,7 @@ class NotesScrollBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
         setupBlock = { open() },
     ) {
-        val list = device.wait(Until.findObject(By.res("notes")), 10_000) ?: error("notes list not found")
+        val list = need("notes")
         list.setGestureMargin(device.displayWidth / 5)
         repeat(4) { list.fling(Direction.DOWN) }
         repeat(2) { list.fling(Direction.UP) }
@@ -83,7 +96,7 @@ class WebBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
         setupBlock = { open("web") },
     ) {
-        val web = device.wait(Until.findObject(By.res("web")), 15_000) ?: error("web not found")
+        val web = need("web")
         web.setGestureMargin(device.displayWidth / 6)
         web.swipe(Direction.LEFT, 0.6f, 1200)
         web.swipe(Direction.UP, 0.5f, 1200)
@@ -106,7 +119,7 @@ class GardenBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
         setupBlock = { open("garden") },
     ) {
-        device.wait(Until.findObject(By.res("garden")), 15_000) ?: error("garden not found")
+        need("garden")
         SystemClock.sleep(4_000) // breeze, cat and sky
     }
 }
