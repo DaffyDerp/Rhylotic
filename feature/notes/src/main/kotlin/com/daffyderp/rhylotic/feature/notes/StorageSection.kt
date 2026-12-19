@@ -1,0 +1,96 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.daffyderp.rhylotic.core.data.StorageReport
+import com.daffyderp.rhylotic.core.designsystem.Rhy
+import kotlinx.coroutines.launch
+
+/** "38.2 MB", "640 KB", "12 bytes". */
+fun sizeText(bytes: Long): String = when {
+    bytes < 1024 -> if (bytes == 1L) "1 byte" else "$bytes bytes"
+    bytes < 1024 * 1024 -> "%.0f KB".format(bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / 1048576.0)
+    else -> "%.2f GB".format(bytes / 1073741824.0)
+}
+
+/** Settings → Storage. */
+@Composable
+fun StorageSection() {
+    val data = dataContainer()
+    val scope = rememberCoroutineScope()
+    var report by remember { mutableStateOf<StorageReport?>(null) }
+    var checked by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { report = data.storage.report() }
+    StorageSectionContent(
+        report = report, checked = checked, message = message,
+        onCheck = { scope.launch { report = data.storage.report(); checked = true; message = null } },
+        onDelete = {
+            scope.launch {
+                val ids = report?.unused?.map { it.id }.orEmpty()
+                val n = data.storage.deleteUnused(ids)
+                report = data.storage.report(); checked = false
+                message = if (n == 1) "Deleted 1 unused attachment." else "Deleted $n unused attachments."
+            }
+        },
+    )
+}
+
+@Composable
+fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}) {
+    val s = Rhy.spacing
+    var confirm by remember { mutableStateOf(false) }
+    Column(Modifier.padding(top = s.lg)) {
+        Text("Storage", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(
+            report?.let { r ->
+                "${plural(r.notes, "note")}" + (if (r.trashed > 0) " (and ${r.trashed} in the trash)" else "") +
+                    " · ${plural(r.attachments, "attachment")}, ${sizeText(r.attachmentBytes)} · notes database ${sizeText(r.databaseBytes)}"
+            } ?: "Counting…",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs),
+        )
+        if (report != null && report.attachments > 0) {
+            OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Find unused attachments") }
+            val result = when {
+                message != null -> message
+                !checked -> null
+                report.lockedUnchecked > 0 -> "Open your locked notes first (Locks → enter the password), so their pictures aren't counted as unused."
+                report.unused.isEmpty() -> "Every attachment is used by a note, a trashed note or a saved version."
+                else -> "${plural(report.unused.size, "attachment")} no note uses, ${sizeText(report.unusedBytes)}."
+            }
+            result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
+            if (checked && message == null && report.lockedUnchecked == 0 && report.unused.isNotEmpty()) {
+                TextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete them", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+    if (confirm && report != null) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Delete ${plural(report.unused.size, "unused attachment")}?") },
+        text = { Text("${sizeText(report.unusedBytes)} freed. No note, trashed note or saved version uses them. Backups made before now still hold them.") },
+        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep them") } },
+    )
+}
+
+private fun plural(n: Int, word: String) = "%,d %s".format(n, if (n == 1) word else word + "s")

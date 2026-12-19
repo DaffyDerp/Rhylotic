@@ -31,6 +31,12 @@ class AttachmentRepository(private val context: Context, private val db: Rhyloti
     suspend fun bytes(id: String): ByteArray? = withContext(Dispatchers.IO) { file(id)?.readBytes() }
 
     /** Removes every attachment (used by restore before writing the backup's own). */
+    /** Deletes one attachment: its record and its file. */
+    suspend fun delete(id: String) = withContext(Dispatchers.IO) {
+        dao.delete(id)
+        AttachmentFiles.file(context, id).delete()
+    }
+
     internal suspend fun deleteAll() {
         dao.deleteAll()
         withContext(Dispatchers.IO) { AttachmentFiles.dir(context).listFiles()?.forEach { it.delete() } }

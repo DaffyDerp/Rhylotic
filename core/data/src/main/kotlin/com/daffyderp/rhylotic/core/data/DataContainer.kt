@@ -18,6 +18,7 @@ class DataContainer(context: Context) {
     val attachments = AttachmentRepository(context.applicationContext, database)
     val vaultStore = VaultStore(java.io.File(context.applicationContext.filesDir, "vault.json"))
     val locks = LockRepository(database, notes, vaultStore)
+    val storage = StorageRepository(context.applicationContext, database, attachments, locks)
     val backups = BackupRepository(database, notes, attachments, vaultStore)
     val capture = CaptureRepository(notes, attachments, tasks)
     val libraries2 = com.daffyderp.rhylotic.core.data.importer.Libraries2Importer(database, notes, attachments)

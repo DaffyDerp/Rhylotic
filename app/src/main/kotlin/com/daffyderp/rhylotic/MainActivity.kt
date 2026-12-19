@@ -344,6 +344,7 @@ private fun RhyloticNavHost() {
                     UpdateSection(updater)
                     com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
                     com.daffyderp.rhylotic.feature.notes.garden.GardenSettingsSection()
+                    com.daffyderp.rhylotic.feature.notes.StorageSection()
                     com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
                 },
             )

@@ -254,6 +254,7 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE id = :id") suspend fun get(id: String): AttachmentEntity?
     @Query("SELECT * FROM attachments ORDER BY createdAt, id") suspend fun all(): List<AttachmentEntity>
     @Query("DELETE FROM attachments") suspend fun deleteAll()
+    @Query("DELETE FROM attachments WHERE id = :id") suspend fun delete(id: String)
 }
 
 @Dao
