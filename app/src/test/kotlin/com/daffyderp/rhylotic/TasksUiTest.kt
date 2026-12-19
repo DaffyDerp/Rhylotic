@@ -46,14 +46,15 @@ class TasksUiTest {
 
     @Test fun timedTaskLaterTodayIsNotOverdueButEarlierOneIs() {
         compose.setContent { RhyloticTheme { TasksContent(TasksUi.Ready(SampleData.tasks), today = today, now = LocalTime.of(9, 0)) } }
-        compose.onNodeWithText("Overdue  1").assertExists()
-        compose.onNodeWithText("1 task is overdue").assertExists()
+        // At 9:00 the 8:30 ferns are late (with Wednesday's knife); the 2:00 PM whetstone is still today.
+        compose.onNodeWithText("Overdue  2").assertExists()
+        compose.onNodeWithText("Today  1").assertExists()
     }
 
     @Test fun planMyDayMovesOverdue() {
         var moved = false
         compose.setContent { RhyloticTheme { TasksContent(TasksUi.Ready(SampleData.tasks), TasksActions(onMoveOverdue = { moved = true }), today, now = LocalTime.of(15, 0)) } }
-        compose.onNodeWithText("2 tasks are overdue").assertExists()
+        compose.onNodeWithText("3 tasks are overdue").assertExists()
         compose.onNodeWithText("Move to today").performClick()
         assertEquals(true, moved)
     }
