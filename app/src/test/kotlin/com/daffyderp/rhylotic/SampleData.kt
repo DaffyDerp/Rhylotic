@@ -149,6 +149,15 @@ object SampleData {
             com.daffyderp.rhylotic.core.data.CollectionState(com.daffyderp.rhylotic.core.model.Folder("fb", "Books", null, 0, 0), c, if (empty) emptyList() else bookItems),
         )
     }
+    /** The books table filtered to what's being read or finished with 4 stars or more. */
+    fun filteredCollection(viewType: com.daffyderp.rhylotic.core.model.ViewType = com.daffyderp.rhylotic.core.model.ViewType.TABLE, noMatch: Boolean = false): com.daffyderp.rhylotic.feature.notes.CollectionUi {
+        val v0 = books.views.first { it.type == viewType }
+        val status = books.fields.first { it.key == "status" }; val rating = books.fields.first { it.key == "rating" }
+        val filters = if (noMatch) listOf(com.daffyderp.rhylotic.core.model.FilterSpec(status.id, "is", "Stopped"), com.daffyderp.rhylotic.core.model.FilterSpec(rating.id, "gte", "5"))
+        else listOf(com.daffyderp.rhylotic.core.model.FilterSpec(status.id, "not", "Want to read"), com.daffyderp.rhylotic.core.model.FilterSpec(rating.id, "gte", "4"))
+        val c = com.daffyderp.rhylotic.core.model.CollectionEdits.updateView(books.copy(view = v0.id), v0.copy(filters = filters))
+        return com.daffyderp.rhylotic.feature.notes.CollectionUi.Ready(com.daffyderp.rhylotic.core.data.CollectionState(com.daffyderp.rhylotic.core.model.Folder("fb", "Books", null, 0, 0), c, bookItems))
+    }
     val editorItem: EditorState by lazy {
         val b = bookItems[1].note
         EditorState(loading = false, note = b, title = b.title, body = b.body, formatted = true)

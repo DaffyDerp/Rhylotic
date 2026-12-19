@@ -1,5 +1,23 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
+import com.daffyderp.rhylotic.core.model.CollectionTotals
+import com.daffyderp.rhylotic.core.model.NoteCollection
+import com.daffyderp.rhylotic.core.model.CollectionFilters
+import com.daffyderp.rhylotic.core.model.CollectionEdits
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,6 +127,13 @@ class CollectionActions(
     val onSetValue: (noteId: String, field: CollectionField, value: PropValue?) -> Unit = { _, _, _ -> },
     val onChooseView: (String) -> Unit = {},
     val onSort: (CollectionView, SortSpec?) -> Unit = { _, _ -> },
+    /** Any change to the collection's shape (fields, views, filters, totals). */
+    val onEdit: ((NoteCollection) -> NoteCollection) -> Unit = {},
+    val onRenameChoice: (fieldId: String, old: String, new: String) -> Unit = { _, _, _ -> },
+    /** How many items hold a value for a field, reported to the callback (for the removal warning). */
+    val countValues: (CollectionField, (Int) -> Unit) -> Unit = { _, done -> done(0) },
+    val onRemoveField: (fieldId: String) -> Unit = {},
+    val onUnmake: () -> Unit = {},
 )
 
 @Composable
@@ -133,17 +158,53 @@ fun CollectionScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
                     scope.launch { data.collections.save(folderId, c.copy(views = c.views.map { if (it.id == view.id) it.copy(sort = listOfNotNull(spec)) else it })) }
                 }
             },
+            onEdit = { change -> scope.launch { data.collections.edit(folderId, change) } },
+            onRenameChoice = { id, old, new -> scope.launch { data.collections.renameChoice(folderId, id, old, new) } },
+            countValues = { f, done -> scope.launch { done(data.collections.valueCount(folderId, f)) } },
+            onRemoveField = { id -> scope.launch { data.collections.removeField(folderId, id) } },
+            onUnmake = { scope.launch { data.collections.removeCollection(folderId) } },
         ),
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionActions(), today: LocalDate = LocalDate.now()) {
+fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionActions(), today: LocalDate = LocalDate.now(), initialPage: CollectionPage? = null) {
     val ready = ui as? CollectionUi.Ready
     val c = ready?.state?.collection
     val view = c?.defaultView
     var sortMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    var unmaking by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(initialPage) }
+    if (ready != null && c != null && view != null && page != null) {
+        val s = ready.state
+        val shown = remember(s, view) { CollectionFilters.apply(s.items, { it.props }, { it.note.title }, c, view, today).size }
+        val back = { page = when (page) { is CollectionPage.Field, CollectionPage.NewField -> CollectionPage.Fields; CollectionPage.NewView -> CollectionPage.Views; is CollectionPage.Filter -> CollectionPage.Filters; else -> null } }
+        when (val p = page!!) {
+            CollectionPage.Fields -> FieldsPage(c, onBack = back, onOpen = { page = it }, onEdit = actions.onEdit)
+            CollectionPage.NewField -> NewFieldPage(c, onBack = back) { name, type ->
+                val (_, f) = CollectionEdits.addField(c, name, type)
+                actions.onEdit { CollectionEdits.addField(it, name, type).first }
+                page = if (type == FieldType.CHOICE || type == FieldType.CHOICES) CollectionPage.Field(f.id) else CollectionPage.Fields
+            }
+            is CollectionPage.Field -> c.field(p.id)?.let { f ->
+                FieldPage(c, f, onBack = back, onEdit = actions.onEdit, onRenameChoice = { o, n -> actions.onRenameChoice(f.id, o, n) }, countValues = actions.countValues,
+                    onRemove = { actions.onRemoveField(f.id); page = CollectionPage.Fields })
+            } ?: run { page = CollectionPage.Fields }
+            CollectionPage.Views -> ViewsPage(c, onBack = back, onOpen = { page = it }, onEdit = actions.onEdit)
+            CollectionPage.NewView -> NewViewPage(c, onBack = back) { type, name, board, date -> actions.onEdit { CollectionEdits.addView(it, type, name, board, date).first }; page = null }
+            CollectionPage.Filters -> FiltersPage(c, view, shown, s.items.size, onBack = back, onOpen = { page = it }, onEdit = actions.onEdit, today = today)
+            is CollectionPage.Filter -> FilterPage(c, p.index?.let { view.filters.getOrNull(it) }, onBack = back) { fs ->
+                actions.onEdit { cc ->
+                    val v = cc.views.firstOrNull { it.id == view.id } ?: return@onEdit cc
+                    CollectionEdits.updateView(cc, v.copy(filters = if (p.index == null) v.filters + fs else v.filters.mapIndexed { i, old -> if (i == p.index) fs else old }))
+                }
+                page = CollectionPage.Filters
+            }
+        }
+        return
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -169,6 +230,16 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                                     onClick = { sortMenu = false; actions.onSort(view, SortSpec(f.id, descending = current?.descending == false || (current == null && f.type.numeric))) },
                                 )
                             }
+                        }
+                    }
+                    if (view != null) Box {
+                        IconButton(onClick = { moreMenu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Collection options") }
+                        DropdownMenu(moreMenu, { moreMenu = false }) {
+                            DropdownMenuItem(text = { Text("Filter…" + if (view.filters.isNotEmpty()) "  (${view.filters.size})" else "") }, onClick = { moreMenu = false; page = CollectionPage.Filters })
+                            DropdownMenuItem(text = { Text("Fields…") }, onClick = { moreMenu = false; page = CollectionPage.Fields })
+                            DropdownMenuItem(text = { Text("Views…") }, onClick = { moreMenu = false; page = CollectionPage.Views })
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Turn back into a folder") }, onClick = { moreMenu = false; unmaking = true })
                         }
                     }
                 },
@@ -199,14 +270,41 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                             )
                         }
                     }
+                    val activeFilters = remember(c, view) { CollectionFilters.active(c, view!!) }
+                    if (activeFilters.isNotEmpty()) {
+                        // What's filtering this view, each removable; tapping one edits it.
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            for (fs in activeFilters) {
+                                val i = view!!.filters.indexOf(fs)
+                                androidx.compose.material3.InputChip(
+                                    selected = true, onClick = { page = CollectionPage.Filter(i) },
+                                    label = { Text(CollectionFilters.describe(c, fs, today), maxLines = 1) },
+                                    trailingIcon = {
+                                        Icon(Icons.Outlined.Close, contentDescription = "Remove filter", Modifier.size(18.dp).clickable {
+                                            val v = view; actions.onEdit { cc -> CollectionEdits.updateView(cc, v.copy(filters = v.filters.filterIndexed { j, _ -> j != i })) }
+                                        })
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                )
+                            }
+                            if (activeFilters.size > 1) Text(if (view!!.matchAny) "any" else "all", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    val filtered = remember(s, view) { CollectionFilters.apply(s.items, { it.props }, { it.note.title }, c, view!!, today) }
                     if (s.items.isEmpty()) {
                         MessageState(
                             Icons.Outlined.CollectionsBookmark, "No ${c.items} yet",
                             "Each ${c.item} is a note in this folder, with fields you can sort and group by.",
                             actionLabel = "New ${c.item}", onAction = actions.onNewItem,
                         )
+                    } else if (filtered.isEmpty()) {
+                        MessageState(
+                            Icons.Outlined.FilterAltOff, "No ${c.items} match",
+                            "${s.items.size} ${if (s.items.size == 1) c.item else c.items} in all; the filters hide them.",
+                            actionLabel = "Clear filters", onAction = { val v = view!!; actions.onEdit { cc -> CollectionEdits.updateView(cc, v.copy(filters = emptyList())) } },
+                        )
                     } else {
-                        val sorted = remember(s, view) { FieldValues.sort(s.items, { it.props }, { it.note.title }, view!!.sort.firstOrNull(), c) }
+                        val sorted = remember(filtered, view) { FieldValues.sort(filtered, { it.props }, { it.note.title }, view!!.sort.firstOrNull(), c) }
                         // A quick fade between views, so switching tabs reads as one screen changing shape.
                         androidx.compose.animation.Crossfade(targetState = view!!, animationSpec = androidx.compose.animation.core.tween(180), label = "collection view") { v ->
                             when (v.type) {
@@ -222,6 +320,13 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
             }
         }
     }
+    if (unmaking && c != null) AlertDialog(
+        onDismissRequest = { unmaking = false },
+        title = { Text("Turn back into a folder?") },
+        text = { Text("The ${c.items} stay as notes, and each keeps its fields as front matter, so you can make it a collection again later.") },
+        confirmButton = { TextButton(onClick = { unmaking = false; actions.onUnmake() }) { Text("Turn back") } },
+        dismissButton = { TextButton(onClick = { unmaking = false }) { Text("Cancel") } },
+    )
 }
 
 // ---- Shared pieces ----
@@ -331,6 +436,42 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
             }
             HorizontalDivider(color = line.copy(alpha = 0.5f))
         }
+        item(key = "totals") { TotalsRow(s, v, items, cols, scroll, actions, today) }
+    }
+}
+
+/** The table's footer: the count, then a total per column; tap one to choose what it shows. */
+@Composable
+private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<CollectionItem>, cols: List<CollectionField>, scroll: ScrollState, actions: CollectionActions, today: LocalDate) {
+    val c = s.collection
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer), verticalAlignment = Alignment.CenterVertically) {
+        Text("${items.size} ${if (items.size == 1) c.item else c.items}", style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.width(168.dp).padding(horizontal = Rhy.spacing.gutter, vertical = 12.dp))
+        Row(Modifier.horizontalScroll(scroll)) {
+            for (f in cols) {
+                val kind = CollectionTotals.kind(v, f)
+                val value = remember(items, f, kind) { CollectionTotals.value(items, { it.props }, f, kind, c, today) }
+                var menu by remember { mutableStateOf(false) }
+                Box(Modifier.width(widthFor(f).dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Choose the total for ${f.name}") { menu = true }.padding(horizontal = 10.dp, vertical = 6.dp)
+                            .semantics(mergeDescendants = true) { contentDescription = "${f.name}: " + if (kind == "none") "no total" else "${CollectionTotals.labels[kind]} $value" },
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (kind != "none") {
+                            Text(CollectionTotals.labels.getValue(kind), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(value, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else Text("–", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        for (k in CollectionTotals.kindsFor(f)) DropdownMenuItem(
+                            text = { Text(CollectionTotals.labels.getValue(k) + if (k == kind) "  ✓" else "") },
+                            onClick = { menu = false; actions.onEdit { cc -> cc.views.firstOrNull { it.id == v.id }?.let { CollectionEdits.updateView(cc, it.copy(totals = it.totals + (f.id to k))) } ?: cc } },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -364,18 +505,81 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
         items.groupBy { item -> FieldValues.choices(item.props, field).firstOrNull()?.let { val m = field.options.firstOrNull { o -> o.name.equals(it, true) }; m?.name ?: it } ?: "" }
     }
     val extra = grouped.keys.filter { k -> k.isNotEmpty() && field.options.none { it.name == k } }.map { it to 0 }
-    LazyRow(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
-        items(columns.dropLast(1) + extra + columns.takeLast(1), key = { "col:" + it.first }) { (name, color) ->
-            val inCol = grouped[name].orEmpty()
-            if (name.isEmpty() && inCol.isEmpty()) return@items
-            Column(Modifier.width(264.dp).fillMaxHeight().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(Rhy.spacing.sm)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp).semantics(mergeDescendants = true) { heading() }) {
-                    if (name.isEmpty()) Text("No ${field.name.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) else ChoicePill(name, color)
-                    Text("  ${inCol.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Drag and drop: long-press a card, carry it to a column, let go. Column bounds are kept in
+    // root coordinates so the pointer can be matched to the column under it while the row scrolls.
+    val colBounds = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+    var dragging by remember { mutableStateOf<CollectionItem?>(null) }
+    var dragPos by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var board by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // A finger past the board's edge still counts as over the column at that edge.
+    // Read from state each time, so the drop sees where the finger is now.
+    fun columnUnderFinger(): String? {
+        val p = androidx.compose.ui.geometry.Offset(dragPos.x.coerceIn(board.left + 1f, board.right - 1f), dragPos.y.coerceIn(board.top + 1f, board.bottom - 1f))
+        return colBounds.entries.firstOrNull { e -> e.value.contains(p) }?.key
+    }
+    val target = dragging?.let { columnUnderFinger() }
+    val columnOf = { item: CollectionItem -> grouped.entries.firstOrNull { item in it.value }?.key ?: "" }
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+    LaunchedEffect(dragging) {
+        // Near the left or right edge, the board scrolls toward the column you're reaching for.
+        while (dragging != null) {
+            val x = dragPos.x - board.left
+            val step = when { x < edge -> -18f; x > board.width - edge -> 18f; else -> 0f }
+            if (step != 0f) row.scrollBy(step)
+            kotlinx.coroutines.delay(16)
+        }
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { board = it.boundsInRoot() }) {
+        LazyRow(Modifier.fillMaxSize(), state = row, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
+            items(columns.dropLast(1) + extra + columns.takeLast(1), key = { "col:" + it.first }) { (name, color) ->
+                val inCol = grouped[name].orEmpty()
+                if (name.isEmpty() && inCol.isEmpty() && dragging == null) return@items
+                DisposableEffect(name) { onDispose { colBounds.remove(name) } }
+                val highlight = target == name && dragging?.let(columnOf) != name
+                Column(
+                    Modifier.width(264.dp).fillMaxHeight().clip(MaterialTheme.shapes.large)
+                        .background(if (highlight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                        .onGloballyPositioned { colBounds[name] = it.boundsInRoot() }.padding(Rhy.spacing.sm),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp).semantics(mergeDescendants = true) { heading() }) {
+                        if (name.isEmpty()) Text("No ${field.name.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) else ChoicePill(name, color)
+                        Text("  ${inCol.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (inCol.isEmpty()) Text(if (dragging != null) "Drop here" else "Nothing here", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+                    // Lazy, so a column of a thousand cards only builds what's on screen.
+                    LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                        items(inCol, key = { it.note.id }) { item ->
+                            BoardCard(
+                                item, s, field, cover, shown, actions, today, lifted = dragging?.note?.id == item.note.id,
+                                onDragStart = { p -> haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); dragging = item; dragPos = p },
+                                onDrag = { d -> dragPos += d },
+                                onDragEnd = {
+                                    val to = columnUnderFinger()
+                                    val moving = dragging
+                                    dragging = null
+                                    if (moving != null && to != null && to != columnOf(moving)) actions.onSetValue(moving.note.id, field, to.takeIf { it.isNotEmpty() }?.let { PropValue.One(it) })
+                                },
+                                onDragCancel = { dragging = null },
+                            )
+                        }
+                    }
                 }
-                // Lazy, so a column of a thousand cards only builds what's on screen.
-                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-                    items(inCol, key = { it.note.id }) { item -> BoardCard(item, s, field, cover, shown, actions, today) }
+            }
+        }
+        dragging?.let { item ->
+            // The card under your finger while you carry it.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val x = with(density) { (dragPos.x - board.left).toDp() - 124.dp }
+            val y = with(density) { (dragPos.y - board.top).toDp() - 28.dp }
+            Surface(
+                color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium, shadowElevation = 8.dp, tonalElevation = 2.dp,
+                modifier = Modifier.offset(x, y).width(248.dp).graphicsLayer { rotationZ = -2f },
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (target == null) "Drop on a column" else if (target.isEmpty()) "No ${field.name.lowercase()}" else "To $target", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -383,10 +587,34 @@ private fun BoardView(s: CollectionState, v: CollectionView, items: List<Collect
 }
 
 @Composable
-private fun BoardCard(item: CollectionItem, s: CollectionState, field: CollectionField, cover: CollectionField?, shown: List<CollectionField>, actions: CollectionActions, today: LocalDate) {
+private fun BoardCard(
+    item: CollectionItem, s: CollectionState, field: CollectionField, cover: CollectionField?, shown: List<CollectionField>, actions: CollectionActions, today: LocalDate,
+    lifted: Boolean = false, onDragStart: (androidx.compose.ui.geometry.Offset) -> Unit = {}, onDrag: (androidx.compose.ui.geometry.Offset) -> Unit = {},
+    onDragEnd: () -> Unit = {}, onDragCancel: () -> Unit = {},
+) {
     var menu by remember { mutableStateOf(false) }
-    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }) {
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    // The gesture outlives recompositions; it must call the latest callbacks, not the first ones.
+    val start by androidx.compose.runtime.rememberUpdatedState(onDragStart)
+    val move by androidx.compose.runtime.rememberUpdatedState(onDrag)
+    val end by androidx.compose.runtime.rememberUpdatedState(onDragEnd)
+    val cancel by androidx.compose.runtime.rememberUpdatedState(onDragCancel)
+    Surface(
+        color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium, tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = if (lifted) 0.35f else 1f }
+            .onGloballyPositioned { origin = it.boundsInRoot().topLeft },
+    ) {
+        // The long-press drag sits on the same node as the tap, ahead of it, so a press that is held
+        // becomes a drag and a quick one still opens the note.
+        Column(
+            Modifier.pointerInput(item.note.id) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { o -> start(origin + o) },
+                    onDrag = { change, amount -> change.consume(); move(amount) },
+                    onDragEnd = { end() }, onDragCancel = { cancel() },
+                )
+            }.clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) },
+        ) {
             if (cover != null && coverOf(item, cover) != null) Cover(item, cover, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
