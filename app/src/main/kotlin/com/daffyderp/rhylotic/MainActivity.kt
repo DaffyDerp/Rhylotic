@@ -43,6 +43,22 @@ import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.feature.update.Updater
 
 class MainActivity : ComponentActivity() {
+    private val relock = android.os.Handler(android.os.Looper.getMainLooper())
+    private val relockNow = Runnable { (application as RhyloticApplication).data.locks.close() }
+
+    /** Locked notes lock again 30 s after Rhylotic leaves the screen (long enough for the save on stop). */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) relock.postDelayed(relockNow, RELOCK_MS)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        relock.removeCallbacks(relockNow)
+    }
+
+    private companion object { const val RELOCK_MS = 30_000L }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         // Recreate the content's view of the intent so a reminder tap while open still navigates.

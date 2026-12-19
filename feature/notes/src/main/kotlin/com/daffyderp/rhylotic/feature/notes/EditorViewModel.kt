@@ -35,6 +35,11 @@ data class EditorState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val saved: Boolean = true,
+    /** The note is locked and its text is open in memory: saves go through the vault. */
+    val isLocked: Boolean = false,
+    /** The note is locked and still closed: show the unlock screen, never the text. */
+    val lockedClosed: Boolean = false,
+    val lockError: String? = null,
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -49,6 +54,8 @@ class EditorViewModel(
     private val notes: NotesRepository,
     /** App-wide scope (DataContainer.appScope) for saves that must outlive this ViewModel. */
     private val appScope: CoroutineScope,
+    /** Locked notes; null in tests that don't use them. */
+    private val locks: com.daffyderp.rhylotic.core.data.LockRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
@@ -75,6 +82,7 @@ class EditorViewModel(
     init {
         viewModelScope.launch {
             val note = notes.getNote(noteId)
+            if (note != null && note.locked) { openLocked(note); return@launch }
             lastCheckpoint = note?.let { it.title to it.body }
             titleAtOpen = note?.title.orEmpty()
             hadContent = note != null && (note.title.isNotBlank() || note.body.isNotBlank())
@@ -167,11 +175,72 @@ class EditorViewModel(
         apply(version.title to version.body)
     }
 
+    /** Shows a locked note: its text if the vault is open, otherwise the unlock screen. */
+    private suspend fun openLocked(note: com.daffyderp.rhylotic.core.model.Note) {
+        val content = locks?.read(note.id)
+        _state.value = if (content == null) EditorState(loading = false, note = note, title = note.title, lockedClosed = true, formatted = true)
+        else {
+            lastCheckpoint = content.title to content.body
+            titleAtOpen = content.title
+            hadContent = true
+            EditorState(loading = false, note = note, title = content.title, body = content.body, tags = note.tags, formatted = true, isLocked = true)
+        }
+    }
+
+    /** Opens the vault with the lock password and shows the note. */
+    fun unlockWith(password: CharArray) {
+        viewModelScope.launch {
+            val ok = locks?.open(password) == true
+            password.fill(' ')
+            if (!ok) { _state.value = _state.value.copy(lockError = "That isn't the lock password."); return@launch }
+            notes.getNote(noteId)?.let { openLocked(it) }
+        }
+    }
+
+    /** After a fingerprint opened the vault. */
+    fun reloadLocked() { viewModelScope.launch { notes.getNote(noteId)?.let { openLocked(it) } } }
+
+    /** Locks this note (saving first). [password] sets up the vault the first time or opens it. */
+    fun lock(hideTitle: Boolean, password: CharArray?, onResult: (String?) -> Unit) {
+        val l = locks ?: return onResult("Locking isn't available.")
+        viewModelScope.launch {
+            persist()
+            when {
+                !l.isSetUp -> { if (password == null || password.size < 4) return@launch onResult("Choose a password of at least 4 characters."); l.setUp(password) }
+                !l.isOpen -> if (password == null || !l.open(password)) return@launch onResult("That isn't the lock password.")
+            }
+            password?.fill(' ')
+            if (!l.lock(noteId, hideTitle)) return@launch onResult("Couldn't lock this note.")
+            notes.getNote(noteId)?.let { openLocked(it) }
+            onResult(null)
+        }
+    }
+
+    /** Takes the lock off this note; its text becomes searchable again. */
+    fun removeLock() {
+        val l = locks ?: return
+        viewModelScope.launch {
+            persist()
+            if (l.unlock(noteId)) {
+                val n = notes.getNote(noteId) ?: return@launch
+                _state.value = _state.value.copy(note = n, isLocked = false, title = n.title, body = n.body)
+            }
+        }
+    }
+
     private suspend fun persist() = persistLock.withLock { persistLocked() }
 
     private suspend fun persistLocked() {
         val s = _state.value
         val base = s.note ?: return
+        if (s.lockedClosed) return
+        if (s.isLocked) {
+            // Locked: re-seal through the vault; no plain versions, no rename bookkeeping.
+            if (s.title.isBlank() && s.body.isBlank()) { _state.value = s.copy(saved = true); return }
+            locks?.save(noteId, s.title, s.body)
+            _state.value = _state.value.copy(saved = true)
+            return
+        }
         // Never write a fully blank note over saved content: if the user clears
         // everything, the last real text stays in the database and the note goes
         // to the trash on exit (see flush), where it can be restored.
@@ -207,7 +276,8 @@ class EditorViewModel(
 
     internal suspend fun finalSave() {
         val s = _state.value
-        if (s.note == null) return
+        if (s.note == null || s.lockedClosed) return
+        if (s.isLocked) { persist(); return }
         when {
             s.title.isNotBlank() || s.body.isNotBlank() -> persist()
             isNew && !hadContent -> notes.deleteForever(noteId)
@@ -221,6 +291,7 @@ class EditorViewModel(
      * (A change of case only needs no prompt: links match case-insensitively.)
      */
     suspend fun renamePrompt(): RenamePrompt? {
+        if (_state.value.isLocked || _state.value.lockedClosed) return null
         val s = _state.value
         if (s.note == null || titleAtOpen.isBlank() || s.title.isBlank()) return null
         if (s.title.trim().equals(titleAtOpen.trim(), ignoreCase = true)) return null

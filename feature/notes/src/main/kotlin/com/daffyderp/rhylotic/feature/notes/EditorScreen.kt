@@ -95,6 +95,12 @@ class EditorActions(
     val onShowInWeb: () -> Unit = {},
     val onSaveAsTemplate: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    val onUnlock: (CharArray) -> Unit = {},
+    val onFingerprint: () -> Unit = {},
+    val onLock: (Boolean, CharArray?, (String?) -> Unit) -> Unit = { _, _, _ -> },
+    val onRemoveLock: () -> Unit = {},
+    /** Vault set up, vault open, fingerprint available. */
+    val vault: () -> Triple<Boolean, Boolean, Boolean> = { Triple(false, false, false) },
     val onPickFieldPicture: (com.daffyderp.rhylotic.core.model.CollectionField) -> Unit = {},
     val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
@@ -112,7 +118,7 @@ fun EditorScreen(
     startCursor: Int? = null,
 ) {
     val data = dataContainer()
-    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope) }
+    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val versions by vm.versions.collectAsState(initial = emptyList())
@@ -123,6 +129,8 @@ fun EditorScreen(
 
     DisposableEffect(Unit) { onDispose { vm.flush() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
+    // Back from the background after the vault re-locked: hide the text again.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (vm.state.value.isLocked && !data.locks.isOpen) vm.reloadLocked() }
     val leave: () -> Unit = {
         scope.launch {
             val prompt = vm.renamePrompt()
@@ -191,6 +199,10 @@ fun EditorScreen(
             onRemoveTag = vm::removeTag,
             suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
             onShowInWeb = onShowInWeb,
+            onUnlock = vm::unlockWith,
+            onLock = vm::lock,
+            onRemoveLock = vm::removeLock,
+            vault = { Triple(data.locks.isSetUp, data.locks.isOpen, false) },
             onPrint = {
                 val s = vm.state.value
                 (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }
@@ -244,6 +256,7 @@ fun EditorContent(
     collection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
+    var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
     LaunchedEffect(state.body) {
@@ -274,6 +287,8 @@ fun EditorContent(
                 actions = {
                     // No note yet (loading) or no note at all (missing): nothing to edit, so no edit controls.
                     if (state.note == null) return@TopAppBar
+                    // A closed locked note has nothing to edit or act on until it's unlocked.
+                    if (state.lockedClosed) return@TopAppBar
                     if (!state.formatted) {
                         IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo") }
                         IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo") }
@@ -296,6 +311,8 @@ fun EditorContent(
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
                             DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
+                            if (state.isLocked) DropdownMenuItem(text = { Text("Remove lock") }, onClick = { menu = false; actions.onRemoveLock() })
+                            else if (!state.lockedClosed) DropdownMenuItem(text = { Text("Lock note…") }, onClick = { menu = false; lockDialog = true })
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                                 DropdownMenuItem(text = { Text("Save as template") }, onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
@@ -330,6 +347,10 @@ fun EditorContent(
                 "It may have been deleted. Your other notes are safe.",
                 modifier = Modifier.padding(padding),
                 actionLabel = "Back to notes", onAction = actions.onBack,
+            )
+            state.lockedClosed -> LockedGate(
+                title = state.title, error = state.lockError, fingerprint = actions.vault().third,
+                onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
             )
             else -> Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(
@@ -405,6 +426,10 @@ fun EditorContent(
         }
     }
 
+    if (lockDialog) {
+        val (setUp, open, _) = actions.vault()
+        LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })
+    }
     if (historyOpen) {
         ModalBottomSheet(onDismissRequest = { historyOpen = false }) {
             Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.sm)) {
