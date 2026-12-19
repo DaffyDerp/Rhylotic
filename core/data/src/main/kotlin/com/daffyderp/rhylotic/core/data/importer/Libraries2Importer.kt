@@ -52,7 +52,7 @@ class Libraries2Importer(
     private fun notebookFolderId(id: String) = "l2nb:$id"
 
     /** Rhylotic's Templates folder; Libraries 2 templates are imported into it. */
-    private val templatesFolderId = "rhy:templates"
+    private val templatesFolderId = com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID
 
     /**
      * Folders that are live in Libraries 2: not trashed, under a live parent, and
@@ -148,7 +148,10 @@ class Libraries2Importer(
                 for (t in p.templates) {
                     val id = "l2tpl:" + t.name.trim().lowercase()
                     if (notes.getNote(id) == null) {
-                        notes.save(Note(id, t.name, t.body, templatesFolderId, emptyList(), false, false, now, now), sourceId = "libraries2-template:${t.name}")
+                        val md = com.daffyderp.rhylotic.core.model.TemplateEngine.toNoteBody(
+                            com.daffyderp.rhylotic.core.model.NoteTemplate(id, t.name, t.description, t.newTitle, t.body, t.props),
+                        )
+                        notes.save(Note(id, t.name, md, templatesFolderId, emptyList(), false, false, now, now), sourceId = "libraries2-template:${t.name}")
                     }
                 }
             }

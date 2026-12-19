@@ -95,4 +95,14 @@ object MarkdownEditing {
         val inserted = "[[$title]]"
         return Edit(e.text.substring(0, openAt) + inserted + tail, openAt + inserted.length)
     }
+
+    /**
+     * Replaces the selection with [text]. With [caretFromEnd], the caret stops that many
+     * characters before the end (e.g. inside `{{ask:}}`, ready to type the question).
+     */
+    fun insert(e: Edit, text: String, caretFromEnd: Int = 0): Edit {
+        val out = e.text.substring(0, e.start) + text + e.text.substring(e.end)
+        val at = e.start + text.length - caretFromEnd
+        return Edit(out, at, at)
+    }
 }

@@ -1,5 +1,8 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -100,6 +103,28 @@ class ScreenshotTest {
                 )
             }
         },
+        "template-picker" to {
+            com.daffyderp.rhylotic.feature.notes.TemplatePickerContent(SampleData.yourTemplates, com.daffyderp.rhylotic.core.model.BuiltInTemplates.all, {}, {}, {}, {})
+        },
+        "template-picker-first-time" to {
+            com.daffyderp.rhylotic.feature.notes.TemplatePickerContent(emptyList(), com.daffyderp.rhylotic.core.model.BuiltInTemplates.all, {}, {}, {}, {})
+        },
+        "template-picker-no-match" to {
+            com.daffyderp.rhylotic.feature.notes.TemplatePickerContent(SampleData.yourTemplates, com.daffyderp.rhylotic.core.model.BuiltInTemplates.all, {}, {}, {}, {}, initialQuery = "spaceship")
+        },
+        "template-questions" to {
+            // The dialog's card over a dimmed page, as the dialog window shows it.
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().androidxBackground(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 40.dp)) {
+                    com.daffyderp.rhylotic.feature.notes.TemplateQuestionsCard(
+                        "Trip plan", listOf("Where to?", "Who's coming?", "When?"),
+                        androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf("Where to?" to "Lisbon") }, {}, {},
+                    )
+                }
+            }
+        },
+        "editor-template" to { EditorContent(SampleData.editorTemplate, emptyList(), emptyList(), EditorActions(), initialCursor = 0) },
+        "editor-from-template" to { EditorContent(SampleData.editorFromTemplate, emptyList(), emptyList(), EditorActions()) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
@@ -157,3 +182,6 @@ object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolv
     override fun file(id: String) = if (id == "fern") file else null
     override fun open(id: String) {}
 }
+
+@Composable
+private fun Modifier.androidxBackground(): Modifier = this.then(androidx.compose.ui.Modifier.background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)))

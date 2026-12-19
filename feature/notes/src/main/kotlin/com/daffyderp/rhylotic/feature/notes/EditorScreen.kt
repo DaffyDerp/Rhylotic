@@ -93,6 +93,7 @@ class EditorActions(
     val onRemoveTag: (String) -> Unit = {},
     val onPickCover: () -> Unit = {},
     val onShowInWeb: () -> Unit = {},
+    val onSaveAsTemplate: () -> Unit = {},
     val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
     val suggestTitles: suspend (String) -> List<String> = { emptyList() },
@@ -105,6 +106,8 @@ fun EditorScreen(
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit,
     onShowInWeb: () -> Unit = {},
+    /** Where the cursor starts in a note just made from a template. */
+    startCursor: Int? = null,
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope) }
@@ -162,6 +165,7 @@ fun EditorScreen(
         backlinks = backlinks,
         versions = versions,
         knownTags = knownTags.map { it.tag },
+        initialCursor = startCursor,
         actions = EditorActions(
             onBack = leave,
             onTitle = vm::setTitle,
@@ -178,6 +182,15 @@ fun EditorScreen(
             onRemoveTag = vm::removeTag,
             suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
             onShowInWeb = onShowInWeb,
+            onSaveAsTemplate = {
+                scope.launch {
+                    vm.saveNow()
+                    // The text on screen, not the last save: what you see is what becomes the template.
+                    val s = vm.state.value
+                    val n = s.note?.copy(title = s.title, body = s.body) ?: return@launch
+                    onOpenNote(data.templates.saveAsTemplate(n))
+                }
+            },
             onPickCover = { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemoveCover = { vm.setBody(Markdown.setCover(state.body, null)) },
         ),
@@ -222,7 +235,7 @@ fun EditorContent(
         // Undo, redo, restoring a version or ticking a box changes the text from outside.
         if (state.body != field.text) {
             // First load puts the cursor at the end; later outside changes keep it where it was.
-            val at = if (field.text.isEmpty()) state.body.length else minOf(field.selection.start, state.body.length)
+            val at = if (field.text.isEmpty()) (initialCursor ?: state.body.length).coerceIn(0, state.body.length) else minOf(field.selection.start, state.body.length)
             field = TextFieldValue(state.body, TextRange(at))
         }
     }
@@ -267,6 +280,9 @@ fun EditorContent(
                             DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
+                            if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
+                                DropdownMenuItem(text = { Text("Save as template") }, onClick = { menu = false; actions.onSaveAsTemplate() })
+                            }
                             DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
                             DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; actions.onTrash() })
                         }
@@ -277,13 +293,17 @@ fun EditorContent(
         },
         bottomBar = {
             if (state.note != null && !state.formatted) {
-                EditorToolbar(
-                    linkQuery = linkQuery,
-                    suggestions = suggestions,
-                    onPickSuggestion = { title -> applyEdit(MarkdownEditing.completeLink(currentEdit, title)) },
-                    onAction = { a -> applyEdit(a.apply(currentEdit)) },
-                    modifier = Modifier.navigationBarsPadding().imePadding(),
-                )
+                Column(Modifier.navigationBarsPadding().imePadding()) {
+                    if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
+                        TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
+                    }
+                    EditorToolbar(
+                        linkQuery = linkQuery,
+                        suggestions = suggestions,
+                        onPickSuggestion = { title -> applyEdit(MarkdownEditing.completeLink(currentEdit, title)) },
+                        onAction = { a -> applyEdit(a.apply(currentEdit)) },
+                    )
+                }
             }
         },
     ) { padding ->

@@ -95,7 +95,7 @@ object FakeLibraries2 {
                 put(JSONObject().apply { put("id", "nbX"); put("name", "Old notebook"); put("color", 1); put("icon", "book"); put("created", "2025-01-01"); put("deletedAt", "2026-05-01T00:00:00.000Z"); put("trashGroup", "tg2") })
             })
             put("templates", JSONArray().apply {
-                put(JSONObject().apply { put("name", "Daily page"); put("body", "## Today\n\n- [ ] \n"); put("newTitle", ""); put("description", ""); put("props", JSONObject.NULL) })
+                put(JSONObject().apply { put("name", "Daily page"); put("body", "## Today\n\n- [ ] \n"); put("newTitle", "{{date:YYYY-MM-DD}}"); put("description", "One page a day"); put("props", JSONObject().put("mood", "{{ask:Mood}}")) })
             })
         })
         put("attachments", JSONArray().apply {

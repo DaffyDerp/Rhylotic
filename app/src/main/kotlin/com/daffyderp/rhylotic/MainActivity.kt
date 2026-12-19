@@ -97,12 +97,12 @@ private fun FirstRunGate(settings: UserSettings?, content: @Composable () -> Uni
 
 private object Routes {
     const val NOTES = "notes"
-    const val EDITOR = "note/{id}?new={new}"
+    const val EDITOR = "note/{id}?new={new}&cursor={cursor}"
     const val SETTINGS = "settings"
     const val TRASH = "trash"
     const val WEB = "web?focus={focus}"
     fun web(focus: String? = null) = if (focus == null) "web" else "web?focus=$focus"
-    fun editor(id: String, isNew: Boolean = false) = "note/$id?new=$isNew"
+    fun editor(id: String, isNew: Boolean = false, cursor: Int? = null) = "note/$id?new=$isNew" + (cursor?.let { "&cursor=$it" } ?: "")
 }
 
 /** 220 ms with a short slide: gentle motion that never makes the user wait. */
@@ -126,6 +126,7 @@ private fun RhyloticNavHost() {
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenTrash = { nav.navigate(Routes.TRASH) },
                 onOpenWeb = { nav.navigate(Routes.web()) },
+                onOpenNewNoteAt = { id, cursor -> nav.navigate(Routes.editor(id, isNew = true, cursor = cursor)) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
@@ -139,12 +140,14 @@ private fun RhyloticNavHost() {
         composable(Routes.EDITOR, arguments = listOf(
                 navArgument("id") { type = NavType.StringType },
                 navArgument("new") { type = NavType.BoolType; defaultValue = false },
+                navArgument("cursor") { type = NavType.IntType; defaultValue = -1 },
             ),
         ) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             EditorScreen(
                 noteId = id,
                 isNew = entry.arguments?.getBoolean("new") ?: false,
+                startCursor = entry.arguments?.getInt("cursor")?.takeIf { it >= 0 },
                 onBack = { nav.popBackStack() },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onShowInWeb = { nav.navigate(Routes.web(id)) },

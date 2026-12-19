@@ -103,4 +103,22 @@ object SampleData {
         com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i]) }, e)
     }
     fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.ForceLayout(web.nodes.size, web.edges).apply { settle() })
+
+    val yourTemplates = listOf(
+        com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Plant card", "Sowing, spacing and where it went", "{{ask:Plant}}", "## {{ask:Plant}}\n"),
+        com.daffyderp.rhylotic.core.model.NoteTemplate("t2", "Knife job", "Customer, blade, work done, price", "{{ask:Customer}} {{date:MMM D}}", ""),
+    )
+    val editorTemplate = EditorState(
+        loading = false,
+        note = notes[0].copy(id = "t1", title = "Plant card", folderId = com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID),
+        title = "Plant card",
+        body = "---\nnew-title: {{ask:Plant}}\ndescription: Sowing, spacing and where it went\n---\n## {{ask:Plant}}\nSown {{date:MMM D}} · {{cursor}}\n\n| Sown | Spacing | Bed |\n| --- | --- | --- |\n| | | |\n",
+    )
+    val editorFromTemplate: EditorState by lazy {
+        val f = com.daffyderp.rhylotic.core.model.TemplateEngine.fill(
+            com.daffyderp.rhylotic.core.model.BuiltInTemplates.byId("b:decision")!!, mapOf("What needs deciding?" to "Which shed to buy"),
+            java.time.LocalDateTime.of(2026, 12, 18, 9, 30),
+        )
+        EditorState(loading = false, note = notes[0].copy(id = "d1", title = f.title, body = f.body), title = f.title, body = f.body, formatted = true)
+    }
 }

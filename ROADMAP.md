@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** roadmap item 10, Templates (then Collections). After Templates + Collections comes the next quality pass.
+- **Next task:** roadmap item 10b, Collections (Libraries 2 `folder.collection` → fields + table/board/calendar/timeline/gallery views). Then a quality pass (Templates + Collections), then Tasks.
 - **How work is checked:** `./gradlew testDebugUnitTest :core:model:test` (Robolectric unit, UI and touch-target tests); screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'` → `app/build/outputs/roborazzi/<Phone|SmallPhone>/<light|dark|night>/*.png`. After a push, CI's `screenshots` artifact can be downloaded with `gh api repos/EmotionalLeaves/writing-/actions/artifacts/<id>/zip` and reviewed.
 - **Conventions:** stateless `*Content` composables for every screen (screenshots render them with sample data in `app/src/test/.../SampleData.kt`); UI coroutine scopes use `Dispatchers.Main.immediate`; previews/screenshots use `LocalInspectionMode` for still frames and synchronous loads; each DB change gets a migration + `MigrationTestHelper` test; tests run against real in-memory Room.
 - **Limits of the build session:** tag pushes and GitHub API writes are refused by the session proxy; tags are made by GitHub Actions instead (see .github/workflows/tag-legacy.yml). Release signing uses the repo secrets.
@@ -56,6 +56,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Web: a map of linked notes (feature:web). Each linked note is a dot sized by its links; pinch to zoom, drag to pan, tap to select (its links light up and a card offers Open note / Centre), double-tap to open. Opened from the list's top bar or a note's menu ("Show in Web"), which starts on "Around this note" (2 links out) with a "Whole Web" switch. The layout is a force simulation (grid-bucketed repulsion, springs, cooling) warmed up off screen, so it opens already calm and stops computing once settled; labels are placed best-connected first and skipped where they would overlap. Over 1,500 linked notes it keeps the most-linked and says so. "Find a note" opens the Web as a searchable list, which is also the TalkBack route. States: loading, failed, no links yet, note not in the Web (WebGraphTest, ForceLayoutTest incl. 5,000 nodes, WebUiTest, touch targets; web, web-around-note, web-empty, web-loading screenshots).
 
 - 2026-12-18 Quality pass 1 (after Search polish + Web): TalkBackLabelTest walks every screenshotted screen and fails on any tappable thing with nothing to read; it found task checkboxes that said only "checkbox" (they now say the task, marks stripped) and the New note button (now labelled once whether expanded or shrunk). Web motion: centring glides (420 ms), the selection card slides in and out; small webs open fitted above the card. Performance: WebScaleTest builds the Web of 5,000 notes / 15,000 links in ≈90 ms (capped at 1,500 notes, hubs kept). Overview sheet of all 35 screens reviewed for consistency (empty/loading/error states share MessageState/LoadingState; selected chips share one style).
+- 2026-12-18 Templates: the small button above New note opens "Start from a template": your templates (notes in the Templates folder, edit button) and the 36 Libraries 2 starters by category (copy button makes an editable copy), with search and "+ Template". Placeholders use Libraries 2's grammar exactly ({{date}}, {{date+1}}, {{date:MMM D}}, {{time}}, {{title}}, {{cursor}}, {{ask:Question}}); expected outputs were produced by running Libraries 2's own code (tools/l2_expand.js) so imported templates fill identically. Questions are asked in a dialog; the new note opens with the cursor at {{cursor}}; props become front matter; unanswered titles fall back to the template name. Notes can be saved as templates from the editor menu; editing a template shows a placeholder bar. Imported templates now keep new-title, description and props (front matter `new-title:`, `description:`, `prop-*:`). Callouts (`> [!tip] Title`) render as tinted cards and multi-line quotes join (TemplateEngineTest, TemplatesRepositoryTest, CalloutTest, Libraries2ImportTest, NoteSafetyUiTest end-to-end; template-picker ×3, template-questions, editor-template, editor-from-template screenshots). Starters are generated from the legacy bundle by tools/extract_templates.js.
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
@@ -67,7 +68,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 7. **Embedding, covers, outlines**: done (see Done).
 8. **Search polish**: done (see Done).
 9. **Web**: done (see Done).
-10. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
+10. **Templates**: done (see Done). 10b. Collections (fields; table/board/calendar/timeline/gallery views).
 11. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.
 12. Capture: quick capture, home-screen widget, share sheet, voice recording, photos, ML Kit OCR, barcode scan.
 13. Privacy: locked notes/folders (PIN/biometric), full encryption + recovery key, print to PDF, activity log.
@@ -75,3 +76,4 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 15. Polish: first-run, motion pass, phone-size consistency checks.
 
 ## Known issues / ideas
+- Robolectric doesn't route touches into sheet/dialog windows, so UI tests use semantics actions there; and a live dialog with stacked text fields never settles under the paused clock when screenshotted, so the questions dialog is shot as its card (TemplateQuestionsCard) over a scrim.

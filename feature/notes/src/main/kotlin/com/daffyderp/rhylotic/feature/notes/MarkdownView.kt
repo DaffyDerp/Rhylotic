@@ -1,5 +1,10 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +64,8 @@ internal sealed interface MdBlock {
     /** [line] is the 0-based source line, so a checkbox tap edits exactly the line it was parsed from. */
     data class ListItem(val text: String, val depth: Int, val marker: String, val checked: Boolean?, val line: Int) : MdBlock
     data class Quote(val text: String) : MdBlock
+    /** `> [!tip] Title` followed by `> body` lines (Obsidian/Libraries 2 callouts). */
+    data class Callout(val kind: CalloutKind, val title: String, val text: String) : MdBlock
     data class Code(val text: String) : MdBlock
     data class Table(val rows: List<List<String>>) : MdBlock
     /** Another note shown inside this one: `![[Title]]` or `![[Title#Heading]]` on its own line. */
@@ -66,6 +73,18 @@ internal sealed interface MdBlock {
     /** An image on its own line: `![alt](att:id)` or `![alt](https://…)`. */
     data class Image(val alt: String, val target: String) : MdBlock
     data object Rule : MdBlock
+}
+
+internal enum class CalloutKind { Note, Tip, Warning, Danger, Quote }
+
+private val calloutRe = Regex("""^\[!(\w+)][+-]?\s*(.*)$""")
+
+internal fun calloutKind(word: String): CalloutKind = when (word.lowercase()) {
+    "tip", "hint", "success", "check", "done", "important" -> CalloutKind.Tip
+    "warning", "caution", "attention", "question", "help", "faq", "todo" -> CalloutKind.Warning
+    "danger", "error", "bug", "failure", "fail", "missing" -> CalloutKind.Danger
+    "quote", "cite" -> CalloutKind.Quote
+    else -> CalloutKind.Note
 }
 
 private val embedLineRe = Regex("""^!\[\[([^\]|#\n]+)(?:#([^\]|\n]*))?(?:\|[^\]\n]*)?]]$""")
@@ -127,7 +146,19 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                     line = i,
                 )
             }
-            t.startsWith(">") -> { flush(); out += MdBlock.Quote(t.removePrefix(">").trim()) }
+            t.startsWith(">") -> {
+                flush()
+                // Consecutive "> " lines are one quote; an empty "> " line starts a new paragraph inside it.
+                val parts = mutableListOf<String>()
+                while (i < lines.size && lines[i].trim().startsWith(">")) { parts += lines[i].trim().removePrefix(">").trim(); i++ }
+                val head = calloutRe.find(parts.first())
+                val text = parts.drop(if (head != null) 1 else 0)
+                    .joinToString("\n").replace(Regex("\n{2,}"), "\u0000").replace("\n", " ").replace("\u0000", "\n\n").trim()
+                out += if (head != null) {
+                    MdBlock.Callout(calloutKind(head.groupValues[1]), head.groupValues[2].trim().ifEmpty { head.groupValues[1].replaceFirstChar { it.uppercase() } }, text)
+                } else MdBlock.Quote(text)
+                continue
+            }
             embedLineRe.matches(t) -> {
                 flush()
                 val m = embedLineRe.find(t)!!
@@ -266,6 +297,7 @@ internal fun MarkdownView(
                         )
                     }
                 }
+                is MdBlock.Callout -> CalloutCard(b, ::ann)
                 is MdBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(Modifier.width(3.dp).fillMaxHeight().background(colors.tertiary, MaterialTheme.shapes.extraSmall))
                     Text(ann(b.text), style = type.bodyLarge.copy(fontStyle = FontStyle.Italic), color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
@@ -479,3 +511,26 @@ internal fun spokenText(md: String): String = md
     .replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1")
     .replace(Regex("""[*_~`]+"""), "")
     .trim()
+
+@Composable
+private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
+    val c = MaterialTheme.colorScheme
+    val (bg, fg, icon) = when (b.kind) {
+        CalloutKind.Note -> Triple(c.secondaryContainer, c.onSecondaryContainer, Icons.Outlined.Info)
+        CalloutKind.Tip -> Triple(c.primaryContainer, c.onPrimaryContainer, Icons.Outlined.Lightbulb)
+        CalloutKind.Warning -> Triple(c.tertiaryContainer, c.onTertiaryContainer, Icons.Outlined.WarningAmber)
+        CalloutKind.Danger -> Triple(c.errorContainer, c.onErrorContainer, Icons.Outlined.ErrorOutline)
+        CalloutKind.Quote -> Triple(c.surfaceContainerHigh, c.onSurfaceVariant, Icons.Outlined.FormatQuote)
+    }
+    androidx.compose.material3.Surface(color = bg.copy(alpha = 0.55f), contentColor = fg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(ann(b.title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
+            }
+            if (b.text.isNotEmpty()) {
+                Text(ann(b.text), style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}

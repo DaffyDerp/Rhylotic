@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import com.daffyderp.rhylotic.core.model.Note
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -77,6 +79,25 @@ class NoteSafetyUiTest {
         settle {
             compose.onAllNodesWithTextSafe("Remember the cat food")
         }
+    }
+
+    /** The whole template path: pick a starter, answer its question, land in the filled note. */
+    @Test fun newNoteFromATemplateAsksThenFillsTheNote() {
+        pastWelcome()
+        compose.onNodeWithContentDescription("New from a template").performClick()
+        settle { compose.onAllNodesWithTextSafe("Start from a template") }
+        // Sheets and dialogs are separate windows; Robolectric doesn't route touches there, so use semantics actions.
+        compose.onNode(hasSetTextAction()).performTextReplacement("decision")
+        settle { compose.onAllNodesWithTextSafe("Decision") }
+        compose.onNode(androidx.compose.ui.test.hasText("Decision") and androidx.compose.ui.test.hasClickAction())
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle { compose.onAllNodesWithTextSafe("What needs deciding?") }
+        compose.onNode(hasSetTextAction()).performTextReplacement("Which shed")
+        compose.onNodeWithText("Create note").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle { runBlocking { data.notes.activeNotes.first() }.any { it.title == "Decision: Which shed" } }
+        val note = runBlocking { data.notes.activeNotes.first() }.first { it.title == "Decision: Which shed" }
+        assertEquals(true, note.body.startsWith("| Decision | Which shed |"))
+        settle { compose.onAllNodesWithDescriptionSafe("Note text") || compose.onAllNodesWithTextSafe("Decision: Which shed") }
     }
 
     @Test fun realEmptyStatesAppearInsteadOfASpinner() {

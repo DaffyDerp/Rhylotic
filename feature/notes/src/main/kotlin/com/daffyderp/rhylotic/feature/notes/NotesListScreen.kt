@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
@@ -112,6 +114,7 @@ class NotesListActions(
     val onSort: (NoteSort) -> Unit = {},
     val onOpenNote: (String) -> Unit = {},
     val onCreateNote: () -> Unit = {},
+    val onNewFromTemplate: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onOpenTrash: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
@@ -136,6 +139,8 @@ fun NotesListScreen(
     onOpenSettings: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenWeb: () -> Unit = {},
+    /** A note made from a template: open it with the cursor where the template asked. */
+    onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -144,6 +149,7 @@ fun NotesListScreen(
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val snackbar = remember { SnackbarHostState() }
+    val templates = rememberTemplateFlow(folderId = { vm.state.value.folderId }, onOpenNote = onOpenNewNoteAt, onEditTemplate = onOpenNote)
     val actions = remember(vm) {
         NotesListActions(
             onQuery = vm::setQuery,
@@ -151,6 +157,7 @@ fun NotesListScreen(
             onSort = { vm.setSort(it) },
             onOpenNote = onOpenNote,
             onCreateNote = { scope.launch { onCreateNote(vm.newNote()) } },
+            onNewFromTemplate = { templates.show() },
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
             onOpenWeb = onOpenWeb,
@@ -244,6 +251,12 @@ fun NotesListContent(
             )
         },
         floatingActionButton = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
+            SmallFloatingActionButton(
+                onClick = actions.onNewFromTemplate,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) { Icon(Icons.Outlined.Description, contentDescription = "New from a template") }
             ExtendedFloatingActionButton(
                 onClick = actions.onCreateNote,
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
@@ -253,6 +266,7 @@ fun NotesListContent(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {

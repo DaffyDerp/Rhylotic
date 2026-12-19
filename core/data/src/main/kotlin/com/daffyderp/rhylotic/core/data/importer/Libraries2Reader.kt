@@ -34,7 +34,7 @@ data class Libraries2Package(
 
 /** One saved version: `{id, noteId, at, name, title, size, md}`; [body] is the md without front matter. */
 data class L2Version(val noteKey: String, val title: String, val body: String, val at: Long)
-data class L2Template(val name: String, val body: String)
+data class L2Template(val name: String, val body: String, val newTitle: String = "", val description: String = "", val props: Map<String, String> = emptyMap())
 
 data class L2Note(
     /** Stable key for re-imports: the old note id, or the file path for Markdown exports. */
@@ -164,7 +164,10 @@ object Libraries2Reader {
             val fm = FrontMatter.parse(v.optString("md"), KNOWN)
             L2Version(noteKey, v.optString("title").ifBlank { fm.fields["title"]?.toString().orEmpty() }, rebuild(fm), FrontMatter.parseDate(v.opt("at")) ?: 0L)
         }
-        val templates = meta.optJSONArray("templates").objects().map { L2Template(it.optString("name").ifBlank { "Template" }, it.optString("body")) }
+        val templates = meta.optJSONArray("templates").objects().map { t ->
+            val props = t.optJSONObject("props")?.let { p -> p.keys().asSequence().associateWith { k -> p.opt(k)?.toString().orEmpty() } }.orEmpty()
+            L2Template(t.optString("name").ifBlank { "Template" }, t.optString("body"), t.optString("newTitle"), t.optString("description"), props)
+        }
         return Libraries2Package(
             Libraries2Package.Kind.BACKUP, notes, folders, notebooks, attachments,
             versions = versions, encryptedVersions = versionObjects.size - versions.size, templates = templates,
