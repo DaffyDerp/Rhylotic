@@ -1,5 +1,13 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
 import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
@@ -128,22 +136,39 @@ private fun icon(k: ActivityKind): ImageVector = when (k) {
 private fun ActivityRow(e: ActivityEntry, zone: ZoneId, onOpenNote: (String) -> Unit) {
     val time = Instant.ofEpochMilli(e.at).atZone(zone).toLocalTime()
     val opens = e.noteId != null && e.kind != ActivityKind.DELETED
+    val p = Rhy.palette
+    // A diary ledger: the time in the margin, a thread of ink down the page with a bead for each
+    // event, and what happened, the verb in small caps above the note's name.
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = 56.dp)
             .then(if (opens) Modifier.clickable(onClickLabel = "Open ${e.title.ifBlank { "the note" }}") { onOpenNote(e.noteId!!) } else Modifier)
-            .padding(horizontal = Rhy.spacing.gutter, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = if (com.daffyderp.rhylotic.core.designsystem.largeText()) 4.dp else Rhy.spacing.gutter, end = Rhy.spacing.gutter),
     ) {
-        Icon(icon(e.kind), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.size(Rhy.spacing.md))
-        Column(Modifier.weight(1f)) {
-            Text(
-                e.kind.verb + if (e.title.isNotBlank()) ": " + e.title else if (e.noteId != null) ": Untitled" else "",
-                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            e.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val clock = com.daffyderp.rhylotic.core.model.TemplateEngine.formatTime(LocalDate.now().atTime(time))
+        // At large text the margin can't hold the time: it joins the verb line instead.
+        val big = com.daffyderp.rhylotic.core.designsystem.largeText()
+        if (!big) Text(
+            clock,
+            style = Rhy.type.figures.copy(fontSize = 13.sp), color = p.inkSoft, maxLines = 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.width(64.dp).padding(top = 12.dp),
+        )
+        Box(
+            Modifier.width(36.dp).fillMaxHeight().drawBehind {
+                drawLine(p.inkFaint.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(size.width / 2, 0f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height), 1.dp.toPx())
+            },
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(Modifier.padding(top = 9.dp).size(24.dp).background(p.canvas, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon(e.kind), contentDescription = null, tint = p.accent, modifier = Modifier.size(16.dp))
+            }
         }
-        Text(com.daffyderp.rhylotic.core.model.TemplateEngine.formatTime(LocalDate.now().atTime(time)), style = Rhy.type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 10.dp)) {
+            Text(if (big) "${e.kind.verb}  ·  $clock" else e.kind.verb, style = Rhy.type.meta, color = p.inkSoft)
+            val title = if (e.title.isNotBlank()) e.title else if (e.noteId != null) "Untitled" else null
+            if (title != null) Text(title, style = MaterialTheme.typography.bodyLarge, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            e.detail?.let { Text(it, style = Rhy.type.caption, color = p.inkSoft) }
+        }
     }
 }
 
