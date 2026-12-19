@@ -83,3 +83,19 @@ class Migration4to5Test {
         helper.runMigrationsAndValidate("m45", 5, true, *Migrations.ALL).close()
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration5to6Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v5ToV6AddsCollectionsAndKeepsFolders() {
+        helper.createDatabase("m56", 5).use { db ->
+            db.execSQL("INSERT INTO folders (id, name, parentId, color, createdAt, trashedAt) VALUES ('f1', 'Books', NULL, 0, 1, NULL)")
+        }
+        helper.runMigrationsAndValidate("m56", 6, true, *Migrations.ALL).use { db ->
+            db.query("SELECT name, collection FROM folders").use { c -> c.moveToFirst(); assertEquals("Books", c.getString(0)); assertEquals(true, c.isNull(1)) }
+            db.execSQL("UPDATE folders SET collection = '{}' WHERE id = 'f1'")
+        }
+    }
+}

@@ -87,6 +87,9 @@ class Libraries2ImportTest : RepoTestBase() {
 
         // Version history and templates came across.
         assertEquals(listOf("Older text about foxgloves."), repo.versions("l2:k3x9a1").first().map { it.body })
+        // The Beds folder came across as a collection, unchanged.
+        val bedsFolder = db.folders().all().first { it.name == "Beds" }
+        assertEquals("plant", CollectionJson.parse(bedsFolder.collection)!!.item)
         val tpl = repo.getNote("l2tpl:daily page")!!
         val parsed = com.daffyderp.rhylotic.core.model.TemplateEngine.fromNote(tpl.id, tpl.title, tpl.body)
         assertEquals("## Today\n\n- [ ] \n", parsed.body)

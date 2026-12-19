@@ -52,7 +52,7 @@ data class L2Note(
     val locked: Boolean,
 )
 
-data class L2Folder(val key: String, val name: String, val parentKey: String?, val notebookId: String?, val createdAt: Long?, val trashedAt: Long?)
+data class L2Folder(val key: String, val name: String, val parentKey: String?, val notebookId: String?, val createdAt: Long?, val trashedAt: Long?, val collection: String? = null)
 data class L2Notebook(val id: String, val name: String, val deleted: Boolean)
 data class L2Attachment(val id: String, val name: String, val mime: String, val createdAt: Long?, val bytes: ByteArray?, val encrypted: Boolean)
 
@@ -125,6 +125,7 @@ object Libraries2Reader {
                 key = f.getString("id"), name = f.optString("name").ifBlank { "Folder" },
                 parentKey = f.optStringOrNull("parentId"), notebookId = f.optStringOrNull("notebookId"),
                 createdAt = FrontMatter.parseDate(f.opt("created")), trashedAt = FrontMatter.parseDate(f.optStringOrNull("trashedAt")),
+                collection = f.optJSONObject("collection")?.toString(),
             )
         }
         val notes = o.optJSONArray("notes").objects().map { n ->

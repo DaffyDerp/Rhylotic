@@ -38,6 +38,8 @@ data class BackupFolder(
     val color: Int,
     val createdAt: Long,
     val trashedAt: Long?,
+    /** The collection definition (JSON), when the folder is a collection. */
+    val collection: String? = null,
 )
 
 data class BackupAttachment(

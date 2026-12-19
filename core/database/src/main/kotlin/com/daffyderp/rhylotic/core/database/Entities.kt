@@ -96,6 +96,8 @@ data class FolderEntity(
     val color: Int,
     val createdAt: Long,
     val trashedAt: Long?,
+    /** Collection definition (Libraries 2's JSON shape) when the folder is a collection. */
+    val collection: String? = null,
 )
 
 @Entity(

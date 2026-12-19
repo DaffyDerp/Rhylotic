@@ -30,6 +30,7 @@ object BackupJson {
                 put("parentId", f.parentId ?: JSONObject.NULL)
                 put("color", f.color); put("createdAt", f.createdAt)
                 put("trashedAt", f.trashedAt ?: JSONObject.NULL)
+                f.collection?.let { put("collection", JSONObject(it)) }
             }
         }))
         put("attachments", JSONArray(s.attachments.map { a ->
@@ -63,6 +64,7 @@ object BackupJson {
                 BackupFolder(
                     id = f.getString("id"), name = f.optString("name"), parentId = f.optStringOrNull("parentId"),
                     color = f.optInt("color"), createdAt = f.optLong("createdAt"), trashedAt = f.optLongOrNull("trashedAt"),
+                    collection = f.optJSONObject("collection")?.toString(),
                 )
             },
             versions = o.optJSONArray("versions").objects().map { v ->

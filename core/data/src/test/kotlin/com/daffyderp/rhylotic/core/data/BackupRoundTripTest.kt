@@ -30,6 +30,8 @@ class BackupRoundTripTest : RepoTestBase() {
         repo.trash(trashed)
         repo.createNote(title = "", body = "untitled scrap", now = 4_000)
         repo.createNote(title = "Seed list", body = "duplicate title", now = 5_000) // same name, needs a unique file
+        // A collection folder: its definition must survive the round trip.
+        db.folders().setCollection(beds, BEDS_COLLECTION)
     }
 
     private fun roundTrip(password: CharArray?) = runBlocking {
@@ -45,6 +47,7 @@ class BackupRoundTripTest : RepoTestBase() {
             val after = freshBackups.snapshot(appVersion = "test", now = 42)
 
             assertEquals(before, after)
+            assertEquals("plant", CollectionJson.parse(after.folders.first { it.collection != null }.collection)!!.item)
             // Derived data is rebuilt: inline tags, wiki links (backlinks) and the search index.
             val north = freshRepo.activeNotes.first().first { it.title == "North bed" }
             assertEquals(listOf("work"), north.tags)

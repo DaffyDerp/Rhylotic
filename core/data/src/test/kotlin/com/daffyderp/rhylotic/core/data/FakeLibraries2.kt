@@ -84,7 +84,8 @@ object FakeLibraries2 {
         })
         put("folders", JSONArray().apply {
             put(JSONObject().apply { put("id", "fGarden"); put("notebookId", "nbP"); put("name", "Garden"); put("parentId", JSONObject.NULL); put("color", 3); put("created", "2026-01-01T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
-            put(JSONObject().apply { put("id", "fBeds"); put("notebookId", "nbP"); put("name", "Beds"); put("parentId", "fGarden"); put("color", 1); put("created", "2026-01-02T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
+            put(JSONObject().apply { put("id", "fBeds"); put("notebookId", "nbP"); put("name", "Beds"); put("parentId", "fGarden"); put("color", 1); put("created", "2026-01-02T00:00:00.000Z"); put("trashedAt", JSONObject.NULL)
+                put("collection", JSONObject(BEDS_COLLECTION)) })
             put(JSONObject().apply { put("id", "fProj"); put("notebookId", "nbW"); put("name", "Projects"); put("parentId", JSONObject.NULL); put("color", 0); put("created", "2026-01-03T00:00:00.000Z"); put("trashedAt", JSONObject.NULL) })
             put(JSONObject().apply { put("id", "fOld"); put("notebookId", "nbP"); put("name", "Old stuff"); put("parentId", JSONObject.NULL); put("color", 0); put("created", "2025-01-01T00:00:00.000Z"); put("trashedAt", "2026-06-01T00:00:00.000Z"); put("trashGroup", "tg1"); put("trashTop", true) })
         })
@@ -156,3 +157,6 @@ object FakeLibraries2 {
         return out.toByteArray()
     }
 }
+
+/** A collection exactly as Libraries 2 stores it on a folder (from its plants starter, trimmed). */
+const val BEDS_COLLECTION = """{"v":1,"starter":"plants","icon":"plant","item":"plant","items":"plants","fields":[{"id":"fa1","name":"Light","type":"choice","key":"light","options":[{"name":"Sun","color":2},{"name":"Shade","color":7}]},{"id":"fa2","name":"Last watered","type":"date","key":"last watered"},{"id":"fa3","name":"Days since watering","type":"calc","key":"days since watering","calc":{"kind":"daysSince","a":"last watered"},"format":"days"}],"views":[{"id":"va","name":"By light","type":"board","sort":[],"filters":[],"match":"all","group":null,"visible":["fa2"],"totals":{},"board":"fa1","cover":null},{"id":"vb","name":"Table","type":"table","sort":[{"field":"fa2","dir":-1}],"filters":[],"match":"all","group":null,"visible":null,"totals":{}}],"view":"va","summary":true}"""

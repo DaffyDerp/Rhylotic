@@ -245,6 +245,12 @@ interface FolderDao {
 
     @Upsert suspend fun upsert(folder: FolderEntity)
 
+    @Query("UPDATE folders SET collection = :json WHERE id = :id")
+    suspend fun setCollection(id: String, json: String?)
+
+    @Query("SELECT * FROM folders WHERE id = :id")
+    fun observe(id: String): Flow<FolderEntity?>
+
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String)
 
