@@ -8,7 +8,7 @@ missing features → UX states → visual polish → performance/accessibility �
 
 ## Resume here (for the next session)
 - **Next task:** Phase 3 iteration per SCREEN_REVIEW.md "Next iteration" (screens still below 9), then Phase 4 (Macrobenchmark + Baseline Profiles in CI). Pass 2 done: grouped Settings with theme swatches and font specimens, notice slips for every banner, floating editor tool tray, engraved padlock lock screens, title-page welcome, ledger tasks, almanac calendars, small-caps activity/trash. Before/after sheets in docs/design/before-after/.
-  - Phase 1 (design language) released 2026-12-19. Phase 2 (showpieces) released 2026-12-19: see Done.
+  - Phase 1 (design language) released 2026-12-19 (v0.1.64). Phase 2 (showpieces) was committed as a release but its CI run failed on a Robolectric download flake and the re-run was dropped by concurrency; it ships with the next release. CI now retries tests once and groups runs per commit.
   - Phase 3 order: notes list states → editor states → search → tasks → capture → collections editors → trash/activity → settings/backups/import/restore/locks → welcome/app lock → dialogs → LargeText and Tablet passes.
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.

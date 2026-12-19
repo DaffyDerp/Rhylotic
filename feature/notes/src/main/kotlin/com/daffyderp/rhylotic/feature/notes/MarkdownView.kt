@@ -578,10 +578,10 @@ private fun DropCapParagraph(text: AnnotatedString, style: androidx.compose.ui.t
         val gap = with(density) { 6.dp.toPx() }
         val sideW = (constraints.maxWidth - capW - gap).toInt().coerceAtLeast(1)
         // Where the third line beside the cap ends: the split between the wrapped lines and the rest.
-        val split = remember(rest, style, sideW) {
-            val l = measurer.measure(rest, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = sideW))
-            if (l.lineCount <= lines) rest.length else l.getLineEnd(lines - 1, visibleEnd = false)
-        }
+        val measured = remember(rest, style, sideW) { measurer.measure(rest, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = sideW)) }
+        // Too short to wrap three lines round the cap (a wide page): set it plainly instead.
+        if (measured.lineCount < lines) { Text(text, style = style); return@BoxWithConstraints }
+        val split = if (measured.lineCount <= lines) rest.length else measured.getLineEnd(lines - 1, visibleEnd = false)
         Column {
             Row {
                 Text(first, style = capStyle, modifier = Modifier.padding(end = with(density) { gap.toDp() }, top = 3.dp))

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.model.ChoiceOption
 import com.daffyderp.rhylotic.core.model.CollectionEdits
 import com.daffyderp.rhylotic.core.model.CollectionField
@@ -103,14 +104,14 @@ internal fun EditorScaffold(title: String, onBack: () -> Unit, action: (@Composa
 
 @Composable
 private fun MoveButtons(name: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit) {
-    IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(RhyIcons.ChevronUp, contentDescription = "Move $name up") }
-    IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(RhyIcons.ChevronDown, contentDescription = "Move $name down") }
+    IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(RhyIcons.ChevronUp, contentDescription = "Move $name up", tint = Rhy.palette.inkSoft) }
+    IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(RhyIcons.ChevronDown, contentDescription = "Move $name down", tint = Rhy.palette.inkSoft) }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = Rhy.spacing.gutter, end = Rhy.spacing.gutter, top = Rhy.spacing.lg, bottom = Rhy.spacing.xs).semantics { heading() })
+    Text(text.uppercase(), style = Rhy.type.overline, color = Rhy.palette.inkSoft,
+        modifier = Modifier.padding(start = Rhy.spacing.gutter + 6.dp, end = Rhy.spacing.gutter, top = Rhy.spacing.xl, bottom = Rhy.spacing.sm).semantics { heading() })
 }
 
 // ---- Fields ----
@@ -123,7 +124,7 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
             items(c.fields, key = { it.id }) { f ->
                 val i = c.fields.indexOf(f)
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit ${f.name}") { onOpen(CollectionPage.Field(f.id)) }.padding(start = Rhy.spacing.gutter),
+                    Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Edit ${f.name}") { onOpen(CollectionPage.Field(f.id)) }.padding(start = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -135,7 +136,6 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
                     }
                     MoveButtons(f.name, i > 0, i < c.fields.size - 1) { by -> onEdit { CollectionEdits.moveField(it, f.id, by) } }
                 }
-                RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
             }
             item {
                 RhySecondaryButton(onClick = { onOpen(CollectionPage.NewField) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
@@ -309,7 +309,7 @@ fun ViewsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) ->
             item { Text("Each view shows the same ${c.items} a different way. The first is where the collection opens.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm)) }
             items(c.views, key = { it.id }) { v ->
                 val i = c.views.indexOf(v)
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Rename ${v.name}") { renaming = v }.padding(start = Rhy.spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Rename ${v.name}") { renaming = v }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(v.name.ifBlank { v.type.label }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(viewSummary(c, v), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -317,7 +317,6 @@ fun ViewsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) ->
                     MoveButtons(v.name, i > 0, i < c.views.size - 1) { by -> onEdit { CollectionEdits.moveView(it, v.id, by) } }
                     IconButton(onClick = { onEdit { CollectionEdits.removeView(it, v.id) } }, enabled = c.views.size > 1) { Icon(RhyIcons.Delete, contentDescription = "Remove ${v.name}") }
                 }
-                RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
             }
             item {
                 RhySecondaryButton(onClick = { onOpen(CollectionPage.NewView) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
@@ -403,11 +402,10 @@ fun FiltersPage(c: NoteCollection, view: CollectionView, shown: Int, total: Int,
                 )
             }
             itemsIndexedCompat(view.filters) { i, fs ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit filter") { onOpen(CollectionPage.Filter(i)) }.padding(start = Rhy.spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = 4.dp).raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).heightIn(min = 56.dp).clickable(onClickLabel = "Edit filter") { onOpen(CollectionPage.Filter(i)) }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(CollectionFilters.describe(c, fs, today), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     IconButton(onClick = { update(view.copy(filters = view.filters.filterIndexed { j, _ -> j != i })) }) { Icon(RhyIcons.Close, contentDescription = "Remove filter ${CollectionFilters.describe(c, fs, today)}") }
                 }
-                RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
             }
             item {
                 RhySecondaryButton(onClick = { onOpen(CollectionPage.Filter(null)) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {

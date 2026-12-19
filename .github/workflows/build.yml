@@ -9,8 +9,10 @@ on:
 permissions:
   contents: write
 
+# One group per commit: GitHub keeps only one pending run per group and drops older ones, which
+# once cancelled a release's re-run. Every commit now builds on its own.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
