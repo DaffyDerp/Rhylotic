@@ -3,6 +3,10 @@
 package com.daffyderp.rhylotic.feature.notes
 
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
 import com.daffyderp.rhylotic.core.designsystem.RhySheet
 import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
@@ -115,27 +119,47 @@ fun TemplatePickerContent(
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.padding(top = Rhy.spacing.lg, bottom = Rhy.spacing.xs).semantics { heading() },
+        text.uppercase(), style = Rhy.type.overline, color = Rhy.palette.inkSoft,
+        modifier = Modifier.padding(top = Rhy.spacing.lg, bottom = Rhy.spacing.sm).semantics { heading() },
     )
 }
 
+/**
+ * A template as an index card: a raised paper card with the red head rule and faint
+ * ruling of a library card, the name in Literata and what it is for in italic.
+ */
 @Composable
 private fun TemplateRow(t: NoteTemplate, onUse: (NoteTemplate) -> Unit, trailing: @Composable () -> Unit) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Make a note from ${t.name}") { onUse(t) },
-        ) {
-            Column(Modifier.weight(1f).padding(vertical = Rhy.spacing.sm)) {
-                Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (t.description.isNotBlank()) {
-                    Text(t.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val p = Rhy.palette
+    val shape = com.daffyderp.rhylotic.core.designsystem.RhyShapes.card
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+            .raisedSurface(p, shape, color = p.page)
+            .clip(shape)
+            .drawBehind {
+                val head = 38.dp.toPx()
+                val gap = 22.dp.toPx()
+                var y = head + gap
+                while (y < size.height - 4.dp.toPx()) {
+                    drawLine(p.inkFaint.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f)
+                    y += gap
                 }
+                drawLine(p.accent.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(0f, head), androidx.compose.ui.geometry.Offset(size.width, head), 1.5f)
             }
-            trailing()
+            .heightIn(min = 64.dp)
+            .clickable(onClickLabel = "Make a note from ${t.name}") { onUse(t) },
+    ) {
+        Column(Modifier.weight(1f).padding(start = 16.dp, top = 8.dp, bottom = 10.dp)) {
+            Text(t.name, style = MaterialTheme.typography.titleMedium, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (t.description.isNotBlank()) {
+                Text(
+                    t.description, style = Rhy.type.caption.copy(lineHeight = 22.sp), color = p.inkSoft,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp),
+                )
+            }
         }
-        RhyRule()
+        trailing()
     }
 }
 
