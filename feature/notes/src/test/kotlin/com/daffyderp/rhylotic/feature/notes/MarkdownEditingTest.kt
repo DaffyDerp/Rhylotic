@@ -41,4 +41,19 @@ class MarkdownEditingTest {
         assertEquals(Edit("x [[Seed list]] y", 15), M.completeLink(Edit("x [[se y", 6), "Seed list"))
         assertNull(M.linkQuery(Edit("done [[Note]] after", 19)))
     }
+
+    @Test fun aPastedAddressCanBecomeALink() {
+        val old = "See  for details"
+        val new = "See https://www.example.com/seeds/ for details"
+        val r = M.pastedUrl(old, new)!!
+        org.junit.Assert.assertEquals("https://www.example.com/seeds/", new.substring(r))
+        val e = M.linkifyPaste(Edit(new, r.last + 1), r)
+        org.junit.Assert.assertEquals("See [example.com/seeds](https://www.example.com/seeds/) for details", e.text)
+        org.junit.Assert.assertEquals("example.com/seeds", e.text.substring(e.start, e.end))
+        // Typing, pasting words, or pasting inside link syntax doesn't count.
+        org.junit.Assert.assertNull(M.pastedUrl("abc", "abcd"))
+        org.junit.Assert.assertNull(M.pastedUrl("See ", "See some pasted words here"))
+        org.junit.Assert.assertNull(M.pastedUrl("[a]()", "[a](https://example.com)"))
+        org.junit.Assert.assertEquals("a.example.org/very/long/path/that/goes…", M.linkLabel("https://a.example.org/very/long/path/that/goes/on/and/on"))
+    }
 }

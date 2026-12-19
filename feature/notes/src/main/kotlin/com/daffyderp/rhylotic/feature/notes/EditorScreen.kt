@@ -283,6 +283,8 @@ fun EditorContent(
     var query by remember { mutableStateOf(initialFind.orEmpty()) }
     var current by remember { mutableStateOf(0) }
     var scrollTo by remember { mutableStateOf<IntRange?>(null) }
+    /** A bare web address just pasted, offered as a Markdown link until the next edit. */
+    var pastedLink by remember { mutableStateOf<IntRange?>(null) }
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
@@ -385,6 +387,13 @@ fun EditorContent(
                     if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                         TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
                     }
+                    pastedLink?.let { r ->
+                        if (r.last < field.text.length) PasteLinkBar(
+                            label = MarkdownEditing.linkLabel(field.text.substring(r)),
+                            onAccept = { applyEdit(MarkdownEditing.linkifyPaste(currentEdit, r)); pastedLink = null },
+                            onDismiss = { pastedLink = null },
+                        )
+                    }
                     EditorToolbar(
                         linkQuery = linkQuery,
                         suggestions = suggestions,
@@ -474,7 +483,10 @@ fun EditorContent(
                         }
                     } else {
                         BodyField(
-                            field, onChange = { field = it; if (it.text != state.body) actions.onBody(it.text) },
+                            field, onChange = {
+                                pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
+                                field = it; if (it.text != state.body) actions.onBody(it.text)
+                            },
                             highlights = matches, current = current, scrollTo = scrollTo,
                         )
                     }
@@ -633,5 +645,19 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
         IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Previous match") }
         IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match") }
         IconButton(onClick = onClose) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Close find") }
+    }
+}
+
+/** After pasting a bare address: offer to make it a Markdown link named after the page's address. */
+@Composable
+internal fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = Rhy.spacing.gutter),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
+        IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Keep as plain address") }
     }
 }

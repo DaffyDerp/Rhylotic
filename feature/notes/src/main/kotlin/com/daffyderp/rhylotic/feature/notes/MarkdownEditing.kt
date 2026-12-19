@@ -8,6 +8,40 @@ data class Edit(val text: String, val start: Int, val end: Int = start)
  * without a UI. Each takes and returns text with its selection.
  */
 object MarkdownEditing {
+    private val bareUrl = Regex("^https?://[^\\s<>()\\[\\]]+$")
+
+    /**
+     * If going from [old] to [new] pasted a bare web address (and nothing else), where it now is.
+     * Addresses already inside Markdown link syntax or angle brackets don't count.
+     */
+    fun pastedUrl(old: String, new: String): IntRange? {
+        if (new.length <= old.length + 7) return null
+        var a = 0
+        while (a < old.length && old[a] == new[a]) a++
+        var b = 0
+        while (b < old.length - a && old[old.length - 1 - b] == new[new.length - 1 - b]) b++
+        val inserted = new.substring(a, new.length - b)
+        if (!bareUrl.matches(inserted)) return null
+        val before = new.getOrNull(a - 1)
+        if (before == '(' || before == '<' || before == '[') return null
+        return a until new.length - b
+    }
+
+    /** A short, readable name for an address: host and path, without "www." or a trailing slash. */
+    fun linkLabel(url: String): String {
+        val noScheme = url.substringAfter("://").removePrefix("www.").trimEnd('/')
+        return if (noScheme.length <= 40) noScheme else noScheme.take(38) + "…"
+    }
+
+    /** Turns the pasted address at [range] into `[label](url)`, with the label selected to type over. */
+    fun linkifyPaste(e: Edit, range: IntRange): Edit {
+        val url = e.text.substring(range)
+        val label = linkLabel(url)
+        val md = "[$label]($url)"
+        val text = e.text.replaceRange(range, md)
+        return Edit(text, range.first + 1, range.first + 1 + label.length)
+    }
+
 
     /** Bold/italic/code: wraps the selection, unwraps if already wrapped, or inserts an empty pair at the cursor. */
     fun wrap(e: Edit, marker: String): Edit {
