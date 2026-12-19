@@ -142,6 +142,22 @@ class ScreenshotTest {
         "capture" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Knife intake\nMrs. Ortiz, paring knife, chipped tip", false, listOf(com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Photo 1.jpg", "image/jpeg"), com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Voice note.m4a", "audio/mp4", 42_000)), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-recording" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("", false, emptyList(), 17_000, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-task" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Call the supplier about whetstones", true, emptyList(), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
+        "activity" to {
+            val base = java.time.LocalDate.of(2026, 12, 18).atTime(9, 0).atZone(java.time.ZoneId.of("America/Chicago")).toInstant().toEpochMilli()
+            val h = 3_600_000L
+            com.daffyderp.rhylotic.feature.notes.ActivityContent(
+                listOf(
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(7, base + 5 * h, com.daffyderp.rhylotic.core.data.ActivityKind.BACKED_UP, null, "Rhylotic backup 2026-12-18.sealed", null),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(6, base + 4 * h, com.daffyderp.rhylotic.core.data.ActivityKind.EDITED, "n1", "The north bed", null),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(5, base + 2 * h, com.daffyderp.rhylotic.core.data.ActivityKind.TRASHED, "n2", "Old idea", null),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(4, base + h, com.daffyderp.rhylotic.core.data.ActivityKind.CREATED, "n3", "Knife intake", null),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(3, base - 20 * h, com.daffyderp.rhylotic.core.data.ActivityKind.IMPORTED, null, "410 new, 0 updated", "57 attachments"),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(2, base - 22 * h, com.daffyderp.rhylotic.core.data.ActivityKind.EMPTIED, null, "3 notes", null),
+                ),
+                zone = java.time.ZoneId.of("America/Chicago"), today = java.time.LocalDate.of(2026, 12, 18),
+            )
+        },
+        "activity-empty" to { com.daffyderp.rhylotic.feature.notes.ActivityContent(emptyList()) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },

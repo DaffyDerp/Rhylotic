@@ -15,8 +15,9 @@ import androidx.room.RoomDatabase
         NoteVersionEntity::class,
         AttachmentEntity::class,
         PendingRenameEntity::class,
+        ActivityEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class RhyloticDatabase : RoomDatabase() {
@@ -24,6 +25,7 @@ abstract class RhyloticDatabase : RoomDatabase() {
     abstract fun folders(): FolderDao
     abstract fun attachments(): AttachmentDao
     abstract fun pendingRenames(): PendingRenameDao
+    abstract fun activity(): ActivityDao
 
     companion object {
         fun create(context: Context): RhyloticDatabase =

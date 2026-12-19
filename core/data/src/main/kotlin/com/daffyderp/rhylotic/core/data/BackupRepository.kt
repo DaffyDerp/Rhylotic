@@ -53,6 +53,8 @@ class BackupRepository(
      * the current notes are left exactly as they were. Tags, links and previews
      * are rebuilt from the restored notes.
      */
+    suspend fun recordActivity(kind: ActivityKind, title: String, now: Long = System.currentTimeMillis()) = notes.activity.record(kind, title, now = now)
+
     suspend fun restore(snapshot: BackupSnapshot, files: Map<String, ByteArray> = emptyMap()) {
         db.withTransaction {
             db.notes().deleteAll()
@@ -78,5 +80,6 @@ class BackupRepository(
                 store.put(a.id, a.name, a.mime, a.createdAt, bytes, a.sourceId)
             }
         }
+        notes.activity.record(ActivityKind.RESTORED_BACKUP, snapshot.notes.count { it.trashedAt == null }.let { if (it == 1) "1 note" else "$it notes" })
     }
 }

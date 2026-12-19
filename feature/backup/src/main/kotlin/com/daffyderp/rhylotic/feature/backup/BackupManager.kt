@@ -68,6 +68,7 @@ class BackupManager(
             prune(folder, KEEP)
         }
         prefs.recordSuccess(now)
+        backups.recordActivity(com.daffyderp.rhylotic.core.data.ActivityKind.BACKED_UP, name, now)
         return name
     }
 
@@ -78,6 +79,7 @@ class BackupManager(
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                 ?: throw BackupException("Couldn't write the backup file.")
         }
+        backups.recordActivity(com.daffyderp.rhylotic.core.data.ActivityKind.BACKED_UP, "to a file you chose", now)
         prefs.recordSuccess(now)
     }
 

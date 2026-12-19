@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.core.data
 
+import kotlinx.coroutines.flow.first
 import com.daffyderp.rhylotic.core.database.FolderEntity
 import com.daffyderp.rhylotic.core.database.NoteEntity
 import com.daffyderp.rhylotic.core.database.PendingRenameEntity
@@ -25,6 +26,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class NotesRepository(private val db: RhyloticDatabase) {
+    /** Local record of what happened to notes. */
+    val activity = ActivityLog(db)
+
     private val notes = db.notes()
     private val folders = db.folders()
 
@@ -161,6 +165,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
     ): String {
         val id = newId()
         save(Note(id, title, body, folderId, emptyList(), pinned = false, favorite = false, createdAt = now, updatedAt = now))
+        activity.record(ActivityKind.CREATED, title, id, now = now)
         return id
     }
 
@@ -203,6 +208,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
             }
             faultAfterSnapshot?.invoke()
             save(note.copy(updatedAt = now))
+            if (before != null && (before.title != note.title || before.body != note.body)) activity.record(ActivityKind.EDITED, note.title, note.id, now = now)
         }
     }
 
@@ -220,10 +226,24 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     suspend fun setPinned(id: String, pinned: Boolean) = notes.setPinned(id, pinned)
     suspend fun moveToFolder(id: String, folderId: String?) = notes.setFolder(id, folderId)
-    suspend fun trash(id: String) = notes.setTrashed(id, System.currentTimeMillis())
-    suspend fun restore(id: String) = notes.setTrashed(id, null)
-    suspend fun deleteForever(id: String) = notes.delete(id)
-    suspend fun emptyTrash() = notes.emptyTrash()
+    suspend fun trash(id: String) {
+        notes.setTrashed(id, System.currentTimeMillis())
+        activity.record(ActivityKind.TRASHED, notes.get(id)?.note?.title.orEmpty(), id)
+    }
+    suspend fun restore(id: String) {
+        notes.setTrashed(id, null)
+        activity.record(ActivityKind.RESTORED, notes.get(id)?.note?.title.orEmpty(), id)
+    }
+    suspend fun deleteForever(id: String) {
+        val title = notes.get(id)?.note?.title.orEmpty()
+        notes.delete(id)
+        activity.record(ActivityKind.DELETED, title, id)
+    }
+    suspend fun emptyTrash() {
+        val n = notes.observeTrash().first().size
+        notes.emptyTrash()
+        if (n > 0) activity.record(ActivityKind.EMPTIED, if (n == 1) "1 note" else "$n notes")
+    }
 
     suspend fun createFolder(name: String, parentId: String?, color: Int = 0): String {
         val id = newId()

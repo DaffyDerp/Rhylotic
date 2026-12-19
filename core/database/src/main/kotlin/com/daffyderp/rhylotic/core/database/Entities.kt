@@ -140,3 +140,15 @@ data class NoteWithTags(
     @androidx.room.Relation(parentColumn = "id", entityColumn = "noteId")
     val tags: List<NoteTagEntity>,
 )
+
+/** One line of the local activity log (never synced; kept out of backups). */
+@Entity(tableName = "activity_log", indices = [androidx.room.Index("at"), androidx.room.Index("noteId")])
+data class ActivityEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val at: Long,
+    /** created, edited, trashed, restored, deleted, emptied, imported, backed-up, restored-backup */
+    val kind: String,
+    val noteId: String?,
+    val title: String,
+    val detail: String? = null,
+)

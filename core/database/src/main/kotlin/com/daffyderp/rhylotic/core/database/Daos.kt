@@ -277,3 +277,28 @@ interface FolderDao {
 
     @Insert suspend fun insertAll(folders: List<FolderEntity>)
 }
+
+@Dao
+interface ActivityDao {
+    @Insert
+    suspend fun insert(e: ActivityEntity): Long
+
+    @Query("SELECT * FROM activity_log ORDER BY at DESC, id DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<ActivityEntity>>
+
+    @Query("SELECT * FROM activity_log WHERE noteId = :noteId AND kind = :kind ORDER BY at DESC LIMIT 1")
+    suspend fun last(noteId: String, kind: String): ActivityEntity?
+
+    @Query("UPDATE activity_log SET at = :at, title = :title WHERE id = :id")
+    suspend fun touch(id: Long, at: Long, title: String)
+
+    /** Keeps the newest [keep] lines. */
+    @Query("DELETE FROM activity_log WHERE id NOT IN (SELECT id FROM activity_log ORDER BY at DESC, id DESC LIMIT :keep)")
+    suspend fun trim(keep: Int)
+
+    @Query("DELETE FROM activity_log")
+    suspend fun clear()
+
+    @Query("SELECT COUNT(*) FROM activity_log")
+    suspend fun count(): Int
+}

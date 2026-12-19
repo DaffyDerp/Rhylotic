@@ -108,6 +108,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val TRASH = "trash"
     const val TASKS = "tasks"
+    const val ACTIVITY = "activity"
     const val CAPTURE = "capture?start={start}"
     fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
@@ -173,6 +174,9 @@ private fun RhyloticNavHost() {
                 onCancel = { nav.popBackStack() },
             )
         }
+        composable(Routes.ACTIVITY) {
+            com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
+        }
         composable(Routes.TASKS) {
             com.daffyderp.rhylotic.feature.notes.TasksScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
@@ -219,6 +223,7 @@ private fun RhyloticNavHost() {
                     BackupSection((context.applicationContext as RhyloticApplication).backupManager)
                     ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
                     UpdateSection(updater)
+                    com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
                 },
             )
         }

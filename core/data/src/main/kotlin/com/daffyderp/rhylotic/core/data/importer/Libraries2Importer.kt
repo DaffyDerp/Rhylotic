@@ -167,6 +167,11 @@ class Libraries2Importer(
                 files++
             }
         }
+        notes.activity.record(
+            com.daffyderp.rhylotic.core.data.ActivityKind.IMPORTED,
+            "$added new, $updated updated",
+            detail = if (files > 0) "$files attachments" else null,
+        )
         return ImportReport(
             added = added, updated = updated, unchanged = unchanged,
             folders = live.size + nbFolders.size, attachments = files,

@@ -99,3 +99,17 @@ class Migration5to6Test {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration6to7Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v6ToV7AddsTheActivityLog() {
+        helper.createDatabase("m67", 6).use { db -> db.execSQL("INSERT INTO folders (id, name, parentId, color, createdAt, trashedAt, collection) VALUES ('f1', 'Kept', NULL, 0, 1, NULL, NULL)") }
+        helper.runMigrationsAndValidate("m67", 7, true, *Migrations.ALL).use { db ->
+            db.execSQL("INSERT INTO activity_log (at, kind, noteId, title, detail) VALUES (1, 'created', 'n1', 'A', NULL)")
+            db.query("SELECT COUNT(*) FROM folders").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        }
+    }
+}
