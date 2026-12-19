@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** design overhaul Phase 3 — redesign every screen in every state; write SCREEN_REVIEW.md with a harsh 1–10 score per screen (hierarchy, rhythm, spacing, alignment, contrast, materials, delight, consistency, robustness) and iterate each to ≥ 9. Before/after screenshots in all themes plus LargeText and Tablet. Then Phase 4 (Macrobenchmark + Baseline Profiles in CI). Releases only at the end of a phase (`[release]`).
+- **Next task:** Phase 3 iteration per SCREEN_REVIEW.md "Next iteration" (screens still below 9), then Phase 4 (Macrobenchmark + Baseline Profiles in CI). Pass 2 done: grouped Settings with theme swatches and font specimens, notice slips for every banner, floating editor tool tray, engraved padlock lock screens, title-page welcome, ledger tasks, almanac calendars, small-caps activity/trash. Before/after sheets in docs/design/before-after/.
   - Phase 1 (design language) released 2026-12-19. Phase 2 (showpieces) released 2026-12-19: see Done.
   - Phase 3 order: notes list states → editor states → search → tasks → capture → collections editors → trash/activity → settings/backups/import/restore/locks → welcome/app lock → dialogs → LargeText and Tablet passes.
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).

@@ -60,8 +60,7 @@ fun StorageSection() {
 fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}) {
     val s = Rhy.spacing
     var confirm by remember { mutableStateOf(false) }
-    Column(Modifier.padding(top = s.lg)) {
-        Text("Storage", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Storage") {
         Text(
             report?.let { r ->
                 "${plural(r.notes, "note")}" + (if (r.trashed > 0) " (and ${r.trashed} in the trash)" else "") +

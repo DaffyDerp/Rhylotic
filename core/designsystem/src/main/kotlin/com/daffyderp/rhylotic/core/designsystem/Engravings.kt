@@ -25,7 +25,7 @@ import kotlin.random.Random
  * by parallel hatching and stipple, over a soft watercolour wash. Each is drawn on a 120-unit
  * square, so they share one line weight at any size.
  */
-enum class Engraving { OpenBook, Magnifier, Basket, Constellation, Seedling, Ledger, Lantern, Inkwell, Hourglass }
+enum class Engraving { OpenBook, Magnifier, Basket, Constellation, Seedling, Ledger, Lantern, Inkwell, Hourglass, Padlock }
 
 @Composable
 fun EngravingArt(kind: Engraving, modifier: Modifier = Modifier) {
@@ -48,6 +48,7 @@ fun EngravingArt(kind: Engraving, modifier: Modifier = Modifier) {
                 Engraving.Lantern -> pen.lantern()
                 Engraving.Inkwell -> pen.inkwell()
                 Engraving.Hourglass -> pen.hourglass()
+                Engraving.Padlock -> pen.padlock()
             }
         }
     }
@@ -100,7 +101,7 @@ private class Pen(val d: DrawScope, val p: RhyPalette, val px: Float) {
     fun wash(kind: Engraving) {
         val c = when (kind) {
             Engraving.Seedling -> p.forestWash
-            Engraving.Constellation, Engraving.Lantern, Engraving.Hourglass -> p.giltWash
+            Engraving.Constellation, Engraving.Lantern, Engraving.Hourglass, Engraving.Padlock -> p.giltWash
             else -> p.accentWash
         }
         val blot = Path().apply {
@@ -273,5 +274,25 @@ private class Pen(val d: DrawScope, val p: RhyPalette, val px: Float) {
         outline(glass)
         d.drawLine(ink, Offset(40f, 30f), Offset(40f, 86f), strokeWidth = 1.4f)
         d.drawLine(ink, Offset(80f, 30f), Offset(80f, 86f), strokeWidth = 1.4f)
+    }
+
+    fun padlock() {
+        ground(96f)
+        // Shackle, then a brass body shaded by hatching, a keyhole, and a key hanging from a ring.
+        val shackle = Path().apply { moveTo(44f, 54f); lineTo(44f, 40f); cubicTo(44f, 24f, 72f, 24f, 72f, 40f); lineTo(72f, 54f) }
+        d.drawPath(shackle, ink, style = Stroke(width = 4.2f, cap = StrokeCap.Round))
+        d.drawPath(shackle, p.raised, style = Stroke(width = 1.6f, cap = StrokeCap.Round))
+        val body = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(36f, 52f, 80f, 90f, 5f, 5f)) }
+        d.drawPath(body, p.gilt.copy(alpha = 0.55f))
+        hatch(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(64f, 52f, 80f, 90f, 5f, 5f)) }, angle = 80f, gap = 2.2f)
+        stipple(body, 70, 13, Offset(78f, 88f))
+        outline(body)
+        d.drawCircle(ink, 3.6f, Offset(58f, 68f))
+        d.drawPath(Path().apply { moveTo(56.4f, 69f); lineTo(55f, 78f); lineTo(61f, 78f); lineTo(59.6f, 69f); close() }, ink)
+        // the key, hanging
+        d.drawCircle(ink, 5f, Offset(88f, 70f), style = line)
+        d.drawLine(ink, Offset(88f, 75f), Offset(88f, 92f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        d.drawLine(ink, Offset(88f, 86f), Offset(92f, 86f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        d.drawLine(ink, Offset(88f, 90f), Offset(91f, 90f), strokeWidth = 1.6f, cap = StrokeCap.Round)
     }
 }

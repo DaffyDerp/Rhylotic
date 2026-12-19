@@ -50,8 +50,7 @@ fun UpdateSection(updater: Updater) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Updates", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Updates") {
         when (val u = ui) {
             UpdateUi.Idle -> Text("New versions come from GitHub Releases.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             UpdateUi.Checking -> RhyProgressBar(null, Modifier.fillMaxWidth())

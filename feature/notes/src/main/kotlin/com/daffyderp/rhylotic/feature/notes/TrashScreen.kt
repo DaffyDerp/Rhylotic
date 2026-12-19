@@ -26,6 +26,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,14 +144,14 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                             }
                         }
                         if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
-                            Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkFaint)
                             Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) { buttons() }
                         } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                            Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkFaint, modifier = Modifier.weight(1f))
                             buttons()
                         }
                     }
-                    RhyRule( modifier = Modifier.padding(horizontal = s.gutter))
+                    Spacer(Modifier.height(s.sm))
                 }
             }
         }

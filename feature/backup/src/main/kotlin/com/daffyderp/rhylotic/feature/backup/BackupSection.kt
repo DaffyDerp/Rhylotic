@@ -126,8 +126,7 @@ fun BackupSection(manager: BackupManager) {
 fun BackupSectionContent(settings: BackupSettings, status: String?, busy: Boolean, actions: BackupActions) {
     val s = Rhy.spacing
     var passwordDialog by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(s.sm)) {
-        Text("Backups", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Backups") {
         Text(
             when {
                 settings.lastError != null -> "The last automatic backup didn't work: ${settings.lastError}"

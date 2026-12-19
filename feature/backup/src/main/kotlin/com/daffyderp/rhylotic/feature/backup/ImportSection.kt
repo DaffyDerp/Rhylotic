@@ -52,8 +52,7 @@ fun ImportSection(importer: Libraries2Importer) {
 
 @Composable
 fun ImportSectionContent(onImport: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Libraries 2", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Libraries 2") {
         Text(
             "Bring notes across from a Libraries 2 backup (.zip or password-protected) or its Markdown export. Importing again only adds what's new.",
             style = MaterialTheme.typography.bodyMedium,

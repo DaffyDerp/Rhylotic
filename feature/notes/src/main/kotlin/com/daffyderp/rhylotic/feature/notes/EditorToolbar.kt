@@ -17,6 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,8 +38,14 @@ internal fun EditorToolbar(
     onAction: (ToolbarAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
-        Column {
+    // A paper tray of tools resting above the keyboard: raised, rounded, inked icons.
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    Box(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .raisedSurface(p, com.daffyderp.rhylotic.core.designsystem.RhyShapes.card, lifted = true)
+                .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.card),
+        ) {
             if (linkQuery != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -46,8 +55,8 @@ internal fun EditorToolbar(
                     if (suggestions.isEmpty()) {
                         Text(
                             if (linkQuery.isBlank()) "Type a note's name" else "No note called “$linkQuery” yet; it will be created when you tap the link",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption,
+                            color = p.inkSoft,
                             modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 14.dp),
                         )
                     }
@@ -61,9 +70,12 @@ internal fun EditorToolbar(
                 }
                 RhyRule()
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 ToolbarAction.entries.forEach { a ->
-                    IconButton(onClick = { onAction(a) }) { Icon(a.icon, contentDescription = a.label) }
+                    IconButton(onClick = { onAction(a) }) { Icon(a.icon, contentDescription = a.label, tint = p.ink) }
                 }
             }
         }

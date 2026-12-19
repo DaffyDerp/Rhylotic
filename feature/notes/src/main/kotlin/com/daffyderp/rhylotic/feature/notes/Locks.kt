@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,11 +64,15 @@ fun AppLockGate(error: String?, fingerprint: Boolean, onUnlock: (CharArray) -> U
 private fun PasswordGate(title: String, message: String, error: String?, fingerprint: Boolean, onUnlock: (CharArray) -> Unit, onFingerprint: () -> Unit, onForgot: (() -> Unit)?, modifier: Modifier) {
     var pw by remember { mutableStateOf("") }
     val submit = { if (pw.isNotEmpty()) { onUnlock(pw.toCharArray()); pw = "" } }
-    Column(modifier.fillMaxSize().padding(Rhy.spacing.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(RhyIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.size(Rhy.spacing.md))
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Rhy.spacing.xs, bottom = Rhy.spacing.lg))
+    // A locked door, drawn as an engraving: the padlock, its name, one field and one way in.
+    Column(
+        modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Rhy.spacing.xl, vertical = Rhy.spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        com.daffyderp.rhylotic.core.designsystem.EngravingArt(com.daffyderp.rhylotic.core.designsystem.Engraving.Padlock, Modifier.size(if (com.daffyderp.rhylotic.core.designsystem.largeText()) 110.dp else 150.dp))
+        Spacer(Modifier.size(Rhy.spacing.sm))
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = Rhy.palette.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(message, style = Rhy.type.caption.copy(fontSize = 15.sp, lineHeight = 22.sp), color = Rhy.palette.inkSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Rhy.spacing.xs, bottom = Rhy.spacing.xl).widthIn(max = 320.dp))
         RhyTextField(
             pw, { pw = it }, singleLine = true, label = { Text("Lock password") },
             visualTransformation = PasswordVisualTransformation(),
@@ -76,11 +82,12 @@ private fun PasswordGate(title: String, message: String, error: String?, fingerp
             supportingText = { error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
             modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
 )
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
-            if (fingerprint) RhySecondaryButton(onClick = onFingerprint, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(RhyIcons.Fingerprint, null, Modifier.size(18.dp)); Spacer(Modifier.size(Rhy.spacing.xs)); Text("Fingerprint")
-            }
-            RhyButton(onClick = submit, enabled = pw.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Unlock") }
+        Spacer(Modifier.size(Rhy.spacing.md))
+        RhyButton(onClick = submit, enabled = pw.isNotEmpty(), modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
+            Icon(RhyIcons.Unlock, null, Modifier.size(18.dp)); Text("Unlock")
+        }
+        if (fingerprint) RhySecondaryButton(onClick = onFingerprint, modifier = Modifier.padding(top = Rhy.spacing.sm).widthIn(max = 360.dp).fillMaxWidth()) {
+            Icon(RhyIcons.Fingerprint, null, Modifier.size(18.dp)); Text("Use fingerprint")
         }
         if (onForgot != null) RhyTextButton(onClick = onForgot, modifier = Modifier.padding(top = Rhy.spacing.sm).heightIn(min = 48.dp)) { Text("Forgot it? Use the recovery key") }
     }
@@ -208,14 +215,13 @@ fun LockedNotesSectionContent(
     onLockNow: () -> Unit = {}, onRecoveryKey: () -> Unit = {}, onForgot: () -> Unit = {},
 ) {
     val s = Rhy.spacing
-    Column(Modifier.padding(top = s.lg)) {
-        Text("Locks", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Locks") {
         if (!setUp) {
             Text("One lock password locks single notes (from a note's menu) or the whole app. It comes with a recovery key in case you forget it.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs))
             RhySecondaryButton(onClick = onSetUp, modifier = Modifier.heightIn(min = 48.dp)) { Icon(RhyIcons.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Choose a lock password") }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
-            return@Column
+            return@SettingsCard
         }
         Text("Locked notes lock again 30 seconds after you leave Rhylotic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Lock Rhylotic", "Ask for the lock password whenever you come back after 30 seconds. Also hides your notes from the recent-apps view.", appLockOn, onAppLock)

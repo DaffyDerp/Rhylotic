@@ -210,7 +210,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
             RhyTopBar(
                 title = { Text("Capture") },
                 navigationIcon = { IconButton(onClick = actions.onCancel) { Icon(RhyIcons.Close, contentDescription = "Discard and close") } },
-                actions = { RhyButton(onClick = actions.onSave, enabled = canSave, modifier = Modifier.padding(end = s.sm).heightIn(min = 48.dp)) { Text(if (asTask) "Add task" else "Save") } },
+                actions = { com.daffyderp.rhylotic.core.designsystem.RhyBarAction(if (asTask) "Add task" else "Save", onClick = actions.onSave, enabled = canSave, filled = true, modifier = Modifier.padding(end = s.sm)) },
 )
         },
 ) { padding ->

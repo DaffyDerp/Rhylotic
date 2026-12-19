@@ -444,8 +444,7 @@ fun GardenSettingsSection() {
 @Composable
 fun GardenSettingsContent(shown: Boolean, onShown: (Boolean) -> Unit) {
     val s = Rhy.spacing
-    Column(Modifier.padding(top = s.lg)) {
-        Text("Garden", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Garden") {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Switch) { onShown(!shown) }.padding(vertical = s.xs),
             verticalAlignment = Alignment.CenterVertically,

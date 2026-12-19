@@ -750,14 +750,14 @@ private fun CalendarView(s: CollectionState, v: CollectionView, items: List<Coll
             IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) { Icon(RhyIcons.ChevronLeft, contentDescription = "Previous month") }
             Text(
                 month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
-                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "onum"), textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() },
             )
             IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) { Icon(RhyIcons.ChevronRight, contentDescription = "Next month") }
         }
         val first = month.atDay(1)
         val lead = (first.dayOfWeek.value % 7) // weeks start on Sunday
         Row(Modifier.padding(horizontal = Rhy.spacing.gutter)) {
-            for (w in listOf("S", "M", "T", "W", "T", "F", "S")) Text(w, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            for (w in listOf("S", "M", "T", "W", "T", "F", "S")) Text(w, style = Rhy.type.meta, color = Rhy.palette.inkFaint, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
         }
         val cells = lead + month.lengthOfMonth()
         for (week in 0 until (cells + 6) / 7) {
@@ -769,26 +769,27 @@ private fun CalendarView(s: CollectionState, v: CollectionView, items: List<Coll
                     val count = on(d).size
                     val isSel = d == day
                     Column(
-                        Modifier.weight(1f).height(52.dp).padding(2.dp).clip(MaterialTheme.shapes.small)
-                            .background(if (isSel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                        Modifier.weight(1f).height(52.dp).padding(3.dp).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+                            .background(if (isSel) Rhy.palette.accentWash else Color.Transparent)
+                            .then(if (d == today) Modifier.border(1.5.dp, Rhy.palette.accent, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control) else Modifier)
                             .clickable(onClickLabel = "Show ${s.collection.items} on ${FieldValues.formatDate(d, today)}") { selected = d.toString() }
                             .semantics(mergeDescendants = true) { contentDescription = FieldValues.formatDate(d, LocalDate.MIN) + if (count > 0) ", $count ${if (count == 1) s.collection.item else s.collection.items}" else "" },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            "$idx", style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal,
-                            color = if (d == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            "$idx", style = Rhy.type.figures,
+                            fontWeight = if (d == today) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (d == today) Rhy.palette.accent else Rhy.palette.ink,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            repeat(count.coerceAtMost(3)) { Box(Modifier.size(5.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.tertiary)) }
+                            repeat(count.coerceAtMost(3)) { Box(Modifier.size(5.dp).clip(MaterialTheme.shapes.extraSmall).background(Rhy.palette.gilt)) }
                         }
                     }
                 }
             }
         }
-        RhyRule(Modifier.padding(vertical = Rhy.spacing.sm))
-        Text(FieldValues.formatDate(day, today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).semantics { heading() })
+        Spacer(Modifier.height(Rhy.spacing.lg))
+        Text(FieldValues.formatDate(day, today), style = Rhy.type.overline, color = Rhy.palette.inkSoft, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).semantics { heading() })
         val list = on(day)
         if (list.isEmpty()) Text("Nothing on this day.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm))
         for (item in list) {

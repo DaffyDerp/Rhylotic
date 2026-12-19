@@ -185,8 +185,12 @@ class ScreenshotTest {
                 for ((dir, dx) in listOf(androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd to 140, androidx.compose.material3.SwipeToDismissBoxValue.EndToStart to -140)) {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(96.dp)) {
                         com.daffyderp.rhylotic.feature.notes.SwipeBackground(dir, armed = true, pinned = false)
-                        androidx.compose.foundation.layout.Box(Modifier.offset(dx.dp, 0.dp).fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
-                            androidx.compose.material3.Text(SampleData.summaries[1].displayTitle, style = MaterialTheme.typography.titleLarge)
+                        // The note card itself, slid aside as the real row slides.
+                        androidx.compose.foundation.layout.Box(Modifier.offset(dx.dp, 0.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 5.dp)) {
+                            com.daffyderp.rhylotic.core.designsystem.RhyCard(Modifier.fillMaxSize()) {
+                                androidx.compose.material3.Text(SampleData.summaries[1].displayTitle, style = MaterialTheme.typography.titleMedium)
+                                androidx.compose.material3.Text(SampleData.summaries[1].preview, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            }
                         }
                     }
                 }

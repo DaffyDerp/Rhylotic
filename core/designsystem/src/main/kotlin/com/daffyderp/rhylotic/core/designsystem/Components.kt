@@ -83,7 +83,8 @@ fun engravingFor(icon: ImageVector): Engraving = when (icon.name.removePrefix("R
     "Web" -> Engraving.Constellation
     "Sprout" -> Engraving.Seedling
     "Tasks", "Checkbox", "CheckCircle", "Calendar", "History" -> Engraving.Ledger
-    "Error", "Warning", "CloudOff", "Lock", "Fingerprint" -> Engraving.Lantern
+    "Lock", "Unlock", "Fingerprint" -> Engraving.Padlock
+    "Error", "Warning", "CloudOff" -> Engraving.Lantern
     "Quill", "Note", "Mic", "Archive", "BackupRestore" -> Engraving.Inkwell
     else -> Engraving.OpenBook
 }

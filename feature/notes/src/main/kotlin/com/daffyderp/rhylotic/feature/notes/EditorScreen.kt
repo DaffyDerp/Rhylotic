@@ -715,22 +715,11 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
 /** After pasting a bare address: offer to make it a Markdown link named after the page's address. */
 @Composable
 fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = Rhy.spacing.gutter),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column(Modifier.weight(1f).padding(top = Rhy.spacing.xs)) {
-            // At large text the address gets its own line, with the button under it.
-            Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            RhyTextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
-        } else {
-            Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            RhyTextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
-        }
-        IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Keep as plain address") }
-    }
+    com.daffyderp.rhylotic.core.designsystem.RhyNotice(
+        text = "Link to $label", icon = RhyIcons.Link,
+        actionLabel = "Make it a link", onAction = onAccept, onDismiss = onDismiss, dismissLabel = "Keep as plain address",
+        modifier = Modifier.padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs),
+    )
 }
 
 /** The word goal under the title: a hairline of progress and "620 of 1,000 words"; tap to change it. */

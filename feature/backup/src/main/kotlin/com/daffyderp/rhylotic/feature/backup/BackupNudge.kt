@@ -88,24 +88,10 @@ fun BackupNudge(manager: BackupManager, notes: Int, onOpenSettings: () -> Unit) 
 @Composable
 fun BackupNudgeContent(message: String?, action: String?, onAction: () -> Unit, onDismiss: () -> Unit) {
     AnimatedVisibility(message != null) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs)
-                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium).padding(start = Rhy.spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(RhyIcons.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
-            if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
-                // At very large text the message gets the width and the button sits under it.
-                androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm)) {
-                    Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    if (action != null) RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
-                }
-            } else {
-                Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm))
-                if (action != null) RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
-            }
-            IconButton(onClick = onDismiss) { Icon(RhyIcons.Close, contentDescription = "Dismiss backup reminder", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-        }
+        com.daffyderp.rhylotic.core.designsystem.RhyNotice(
+            text = message.orEmpty(), icon = RhyIcons.Archive, tone = com.daffyderp.rhylotic.core.designsystem.NoticeTone.Gilt,
+            actionLabel = action, onAction = onAction, onDismiss = onDismiss, dismissLabel = "Dismiss backup reminder",
+            modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs),
+        )
     }
 }

@@ -20,6 +20,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,37 +97,33 @@ fun SettingsContent(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.gutter, vertical = s.md),
             verticalArrangement = Arrangement.spacedBy(s.xl),
         ) {
-            Section("Theme", "Light is the default. The dark themes are drawn on their own, not inverted.") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            com.daffyderp.rhylotic.core.designsystem.SettingsCard("Appearance") {
+                Text("Each theme is drawn on its own, not inverted.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
+                Row(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.fillMaxWidth()) {
                     ThemeChoice.entries.forEach { t ->
-                        RhyChip(
-                            selected = settings.theme == t,
-                            onClick = { onTheme(t) },
-                            label = { Text(t.label) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-)
+                        ThemeSwatch(t, selected = settings.theme == t, onClick = { onTheme(t) }, modifier = Modifier.weight(1f))
                     }
                 }
-            }
-            Section("Reading font", "Used for note text. Headings always use the serif.") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                Spacer(Modifier.height(s.sm))
+                Text("Reading font", style = MaterialTheme.typography.titleSmall)
+                Text("For note text. Headings always use Literata.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
+                Row(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.fillMaxWidth()) {
                     FontChoice.entries.forEach { f ->
-                        RhyChip(
-                            selected = settings.font == f,
-                            onClick = { onFont(f) },
-                            label = { Text(f.label, fontFamily = f.family()) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-)
+                        FontSpecimen(f, selected = settings.font == f, onClick = { onFont(f) }, modifier = Modifier.weight(1f))
                     }
                 }
             }
             extraSections()
-            RhyRule()
-            Text(
-                "Rhylotic $versionName\nYour notes stay on this phone. The only network use is checking for app updates.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // The colophon, as at the back of a book.
+            Column(Modifier.fillMaxWidth().padding(vertical = s.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                com.daffyderp.rhylotic.core.designsystem.RhyWordmark(style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.display.copy(fontSize = 30.sp, lineHeight = 34.sp))
+                Text("Version $versionName", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.meta, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
+                Text(
+                    "Your notes stay on this phone. The only network use is checking for app updates.",
+                    style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -128,5 +137,67 @@ fun Section(title: String, subtitle: String? = null, content: @Composable () -> 
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         content()
+    }
+}
+
+
+/** A miniature of a theme: its ground, a note card with two lines of text and an accent, its name. */
+@Composable
+private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ui = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val palettes = when (theme) {
+        ThemeChoice.LIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.PaperPalette)
+        ThemeChoice.DARK -> listOf(com.daffyderp.rhylotic.core.designsystem.InkPalette)
+        ThemeChoice.NIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.NightGardenPalette)
+        ThemeChoice.SYSTEM -> listOf(com.daffyderp.rhylotic.core.designsystem.PaperPalette, com.daffyderp.rhylotic.core.designsystem.InkPalette)
+    }
+    val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
+    Column(
+        modifier.selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { haptics.tick(); onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxWidth().aspectRatio(0.78f)
+                .border(if (selected) 2.dp else 1.dp, if (selected) ui.accent else ui.inkFaint.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                .padding(3.dp).clip(RoundedCornerShape(9.dp)),
+        ) {
+            val w = size.width; val h = size.height
+            palettes.forEachIndexed { i, p ->
+                val clip = androidx.compose.ui.graphics.Path().apply {
+                    if (palettes.size == 1) addRect(androidx.compose.ui.geometry.Rect(0f, 0f, w, h))
+                    else if (i == 0) { moveTo(0f, 0f); lineTo(w, 0f); lineTo(0f, h); close() } else { moveTo(w, 0f); lineTo(w, h); lineTo(0f, h); close() }
+                }
+                clipPath(clip) {
+                    drawRect(p.canvas)
+                    val card = androidx.compose.ui.geometry.Rect(w * 0.12f, h * 0.18f, w * 0.88f, h * 0.62f)
+                    drawRoundRect(p.raised, card.topLeft, card.size, androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
+                    drawRoundRect(p.ink, androidx.compose.ui.geometry.Offset(card.left + w * 0.08f, card.top + h * 0.07f), androidx.compose.ui.geometry.Size(card.width * 0.6f, h * 0.035f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    drawRoundRect(p.inkSoft.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(card.left + w * 0.08f, card.top + h * 0.15f), androidx.compose.ui.geometry.Size(card.width * 0.8f, h * 0.025f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    drawRoundRect(p.inkSoft.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(card.left + w * 0.08f, card.top + h * 0.21f), androidx.compose.ui.geometry.Size(card.width * 0.55f, h * 0.025f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    drawRoundRect(p.accent, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.74f), androidx.compose.ui.geometry.Size(w * 0.38f, h * 0.12f), androidx.compose.ui.geometry.CornerRadius(h))
+                }
+            }
+        }
+        Text(theme.label, style = MaterialTheme.typography.labelMedium, color = if (selected) ui.accent else ui.ink, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** A font as a specimen: "Aa" set in it, and its name. */
+@Composable
+private fun FontSpecimen(font: FontChoice, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ui = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
+    Column(
+        modifier
+            .border(if (selected) 2.dp else 1.dp, if (selected) ui.accent else ui.inkFaint.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) ui.accentWash.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent)
+            .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { haptics.tick(); onClick() }
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Aa", fontFamily = font.family(), fontSize = 28.sp, lineHeight = 32.sp, color = ui.ink)
+        Text(font.label, style = MaterialTheme.typography.labelMedium, color = if (selected) ui.accent else ui.inkSoft)
     }
 }

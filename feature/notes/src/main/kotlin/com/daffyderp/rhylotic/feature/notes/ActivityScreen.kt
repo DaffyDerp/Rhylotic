@@ -91,7 +91,7 @@ fun ActivityContent(
                     for ((day, list) in byDay) {
                         item(key = "d$day") {
                             Text(
-                                dayLabel(day, today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary,
+                                dayLabel(day, today).uppercase(), style = Rhy.type.overline, color = Rhy.palette.inkSoft,
                                 modifier = Modifier.padding(start = Rhy.spacing.gutter, top = Rhy.spacing.lg, bottom = Rhy.spacing.xs).semantics { heading() },
                             )
                         }
@@ -143,15 +143,14 @@ private fun ActivityRow(e: ActivityEntry, zone: ZoneId, onOpenNote: (String) -> 
             )
             e.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Text(com.daffyderp.rhylotic.core.model.TemplateEngine.formatTime(LocalDate.now().atTime(time)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(com.daffyderp.rhylotic.core.model.TemplateEngine.formatTime(LocalDate.now().atTime(time)), style = Rhy.type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** The Settings row that opens the activity list. */
 @Composable
 fun ActivityLink(onOpen: () -> Unit) {
-    Column(Modifier.padding(top = Rhy.spacing.lg)) {
-        Text("Activity", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    com.daffyderp.rhylotic.core.designsystem.SettingsCard("Activity") {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Open the activity list", onClick = onOpen),
             verticalAlignment = Alignment.CenterVertically,

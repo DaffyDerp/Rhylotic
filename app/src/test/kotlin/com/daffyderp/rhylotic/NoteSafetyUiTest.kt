@@ -15,6 +15,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.onRoot
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -46,14 +49,16 @@ class NoteSafetyUiTest {
             if (condition()) return
             Thread.sleep(20)
         }
-        throw AssertionError("Condition not met within $timeoutMs ms")
+        // Say what was on screen instead, so a failure explains itself.
+        val tree = runCatching { compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().joinToString("\n") { it.config.toString() } + "\n" + compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 12) }.getOrDefault("(no tree)")
+        throw AssertionError("Condition not met within $timeoutMs ms. On screen:\n$tree")
     }
 
     /** On a fresh install the welcome screen comes first; choose "Start with a blank page". */
     private fun pastWelcome() {
         settle { compose.onAllNodesWithTextSafe("Start with a blank page") || compose.onAllNodesWithDescriptionSafe("New note") }
         if (compose.onAllNodesWithTextSafe("Start with a blank page")) {
-            compose.onNodeWithText("Start with a blank page", useUnmergedTree = true).performClick()
+            compose.onNodeWithText("Start with a blank page").performScrollTo().performClick()
             settle { compose.onAllNodesWithDescriptionSafe("New note") }
         }
     }
@@ -61,7 +66,7 @@ class NoteSafetyUiTest {
     @Test fun firstRunWelcomeThenNeverAgain() {
         runBlocking { data.settings.setOnboarded(false) }
         settle { compose.onAllNodesWithTextSafe("Welcome to Rhylotic") }
-        compose.onNodeWithText("Start with a blank page", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("Start with a blank page").performScrollTo().performClick()
         settle { compose.onAllNodesWithTextSafe("A blank page") }
         assertEquals(true, runBlocking { data.settings.settings.first().onboarded })
     }

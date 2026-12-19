@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,7 @@ internal val templatePlaceholders = listOf(
 /** Shown above the formatting bar while a template is being edited. */
 @Composable
 internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = Modifier) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f), modifier = modifier.fillMaxWidth()) {
+    Surface(color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.giltWash.copy(alpha = 0.55f), modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)) {
         Column(Modifier.padding(vertical = Rhy.spacing.xs)) {
             Text(
                 "Template placeholders, filled in for each new note",
