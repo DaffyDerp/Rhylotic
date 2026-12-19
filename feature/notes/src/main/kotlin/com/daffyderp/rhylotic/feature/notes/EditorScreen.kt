@@ -334,9 +334,39 @@ fun EditorContent(
     var historyOpen by remember { mutableStateOf(false) }
     val s = Rhy.spacing
 
+    // Full screen: only the words. Bars and system bars go; back (or the menu) brings them back.
+    var fullScreen by remember { mutableStateOf(false) }
+    val writing = !state.formatted && state.note != null && !state.lockedClosed
+    val inFullScreen = fullScreen && writing
+    androidx.activity.compose.BackHandler(enabled = inFullScreen) { fullScreen = false }
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(inFullScreen) {
+        val window = (view.context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        if (inFullScreen) {
+            controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
+    // Words written today and the streak, counted when typing pauses (a long note isn't recounted per keystroke).
+    val stats = remember { com.daffyderp.rhylotic.feature.notes.editor.WritingStats.load(appContext) }
+    var countedWords by remember(state.note?.id) { mutableStateOf<Int?>(null) }
+    var statsLine by remember { mutableStateOf(stats.line(java.time.LocalDate.now())) }
+    LaunchedEffect(field.text, state.note?.id) {
+        if (state.note == null || state.isLocked) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (countedWords == null) 0 else 1_500)
+        val words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Markdown.wordCount(field.text) }
+        countedWords?.let { before ->
+            val today = java.time.LocalDate.now()
+            if (words != before) { stats.record(before, words, today); com.daffyderp.rhylotic.feature.notes.editor.WritingStats.save(appContext, stats) }
+            statsLine = stats.line(today)
+        }
+        countedWords = words
+    }
     RhyScaffold(
         topBar = {
-          Column {
+          if (!inFullScreen) Column {
             RhyTopBar(
                 title = {},
                 navigationIcon = {
@@ -382,6 +412,7 @@ fun EditorContent(
                                     onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
                                 )
                             }
+                            if (writing) DropdownMenuItem(text = { Text("Full screen") }, onClick = { menu = false; fullScreen = true })
                             if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
                             DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
@@ -406,7 +437,7 @@ fun EditorContent(
           }
         },
         bottomBar = {
-            if (state.note != null && !state.formatted) {
+            if (state.note != null && !state.formatted && !inFullScreen) {
                 Column(Modifier.navigationBarsPadding().imePadding()) {
                     if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                         TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
@@ -451,6 +482,7 @@ fun EditorContent(
                         color = Rhy.palette.inkFaint,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
                     )
+                    if (!state.formatted) statsLine?.let { Text(it, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md)) }
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
                     TagRow(
                         explicit = state.tags,
