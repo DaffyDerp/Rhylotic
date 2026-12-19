@@ -25,6 +25,7 @@ import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
 import com.daffyderp.rhylotic.feature.notes.TagSheetContent
 import com.daffyderp.rhylotic.feature.settings.SettingsContent
+import com.daffyderp.rhylotic.feature.notes.Place
 import com.daffyderp.rhylotic.feature.backup.BackupActions
 import com.daffyderp.rhylotic.feature.backup.ImportSectionContent
 import com.daffyderp.rhylotic.feature.backup.BackupSectionContent
@@ -64,10 +65,10 @@ class ScreenshotTest {
         "search-results" to { NotesListContent(SampleData.searching, SampleData.paged(SampleData.searchResults), NotesListActions(), initialSearchOpen = true) },
         "search-recent" to { NotesListContent(SampleData.recent, SampleData.paged(SampleData.summaries), NotesListActions(), initialSearchOpen = true) },
         "search-scoped" to { NotesListContent(SampleData.scoped, SampleData.paged(SampleData.searchResults.take(1)), NotesListActions(), initialSearchOpen = true) },
-        "web" to { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null) },
+        "web" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null) } },
         "web-around-note" to { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = "w1") },
-        "web-empty" to { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(com.daffyderp.rhylotic.core.data.WebGraph(emptyList(), emptyList()), com.daffyderp.rhylotic.feature.web.ForceLayout(0, emptyList())), focusId = null) },
-        "web-loading" to { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loading, focusId = null) },
+        "web-empty" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(com.daffyderp.rhylotic.core.data.WebGraph(emptyList(), emptyList()), com.daffyderp.rhylotic.feature.web.ForceLayout(0, emptyList())), focusId = null, onBack = null) } },
+        "web-loading" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loading, focusId = null, onBack = null) } },
         "notes-loading" to { NotesListContent(SampleData.listLoading, SampleData.paged(emptyList()), NotesListActions()) },
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
@@ -152,10 +153,10 @@ class ScreenshotTest {
         "collection-view-new" to { com.daffyderp.rhylotic.feature.notes.CollectionContent(SampleData.collection(com.daffyderp.rhylotic.core.model.ViewType.TABLE), today = java.time.LocalDate.of(2026, 12, 18), initialPage = com.daffyderp.rhylotic.feature.notes.CollectionPage.NewView) },
         "collection-starters" to { com.daffyderp.rhylotic.feature.notes.CollectionStarterContent("Books") {} },
         "editor-item" to { EditorContent(SampleData.editorItem, emptyList(), emptyList(), EditorActions(), collection = SampleData.books) },
-        "tasks" to { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), now = java.time.LocalTime.of(9, 0)) },
-        "tasks-calendar" to { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), initialCalendar = true, now = java.time.LocalTime.of(9, 0)) },
-        "tasks-empty" to { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(emptyList()), today = java.time.LocalDate.of(2026, 12, 18)) },
-        "tasks-loading" to { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Loading) },
+        "tasks" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
+        "tasks-calendar" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), initialCalendar = true, now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
+        "tasks-empty" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(emptyList()), today = java.time.LocalDate.of(2026, 12, 18), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
+        "tasks-loading" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Loading, actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         "task-sheet" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.TaskSheetContent(SampleData.tasks.first { it.id == "fern01" }, java.time.LocalDate.of(2026, 12, 18), com.daffyderp.rhylotic.feature.notes.TasksActions(), onDone = {}) } },
         "capture" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Knife intake\nMrs. Ortiz, paring knife, chipped tip", false, listOf(com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Photo 1.jpg", "image/jpeg"), com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Voice note.m4a", "audio/mp4", 42_000)), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-recording" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("", false, emptyList(), 17_000, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
@@ -207,7 +208,11 @@ class ScreenshotTest {
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
-        "settings" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME) },
+        "settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null) } },
+        // The places on a wide screen, as the app draws them.
+        "tablet-tasks" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
+        "tablet-web" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null) } },
+        "tablet-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null) } },
         "welcome-first-run" to { WelcomeContent(onImport = {}, onStartFresh = {}) },
         "settings-import" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { ImportSectionContent(onImport = {}) }) },
         "settings-backups" to {
@@ -227,10 +232,10 @@ class ScreenshotTest {
     /** Wide screens: the list and the open note side by side. */
     @Test fun tablet() = shootAll(Size.Tablet, only = "tablet-")
 
-    /** The largest system text size (font scale 2.0): layout faults show here first. One theme is enough. */
+    /** The largest system text size (font scale 2.0): layout faults show here first, in every theme. */
     @Test fun largeText() {
         RuntimeEnvironment.setFontScale(2f)
-        try { shootAll(Size.SmallPhone, listOf(ThemeChoice.LIGHT), dir = "LargeText") } finally { RuntimeEnvironment.setFontScale(1f) }
+        try { shootAll(Size.SmallPhone, dir = "LargeText") } finally { RuntimeEnvironment.setFontScale(1f) }
     }
 
     /** The theme being shot, so Settings shows that theme's swatch as chosen. */
@@ -278,3 +283,12 @@ object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolv
 
 @Composable
 private fun Modifier.androidxBackground(): Modifier = this.then(androidx.compose.ui.Modifier.background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)))
+
+/** A place as the app draws it: the screen with the dock (and its New note) under it. */
+@Composable
+private fun asPlace(place: Place, content: @Composable () -> Unit) =
+    com.daffyderp.rhylotic.feature.notes.PlaceLayout(
+        place, onPlace = {},
+        primary = com.daffyderp.rhylotic.feature.notes.DockPrimary("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, onClick = {}, ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}))),
+        content = content,
+    )

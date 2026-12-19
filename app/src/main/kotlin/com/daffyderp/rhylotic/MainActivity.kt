@@ -227,14 +227,7 @@ private fun PlaceFrame(place: Place, nav: androidx.navigation.NavController, con
             waysLabel = "More ways to start a note",
         )
     }
-    val onPlace: (Place) -> Unit = { nav.goPlace(it) }
-    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
-        androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()
-                .consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars),
-        ) { content() }
-        com.daffyderp.rhylotic.feature.notes.PlacesDock(current = place, onPlace = onPlace, primary = primary)
-    }
+    com.daffyderp.rhylotic.feature.notes.PlaceLayout(place, onPlace = { nav.goPlace(it) }, primary = primary, content = content)
 }
 
 private object Routes {
