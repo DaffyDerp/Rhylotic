@@ -9,14 +9,26 @@ import java.text.Normalizer
 object TextFind {
     private val marks = Regex("\\p{M}+")
 
-    /** [text] folded char by char, with the original index each folded char came from. */
+    /** Folded forms of non-ASCII characters, worked out once each (Unicode normalisation is slow). */
+    private val folded = java.util.concurrent.ConcurrentHashMap<Char, String>()
+
+    /**
+     * [text] folded char by char, with the original index each folded char came from. Plain ASCII
+     * takes a fast path, so a 50,000-word note folds in a few milliseconds.
+     */
     private fun fold(text: String): Pair<String, IntArray> {
-        val sb = StringBuilder(text.length); val map = ArrayList<Int>(text.length)
-        for ((i, ch) in text.withIndex()) {
-            val f = marks.replace(Normalizer.normalize(ch.toString(), Normalizer.Form.NFD), "").lowercase()
-            for (c in f) { sb.append(c); map.add(i) }
+        val sb = StringBuilder(text.length); var map = IntArray(text.length + 16); var n = 0
+        for (i in text.indices) {
+            val ch = text[i]
+            if (ch.code < 128) {
+                if (n == map.size) map = map.copyOf(map.size * 2)
+                sb.append(if (ch in 'A'..'Z') ch + 32 else ch); map[n++] = i
+                continue
+            }
+            val f = folded.getOrPut(ch) { marks.replace(Normalizer.normalize(ch.toString(), Normalizer.Form.NFD), "").lowercase() }
+            for (c in f) { if (n == map.size) map = map.copyOf(map.size * 2); sb.append(c); map[n++] = i }
         }
-        return sb.toString() to map.toIntArray()
+        return sb.toString() to map.copyOf(n)
     }
 
     fun matches(text: String, query: String, limit: Int = 5_000): List<IntRange> {

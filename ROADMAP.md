@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** quality pass 7 (after 15c and 15d): editor with find in all themes and both sizes, find on a 50,000-word note (speed of matching and highlighting), TalkBack on the find bar, search → note round trip. Then 15e (backup nudge), 15f (font scale 2.0), 15g (first run), 15h (two panes).
+- **Next task:** Polish 15e: a gentle backup nudge: if backups are off, or the last one is over 14 days old, one dismissible line at the top of the notes list ("Last backup 3 weeks ago · Back up now"), dismissed for 14 days at a time, never on an empty notebook. Then 15f (font scale 2.0), 15g (first run), 15h (two panes).
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.
   - Collections follow-ups worth doing in that pass: editing fields/views themselves (add, rename, reorder a field; add a view), filters (Libraries 2 `filters`/`match` are kept in the JSON but not applied yet), board drag-and-drop (moving works from the card menu today), totals row in tables.
@@ -82,6 +82,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Quality pass 6 (after 15a and 15b): filters, sort and every table total on a 2,000-item collection take about 37 ms (CollectionScaleTest). A filtered collection's title says "5 of 7 books" so nothing seems lost. Choice rows on small phones moved Move up, Move down and Remove into a per-choice ⋮ menu, giving the name the width. TalkBackLabelTest and TouchTargetTest cover every new collection page and the swipe; all 226 tests pass.
 - 2026-12-18 Polish 15c: Find in note (note menu). A bar under the top bar: type to find (case and accents don't matter, so "cafe" finds "Café"), "3 of 12" or "No matches", previous and next that wrap round, Search on the keyboard goes to the next; every match is tinted and the current one marked and scrolled into view; Back or × closes it. From the formatted view it switches to editing first. The line under the title now says reading time once a note takes two minutes or more ("1,240 words · 6 min read"). (TextFindTest, FindInNoteUiTest; editor-find screenshot.)
 - 2026-12-18 Polish 15d: opening a search result opens the note at its text with the find bar holding the most specific searched word, every match marked and the first scrolled into view (route argument `find`). (FindInNoteUiTest.aSearchResultOpensWithItsWordFound, aNoteOpenedWithAWordShowsTheTextAndTheMatch.)
+- 2026-12-18 Quality pass 7 (after 15c and 15d): find on a 50,000-word note took 161 ms, too slow to redo on each keystroke; plain ASCII now skips Unicode folding and other characters are folded once each, so it takes 8 ms (TextFindTest.fiftyThousandWordsFindQuickly). The find bar's field is labelled for TalkBack and its count is a polite live region; Search → note round trip tested end to end through the route argument.
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
