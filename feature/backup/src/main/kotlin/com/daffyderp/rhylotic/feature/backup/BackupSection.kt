@@ -214,7 +214,7 @@ private fun PasswordDialog(hasPassword: Boolean, onDismiss: () -> Unit, onSet: (
         confirmButton = { RhyTextButton(onClick = { onSet(pw) }, enabled = ok) { Text("Save") } },
         dismissButton = {
             Row {
-                if (hasPassword) RhyTextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                if (hasPassword) RhyTextButton(onClick = onRemove, contentColor = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.danger) { Text("Remove") }
                 RhyTextButton(onClick = onDismiss) { Text("Cancel") }
             }
         },

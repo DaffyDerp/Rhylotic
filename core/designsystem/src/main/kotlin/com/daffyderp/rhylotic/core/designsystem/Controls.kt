@@ -69,6 +69,7 @@ fun RhyButton(
     enabled: Boolean = true,
     color: Color = Rhy.palette.accent,
     contentColor: Color = Rhy.palette.onAccent,
+    compact: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -77,7 +78,7 @@ fun RhyButton(
     val p = Rhy.palette
     Row(
         modifier
-            .defaultMinSize(minWidth = 64.dp, minHeight = 52.dp)
+            .defaultMinSize(minWidth = 64.dp, minHeight = if (compact) 44.dp else 52.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .graphicsLayer { translationY = sink * 1.dp.toPx() }
             .clip(RhyShapes.control)
@@ -92,7 +93,7 @@ fun RhyButton(
                 if (pressed) drawRoundRect(Color.Black.copy(alpha = 0.06f), cornerRadius = r)
             }
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = if (compact) 18.dp else 22.dp, vertical = if (compact) 9.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -139,6 +140,12 @@ fun RhyTextButton(
     contentColor: Color = Rhy.palette.accent,
     content: @Composable RowScope.() -> Unit,
 ) {
+    // A dialog's confirming action is its one primary: an inked pill rather than a text link,
+    // so every dialog has the same clear "this one" (RhyAlertDialog marks the slot).
+    if (LocalConfirmSlot.current) {
+        RhyButton(onClick, modifier.heightIn(min = 44.dp), enabled = enabled, color = contentColor, contentColor = if (contentColor == Rhy.palette.danger) Color.White else Rhy.palette.onAccent, compact = true, content = content)
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val wash by animateColorAsState(if (pressed) contentColor.copy(alpha = 0.12f) else Color.Transparent, RhyMotion.snappy(), label = "wash")
@@ -452,3 +459,6 @@ fun RhySlider(
         },
     )
 }
+
+/** True inside RhyAlertDialog's confirm slot: a RhyTextButton there draws as the primary pill. */
+internal val LocalConfirmSlot = androidx.compose.runtime.staticCompositionLocalOf { false }

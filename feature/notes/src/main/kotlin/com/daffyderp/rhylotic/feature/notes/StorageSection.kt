@@ -87,7 +87,7 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
         onDismissRequest = { confirm = false },
         title = { Text("Delete ${plural(report.unused.size, "unused attachment")}?") },
         text = { Text("${sizeText(report.unusedBytes)} freed. No note, trashed note or saved version uses them. Backups made before now still hold them.") },
-        confirmButton = { RhyTextButton(onClick = { confirm = false; onDelete() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { RhyTextButton(onClick = { confirm = false; onDelete() }, contentColor = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.danger) { Text("Delete") } },
         dismissButton = { RhyTextButton(onClick = { confirm = false }) { Text("Keep them") } },
 )
 }

@@ -323,10 +323,11 @@ fun RhyAlertDialog(
             }
             FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (dismissButton != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft) { dismissButton() }
-                confirmButton()
+                CompositionLocalProvider(LocalConfirmSlot provides true) { confirmButton() }
             }
         }
     }

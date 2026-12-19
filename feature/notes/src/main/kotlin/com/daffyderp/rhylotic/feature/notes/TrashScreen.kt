@@ -172,8 +172,8 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
             title = { Text("Empty the trash?") },
             text = { Text((if (n == 1) "1 note" else "$n notes") + " will be deleted for good, with ${if (n == 1) "its" else "their"} version history. This can't be undone.") },
             confirmButton = {
-                RhyTextButton(onClick = { actions.onEmpty(); confirmEmpty = false }) {
-                    Text("Delete for good", color = MaterialTheme.colorScheme.error)
+                RhyTextButton(onClick = { actions.onEmpty(); confirmEmpty = false }, contentColor = Rhy.palette.danger) {
+                    Text("Delete for good")
                 }
             },
             dismissButton = { RhyTextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
@@ -185,8 +185,8 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
             title = { Text("Delete “${note.displayTitle}”?") },
             text = { Text("It will be deleted for good, with its version history. This can't be undone.") },
             confirmButton = {
-                RhyTextButton(onClick = { actions.onDelete(note); confirmDelete = null }) {
-                    Text("Delete for good", color = MaterialTheme.colorScheme.error)
+                RhyTextButton(onClick = { actions.onDelete(note); confirmDelete = null }, contentColor = Rhy.palette.danger) {
+                    Text("Delete for good")
                 }
             },
             dismissButton = { RhyTextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
