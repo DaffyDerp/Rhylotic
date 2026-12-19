@@ -153,15 +153,16 @@ private fun LightBars() {
     }
 }
 
-/** Seconds since the screen opened, ticking with frames only while [animate]. */
+/**
+ * Seconds since the screen opened, ticking with frames only while [animate]. Returned as State
+ * and read only inside the sky and cat layers' draw blocks, so only those layers redraw each
+ * frame: the room and its plants are drawn once (and again only while a plant sways).
+ */
 @Composable
-private fun rememberClock(animate: Boolean): Float {
-    val t by produceState(0f, animate) {
-        if (!animate) return@produceState
-        val start = withFrameMillis { it }
-        while (true) { withFrameMillis { value = (it - start) / 1000f } }
-    }
-    return t
+private fun rememberClock(animate: Boolean): androidx.compose.runtime.State<Float> = produceState(0f, animate) {
+    if (!animate) return@produceState
+    val start = withFrameMillis { it }
+    while (true) { withFrameMillis { value = (it - start) / 1000f } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -182,6 +183,7 @@ fun GardenContent(ui: GardenUi, sky: GardenSky, cat: Boolean, southern: Boolean,
         var menu by remember { mutableStateOf(false) }
         Scaffold(
             containerColor = GardenColors.wall,
+            contentColor = GardenColors.ink,
             topBar = {
                 TopAppBar(
                     title = { Text("Garden") },
@@ -254,10 +256,10 @@ private fun Corner(
                     detectDragGestures { change, drag -> layout.brushed(change.position - drag, change.position).forEach(onTouch) }
                 },
         ) {
-            Canvas(Modifier.fillMaxSize()) { drawSky(layout, sky, if (sky.weather == Garden.Weather.CLEAR) 0f else t, pen) }
+            Canvas(Modifier.fillMaxSize()) { drawSky(layout, sky, if (sky.weather == Garden.Weather.CLEAR) 0f else t.value, pen) }
             Canvas(Modifier.fillMaxSize()) { drawRoom(layout, sky, pen, sway) }
             if (cat) {
-                Canvas(Modifier.fillMaxSize()) { drawCat(layout, sky, t, pet.value, pen) }
+                Canvas(Modifier.fillMaxSize()) { drawCat(layout, sky, t.value, pet.value, pen) }
                 // A target TalkBack can find, sitting over the cat.
                 with(density) {
                     Box(
@@ -383,7 +385,7 @@ private fun PlantCell(p: GardenPlant, type: GardenBed.Type, sky: GardenSky, sway
 private fun PlantCard(p: GardenPlant, onOpen: () -> Unit, onClose: () -> Unit) {
     val s = Rhy.spacing
     Surface(
-        color = mix(GardenColors.wall, Color.White, 0.55f), shape = MaterialTheme.shapes.large, shadowElevation = 6.dp,
+        color = mix(GardenColors.wall, Color.White, 0.55f), contentColor = GardenColors.ink, shape = MaterialTheme.shapes.large, shadowElevation = 6.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, GardenColors.ink.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth().padding(s.md).navigationBarsPadding(),
     ) {
