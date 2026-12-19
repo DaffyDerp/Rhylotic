@@ -128,6 +128,8 @@ data class NotesListActions(
     val onOpenWeb: () -> Unit = {},
     val onOpenTasks: () -> Unit = {},
     val onQuickCapture: () -> Unit = {},
+    /** Opening a search result: the note and the word to find in it. Null opens it plainly. */
+    val onOpenSearchResult: ((id: String, find: String) -> Unit)? = null,
     /** Null when the Garden is hidden (Settings → Garden). */
     val onOpenGarden: (() -> Unit)? = null,
     val onPin: (NoteSummary) -> Unit = {},
@@ -158,6 +160,7 @@ fun NotesListScreen(
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
     onOpenCollection: (String) -> Unit = {},
     onOpenGarden: () -> Unit = {},
+    onOpenSearchResult: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
 ) {
     val data = dataContainer()
     val gardenShown by remember { data.settings.settings }.collectAsState(initial = null)
@@ -185,6 +188,7 @@ fun NotesListScreen(
             onOpenTasks = onOpenTasks,
             onQuickCapture = onQuickCapture,
             onOpenGarden = onOpenGarden,
+            onOpenSearchResult = onOpenSearchResult,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
             onTrash = { note ->
@@ -346,6 +350,7 @@ fun NotesListContent(
                     state = state,
                     notes = notes,
                     onOpenNote = actions.onOpenNote,
+                    onOpenSearchResult = actions.onOpenSearchResult,
                     onOpenFolder = actions.onOpenFolder,
                     onNewFolder = { newFolderDialog = true },
                     onOpenTags = { tagSheet = true },
@@ -472,6 +477,7 @@ private fun NoteList(
     onRenameFolder: (String, String) -> Unit,
     onDeleteFolder: (String) -> Unit,
     onRememberSearch: () -> Unit = {},
+    onOpenSearchResult: ((String, String) -> Unit)? = null,
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
@@ -547,7 +553,13 @@ private fun NoteList(
                 note = note,
                 folders = state.folders,
                 terms = if (state.searching) state.searchTerms else emptyList(),
-                onOpen = { if (state.searching) onRememberSearch(); onOpenNote(note.id) },
+                onOpen = {
+                    if (state.searching) onRememberSearch()
+                    // From a search, the note opens with the most specific searched word found and highlighted.
+                    val word = if (state.searching) state.searchTerms.maxByOrNull { it.length } else null
+                    val open = onOpenSearchResult
+                    if (word != null && open != null) open(note.id, word) else onOpenNote(note.id)
+                },
                 onPin = { onPin(note) },
                 onDuplicate = { onDuplicate(note) },
                 onTrash = { onTrash(note) },

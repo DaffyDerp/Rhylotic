@@ -173,7 +173,7 @@ private fun FirstRunGate(settings: UserSettings?, content: @Composable () -> Uni
 
 private object Routes {
     const val NOTES = "notes"
-    const val EDITOR = "note/{id}?new={new}&cursor={cursor}"
+    const val EDITOR = "note/{id}?new={new}&cursor={cursor}&find={find}"
     const val SETTINGS = "settings"
     const val TRASH = "trash"
     const val TASKS = "tasks"
@@ -185,7 +185,8 @@ private object Routes {
     fun collection(folder: String) = "collection/$folder"
     const val WEB = "web?focus={focus}"
     fun web(focus: String? = null) = if (focus == null) "web" else "web?focus=$focus"
-    fun editor(id: String, isNew: Boolean = false, cursor: Int? = null) = "note/$id?new=$isNew" + (cursor?.let { "&cursor=$it" } ?: "")
+    fun editor(id: String, isNew: Boolean = false, cursor: Int? = null, find: String? = null) = "note/$id?new=$isNew" + (cursor?.let { "&cursor=$it" } ?: "") +
+        (find?.let { "&find=" + android.net.Uri.encode(it) } ?: "")
 }
 
 /** 220 ms with a short slide: gentle motion that never makes the user wait. */
@@ -232,6 +233,7 @@ private fun RhyloticNavHost() {
                 onOpenTasks = { nav.navigate(Routes.TASKS) },
                 onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
                 onOpenGarden = { nav.navigate(Routes.GARDEN) },
+                onOpenSearchResult = { id, word -> nav.navigate(Routes.editor(id, find = word)) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
@@ -273,6 +275,7 @@ private fun RhyloticNavHost() {
                 navArgument("id") { type = NavType.StringType },
                 navArgument("new") { type = NavType.BoolType; defaultValue = false },
                 navArgument("cursor") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("find") { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
@@ -280,6 +283,7 @@ private fun RhyloticNavHost() {
                 noteId = id,
                 isNew = entry.arguments?.getBoolean("new") ?: false,
                 startCursor = entry.arguments?.getInt("cursor")?.takeIf { it >= 0 },
+                find = entry.arguments?.getString("find"),
                 onBack = { nav.popBackStack() },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onShowInWeb = { nav.navigate(Routes.web(id)) },

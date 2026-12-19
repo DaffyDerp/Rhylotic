@@ -128,6 +128,8 @@ fun EditorScreen(
     onShowInWeb: () -> Unit = {},
     /** Where the cursor starts in a note just made from a template. */
     startCursor: Int? = null,
+    /** A word to find and highlight as the note opens (from a search result). */
+    find: String? = null,
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
@@ -195,6 +197,7 @@ fun EditorScreen(
         knownTags = knownTags.map { it.tag },
         initialCursor = startCursor,
         collection = collection,
+        initialFind = find,
         actions = EditorActions(
             onPickFieldPicture = { f -> pictureFor = f; pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onBack = leave,
@@ -305,6 +308,13 @@ fun EditorContent(
         scrollTo = m
     }
     androidx.activity.compose.BackHandler(enabled = findOpen) { findOpen = false; query = "" }
+    // Opened from a search: show the text (matches can only be marked there) and the first match.
+    LaunchedEffect(initialFind, state.note != null) {
+        if (!initialFind.isNullOrBlank() && state.note != null && state.formatted && !state.lockedClosed) actions.onFormatted(false)
+    }
+    LaunchedEffect(matches.isNotEmpty()) {
+        if (!initialFind.isNullOrBlank() && scrollTo == null && matches.isNotEmpty()) { current = 0; scrollTo = matches[0] }
+    }
     val currentEdit = Edit(field.text, field.selection.min, field.selection.max)
     val linkQuery = if (state.formatted) null else MarkdownEditing.linkQuery(currentEdit)
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
