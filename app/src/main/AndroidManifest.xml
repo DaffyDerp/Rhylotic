@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Network is used only to check GitHub Releases for app updates. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -58,5 +59,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!--
+          Privacy: ML Kit (on-device text and barcode reading) brings Google's datatransport,
+          which uploads usage metrics. Rhylotic's only network use is the update check, so its
+          backend and schedulers are removed; with no backend nothing is ever sent.
+          ManifestPrivacyTest keeps this from coming back.
+        -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />
+        <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove" />
     </application>
 </manifest>

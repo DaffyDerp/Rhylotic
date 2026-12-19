@@ -26,6 +26,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -96,6 +98,8 @@ class CaptureActions(
     val onTakePhoto: () -> Unit = {},
     val onPickPhoto: () -> Unit = {},
     val onRecord: () -> Unit = {},
+    val onScanText: () -> Unit = {},
+    val onScanCode: () -> Unit = {},
     val onRemove: (Int) -> Unit = {},
     val onSave: () -> Unit = {},
 )
@@ -115,6 +119,7 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
     var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf<String?>(null) }
 
     // A share from another app fills the box once.
     LaunchedEffect(Unit) {
@@ -126,6 +131,28 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
     val photoFile = remember { File(context.cacheDir, "exports/capture-photo.jpg") }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok && photoFile.length() > 0) items += Captured("Photo ${items.count { it.mime.startsWith("image/") } + 1}.jpg", "image/jpeg", photoFile.readBytes())
+    }
+    // Scans take their own photo; the picture itself isn't kept, only what was read from it.
+    val scanFile = remember { File(context.cacheDir, "exports/capture-scan.jpg") }
+    var scanKind by rememberSaveable { mutableStateOf("text") }
+    val takeScan = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (!ok || scanFile.length() == 0L) return@rememberLauncherForActivityResult
+        val uri = Uri.fromFile(scanFile)
+        scanning = if (scanKind == "text") "Reading the text…" else "Looking for codes…"
+        scope.launch {
+            val found = runCatching {
+                if (scanKind == "text") Scanner.text(context, uri) else Scanner.codes(context, uri).joinToString("\n")
+            }.getOrElse { "" }
+            scanning = null
+            scanFile.delete()
+            if (found.isBlank()) message = if (scanKind == "text") "No text found in that photo. Try closer, with more light." else "No barcode or QR code found. Fill the frame with it and hold steady."
+            else { message = null; text = if (text.isBlank()) found else text.trimEnd() + "\n\n" + found }
+        }
+    }
+    fun scan(kind: String) {
+        scanKind = kind
+        scanFile.parentFile?.mkdirs()
+        takeScan.launch(FileProvider.getUriForFile(context, context.packageName + ".files", scanFile))
     }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         scope.launch { for (u in uris) withContext(Dispatchers.IO) { readUri(context, u) }?.let { items += it } }
@@ -160,11 +187,14 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
         items = items.map { CaptureItemUi(it.name, it.mime, it.durationMs) },
         recordingMs = if (recorder != null) elapsed else null,
         message = message,
+        busy = scanning,
         actions = CaptureActions(
             onCancel = onCancel, onText = { text = it }, onAsTask = { asTask = it },
             onTakePhoto = ::launchCamera,
             onPickPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRecord = ::toggleRecording,
+            onScanText = { scan("text") },
+            onScanCode = { scan("code") },
             onRemove = { i -> if (i in items.indices) items.removeAt(i) },
             onSave = {
                 recorder?.let { r -> recorder = null; r.stop()?.let { (b, ms) -> items += Captured("Voice note.m4a", "audio/mp4", b, ms) } }
@@ -179,7 +209,7 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, recordingMs: Long?, message: String?, actions: CaptureActions) {
+fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, recordingMs: Long?, message: String?, actions: CaptureActions, busy: String? = null) {
     val s = Rhy.spacing
     val canSave = text.isNotBlank() || (!asTask && (items.isNotEmpty() || recordingMs != null))
     Scaffold(
@@ -228,6 +258,18 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
                 }
+                if (recordingMs == null) Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                    for ((icon, label, action) in listOf(
+                        Triple(Icons.Outlined.DocumentScanner, "Scan text", actions.onScanText),
+                        Triple(Icons.Outlined.QrCodeScanner, "Scan code", actions.onScanCode),
+                    )) androidx.compose.material3.TextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
+                    }
+                }
+                busy?.let { Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.size(s.sm))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } }
                 if (items.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     items.forEachIndexed { i, it ->
                         val label = when {

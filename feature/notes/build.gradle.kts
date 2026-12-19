@@ -31,6 +31,9 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(libs.work.runtime.ktx)
+    // On-device text and barcode reading; bundled models, nothing downloaded.
+    implementation(libs.mlkit.text)
+    implementation(libs.mlkit.barcode)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)

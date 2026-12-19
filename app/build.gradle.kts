@@ -21,6 +21,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // Phones only: ML Kit's native readers are ~20 MB per CPU type, and x86 is just emulators.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         applicationId = "com.daffyderp.rhylotic"
         minSdk = 26
         targetSdk = 35
