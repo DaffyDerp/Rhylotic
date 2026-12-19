@@ -159,8 +159,8 @@ class NoteSafetyUiTest {
         // them) can push the first card under the dock: bring it into view before tapping it.
         compose.onNodeWithTag("notes").performScrollToNode(androidx.compose.ui.test.hasText("Groceries"))
         compose.onNodeWithText("Groceries", useUnmergedTree = true).performClick()
-        settle { compose.onAllNodesWithDescriptionSafe("Edit Markdown") }
-        compose.onNodeWithContentDescription("Edit Markdown").performClick()
+        settle { compose.onAllNodesWithTextSafe("Write") }
+        compose.onNodeWithText("Write").performClick()
         compose.onNodeWithContentDescription("Title").performTextClearance()
         compose.onNodeWithContentDescription("Note text").performTextClearance()
         back()

@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -341,12 +342,13 @@ fun EditorContent(
                         IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
                         IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
-                    IconButton(onClick = { actions.onFormatted(!state.formatted) }) {
-                        Icon(
-                            if (state.formatted) RhyIcons.Quill else RhyIcons.Visible,
-                            contentDescription = if (state.formatted) "Edit Markdown" else "Show formatted",
-                        )
-                    }
+                    // Said in words, not a quill or an eye: which view you are in, and the other one beside it.
+                    com.daffyderp.rhylotic.core.designsystem.RhySegmented(
+                        options = listOf(false, true), selected = state.formatted, onSelect = { actions.onFormatted(it) },
+                        label = { if (it) "Read" else "Write" },
+                        // As wide as its two words, segments equal: it must leave room for the menu.
+                        modifier = Modifier.padding(end = 4.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("view-switch"),
+                    )
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
