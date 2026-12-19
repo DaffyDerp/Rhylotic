@@ -153,4 +153,25 @@ class Libraries2ImportTest : RepoTestBase() {
         }
         assertTrue(e.message!!.contains("original Libraries"))
     }
+
+    @Test fun lockedNotesComeAcrossLockedWithTheLibraries2Pin() = runBlocking {
+        val pkg = Libraries2Reader.read(FakeLibraries2.backupZip())
+        importer.import(pkg)
+        assertEquals(2, importer.lockedCount(pkg))
+        val key = com.daffyderp.rhylotic.core.data.importer.Libraries2Vault.unlockWithPin(pkg.vault!!, L2_PIN)!!
+        val tmp = java.io.File.createTempFile("vault", ".json").also { it.delete() }
+        val locks = LockRepository(db, repo, VaultStore(tmp), iterations = 1_000)
+        assertEquals(0, importer.importLocked(pkg, key, locks)) // Rhylotic's vault isn't open yet
+        locks.setUp("fern".toCharArray())
+        assertEquals(1, importer.importLocked(pkg, key, locks)) // lk2's payload is empty: skipped, not broken
+        val n = repo.getNote("l2:lk1")!!
+        assertTrue(n.locked)
+        assertEquals("", n.body)
+        val open = locks.read("l2:lk1")!!
+        assertEquals("Diary", open.title)
+        assertEquals("---\nmood: calm\n---\nDear diary, the paring knife is finally sharp.", open.body)
+        assertEquals(listOf("private"), n.tags)
+        assertEquals(emptyList<String>(), repo.rankedSearchIds("paring"))
+        assertEquals("running it again changes nothing", 1, importer.importLocked(pkg, key, locks))
+    }
 }

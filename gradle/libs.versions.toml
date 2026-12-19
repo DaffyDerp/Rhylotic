@@ -19,6 +19,8 @@ paging = "3.3.5"
 documentfile = "1.0.1"
 
 [libraries]
+# Argon2id for opening Libraries 2 locked notes (pure Java).
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version = "1.78.1" }
 biometric = { module = "androidx.biometric:biometric", version = "1.1.0" }
 mlkit-text = { module = "com.google.mlkit:text-recognition", version = "16.0.1" }
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version = "17.3.0" }

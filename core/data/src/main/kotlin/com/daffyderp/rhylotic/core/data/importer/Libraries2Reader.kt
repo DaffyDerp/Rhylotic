@@ -28,6 +28,8 @@ data class Libraries2Package(
     val encryptedVersions: Int = 0,
     /** The user's own templates (meta.templates). */
     val templates: List<L2Template> = emptyList(),
+    /** Libraries 2's PIN vault (meta.vault, JSON), needed to open locked notes. */
+    val vault: String? = null,
 ) {
     enum class Kind { BACKUP, MARKDOWN_EXPORT }
 }
@@ -50,6 +52,9 @@ data class L2Note(
     val trashedAt: Long?,
     /** Encrypted with the old app's PIN vault: can't be read, so it's reported, not imported. */
     val locked: Boolean,
+    /** The sealed `lock.payload` (JSON) of a locked note. */
+    val lockPayload: String? = null,
+    val lockHideTitle: Boolean = false,
 )
 
 data class L2Folder(val key: String, val name: String, val parentKey: String?, val notebookId: String?, val createdAt: Long?, val trashedAt: Long?, val collection: String? = null)
@@ -146,6 +151,8 @@ object Libraries2Reader {
                 favorite = fm.fields["favorite"]?.toString() == "true",
                 trashedAt = FrontMatter.parseDate(n.optStringOrNull("trashedAt")),
                 locked = locked,
+                lockPayload = if (locked) n.optJSONObject("lock")?.optJSONObject("payload")?.toString() else null,
+                lockHideTitle = locked && n.optJSONObject("lock")?.optBoolean("hideTitle") == true,
             )
         }
         val attachments = o.optJSONArray("attachments").objects().map { a ->
@@ -172,6 +179,7 @@ object Libraries2Reader {
         return Libraries2Package(
             Libraries2Package.Kind.BACKUP, notes, folders, notebooks, attachments,
             versions = versions, encryptedVersions = versionObjects.size - versions.size, templates = templates,
+            vault = meta.optJSONObject("vault")?.toString(),
         )
     }
 

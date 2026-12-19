@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.core.data.importer
 
+import org.json.JSONObject
 import androidx.room.withTransaction
 import com.daffyderp.rhylotic.core.data.AttachmentRepository
 import com.daffyderp.rhylotic.core.data.NotesRepository
@@ -98,6 +99,46 @@ class Libraries2Importer(
 
     /** Libraries 2 notebooks become top-level folders, but only when there was more than one live notebook. */
     private fun notebookFolders(p: Libraries2Package): List<L2Notebook> = p.notebooks.filter { !it.deleted }.let { if (it.size > 1) it else emptyList() }
+
+    /** Libraries 2 locked notes in the package that could be opened with its PIN. */
+    fun lockedCount(p: Libraries2Package): Int = p.notes.count { it.locked && it.lockPayload != null }
+
+    /**
+     * Opens Libraries 2 locked notes with [vaultKey] (from its PIN or recovery key) and brings
+     * them in locked again under Rhylotic's vault, which must be open. Folders must already be
+     * imported (run [import] first). Returns how many came across; ones that don't open are skipped.
+     */
+    suspend fun importLocked(p: Libraries2Package, vaultKey: ByteArray, locks: com.daffyderp.rhylotic.core.data.LockRepository, now: Long = System.currentTimeMillis()): Int {
+        if (!locks.isOpen) return 0
+        val nbFolders = notebookFolders(p).associateBy { it.id }
+        val live = liveFolders(p)
+        var count = 0
+        for (n in p.notes) {
+            val payload = n.lockPayload ?: continue
+            if (notes.getNote(noteId(n.key))?.locked == true) { count++; continue } // already brought in
+            val u = Libraries2Vault.open(vaultKey, payload) ?: continue
+            var body = u.body
+            for ((k, v) in u.props) {
+                if (k == "locked") continue
+                val value = when (v) {
+                    null, JSONObject.NULL -> null
+                    is org.json.JSONArray -> com.daffyderp.rhylotic.core.model.PropValue.Many((0 until v.length()).map { v.opt(it).toString() })
+                    else -> com.daffyderp.rhylotic.core.model.PropValue.One(v.toString())
+                }
+                if (value != null) body = com.daffyderp.rhylotic.core.model.Props.write(body, k, value)
+            }
+            val folder = n.folderKey?.takeIf { it in live }?.let(::folderId) ?: n.notebookId?.takeIf { it in nbFolders && n.folderKey == null }?.let(::notebookFolderId)
+            val created = n.createdAt ?: n.updatedAt ?: now
+            val note = Note(
+                id = noteId(n.key), title = u.title.ifBlank { n.title }, body = body, folderId = folder, tags = u.tags,
+                pinned = false, favorite = n.favorite, createdAt = created, updatedAt = n.updatedAt ?: created, trashedAt = effectiveTrash(n, p, live, now),
+            )
+            notes.save(note, sourceId = sourceId(n.key))
+            if (locks.lock(note.id, n.lockHideTitle)) count++
+        }
+        if (count > 0) notes.activity.record(com.daffyderp.rhylotic.core.data.ActivityKind.IMPORTED, if (count == 1) "1 locked note" else "$count locked notes")
+        return count
+    }
 
     suspend fun import(p: Libraries2Package, now: Long = System.currentTimeMillis()): ImportReport {
         val nbFolders = notebookFolders(p).associateBy { it.id }

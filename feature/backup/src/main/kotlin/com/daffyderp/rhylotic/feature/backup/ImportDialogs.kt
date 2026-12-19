@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import androidx.compose.runtime.remember
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,8 @@ class ImportActions(
     val onPassword: (Uri, CharArray) -> Unit = { _, _ -> },
     val onConfirm: () -> Unit = {},
     val onDismiss: () -> Unit = {},
+    val onStartUnlock: () -> Unit = {},
+    val onUnlock: (secret: String, isRecoveryKey: Boolean, rhyloticPassword: CharArray?) -> Unit = { _, _, _ -> },
 )
 
 @Composable
@@ -125,7 +128,11 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                         if (r.lockedSkipped.isNotEmpty()) {
                             Text("Not imported because they're locked in Libraries 2:", style = MaterialTheme.typography.bodyMedium)
                             r.lockedSkipped.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                            Text("Unlock them in Libraries 2 and export again to bring them across.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (step.lockedToOpen > 0) "Your Libraries 2 PIN can bring them across, locked again in Rhylotic."
+                                else "Unlock them in Libraries 2 and export again to bring them across.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         if (r.encryptedVersionsSkipped > 0) {
                             Text("${plural(r.encryptedVersionsSkipped, "earlier version")} saved while “encrypt everything” was on couldn't be read and stayed behind.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -136,8 +143,26 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                     }
                 },
                 confirmButton = { TextButton(onClick = actions.onDismiss) { Text("Done") } },
+                dismissButton = if (step.lockedToOpen > 0) ({ TextButton(onClick = actions.onStartUnlock) { Text("Unlock with PIN") } }) else null,
             )
         }
+        is ImportStep.UnlockLocked -> UnlockLockedDialog(step, actions)
+        ImportStep.Unlocking -> AlertDialog(
+            onDismissRequest = {}, confirmButton = {},
+            text = { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("  Opening the Libraries 2 vault…") } },
+        )
+        is ImportStep.UnlockedDone -> AlertDialog(
+            onDismissRequest = actions.onDismiss,
+            title = { Text(if (step.count > 0) "Locked notes brought across" else "Nothing could be opened") },
+            text = {
+                Text(
+                    if (step.count > 0) "${plural(step.count, "locked note")} came across and ${if (step.count == 1) "is" else "are"} locked again in Rhylotic. Open them with your Rhylotic lock password." +
+                        (if (step.count < step.asked) " ${step.asked - step.count} couldn't be opened (they may have been damaged in Libraries 2)." else "")
+                    else "The PIN opened the vault, but none of the locked notes could be read.",
+                )
+            },
+            confirmButton = { TextButton(onClick = actions.onDismiss) { Text("Done") } },
+        )
         is ImportStep.Failed -> AlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text("Couldn't import") },
@@ -162,3 +187,47 @@ private fun Busy(text: String) {
 }
 
 private fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
+
+@Composable
+private fun UnlockLockedDialog(step: ImportStep.UnlockLocked, actions: ImportActions) {
+    var secret by remember { mutableStateOf("") }
+    var recovery by remember { mutableStateOf(false) }
+    var pw by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val needsPw = !step.rhyloticSetUp || !step.rhyloticOpen
+    val pwOk = when { !step.rhyloticSetUp -> pw.length >= 4 && pw == again; !step.rhyloticOpen -> pw.isNotEmpty(); else -> true }
+    AlertDialog(
+        onDismissRequest = actions.onDismiss,
+        title = { Text("Unlock ${plural(step.count, "locked note")}") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    secret, { secret = it }, singleLine = true,
+                    label = { Text(if (recovery) "Libraries 2 recovery key" else "Libraries 2 PIN") },
+                    visualTransformation = if (recovery) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = { recovery = !recovery; secret = "" }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (recovery) "Use the PIN instead" else "Forgot the PIN? Use the recovery key")
+                }
+                if (needsPw) {
+                    Text(
+                        if (!step.rhyloticSetUp) "They'll be locked again in Rhylotic. Choose a Rhylotic lock password; it can't be recovered, so keep it safe."
+                        else "Enter your Rhylotic lock password to lock them again.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text("Rhylotic lock password") }, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                    if (!step.rhyloticSetUp) OutlinedTextField(again, { again = it }, singleLine = true, label = { Text("The same again") }, isError = again.isNotEmpty() && again != pw,
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                }
+                step.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = secret.isNotBlank() && pwOk, onClick = { actions.onUnlock(secret, recovery, if (needsPw) pw.toCharArray() else null) }) { Text("Unlock") }
+        },
+        dismissButton = { TextButton(onClick = actions.onDismiss) { Text("Not now") } },
+    )
+}

@@ -31,10 +31,16 @@ import kotlinx.coroutines.Dispatchers
 fun rememberLibraries2Import(importer: Libraries2Importer, onImported: suspend (ImportReport) -> Unit = {}): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
-    val controller = remember(importer) { ImportController(context.applicationContext, importer, scope, onImported) }
+    val controller = remember(importer) {
+        val locks = (context.applicationContext as? com.daffyderp.rhylotic.core.data.DataContainerOwner)?.data?.locks
+        ImportController(context.applicationContext, importer, scope, onImported, locks)
+    }
     val step by controller.step.collectAsState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) controller.picked(uri) }
-    ImportDialogs(step, ImportActions(onPassword = controller::password, onConfirm = controller::confirm, onDismiss = controller::dismiss))
+    ImportDialogs(step, ImportActions(
+        onPassword = controller::password, onConfirm = controller::confirm, onDismiss = controller::dismiss,
+        onStartUnlock = controller::startUnlock, onUnlock = controller::unlock,
+    ))
     return { pick.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
 }
 

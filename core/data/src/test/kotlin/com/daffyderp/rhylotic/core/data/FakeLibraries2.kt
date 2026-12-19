@@ -64,7 +64,7 @@ object FakeLibraries2 {
             put(JSONObject().apply {
                 put("id", "lk1"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL); put("trashGroup", JSONObject.NULL)
                 put("md", "---\ntitle: Diary\ncreated: '2026-04-01T00:00:00.000Z'\nupdated: '2026-04-02T00:00:00.000Z'\nlocked: true\n---\n")
-                put("lock", JSONObject().apply { put("v", 1); put("payload", JSONObject().apply { put("iv", "AAAA"); put("data", "BBBB") }); put("hideTitle", false); put("atts", JSONArray()); put("tasks", JSONArray()); put("renamesSeen", 0) })
+                put("lock", JSONObject().apply { put("v", 1); put("payload", JSONObject(L2_LOCKED_PAYLOAD)); put("hideTitle", false); put("atts", JSONArray()); put("tasks", JSONArray()); put("renamesSeen", 0) })
             })
             put(JSONObject().apply {
                 put("id", "lk2"); put("notebookId", "nbP"); put("folderId", JSONObject.NULL); put("trashedAt", JSONObject.NULL); put("trashGroup", JSONObject.NULL)
@@ -90,6 +90,7 @@ object FakeLibraries2 {
             put(JSONObject().apply { put("id", "fOld"); put("notebookId", "nbP"); put("name", "Old stuff"); put("parentId", JSONObject.NULL); put("color", 0); put("created", "2025-01-01T00:00:00.000Z"); put("trashedAt", "2026-06-01T00:00:00.000Z"); put("trashGroup", "tg1"); put("trashTop", true) })
         })
         put("meta", JSONObject().apply {
+            put("vault", JSONObject(L2_VAULT))
             put("notebooks", JSONArray().apply {
                 put(JSONObject().apply { put("id", "nbP"); put("name", "Personal"); put("color", 2); put("icon", "book"); put("created", "2026-01-01"); put("deletedAt", JSONObject.NULL) })
                 put(JSONObject().apply { put("id", "nbW"); put("name", "Work"); put("color", 4); put("icon", "briefcase"); put("created", "2026-01-01"); put("deletedAt", JSONObject.NULL) })
@@ -160,3 +161,8 @@ object FakeLibraries2 {
 
 /** A collection exactly as Libraries 2 stores it on a folder (from its plants starter, trimmed). */
 const val BEDS_COLLECTION = """{"v":1,"starter":"plants","icon":"plant","item":"plant","items":"plants","fields":[{"id":"fa1","name":"Light","type":"choice","key":"light","options":[{"name":"Sun","color":2},{"name":"Shade","color":7}]},{"id":"fa2","name":"Last watered","type":"date","key":"last watered"},{"id":"fa3","name":"Days since watering","type":"calc","key":"days since watering","calc":{"kind":"daysSince","a":"last watered"},"format":"days"}],"views":[{"id":"va","name":"By light","type":"board","sort":[],"filters":[],"match":"all","group":null,"visible":["fa2"],"totals":{},"board":"fa1","cover":null},{"id":"vb","name":"Table","type":"table","sort":[{"field":"fa2","dir":-1}],"filters":[],"match":"all","group":null,"visible":null,"totals":{}}],"view":"va","summary":true}"""
+
+/** A real Libraries 2 vault (Argon2id, PIN 2468) and a note sealed with it: tools/l2_vault_vectors.js. */
+const val L2_VAULT = "{\"v\": 2, \"kdf\": {\"algorithm\": \"argon2id\", \"params\": {\"memory\": 65536, \"iterations\": 3, \"parallelism\": 1}, \"salt\": \"AyJBYH+evdz7GjlYd5a11A==\"}, \"iv\": \"BSRDYoGgv979HDta\", \"wrapped\": \"xu/y/pnDNPldlf/ZxdhiBTZ59kJx4yZ9qkmZJ2FBniei2H2k8MlFCB6dEV+CpnVT\", \"recovery\": {\"iv\": \"CShHZoWkw+IBID9e\", \"wrapped\": \"Jvl4/dOmRLpH7qO5nHPVcaPuFR9CFriTZmcDpHIVZmyG7O5Vsagl+TEOT/gDLXxP\"}, \"pinLength\": 4}"
+const val L2_LOCKED_PAYLOAD = "{\"v\": 1, \"iv\": \"CypJaIemxeQDIkFg\", \"data\": \"8CtrfH+wbpZwRzpZ++O4e5Vo1LRDkS9r27cyfexsHHKiFxzDKA00CCKVQZjlF/c+T5IAvX4IP1PFzULjjcAgRO7tPnDQyCL/9yWUw4pkEiNWsZIxMD/3I+r7v1m47yH1178wf82avQpujfoQh0jh7OjyO+bZqqRLhonVZgGQn216yHq2UlPk0A==\"}"
+const val L2_PIN = "2468"

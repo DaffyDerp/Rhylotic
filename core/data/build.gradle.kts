@@ -19,6 +19,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.bouncycastle)
     api(project(":core:model"))
     api(project(":core:database"))
     implementation(libs.room.ktx)
