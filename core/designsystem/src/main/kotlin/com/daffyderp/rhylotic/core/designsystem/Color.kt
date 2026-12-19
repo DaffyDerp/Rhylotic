@@ -25,8 +25,15 @@ data class RhyPalette(
     val raised: Color,
     /** Wells: text fields, unselected chips, tracks. */
     val sunken: Color,
+    /** Primary text. At least 4.5:1 on page, raised and sunken (PaletteContrastTest). */
     val ink: Color,
+    /** Secondary text: meta, dates, captions, previews. At least 4.5:1 on page, raised and sunken. */
     val inkSoft: Color,
+    /**
+     * Marks that are not text: rules, hairlines, grips, chevrons, Markdown's syntax ghosts, ornaments,
+     * and placeholders of empty fields. At least 3:1 on page, raised and sunken. Never informational
+     * text (DESIGN.md §3, Contrast).
+     */
     val inkFaint: Color,
     val accent: Color,
     val onAccent: Color,
@@ -56,7 +63,7 @@ data class RhyPalette(
 val PaperPalette = RhyPalette(
     name = "Paper", dark = false,
     canvas = Color(0xFFF3ECDF), page = Color(0xFFFAF5EA), raised = Color(0xFFFFFCF5), sunken = Color(0xFFEAE1D1),
-    ink = Color(0xFF1D1A15), inkSoft = Color(0xFF5E554A), inkFaint = Color(0xFF9A8F80),
+    ink = Color(0xFF1D1A15), inkSoft = Color(0xFF5E554A), inkFaint = Color(0xFF887E71),
     accent = Color(0xFF7B2C30), onAccent = Color(0xFFFCF3EC), accentWash = Color(0xFFF0DCD6), accentDeep = Color(0xFF4E1519),
     forest = Color(0xFF2F5040), forestWash = Color(0xFFDDE7DD),
     gilt = Color(0xFFA27A32), giltWash = Color(0xFFF2E6C9),
@@ -69,7 +76,7 @@ val InkPalette = RhyPalette(
     name = "Ink", dark = true,
     // Cold and crisp: blue-black paper, ice-white type, fountain-pen blue. No vignette, little grain.
     canvas = Color(0xFF0A0E16), page = Color(0xFF101622), raised = Color(0xFF161E2D), sunken = Color(0xFF060910),
-    ink = Color(0xFFE6ECF4), inkSoft = Color(0xFF9AA7BA), inkFaint = Color(0xFF586579),
+    ink = Color(0xFFE6ECF4), inkSoft = Color(0xFF9AA7BA), inkFaint = Color(0xFF5E6A7E),
     accent = Color(0xFF86AEF0), onAccent = Color(0xFF07122A), accentWash = Color(0xFF1C2B47), accentDeep = Color(0xFFD3E2FF),
     forest = Color(0xFF7FC4B8), forestWash = Color(0xFF15302D),
     gilt = Color(0xFFB8C6DA), giltWash = Color(0xFF232E3E),
@@ -122,3 +129,9 @@ internal fun RhyPalette.scheme(): ColorScheme {
 internal fun lift(c: Color, by: Float) = Color(
     red = c.red + (1f - c.red) * by, green = c.green + (1f - c.green) * by, blue = c.blue + (1f - c.blue) * by, alpha = c.alpha,
 )
+
+/** Text on a danger fill (a dialog's "Delete for good" pill): white on Paper's deep red, the dark ground on the dark themes' light reds. */
+val RhyPalette.onDanger: Color get() = if (dark) canvas else Color.White
+
+/** Every theme's palette, for checks that must hold in all of them. */
+val AllPalettes: List<RhyPalette> get() = listOf(PaperPalette, InkPalette, LamplightPalette)

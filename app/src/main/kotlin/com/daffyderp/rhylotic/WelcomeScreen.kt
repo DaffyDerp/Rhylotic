@@ -61,7 +61,7 @@ fun WelcomeContent(onImport: () -> Unit, onStartFresh: () -> Unit) {
                 "A quiet place for notes, linked thoughts and lists.",
                 style = Rhy.type.reading, color = p.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Text("\u2042", style = Rhy.type.display.copy(fontSize = 20.sp, lineHeight = 24.sp), color = p.inkFaint)
+            Text("\u2042", style = Rhy.type.display.copy(fontSize = 20.sp, lineHeight = 24.sp), color = p.inkFaint) // faint-ok: ornament
             Column(verticalArrangement = Arrangement.spacedBy(s.md), modifier = Modifier.fillMaxWidth()) {
                 for ((icon, line) in listOf(
                     RhyIcons.Link to "Markdown notes that link to each other, with tags, folders and search.",

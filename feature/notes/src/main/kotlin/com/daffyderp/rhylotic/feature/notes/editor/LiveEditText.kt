@@ -186,7 +186,7 @@ class LiveEditText(context: Context) : EditText(context) {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.textSize)
         typeface = t.face(400, false, LiveTheme.Role.Body)
         setTextColor(t.ink)
-        setHintTextColor(t.inkFaint)
+        setHintTextColor(t.inkFaint) // faint-ok: placeholder
         highlightColor = t.accentWash
         // The platform multiplies the font's own line height (about 1.3 em for Literata), not the size:
         // work out the multiplier that gives exactly the reading style's leading.
@@ -478,7 +478,7 @@ class LiveEditText(context: Context) : EditText(context) {
         // The paragraph: up to the blank lines around the cursor.
         while (a > 0 && !(s[a - 1] == '\n' && (a < 2 || s[a - 2] == '\n'))) a--
         while (b < s.length && !(s[b] == '\n' && (b + 1 >= s.length || s[b + 1] == '\n'))) b++
-        val faded = (t.inkFaint and 0x00FFFFFF) or (0x8C shl 24)
+        val faded = (t.inkFaint and 0x00FFFFFF) or (0x8C shl 24) // faint-ok: focus-mode fade
         if (a > 0) FadeSpan(faded).also { overlays += it; s.setSpan(it, 0, a, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         if (b < s.length) FadeSpan(faded).also { overlays += it; s.setSpan(it, b, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }

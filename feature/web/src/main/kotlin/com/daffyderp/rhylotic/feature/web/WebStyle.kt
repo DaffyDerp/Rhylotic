@@ -2,6 +2,7 @@ package com.daffyderp.rhylotic.feature.web
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.daffyderp.rhylotic.core.designsystem.Contrast
 import com.daffyderp.rhylotic.core.designsystem.RhyPalette
 import kotlin.math.abs
 import kotlin.math.max
@@ -19,7 +20,7 @@ import kotlin.math.min
  *   and rose, with broad soft halos like gold leaf under a lamp, gold threads and warm dust; the
  *   window's lamp pool and vignette show through the sky.
  */
-internal class WebStyle(
+internal data class WebStyle(
     val dark: Boolean,
     /** Crisp air (a dark theme with no lamp): tight halos and spikes; else soft, glowing halos. */
     val crisp: Boolean,
@@ -44,9 +45,29 @@ internal class WebStyle(
     /** Faint background stars. */
     val dust: Color,
     val dustAlpha: Float,
+    /** The plate under each name: the sky's own ground, nearly opaque, so stars beneath don't show through. */
     val labelBack: Color,
     /** The selection and its lit threads. */
     val accent: Color,
+    /** Name text. */
+    val labelInk: Color = Color.Black,
+    /**
+     * The faintest a dimmed or fading name may be drawn: the alpha at which [labelInk] still reaches
+     * 3:1 on the plate (DESIGN.md §3, Contrast). Names at rest are drawn at full strength.
+     */
+    val labelDimAlpha: Float = 1f,
+)
+
+/** The plate's alpha over the sky. */
+internal const val LABEL_PLATE_ALPHA = 0.88f
+
+/** A little more than 3:1, so a dimmed name still reads where the plate lets some sky through. */
+private const val LABEL_DIM_TARGET = 3.4f
+
+private fun WebStyle.withLabels(p: RhyPalette, plate: Color) = copy(
+    labelBack = plate.copy(alpha = LABEL_PLATE_ALPHA),
+    labelInk = p.ink,
+    labelDimAlpha = Contrast.minAlpha(p.ink, plate, LABEL_DIM_TARGET),
 )
 
 internal fun webStyle(p: RhyPalette): WebStyle {
@@ -62,8 +83,8 @@ internal fun webStyle(p: RhyPalette): WebStyle {
         graticule = p.ink, graticuleAlpha = 0.09f,
         nebulaA = p.canvas, nebulaB = p.canvas, nebulaAlpha = 0f,
         dust = p.ink, dustAlpha = 0f,
-        labelBack = p.page.copy(alpha = 0.78f), accent = p.accent,
-    )
+        labelBack = p.page, accent = p.accent,
+    ).withLabels(p, p.page)
     val crisp = p.glow <= 0f
     val a = hue(p.accent)
     val f = hue(p.forest)
@@ -110,8 +131,8 @@ internal fun webStyle(p: RhyPalette): WebStyle {
         nebulaAlpha = if (crisp) 0.13f else 0.14f,
         dust = lerp(p.ink, p.accent, if (crisp) 0.2f else 0.35f),
         dustAlpha = if (crisp) 0.7f else 0.5f,
-        labelBack = p.canvas.copy(alpha = 0.78f), accent = p.accent,
-    )
+        labelBack = p.canvas, accent = p.accent,
+    ).withLabels(p, p.canvas)
 }
 
 // ------------------------------------------------------------------ colour maths (sRGB, HSL)

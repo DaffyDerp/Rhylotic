@@ -3,6 +3,8 @@ package com.daffyderp.rhylotic
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
@@ -153,6 +155,9 @@ class NoteSafetyUiTest {
         pastWelcome()
         val id = runBlocking { data.notes.createNote(title = "Groceries", body = "eggs and milk") }
         settle { compose.onAllNodesWithTextSafe("Groceries") }
+        // On Robolectric's small default screen the backup reminder (words, then its action under
+        // them) can push the first card under the dock: bring it into view before tapping it.
+        compose.onNodeWithTag("notes").performScrollToNode(androidx.compose.ui.test.hasText("Groceries"))
         compose.onNodeWithText("Groceries", useUnmergedTree = true).performClick()
         settle { compose.onAllNodesWithTextSafe("Write") }
         compose.onNodeWithText("Write").performClick()

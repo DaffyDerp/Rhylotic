@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.paperGrain
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
@@ -34,9 +35,11 @@ fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?
     // The list stays on the desk; the open note is a sheet of paper lying beside it.
     val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
     Row(Modifier.fillMaxSize().background(p.canvas).paperGrain(p)) {
-        Box(Modifier.width(listWidth).fillMaxHeight()) { list() }
+        // The list is clipped to its own pane: nothing in it (a scrolled chip row, a card's
+        // shadow) may slide under the note beside it.
+        Box(Modifier.width(listWidth).fillMaxHeight().clipToBounds()) { list() }
         Box(
-            Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 12.dp, bottom = 12.dp)
+            Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp, top = 10.dp, end = 12.dp, bottom = 12.dp)
                 .raisedSurface(p, androidx.compose.foundation.shape.RoundedCornerShape(22.dp), color = p.page, lifted = true)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)),
         ) {

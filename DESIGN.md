@@ -80,13 +80,47 @@ and glowing (brown-black under an amber lamp, cream type, a deep vignette).
 | `sunken` (wells, fields) | #EAE1D1 | #060910 | #0C0804 |
 | `ink` (primary text) | #1D1A15 | #E6ECF4 ice white | #F1E4C9 cream |
 | `inkSoft` (secondary) | #5E554A | #9AA7BA | #BCA682 |
-| `inkFaint` (tertiary, rules) | #9A8F80 | #586579 | #7A6749 |
+| `inkFaint` (marks, rules, placeholders; never text) | #887E71 | #5E6A7E | #7A6749 |
 | `accent` | #7B2C30 oxblood | #86AEF0 fountain-pen blue | #F0A445 lamp amber |
 | `onAccent` | #FCF3EC | #07122A | #221303 |
 | `accentWash` (selection, highlight) | #F0DCD6 | #1C2B47 | #3E2A12 |
 | `forest` (growth, done) | #2F5040 | #7FC4B8 | #B4BE7E |
 | `gilt` (rare ornament) | #A27A32 | #B8C6DA steel | #E0B862 |
 | `danger` | #9C3225 | #F2A2A0 | #F09A82 |
+
+### Contrast
+Checked by `PaletteContrastTest` (WCAG 2 ratios, computed in `Contrast.kt`) on page, raised and sunken
+in every theme.
+- **Text that carries information** (body, meta, dates, captions, previews, totals, weekday letters,
+  checked-off tasks) reaches **4.5:1** against its surface: `ink` or `inkSoft`, never `inkFaint`.
+  `inkSoft` measures 5.6–7.1:1 on Paper, 6.9–8.2:1 on Ink, 7.3–8.5:1 on Lamplight.
+- **3:1** is enough only for large text (18sp, or 14sp bold), placeholders of empty fields, and marks
+  that are not text.
+- **`inkFaint` is for marks:** rules, hairlines, grips, chevrons, Markdown's syntax ghosts, ornaments
+  (the `⁂`), and empty-field placeholders. It measures at least 3:1 on every surface (Paper 3.07–3.89,
+  Ink 3.05–3.31, Lamplight 3.14–3.67). The focus-mode fade is a deliberate exception. Lines that use it
+  near text say why with a `// faint-ok:` note; `InkFaintUsageTest` fails on any other use as a text colour.
+- `accent` on page and `onAccent` on accent reach 4.5:1 (accent is used for text); so do `accentDeep`
+  on `accentWash` (selected chips) and the danger pill's text (`onDanger`: white on Paper, the dark
+  ground on Ink and Lamplight).
+- Labels in the Web reach 4.5:1; dimmed (unfocused) labels may drop to 3:1, never lower.
+
+### One accent
+The accent marks **the one primary action** on a screen (the dock's primary button, a dialog's confirm
+pill, Save, Add) **or the current selection** (a selected chip's wash, today in a calendar, the
+selected theme). Everything else speaks in ink:
+- Secondary actions (Restore, Empty trash, Clear, Move to today, Scan text, a dialog's Cancel) are
+  `ink`; destructive ones are `danger`. `RhyTextButton` is accent by default, so secondary uses pass
+  `contentColor = ink`; in a dialog's dismiss slot it is ink by itself.
+- Metadata is `inkSoft`: dates are `inkSoft` small caps (`Rhy.type.meta`), `danger` only when overdue.
+  Priority flags: high `danger`, medium `inkSoft`, low `inkFaint`. Activity icons and calendar dots
+  are `inkSoft`.
+- Chips: selected keeps the accent wash with `accentDeep` text and a dot; unselected is `ink` on sunken.
+- Warnings use their own tone, not the accent: the overdue notice is a danger slip with an ink action.
+- Progress bars are `forest` (growth), not accent.
+
+This matters most in Lamplight, where the amber accent would otherwise light every date and button,
+but it sharpens Paper and Ink too: the one accented thing is the thing to do.
 
 ### Surfaces and depth
 - **Paper:** canvas → page → raised, each lighter. Raised cards carry a **soft layered shadow**:
@@ -143,8 +177,27 @@ All live in `core:designsystem` and are the only versions used.
 - **Buttons:** *Primary* is accent fill with a subtle top sheen and a 1 dp darker bottom edge
   (pressed: sinks 1 dp). *Secondary* is `raised` with the soft shadow. *Quiet* is text in accent.
   Heights 52 dp (primary) and 44 dp; radius 14 dp.
-- **Floating action:** an accent "ink drop" pill with the quill icon, docked above the bottom inset,
-  shrinking to a circle on scroll; the list always leaves 96 dp at the end so nothing is covered.
+- **Places dock:** the one bottom bar, on Notes, Tasks, Web and Settings alike. They are tabs:
+  each keeps its state, back always returns to Notes, none has a back arrow, and every place has
+  New note in the centre so the places never shift sideways between tabs. A paper strip under a
+  hairline with four labelled places in Literata small caps. Labels grow with font scale to 1.3×,
+  then step down until the row fits (never below normal size), so the dock stays one row: about
+  12% of a 640 dp phone at 2.0×. The current place is in the accent under a silk bookmark
+  (16 × 12 dp) hanging from the top rule, centred on its cell, over a thin wash of the accent; no
+  Material pill. Stacking (primary across, places two to a row) is only a fallback for screens
+  too narrow for one row.
+- **Primary action (New note):** an accent lozenge at the centre of the dock. Tap: a new note.
+  Beside it a small raised paper seal with a chevron (its own 48 dp target, "More ways to start
+  a note") opens the fan; holding the lozenge does too. The fan is a hand of index cards with a
+  faint red margin rule, each slightly tilted, springing up one after another (snapping into
+  place under reduced motion): Quick capture (with its hint), From template, Photo, Voice note;
+  slide to choose. Each way is also a TalkBack action. While open, the label reads Close. Nothing
+  floats over content: the list ends with breathing room.
+- **Backup nudge:** a gilt notice slip: "Last backup 3 weeks ago" on one line, "Back up now"
+  under it, in the theme's gilt darkened only as far as it needs to reach 4.5:1.
+- **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
+  Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
+  than truncating.
 - **Sheets:** paper sheet with grain, 28 dp top radius, a short gilt grabber, title in Title 2.
 - **Dialogs:** a raised card centred over a warm 40% scrim, title in Title 2, actions as quiet
   buttons right-aligned, destructive action in `danger`.
@@ -161,7 +214,8 @@ All live in `core:designsystem` and are the only versions used.
   a magnifier over a blank page, a sleeping cat on a closed ledger, …), a Title 2 line and one
   sentence in Caption italics.
 - **Top bars:** no bar chrome. Large Display title that settles into a compact Title 3 title on
-  scroll, over the grained canvas; actions are bare Rhylotic Line icons.
+  scroll (and starts compact at large text), over the grained canvas with a soft fade beneath;
+  actions are bare Rhylotic Line icons, at most two (Search and a labelled More menu) on Notes.
 - **Snackbars:** a small dark "ink slip" (Paper) or parchment slip (dark themes) with Label type.
 
 ---

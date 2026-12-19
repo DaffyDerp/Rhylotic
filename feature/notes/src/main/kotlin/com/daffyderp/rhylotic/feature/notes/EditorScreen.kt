@@ -566,7 +566,7 @@ fun EditorContent(
                     Text(
                         metaLine(state.note?.updatedAt, state.body, state.saved),
                         style = Rhy.type.meta,
-                        color = Rhy.palette.inkFaint,
+                        color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
                     )
                     if (!state.formatted) statsLine?.let { Text(it, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md)) }
@@ -758,7 +758,7 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Title" },
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline))
+                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline)) // faint-ok: placeholder
                 inner()
             }
         },
@@ -816,7 +816,7 @@ internal fun FindBar(
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
                 modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
+                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } }, // faint-ok: placeholder
             )
             Text(
                 when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
@@ -839,7 +839,7 @@ internal fun FindBar(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
                     cursorBrush = SolidColor(pal.accent),
                     modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).semantics { contentDescription = "Replace with" },
-                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
+                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } }, // faint-ok: placeholder
                 )
                 com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace") }
                 com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All") }

@@ -1,0 +1,101 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
+import com.daffyderp.rhylotic.core.model.Folder
+
+/**
+ * The top of the list while notes are chosen: a close mark and "2 selected" in Literata. It is a
+ * plain row rather than a fixed-height bar, so at the largest text the words wrap and the row
+ * grows instead of shrinking to a bare number.
+ */
+@Composable
+internal fun SelectionTopBar(count: Int, onClose: () -> Unit) {
+    val p = Rhy.palette
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .heightIn(min = 64.dp)
+            .padding(start = 4.dp, end = Rhy.spacing.gutter, top = 4.dp, bottom = 4.dp)
+            .testTag("selection-top-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Leave selection", tint = p.ink) }
+        Text(
+            "$count selected",
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "lnum"),
+            color = p.ink,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
+                .semantics { heading(); liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/**
+ * What can be done to the chosen notes, in the dock's place while choosing: each action an icon
+ * over its name in small capitals (Pin or Unpin, Move, Tag, Trash). Move opens the folders.
+ */
+@Composable
+internal fun NotesSelectionDock(
+    allPinned: Boolean,
+    folders: List<Folder>,
+    onPin: (Boolean) -> Unit,
+    onMove: (String?) -> Unit,
+    onTag: () -> Unit,
+    onTrash: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = Rhy.palette
+    var moveMenu by remember { mutableStateOf(false) }
+    val labels = listOf(if (allPinned) "Unpin" else "Pin", "Move", "Tag", "Trash")
+    DockSurface(modifier.testTag("selection-dock")) {
+        DockLayout(labels = labels) { i, m, look, style ->
+            when (i) {
+                0 -> DockCell(labels[0], RhyIcons.Pin, look, style, onClick = { onPin(!allPinned) }, modifier = m, tint = p.ink,
+                    onClickLabel = if (allPinned) "Unpin selected" else "Pin selected")
+                1 -> Box(m) {
+                    DockCell(labels[1], RhyIcons.Move, look, style, onClick = { moveMenu = true }, modifier = Modifier.fillMaxWidth(), tint = p.ink,
+                        onClickLabel = "Move selected to a folder")
+                    RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                        DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
+                        for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) {
+                            DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
+                        }
+                    }
+                }
+                2 -> DockCell(labels[2], RhyIcons.Tag, look, style, onClick = onTag, modifier = m, tint = p.ink, onClickLabel = "Tag selected")
+                else -> DockCell(labels[3], RhyIcons.Delete, look, style, onClick = onTrash, modifier = m, tint = p.danger, onClickLabel = "Move selected to trash")
+            }
+        }
+    }
+}

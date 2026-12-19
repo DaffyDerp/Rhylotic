@@ -55,7 +55,7 @@ class DropCapGeometryTest {
     private fun width(d: Density, screenDp: Int = 411) = with(d) { (screenDp - 2 * 20).toFloat() * density }.toInt()
 
     /** The room a quote may hang into, as the paragraph gives it: most of the 20dp gutter. */
-    private fun hangRoom(d: Density) = 20f * d.density * HANG_ROOM_OF_GUTTER
+    private fun hangRoom(d: Density) = hangRoomPx(20f * d.density, d.density)
 
     /** The body's average character width, measured here from ordinary prose (not the code's own sample). */
     private fun averageChar(d: Density, body: TextStyle): Float {
@@ -200,6 +200,9 @@ class DropCapGeometryTest {
             assertTrue("$label: letter ink left $letterLeft", abs(letterLeft) <= 1f || (letterLeft > 0f && abs(quoteLeft + room) <= 1f))
             assertTrue("$label: quote right $quoteRight", quoteRight < letterLeft - 1f)
             assertTrue("$label: quote hangs ${-quoteLeft}", -quoteLeft > 0.5f * room)
+            // 12dp clear of the screen edge (the gutter is 20dp), and never shrunk to a stray mark.
+            assertTrue("$label: quote ${quoteLeft + 20f * d.density}px from the edge", quoteLeft + 20f * d.density >= MIN_EDGE_CLEARANCE_DP * d.density - 1f)
+            assertTrue("$label: quote at ${openerPx / g.capFontSizePx} of the cap", openerPx / g.capFontSizePx >= MIN_OPENER_SCALE - 0.005f)
             assertTrue("$label: quote top $quoteTop vs cap top ${g.capTop}", abs(quoteTop - g.capTop) <= 1f)
             // And the column beside the cap is where it would be without the quote.
             val plain = dropCapGeometry(paragraph, body, capFamily, width(d), d, resolver, hangRoomPx = room)!!

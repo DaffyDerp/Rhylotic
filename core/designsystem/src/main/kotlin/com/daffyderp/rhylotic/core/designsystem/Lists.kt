@@ -146,7 +146,8 @@ fun RhyBarAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 /** Tones for [RhyNotice]: the accent (something to do), gilt (a gentle reminder), forest (all well). */
-enum class NoticeTone { Accent, Gilt, Forest }
+/** A notice's edge and wash. Danger is for something late or at risk; its action stays ink (one accent per screen). */
+enum class NoticeTone { Accent, Gilt, Forest, Danger }
 
 /**
  * A notice slip: a paper note with an inked edge, an icon, a line or two, and its one action.
@@ -168,7 +169,9 @@ fun RhyNotice(
         NoticeTone.Accent -> p.accent to p.accentWash
         NoticeTone.Gilt -> p.gilt to p.giltWash
         NoticeTone.Forest -> p.forest to p.forestWash
+        NoticeTone.Danger -> p.danger to p.dangerWash
     }
+    val actionColor = when (tone) { NoticeTone.Accent -> p.accent; NoticeTone.Danger -> p.ink; else -> edge }
     Row(
         modifier
             .fillMaxWidth()
@@ -189,10 +192,10 @@ fun RhyNotice(
         // At very large text the words get the width and the action sits under them.
         if (largeText()) Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = p.ink)
-            if (actionLabel != null && onAction != null) RhyTextButton(onClick = onAction, contentColor = if (tone == NoticeTone.Accent) p.accent else edge) { Text(actionLabel) }
+            if (actionLabel != null && onAction != null) RhyTextButton(onClick = onAction, contentColor = actionColor) { Text(actionLabel) }
         } else {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = p.ink, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
-            if (actionLabel != null && onAction != null) RhyTextButton(onClick = onAction, contentColor = if (tone == NoticeTone.Accent) p.accent else edge) { Text(actionLabel) }
+            if (actionLabel != null && onAction != null) RhyTextButton(onClick = onAction, contentColor = actionColor) { Text(actionLabel) }
         }
         if (onDismiss != null) androidx.compose.material3.IconButton(onClick = onDismiss) {
             Icon(RhyIcons.Close, contentDescription = dismissLabel, tint = p.inkSoft, modifier = Modifier.size(18.dp))

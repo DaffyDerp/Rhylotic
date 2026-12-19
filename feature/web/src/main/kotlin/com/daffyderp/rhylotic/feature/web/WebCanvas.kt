@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
@@ -99,7 +98,7 @@ internal fun WebChart(
     val still = inspection || reducedMotion()
     val px = with(density) { 1.dp.toPx() }
     val measurer = rememberTextMeasurer(cacheSize = 160)
-    val labelStyle = Rhy.type.caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp, color = p.ink)
+    val labelStyle = Rhy.type.caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp, color = p.ink)  // full ink: ≥ 4.5:1 on its plate
     val labels = remember(graph, labelStyle) { HashMap<Int, TextLayoutResult>() }
     val onSelectNow by rememberUpdatedState(onSelect)
     val onOpenNow by rememberUpdatedState(onOpen)
@@ -198,6 +197,7 @@ internal fun WebChart(
             }
         }
         fun radius(i: Int) = (2.6f + sqrt(graph.nodes[i].degree.toFloat()) * 1.5f).coerceAtMost(11f) * px
+        val radii = remember(graph, px) { FloatArray(graph.nodes.size) { radius(it) } }
 
         LaunchedEffect(centreRequest, graph) {
             val target = centreRequest?.let(graph::indexOf)?.takeIf { it >= 0 } ?: return@LaunchedEffect
@@ -220,7 +220,7 @@ internal fun WebChart(
         val edgeLines = remember(graph) { FloatArray(graph.edges.size * 8) }
         val litLines = remember(graph) { FloatArray(graph.edges.size * 8) }
         val buckets = remember(layout) { NodeBuckets(layout.size) }
-        val taken = remember { ArrayList<Rect>(64) }
+        val placer = remember { LabelPlacer(MAX_LABELS) }
 
         Canvas(
             Modifier.fillMaxSize().testTag("web")
@@ -341,25 +341,28 @@ internal fun WebChart(
 
             // ---- labels: more appear as you zoom in; the selection's neighbours first when focused
             android.os.Trace.beginSection("web.labels")
-            taken.clear()
+            // Greedy, most important first: the selection, its neighbours, then by links. Each name
+            // keeps clear of names already placed and of brighter stars, and stays inside the canvas.
+            // A dimmed or fading name never drops below 3:1 on its plate (style.labelDimAlpha).
+            placer.clear()
             val budget = labelBudget(scale, initial.first)
-            var drawn = 0
-            fun label(i: Int, alpha: Float) {
-                if (drawn >= MAX_LABELS) return
+            fun label(i: Int, fade: Float) {
                 val x = sx[i]; val y = sy[i]
                 if (x < 0 || y < 0 || x > w || y > h) return
                 val t = labels.getOrPut(i) { measurer.measure(graph.nodes[i].title.take(40), labelStyle) }
-                val topLeft = Offset(x - t.size.width / 2f, y + radius(i) + 4f * px)
-                val rect = Rect(topLeft, Size(t.size.width.toFloat(), t.size.height.toFloat())).inflate(3f * px)
-                for (r in taken) if (r.overlaps(rect)) return
-                taken += rect
-                drawRoundRect(paints.labelBack.copy(alpha = paints.labelBack.alpha * alpha), rect.topLeft, rect.size, androidx.compose.ui.geometry.CornerRadius(4f * px))
-                drawText(t, topLeft = topLeft, alpha = alpha)
-                drawn++
+                val brighter = minOf(rank[i], LABEL_OBSTACLES)
+                if (!placer.place(x, y, radii[i], t.size.width.toFloat(), t.size.height.toFloat(), i, byDegree, brighter, sx, sy, radii, w, h, LABEL_MARGIN_DP * px, (if (i == selectedIndex) 7f else 2f) * px, 3f * px)) return
+                val k = placer.count - 1
+                drawRoundRect(
+                    paints.labelBack.copy(alpha = paints.labelBack.alpha * shown),
+                    Offset(placer.left(k), placer.top(k)), Size(placer.right(k) - placer.left(k), placer.bottom(k) - placer.top(k)),
+                    androidx.compose.ui.geometry.CornerRadius(4f * px),
+                )
+                drawText(t, topLeft = Offset(placer.x, placer.y), alpha = shown * maxOf(fade, paints.labelDimAlpha))
             }
             if (selectedIndex != null && f > 0.05f) {
-                label(selectedIndex, shown)
-                for (nb in neighbours[selectedIndex]) label(nb, shown * f)
+                label(selectedIndex, 1f)
+                for (nb in neighbours[selectedIndex]) label(nb, f)
             }
             for (k in byDegree.indices) {
                 val i = byDegree[k]
@@ -368,7 +371,7 @@ internal fun WebChart(
                 // The last few labels within the budget fade in as the zoom reaches them.
                 val edge = ((budget - rank[i]) / 3f).coerceIn(0f, 1f)
                 val dim = if (highlighted != null) 1f - 0.8f * f else 1f
-                label(i, shown * edge * dim)
+                label(i, edge * dim)
             }
             android.os.Trace.endSection()
             android.os.Trace.endSection() // web.frame
@@ -409,6 +412,7 @@ private class WebPaints(private val st: WebStyle) {
     val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.thread.toArgb(); strokeCap = Paint.Cap.BUTT }
     val edgeLit = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.accent.toArgb(); strokeCap = Paint.Cap.ROUND }
     val labelBack = st.labelBack
+    val labelDimAlpha = st.labelDimAlpha
     private fun dot(c: Color) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
     private val core = st.stars.map(::dot)
     private val glow = st.stars.map(::dot)
@@ -704,6 +708,10 @@ internal const val SHOW_WHOLE_UP_TO = 80
 
 /** Most labels drawn at once: beyond this, names overlap and the chart turns to noise. */
 private const val MAX_LABELS = 60
+/** A name keeps clear of at most this many brighter stars (the brightest first): bounded work per frame. */
+private const val LABEL_OBSTACLES = 160
+/** Names stay this far inside the canvas edges. */
+private const val LABEL_MARGIN_DP = 8f
 private const val MIN_SCALE = 0.12f
 private const val MAX_SCALE = 6f
 

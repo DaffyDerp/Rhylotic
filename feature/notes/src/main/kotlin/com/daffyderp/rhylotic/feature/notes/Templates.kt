@@ -192,7 +192,7 @@ fun TemplateQuestionsCard(name: String, questions: List<String>, answers: Mutabl
 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                RhyTextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                RhyTextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.ink) { Text("Cancel") }
                 RhyTextButton(onClick = onCreate, modifier = Modifier.heightIn(min = 48.dp)) { Text("Create note") }
             }
         }

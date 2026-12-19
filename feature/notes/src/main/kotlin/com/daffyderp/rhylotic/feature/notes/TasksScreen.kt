@@ -94,7 +94,8 @@ sealed interface TasksUi {
 }
 
 class TasksActions(
-    val onBack: () -> Unit = {},
+    /** Null when Tasks is a place in the dock: no back arrow then. */
+    val onBack: (() -> Unit)? = {},
     val onToggle: (TaskItem) -> Unit = {},
     val onAdd: (String, TaskLine.When?) -> Unit = { _, _ -> },
     val onReschedule: (TaskItem, TaskLine.When?) -> Unit = { _, _ -> },
@@ -106,7 +107,7 @@ class TasksActions(
 )
 
 @Composable
-fun TasksScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+fun TasksScreen(onBack: (() -> Unit)?, onOpenNote: (String) -> Unit) {
     val data = dataContainer()
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val ui by produceState<TasksUi>(TasksUi.Loading) { data.tasks.tasks.collect { value = TasksUi.Ready(it) } }
@@ -156,7 +157,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
         topBar = {
             RhyTopBar(
                 title = { Text("Tasks") },
-                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
+                navigationIcon = { actions.onBack?.let { b -> IconButton(onClick = b) { Icon(RhyIcons.Back, contentDescription = "Back") } } },
 )
         },
 ) { padding ->
@@ -217,7 +218,7 @@ private fun QuickAdd(today: LocalDate, onAdd: (String, TaskLine.When?) -> Unit) 
 private fun PlanMyDay(overdue: Int, onMove: () -> Unit) {
     com.daffyderp.rhylotic.core.designsystem.RhyNotice(
         text = if (overdue == 1) "1 task is overdue" else "$overdue tasks are overdue",
-        icon = RhyIcons.Calendar, actionLabel = "Move to today", onAction = onMove,
+        icon = RhyIcons.Calendar, tone = com.daffyderp.rhylotic.core.designsystem.NoticeTone.Danger, actionLabel = "Move to today", onAction = onMove,
         modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs),
     )
 }
@@ -266,7 +267,7 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
                 color = if (t.done) colors.onSurfaceVariant else colors.onSurface, textDecoration = if (t.done) TextDecoration.LineThrough else null,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                t.due?.let { Text(Tasks.dueLabel(it, today), style = Rhy.type.meta, color = if (overdue) Rhy.palette.danger else Rhy.palette.accent) }
+                t.due?.let { Text(Tasks.dueLabel(it, today), style = Rhy.type.meta, color = if (overdue) Rhy.palette.danger else Rhy.palette.inkSoft) }
                 t.repeat?.let { r -> Icon(RhyIcons.Repeat, contentDescription = "Repeats ${r.describe()}", tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp)) }
                 if (t.subTotal > 0) Text("${t.subDone}/${t.subTotal}", style = Rhy.type.figures.copy(fontSize = 12.5.sp), color = Rhy.palette.inkSoft)
                 Text(t.noteTitle.ifBlank { "Untitled" }, style = Rhy.type.caption.copy(fontSize = 13.sp, lineHeight = 18.sp), color = Rhy.palette.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -282,8 +283,8 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
 @Composable
 private fun priorityColor(p: String): Color = when (p) {
     "high" -> MaterialTheme.colorScheme.error
-    "medium" -> MaterialTheme.colorScheme.tertiary
-    else -> MaterialTheme.colorScheme.outline
+    "medium" -> Rhy.palette.inkSoft
+    else -> Rhy.palette.inkFaint
 }
 
 /** Everything about one task: words, date, repeat, priority, and the note it lives in. */
@@ -446,7 +447,7 @@ private fun TaskCalendar(tasks: List<TaskItem>, today: LocalDate, actions: Tasks
         }
         item(key = "grid") {
             Column(Modifier.padding(horizontal = Rhy.spacing.gutter)) {
-                Row { for (w in listOf("S", "M", "T", "W", "T", "F", "S")) Text(w, style = Rhy.type.meta, color = Rhy.palette.inkFaint, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 6.dp)) }
+                Row { for (w in listOf("S", "M", "T", "W", "T", "F", "S")) Text(w, style = Rhy.type.meta, color = Rhy.palette.inkSoft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 6.dp)) }
                 val lead = month.atDay(1).dayOfWeek.value % 7
                 for (week in 0 until (lead + month.lengthOfMonth() + 6) / 7) Row {
                     for (dow in 0 until 7) {
@@ -465,7 +466,7 @@ private fun TaskCalendar(tasks: List<TaskItem>, today: LocalDate, actions: Tasks
                         ) {
                             Text("$idx", style = Rhy.type.figures, fontWeight = if (d == today) FontWeight.SemiBold else FontWeight.Normal, color = if (d == today) Rhy.palette.accent else Rhy.palette.ink)
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                repeat(list.size.coerceAtMost(3)) { Box(Modifier.size(5.dp).clip(MaterialTheme.shapes.extraSmall).background(if (late) Rhy.palette.danger else Rhy.palette.gilt)) }
+                                repeat(list.size.coerceAtMost(3)) { Box(Modifier.size(5.dp).clip(MaterialTheme.shapes.extraSmall).background(if (late) Rhy.palette.danger else Rhy.palette.inkSoft)) }
                             }
                         }
                     }

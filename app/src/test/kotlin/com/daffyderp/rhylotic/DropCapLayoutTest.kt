@@ -167,7 +167,7 @@ class DropCapLayoutTest {
         }
     }
 
-    @Test fun anOpeningQuoteHangsInTheMarginAndTheCapKeepsTheTextEdge() {
+    @Test fun anOpeningQuoteHangsAsFarAsTheMarginAllows() {
         val quoted = "\u201C" + capitals
         var font by mutableStateOf(FontChoice.SERIF)
         compose.setContent {
@@ -195,9 +195,14 @@ class DropCapLayoutTest {
             val label = "$choice: quote x ${quoteCols.firstOrNull()}..${quoteCols.lastOrNull()}, letter from $letterLeft, text edge $margin"
             println(label)
             assertTrue(label, quoteCols.isNotEmpty())
-            assertTrue(label, abs(letterLeft - margin) <= 1 || choice == FontChoice.MONO && letterLeft in margin..margin + 8)
-            assertTrue(label, quoteCols.last() < margin)
-            assertTrue("$label: the quote stays off the screen edge", quoteCols.first() >= 2)
+            // The quote hangs into the margin as far as it can while keeping 12dp off the screen's
+            // edge; what doesn't fit steps the letter in, by no more than the part that couldn't hang.
+            val clearance = with(compose.density) { 12.dp.toPx() }.toInt()
+            assertTrue("$label: the quote keeps 12dp off the edge", quoteCols.first() >= clearance - 1)
+            assertTrue("$label: the quote hangs", quoteCols.first() < margin)
+            assertTrue("$label: the letter is on the text edge or stepped in", letterLeft >= margin - 1)
+            assertTrue("$label: stepped in by no more than the overflow", letterLeft - margin <= (quoteCols.last() - quoteCols.first() + 1) - (margin - clearance) + with(compose.density) { 6.dp.toPx() }.toInt())
+            assertTrue(label, quoteCols.last() < letterLeft)
             // Top-aligned with the cap.
             val quoteTop = accentRows.first { y -> quoteCols.any { x -> accentLike(px[y][x]) } }
             assertTrue(label, abs(quoteTop - top) <= 1)

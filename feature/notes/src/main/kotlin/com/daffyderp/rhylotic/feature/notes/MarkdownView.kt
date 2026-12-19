@@ -349,7 +349,7 @@ internal fun MarkdownView(
                         }
                         Text(
                             ann(b.text),
-                            style = reading.let { if (b.checked == true) it.copy(color = pal.inkFaint, textDecoration = TextDecoration.LineThrough) else it },
+                            style = reading.let { if (b.checked == true) it.copy(color = pal.inkSoft, textDecoration = TextDecoration.LineThrough) else it },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -378,7 +378,7 @@ internal fun MarkdownView(
                 is MdBlock.Table -> BookTable(b.rows, ::ann)
                 // A section break: an asterism, centred, as between a book's scenes.
                 MdBlock.Rule -> Text(
-                    "\u2042", style = rhyType.display.copy(fontSize = 22.sp, lineHeight = 28.sp, color = pal.inkFaint),
+                    "\u2042", style = rhyType.display.copy(fontSize = 22.sp, lineHeight = 28.sp, color = pal.inkFaint), // faint-ok: ornament
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "Section break" },
                 )

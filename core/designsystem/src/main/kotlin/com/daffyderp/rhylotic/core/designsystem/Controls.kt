@@ -131,19 +131,23 @@ fun RhySecondaryButton(
     }
 }
 
-/** A quiet action: text in the accent; pressing lays a wash behind it. Dialog actions use these. */
+/**
+ * A quiet action: text in the accent; pressing lays a wash behind it. Dialog actions use these.
+ * The accent marks a screen's one primary action (DESIGN.md §3, "One accent"): pass
+ * `contentColor = Rhy.palette.ink` for secondary actions. In a dialog's dismiss slot it is ink by default.
+ */
 @Composable
 fun RhyTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    contentColor: Color = Rhy.palette.accent,
+    contentColor: Color = if (LocalDismissSlot.current) Rhy.palette.ink else Rhy.palette.accent,
     content: @Composable RowScope.() -> Unit,
 ) {
     // A dialog's confirming action is its one primary: an inked pill rather than a text link,
     // so every dialog has the same clear "this one" (RhyAlertDialog marks the slot).
     if (LocalConfirmSlot.current) {
-        RhyButton(onClick, modifier.heightIn(min = 44.dp), enabled = enabled, color = contentColor, contentColor = if (contentColor == Rhy.palette.danger) Color.White else Rhy.palette.onAccent, compact = true, content = content)
+        RhyButton(onClick, modifier.heightIn(min = 44.dp), enabled = enabled, color = contentColor, contentColor = if (contentColor == Rhy.palette.danger) Rhy.palette.onDanger else Rhy.palette.onAccent, compact = true, content = content)
         return
     }
     val interaction = remember { MutableInteractionSource() }
@@ -188,7 +192,7 @@ fun RhyChip(
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val fill by animateColorAsState(if (selected) p.accentWash else p.sunken, RhyMotion.snappy(), label = "chipFill")
-    val ink by animateColorAsState(if (selected) p.accentDeep else p.inkSoft, RhyMotion.snappy(), label = "chipInk")
+    val ink by animateColorAsState(if (selected) p.accentDeep else p.ink, RhyMotion.snappy(), label = "chipInk")
     Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
         Row(
             Modifier
@@ -462,3 +466,6 @@ fun RhySlider(
 
 /** True inside RhyAlertDialog's confirm slot: a RhyTextButton there draws as the primary pill. */
 internal val LocalConfirmSlot = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** True inside RhyAlertDialog's dismiss slot: a RhyTextButton there is ink, not accent, so the confirm pill is the only accent. */
+internal val LocalDismissSlot = androidx.compose.runtime.staticCompositionLocalOf { false }

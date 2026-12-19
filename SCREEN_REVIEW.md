@@ -11,26 +11,26 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 `lists.jpg`, `settings.jpg`, `large-text.jpg`, `tablet.jpg`. Regenerate them with
 `tools/review/before_after.py`.
 
-## Scores (pass 4, 2026-12-19)
+## Scores (pass 5, 2026-12-19)
 
 | Screen | Before | Now | Verdict |
 |---|---|---|---|
-| Notes list | 4 | 9 | Paper cards with soft shadows, small-caps colophon, gilt ribbon for pins, wordmark title, ink-drop dock with a fade under it. Weakest point: five bare icons in the bar are one too many. |
-| Notes, first run (empty) | 4 | 9 | Engraved open book, Literata line, italic sentence, one action. |
+| Notes list | 4 | 9 | Paper cards, small-caps colophon in `inkSoft`, gilt ribbon for pins, wordmark title that collapses as soon as the list scrolls. The top bar holds only Search and More; everything else lives in the places dock, whose New note pill is the one primary action and covers nothing. (Pass 5.) |
+| Notes, first run (empty) | 4 | 9 | Engraved open book, Literata line, an italic sentence that points to the dock's New note (no second button competing with it), Trash linked when it holds notes. Fits and scrolls at 2.0. (Pass 5.) |
 | Notes, loading | 3 | 9 | Breathing ink dots, nothing else. |
-| Notes, selecting | 4 | 9 | The count is set in Literata in the accent; cards wash when chosen. (Pass 3.) Still plain: the four action icons. |
+| Notes, selecting | 4 | 9 | "2 selected" in Literata; cards wash when chosen; the dock becomes four labelled actions (Pin, Move, Tag, Trash in red), whole at 2.0. (Pass 5.) |
 | Notes, backup nudge | 3 | 9 | A gilt notice slip with its own icon and one action. |
 | Notes, tag filter | 4 | 9 | The tag becomes the title; the explanation is a quiet line. |
 | Search (recent, results, scoped, none) | 4 | 9 | Recent searches are quiet italic rows with a clock glyph under a small-caps overline, not chips. (Pass 4.) |
 | Tag sheet | 4 | 9 | Luggage-label rows: tag icon, name, "14 notes" in small caps, a faint quill to rename. (Pass 3.) |
-| Editor, formatted | 4 | 9.5 | A printed page: display title, small-caps colophon, drop cap, editorial heading scale, hung quote mark, book table with tabular figures, inked code well, asterism. |
+| Editor, formatted | 4 | 9.5 | A printed page: display title (a body heading repeating it is hidden), small-caps colophon, drop cap aligned to the first line's cap height and the third line's baseline, set only where the column beside it holds 18 characters, with an opening quote hanging in the margin; editorial heading scale, book table, inked code well, asterism. (Pass 5.) |
 | Editor, raw | 4 | 9 | Markdown punctuation now recedes to a faint tone so the words lead; tool tray, focus mode, typewriter scrolling. (Pass 3.) |
 | Editor, find | 4 | 9 | A raised slip under the bar, accent glass, the count in small-caps figures, gilt highlights. (Pass 3.) |
 | Editor, locked | 3 | 9 | Engraved padlock and key, one field, a full-width Unlock, fingerprint below. |
 | Editor, item properties (collections) | 4 | 9 | A catalogue card: small-caps labels, values in Literata, wrapping pills, quiet "Empty". (Pass 3.) |
 | Editor, paste link | 3 | 9 | Notice slip. |
 | Editor, loading / missing | 3 | 9 | Ink dots; engraved lantern for the missing note. |
-| Web | 4 | 9.5 | A celestial chart: folder-coloured stars sized by links, curved threads, graticule, night sky and twinkle in the dark themes, labels with zoom, drift. |
+| Web | 4 | 9.5 | A celestial chart: folder-coloured stars sized by links, curved threads, a graticule ticked every 10°. Ink is a cold, crisp night (ice and pale-blue stars, tight halos, fine spikes); Lamplight a warm lamp-lit sky (amber and gold, broad halos, the window's lamp pool showing through). A place in the dock. (Pass 5.) |
 | Web, around a note | 4 | 9.5 | Focus lights the threads in the accent and dims the rest; the selection is a raised paper card. |
 | Web, empty / loading | 4 | 9 | Engraved constellation. |
 | Collections, gallery | 3 | 9.5 | Typographic jackets: banded paperback, gilt on cloth, modernist, herbarium. Looks like a shelf. |
@@ -61,7 +61,8 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 
 Every screen now scores 9 or above. Still worth doing, in order:
 
-1. Notes, selecting: the four action icons could carry labels at large text.
+1. Editor: the writing view's top-bar icons (quill, eye, "T") still need clearer labels.
 2. Dialogs: the longest (Libraries 2 unlock) could become a sheet.
+3. Tasks: the dock has no primary there yet; "New task" belongs in it.
 
 Everything stays under review: a new state or a regression drops it back here.

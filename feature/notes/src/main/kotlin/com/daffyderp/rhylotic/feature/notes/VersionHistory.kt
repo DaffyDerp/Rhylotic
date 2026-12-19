@@ -88,7 +88,7 @@ private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (N
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stamp.format(Date(v.savedAt)), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink)
-                    Text(describe(sum), style = Rhy.type.meta, color = if (sum.none) pal.inkFaint else pal.inkSoft)
+                    Text(describe(sum), style = Rhy.type.meta, color = pal.inkSoft)
                 }
                 Icon(RhyIcons.ChevronRight, contentDescription = null, tint = pal.inkFaint)
             }
@@ -128,7 +128,7 @@ private fun VersionCompare(v: NoteVersion, current: String, onBack: () -> Unit, 
             when (val r = rows[i]) {
                 is Row_.Unchanged -> Text(
                     if (r.count == 1) "· one paragraph unchanged ·" else "· ${r.count} paragraphs unchanged ·",
-                    style = Rhy.type.caption, color = pal.inkFaint, modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.xxs),
+                    style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.xxs),
                 )
                 is Row_.Change -> ChangeCard(r.chunk) { VersionDiff.restore(current, r.chunk)?.let(onRestoreParagraph) }
             }

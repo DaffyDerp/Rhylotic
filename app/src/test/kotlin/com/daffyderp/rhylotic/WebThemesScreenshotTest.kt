@@ -68,7 +68,7 @@ class WebThemesScreenshotTest {
         }
     }
 
-    @Test fun garden() {
+    @Test fun smallWeb() {
         shoot(phone, "web") { WebContent(SampleData.webLoaded(), focusId = null) }
         shoot(phone, "web-selected") { WebContent(SampleData.webLoaded(), focusId = "w1") }
         shoot(smallPhone, "web-smallphone") { WebContent(SampleData.webLoaded(), focusId = null) }

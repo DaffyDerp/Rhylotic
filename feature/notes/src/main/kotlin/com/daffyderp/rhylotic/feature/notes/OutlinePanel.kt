@@ -146,7 +146,7 @@ fun OutlinePanel(
                         modifier = Modifier.weight(1f).padding(start = s.sm, top = s.xs, bottom = s.xs),
                     )
                     Text(
-                        "${words[i]} w", style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, onum, tnum"), color = pal.inkFaint,
+                        "${words[i]} w", style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, onum, tnum"), color = pal.inkSoft,
                         modifier = Modifier.padding(horizontal = s.sm).semantics { contentDescription = "${words[i]} words" },
                     )
                     Grip(

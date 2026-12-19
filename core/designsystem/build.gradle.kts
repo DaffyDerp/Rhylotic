@@ -29,3 +29,8 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
 }
+
+// InkFaintUsageTest scans the app's Kotlin sources: rerun it when any of them change.
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree(rootDir) { include("app/src/main/**/*.kt", "feature/*/src/main/**/*.kt") }).withPropertyName("scannedSources")
+}

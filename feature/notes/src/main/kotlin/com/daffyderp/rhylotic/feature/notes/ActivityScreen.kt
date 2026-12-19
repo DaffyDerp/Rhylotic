@@ -79,7 +79,7 @@ fun ActivityContent(
             RhyTopBar(
                 title = { Text("Activity") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
-                actions = { if (!entries.isNullOrEmpty()) RhyTextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") } },
+                actions = { if (!entries.isNullOrEmpty()) RhyTextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.ink) { Text("Clear") } },
 )
         },
 ) { padding ->
@@ -160,7 +160,7 @@ private fun ActivityRow(e: ActivityEntry, zone: ZoneId, onOpenNote: (String) -> 
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(Modifier.padding(top = 9.dp).size(24.dp).background(p.canvas, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon(e.kind), contentDescription = null, tint = p.accent, modifier = Modifier.size(16.dp))
+                Icon(icon(e.kind), contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(16.dp))
             }
         }
         Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 10.dp)) {
@@ -181,7 +181,7 @@ fun ActivityLink(onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("What happened to your notes and when. Stays on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Icon(RhyIcons.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(RhyIcons.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
