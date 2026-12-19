@@ -85,8 +85,10 @@ jobs:
           name: Rhylotic-${{ env.VERSION_CODE }}
           path: dist/*.apk
 
+      # Releases (which the app offers as updates) go out only when a commit says [release],
+      # or on a manual run; every other push still builds, tests and uploads the APK artifact.
       - name: Publish GitHub Release
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.signing.outputs.ready == 'true' && (contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
