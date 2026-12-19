@@ -318,7 +318,10 @@ fun EditorContent(
         field = TextFieldValue(e.text, TextRange(e.start, e.end))
         actions.onBody(e.text)
     }
-    val matches = remember(field.text, query, findOpen) { if (findOpen) com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, query) else emptyList() }
+    var findOptions by remember { mutableStateOf(com.daffyderp.rhylotic.core.model.TextFind.Options()) }
+    var replacement by remember { mutableStateOf("") }
+    val findError = if (findOptions.regex) com.daffyderp.rhylotic.core.model.TextFind.regexError(query) else null
+    val matches = remember(field.text, query, findOpen, findOptions) { if (findOpen) com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, query, findOptions) else emptyList() }
     fun showMatch(i: Int) {
         if (matches.isEmpty()) return
         current = ((i % matches.size) + matches.size) % matches.size
@@ -437,9 +440,25 @@ fun EditorContent(
 )
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
                 query = query, matches = matches.size, current = current,
-                onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
+                onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q, findOptions); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
                 onPrevious = { showMatch(current - 1) }, onNext = { showMatch(current + 1) },
                 onClose = { findOpen = false; query = "" },
+                options = findOptions,
+                onOptions = if (state.formatted) null else ({ o -> findOptions = o; current = 0 }),
+                replacement = replacement,
+                onReplacement = { replacement = it },
+                onReplace = {
+                    com.daffyderp.rhylotic.core.model.TextFind.replaceOne(field.text, query, replacement, findOptions, current.coerceAtMost(matches.size - 1))?.let { (t, at) ->
+                        applyEdit(Edit(t, at, at))
+                        val next = com.daffyderp.rhylotic.core.model.TextFind.matches(t, query, findOptions)
+                        current = com.daffyderp.rhylotic.core.model.TextFind.nearest(next, at)
+                    }
+                },
+                onReplaceAll = {
+                    val (t, n) = com.daffyderp.rhylotic.core.model.TextFind.replaceAll(field.text, query, replacement, findOptions)
+                    if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
+                },
+                error = findError,
             )
           }
         },
@@ -691,36 +710,77 @@ private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
 
 /** Find in note: the query, where you are among the matches, previous, next and close. */
 @Composable
-internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
+internal fun FindBar(
+    query: String, matches: Int, current: Int, onQuery: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit,
+    options: com.daffyderp.rhylotic.core.model.TextFind.Options = com.daffyderp.rhylotic.core.model.TextFind.Options(),
+    onOptions: ((com.daffyderp.rhylotic.core.model.TextFind.Options) -> Unit)? = null,
+    replacement: String = "",
+    onReplacement: ((String) -> Unit)? = null,
+    onReplace: () -> Unit = {},
+    onReplaceAll: () -> Unit = {},
+    error: String? = null,
+    initiallyExpanded: Boolean = false,
+) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    // A slip of paper under the bar: the word, the count in figures, and the way through.
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    // A slip of paper under the bar: the word, the count in figures, and the way through; opened
+    // further, the replacement and how to match.
     val pal = Rhy.palette
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs)
+    val s = Rhy.spacing
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
             .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
-            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
-            .padding(start = Rhy.spacing.lg, end = Rhy.spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control),
     ) {
-        androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
-        BasicTextField(
-            query, onQuery, singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
-            cursorBrush = SolidColor(pal.accent),
-            keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
-            modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
-        )
-        Text(
-            when { query.isBlank() -> ""; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
-            style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0) pal.danger else pal.inkSoft,
-            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-        )
-        IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }
-        IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronDown, contentDescription = "Next match") }
-        IconButton(onClick = onClose) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
+        Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
+            BasicTextField(
+                query, onQuery, singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+                cursorBrush = SolidColor(pal.accent),
+                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
+                modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
+                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
+            )
+            Text(
+                when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
+                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0) pal.danger else pal.inkSoft,
+                modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+            )
+            IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }
+            IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronDown, contentDescription = "Next match") }
+            if (onOptions != null) IconButton(onClick = { expanded = !expanded }) {
+                androidx.compose.material3.Icon(RhyIcons.More, contentDescription = if (expanded) "Hide replace and options" else "Replace and options")
+            }
+            IconButton(onClick = onClose) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
+        }
+        if (expanded && onOptions != null) {
+            com.daffyderp.rhylotic.core.designsystem.RhyRule()
+            Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.sm), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+                BasicTextField(
+                    replacement, { onReplacement?.invoke(it) }, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+                    cursorBrush = SolidColor(pal.accent),
+                    modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).semantics { contentDescription = "Replace with" },
+                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
+                )
+                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace") }
+                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All") }
+            }
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(start = s.lg, end = s.lg, bottom = s.sm),
+                horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs),
+            ) {
+                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.matchCase, { onOptions(options.copy(matchCase = !options.matchCase)) }, label = { Text("Match case") })
+                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.wholeWord, { onOptions(options.copy(wholeWord = !options.wholeWord)) }, label = { Text("Whole words") })
+                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.regex, { onOptions(options.copy(regex = !options.regex)) }, label = { Text("Regex") })
+            }
+            if (error != null) Text(error, style = Rhy.type.caption, color = pal.danger, modifier = Modifier.padding(start = s.lg, end = s.lg, bottom = s.sm))
+        }
     }
 }
 
