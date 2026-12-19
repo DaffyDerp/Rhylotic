@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.SpanStyle
 import com.daffyderp.rhylotic.core.database.TagCount
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -87,9 +86,6 @@ import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.designsystem.staggered
 import com.daffyderp.rhylotic.core.designsystem.pressScale
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
-import com.daffyderp.rhylotic.core.designsystem.DockFade
-import com.daffyderp.rhylotic.core.designsystem.RhySmallFab
-import com.daffyderp.rhylotic.core.designsystem.RhyFab
 import com.daffyderp.rhylotic.core.designsystem.RhyMotion
 import com.daffyderp.rhylotic.core.designsystem.RhyShapes
 import com.daffyderp.rhylotic.core.model.Folder
@@ -121,6 +117,9 @@ data class NotesListActions(
     val onOpenWeb: () -> Unit = {},
     val onOpenTasks: () -> Unit = {},
     val onQuickCapture: () -> Unit = {},
+    /** Straight into a voice recording, or the camera. Null falls back to [onQuickCapture], which offers both. */
+    val onVoiceNote: (() -> Unit)? = null,
+    val onPhotoNote: (() -> Unit)? = null,
     /** Opening a search result: the note and the word to find in it. Null opens it plainly. */
     val onOpenSearchResult: ((id: String, find: String) -> Unit)? = null,
     val onPin: (NoteSummary) -> Unit = {},
@@ -154,6 +153,9 @@ fun NotesListScreen(
     onOpenWeb: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
     onQuickCapture: () -> Unit = {},
+    /** Capture opened straight into recording, or the camera; null opens plain quick capture. */
+    onVoiceNote: (() -> Unit)? = null,
+    onPhotoNote: (() -> Unit)? = null,
     /** A note made from a template: open it with the cursor where the template asked. */
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
     onOpenCollection: (String) -> Unit = {},
@@ -184,6 +186,8 @@ fun NotesListScreen(
             onOpenWeb = onOpenWeb,
             onOpenTasks = onOpenTasks,
             onQuickCapture = onQuickCapture,
+            onVoiceNote = onVoiceNote,
+            onPhotoNote = onPhotoNote,
             onOpenSearchResult = onOpenSearchResult,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
@@ -252,6 +256,9 @@ fun NotesListContent(
     banner: @Composable (notes: Int) -> Unit = {},
     /** For previews and tests: start in selection mode with these notes chosen. */
     initialSelection: List<String> = emptyList(),
+    /** For previews and tests: start with the New note fan open. */
+    initialFanOpen: Boolean = false,
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -263,13 +270,44 @@ fun NotesListContent(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex < 2 } }
+    val scope = rememberCoroutineScope()
+    // The bar's measured height (with the gesture-bar inset): the New note button floats just above it.
+    var barHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val barHeight = with(androidx.compose.ui.platform.LocalDensity.current) { barHeightPx.toDp() }
+    val ways = remember(actions) {
+        listOf(
+            NewNoteWay("Voice note", RhyIcons.Mic, actions.onVoiceNote ?: actions.onQuickCapture),
+            NewNoteWay("Photo", RhyIcons.Camera, actions.onPhotoNote ?: actions.onQuickCapture),
+            NewNoteWay("From template", RhyIcons.Copy, actions.onNewFromTemplate),
+            NewNoteWay("Quick capture", RhyIcons.Lightbulb, actions.onQuickCapture),
+        )
+    }
 
+    Box(Modifier.fillMaxSize()) {
     RhyScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { RhySnackbarHost(snackbar) },
+        // Snackbars rise above the New note button rather than slide under it.
+        snackbarHost = { RhySnackbarHost(snackbar, Modifier.padding(bottom = if (selecting) 0.dp else NewNoteButtonHeight + NewNoteButtonMargin)) },
+        bottomBar = {
+            NotesBottomBar(
+                current = NotesPlace.Notes,
+                onSelect = { place ->
+                    when (place) {
+                        // Notes is here already: it brings the list back to all notes, then to the top.
+                        NotesPlace.Notes -> when {
+                            state.tagFilter != null -> actions.onFilterTag(null)
+                            state.folderId != null -> actions.onOpenFolder(null)
+                            else -> scope.launch { listState.animateScrollToItem(0) }
+                        }
+                        NotesPlace.Tasks -> actions.onOpenTasks()
+                        NotesPlace.Web -> actions.onOpenWeb()
+                        NotesPlace.Settings -> actions.onOpenSettings()
+                    }
+                },
+                modifier = Modifier.onSizeChanged { barHeightPx = it.height },
+            )
+        },
         topBar = {
             if (selecting) SelectionBar(
                 count = selection.size,
@@ -297,39 +335,14 @@ fun NotesListContent(
                         }
                     }
                 },
+                // Only search up here; the places are labelled in the bar below, sorting sits above the list.
                 actions = {
                     IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) actions.onQuery("") }) {
                         Icon(if (searchOpen) RhyIcons.Close else RhyIcons.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
                     }
-                    Box {
-                        IconButton(onClick = { sortMenu = true }) { Icon(RhyIcons.Sort, contentDescription = "Sort, tags and more") }
-                        RhyDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                            NoteSort.entries.forEach { sort ->
-                                DropdownMenuItem(
-                                    text = { Text(sort.label + if (sort == state.sort) "  ✓" else "") },
-                                    onClick = { actions.onSort(sort); sortMenu = false },
-                                )
-                            }
-                            RhyRule()
-                            DropdownMenuItem(text = { Text("Tags") }, onClick = { sortMenu = false; tagSheet = true })
-                            DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
-                        }
-                    }
-                    IconButton(onClick = actions.onOpenTasks) { Icon(RhyIcons.Tasks, contentDescription = "Tasks") }
-                    IconButton(onClick = actions.onOpenWeb) { Icon(RhyIcons.Web, contentDescription = "Web of linked notes") }
-                    IconButton(onClick = actions.onOpenSettings) { Icon(RhyIcons.Settings, contentDescription = "Settings") }
                 },
                 scrollBehavior = scroll,
 )
-        },
-        floatingActionButton = {
-            // Choosing notes isn't the moment to make new ones.
-            if (!selecting) Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                RhySmallFab(actions.onQuickCapture, RhyIcons.Mic, "Quick capture: photo, voice or text")
-                RhySmallFab(actions.onNewFromTemplate, RhyIcons.Note, "New from a template")
-                // Said once, whether the label is showing or the button has shrunk to its quill.
-                RhyFab(onClick = actions.onCreateNote, icon = RhyIcons.Quill, text = "New note", expanded = fabExpanded)
-            }
         },
 ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
@@ -373,6 +386,8 @@ fun NotesListContent(
                     onOpenFolder = actions.onOpenFolder,
                     onNewFolder = { newFolderDialog = true },
                     onOpenTags = { tagSheet = true },
+                    onSort = actions.onSort,
+                    onOpenTrash = actions.onOpenTrash,
                     folderExtra = {
                         val fid = state.folderId ?: return@NoteList
                         if (folderCollection != null) {
@@ -404,8 +419,12 @@ fun NotesListContent(
                 )
             }
         }
-        if (!selecting) DockFade(Modifier.align(Alignment.BottomCenter))
         }
+    }
+    // Choosing notes isn't the moment to make new ones.
+    if (!selecting) NewNoteLayer(ways = ways, onCreateNote = actions.onCreateNote,
+        // At the largest text the label would make the button a wide slab over the list: the quill alone says it (TalkBack still hears "New note").
+        expanded = fabExpanded && !com.daffyderp.rhylotic.core.designsystem.largeText(), bottom = barHeight, initiallyOpen = initialFanOpen)
     }
 
     if (taggingMany && selecting) TagManyDialog(selection.size, onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() }, onDismiss = { taggingMany = false })
@@ -499,6 +518,8 @@ private fun NoteList(
     onOpenFolder: (String?) -> Unit,
     onNewFolder: () -> Unit,
     onOpenTags: () -> Unit,
+    onSort: (NoteSort) -> Unit = {},
+    onOpenTrash: () -> Unit = {},
     folderExtra: @Composable () -> Unit = {},
     onClearTag: () -> Unit,
     onPin: (NoteSummary) -> Unit,
@@ -517,7 +538,9 @@ private fun NoteList(
     val stagger = com.daffyderp.rhylotic.core.designsystem.rememberStagger()
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(top = s.xs, bottom = s.listEnd),
+        // The list ends at the bar; below the last card it keeps the New note button's height and its
+        // margins, so the last card always scrolls clear of the button.
+        contentPadding = PaddingValues(top = s.xs, bottom = NewNoteButtonHeight + NewNoteButtonMargin * 2),
         modifier = Modifier.fillMaxSize().testTag("notes"),
     ) {
         if (state.tagFilter != null && !state.searching) {
@@ -569,6 +592,15 @@ private fun NoteList(
                             modifier = Modifier.heightIn(min = 48.dp),
 )
                     }
+                    // Trash at the end of the shelf, like the last folder.
+                    if (state.folderId == null) item(key = "trash-chip") {
+                        RhyActionChip(
+                            onClick = onOpenTrash,
+                            label = { Text("Trash") },
+                            leadingIcon = { Icon(RhyIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+)
+                    }
                 }
             }
             if (notes.itemCount == 0) {
@@ -581,6 +613,9 @@ private fun NoteList(
                     )
                 }
             }
+        }
+        if (!state.searching && notes.itemCount > 0) {
+            item(key = "sort") { SortControl(state.sort, onSort, onOpenTags = onOpenTags, showTags = state.tags.isNotEmpty() && state.tagFilter == null) }
         }
         items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
             val note = notes[index] ?: return@items
@@ -614,6 +649,44 @@ private fun NoteList(
             onDismiss = { renaming = null },
             onConfirm = { onRenameFolder(folder.id, it); renaming = null },
         )
+    }
+}
+
+/**
+ * How the list is ordered, said in words above it: "Sort  Last edited ⌄". Tapping offers the
+ * orders, and filtering by a tag.
+ */
+@Composable
+private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit, onOpenTags: () -> Unit, showTags: Boolean) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    var menu by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().padding(start = s.gutter - 14.dp, end = s.gutter, top = s.xxs)) {
+        Box {
+            RhyTextButton(onClick = { menu = true }) {
+                Icon(RhyIcons.Sort, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
+                Text("Sort", color = p.inkSoft)
+                Text(sort.label, color = p.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(RhyIcons.ChevronDown, contentDescription = null, tint = p.accent, modifier = Modifier.size(16.dp))
+            }
+            RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                NoteSort.entries.forEach { o ->
+                    DropdownMenuItem(
+                        text = { Text(o.label, color = if (o == sort) p.accent else p.ink) },
+                        trailingIcon = if (o == sort) ({ Icon(RhyIcons.CheckCircle, contentDescription = "Current", tint = p.accent, modifier = Modifier.size(18.dp)) }) else null,
+                        onClick = { onSort(o); menu = false },
+                    )
+                }
+                if (showTags) {
+                    RhyRule()
+                    DropdownMenuItem(
+                        text = { Text("Filter by tag…") },
+                        leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = { menu = false; onOpenTags() },
+                    )
+                }
+            }
+        }
     }
 }
 
