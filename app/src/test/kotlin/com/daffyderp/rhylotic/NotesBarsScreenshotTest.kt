@@ -66,21 +66,23 @@ class NotesBarsScreenshotTest {
     private val twoPaneFan: Pair<String, @Composable () -> Unit> = "two-pane-fan" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialFanOpen = true) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) }
     private val twoPaneSelecting: Pair<String, @Composable () -> Unit> = "two-pane-selecting" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialSelection = chosen) }, detail = null) }
 
+    private val nudge: Pair<String, @Composable () -> Unit> = "backup-nudge" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.feature.backup.BackupNudgeContent("Last backup 3 weeks ago", "Back up now", {}, {}) }) }
+
     @Config(qualifiers = PHONE)
-    @Test fun phone() = shoot("Phone", listOf(top, mid, end, fan, selecting, empty, folder, search), themes)
+    @Test fun phone() = shoot("Phone", listOf(top, mid, end, fan, selecting, empty, folder, search, nudge), themes)
 
     @Config(qualifiers = PHONE)
     @Test fun phoneExtras() = shoot("Phone", listOf(emptied), listOf(ThemeChoice.LIGHT))
 
     @Config(qualifiers = SMALL_PHONE)
-    @Test fun smallPhone() = shoot("SmallPhone", listOf(mid, end, fan), listOf(ThemeChoice.LIGHT))
+    @Test fun smallPhone() = shoot("SmallPhone", listOf(top, mid, end, fan, search), themes)
 
     /** Font scale 2.0 on the small phone: labels whole, nothing covering the list, the first run readable. */
     @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
-    @Test fun largeText() = shoot("LargeText", listOf(top, empty, selecting, fan, end), listOf(ThemeChoice.LIGHT))
+    @Test fun largeText() = shoot("LargeText", listOf(top, empty, selecting, fan, end, search, nudge), themes)
 
     @Config(qualifiers = TABLET)
-    @Test fun tablet() = shoot("Tablet", listOf(twoPane, twoPaneFan, twoPaneSelecting), listOf(ThemeChoice.LIGHT, ThemeChoice.NIGHT))
+    @Test fun tablet() = shoot("Tablet", listOf(twoPane, twoPaneFan, twoPaneSelecting), themes)
 
     private fun shoot(dir: String, which: List<Pair<String, @Composable () -> Unit>>, themes: List<ThemeChoice>) {
         var theme by mutableStateOf(themes.first())

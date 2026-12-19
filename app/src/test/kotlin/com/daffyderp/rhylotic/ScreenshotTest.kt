@@ -58,7 +58,7 @@ class ScreenshotTest {
 
     val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
-        "notes-backup-nudge" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.feature.backup.BackupNudgeContent("Last backup 3 weeks ago.", "Back up now", {}, {}) }) },
+        "notes-backup-nudge" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.feature.backup.BackupNudgeContent("Last backup 3 weeks ago", "Back up now", {}, {}) }) },
         "notes-selecting" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialSelection = listOf(SampleData.summaries[1].id, SampleData.summaries[2].id)) },
         "notes-tag-filter" to { NotesListContent(SampleData.tagFiltered, SampleData.paged(SampleData.summaries.filter { "garden" in it.tags }), NotesListActions()) },
         "tag-sheet" to { TagSheetContent(SampleData.tags, selected = "garden", onPick = {}, onRename = {}) },

@@ -19,8 +19,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -86,6 +88,9 @@ class NotesBarsUiTest {
     }
 
     private val newNote get() = compose.onNodeWithContentDescription("New note")
+    /** The primary whatever it currently says ("New note", or "Close" while the fan is open). */
+    private val primary get() = compose.onNodeWithTag("dock-primary")
+    private val more get() = compose.onNodeWithContentDescription("More ways to start a note")
     private val dock get() = compose.onNodeWithTag("places-dock").fetchSemanticsNode().boundsInRoot
     private fun way(label: String) = compose.onNode(hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag("dock-fan")))
     private fun fanIsOpen() = compose.onAllNodes(hasTestTag("dock-fan")).fetchSemanticsNodes().isNotEmpty()
@@ -131,16 +136,65 @@ class NotesBarsUiTest {
     @Test fun theFanRisesAboveTheDockAndTheButtonStaysLit() {
         show()
         newNote.performTouchInput { longClick() }
-        val button = newNote.fetchSemanticsNode().boundsInWindow
+        val button = primary.fetchSemanticsNode().boundsInWindow
         for (label in listOf("Voice note", "Photo", "From template", "Quick capture")) {
             val row = way(label).fetchSemanticsNode().boundsInWindow
             assertTrue("$label ($row) is above the button ($button)", row.bottom <= button.top)
             assertTrue("$label is a full touch target", row.height >= with(compose.density) { 48.dp.toPx() } - 0.5f)
         }
-        // Tapping the button again (now a close mark) puts the fan away without starting a note.
-        newNote.performClick()
+        // Tapping the button again (now a close mark, labelled Close) puts the fan away without starting a note.
+        primary.performClick()
         assertFalse(fanIsOpen())
         assertTrue(calls.isEmpty())
+    }
+
+    @Test fun whileTheFanIsOpenThePrimaryReadsCloseNotNewNote() {
+        show()
+        newNote.performTouchInput { longClick() }
+        assertTrue(fanIsOpen())
+        val inDock = hasAnyAncestor(hasTestTag("places-dock"))
+        assertTrue("no NEW NOTE beside the close mark", compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertEquals(1, compose.onAllNodes(hasText("Close") and inDock, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(listOf("Close"), primary.fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
+        primary.performClick()
+        assertFalse(fanIsOpen())
+        newNote.assertIsDisplayed()
+        assertEquals(1, compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun theChevronIsItsOwnButtonThatOpensTheFan() {
+        show()
+        val node = more.fetchSemanticsNode()
+        assertEquals(Role.Button, node.config[SemanticsProperties.Role])
+        val min = with(compose.density) { 48.dp.toPx() } - 0.5f
+        assertTrue("its own 48dp target (${node.touchBoundsInRoot})", node.touchBoundsInRoot.width >= min && node.touchBoundsInRoot.height >= min)
+        assertTrue("it sits in the dock", node.boundsInRoot.inside(dock))
+        more.performClick()
+        assertTrue("a tap on the chevron opens the fan", fanIsOpen())
+        assertTrue("and starts nothing", calls.isEmpty())
+        way("Photo").assertIsDisplayed()
+        more.performClick()
+        assertFalse("a second tap closes it", fanIsOpen())
+        // The lozenge itself still starts a blank note on a tap.
+        val button = primary.fetchSemanticsNode().boundsInRoot
+        primary.performTouchInput { click(Offset(with(compose.density) { 20.dp.toPx() }, height / 2f)) }
+        assertEquals(listOf("new"), calls)
+        assertFalse(fanIsOpen())
+        // Main and chevron don't share their 48dp: the main part keeps a full target of its own left of the chevron.
+        assertTrue("main keeps 48dp beside the chevron", node.touchBoundsInRoot.left - button.left >= min)
+    }
+
+    @Test fun theFanIsAHandOfSeparateIndexCards() {
+        show()
+        more.performClick()
+        val cards = compose.onAllNodes(hasTestTag("dock-fan-card")).fetchSemanticsNodes().map { it.boundsInWindow }
+        assertEquals(4, cards.size)
+        // Separate slips of paper, not rows on one sheet: none overlaps the next.
+        for (i in cards.indices) for (j in cards.indices) if (i < j) assertFalse("cards $i and $j overlap", cards[i].overlaps(cards[j]))
+        // Fanned: not all on one straight edge.
+        assertTrue("the cards are nudged off one line", cards.map { it.center.x.toInt() }.toSet().size > 1)
+        // Quick capture keeps the hint that says what it adds.
+        compose.onNode(hasText("Scan text or a code, or jot a task"), useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun holdSlideOntoAWayAndLetGoStartsIt() {
@@ -148,9 +202,9 @@ class NotesBarsUiTest {
         newNote.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(700)
         assertTrue(fanIsOpen())
-        val button = newNote.fetchSemanticsNode().boundsInWindow
+        val button = primary.fetchSemanticsNode().boundsInWindow
         val target = way("From template").fetchSemanticsNode().boundsInWindow
-        newNote.performTouchInput {
+        primary.performTouchInput {
             moveTo(Offset(target.center.x - button.left, target.center.y - button.top))
             up()
         }
@@ -251,6 +305,25 @@ class NotesBarsUiTest {
         compose.waitForIdle()
         val collapsed = compose.onNodeWithTag("notes").fetchSemanticsNode().boundsInRoot.top
         assertTrue("the list rises as the title settles into the small bar ($expanded -> $collapsed)", collapsed < expanded - with(compose.density) { 40.dp.toPx() })
+    }
+
+    @Test fun openingSearchSettlesTheTitleIntoTheSmallBar() {
+        show(SampleData.searchResults, SampleData.searching, searchOpen = true)
+        val field = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)).fetchSemanticsNode().boundsInRoot
+        // The expanded large title is 132dp; settled, the small bar is 64dp, and the field sits right under it.
+        assertTrue("the search field starts under the small bar (at ${with(compose.density) { field.top.toDp() }})", field.top <= with(compose.density) { 80.dp.toPx() })
+        // Closing search lets the title open again from the top of the list.
+        compose.onNodeWithContentDescription("Close search").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun openingSearchFromTheListAlsoSettlesTheTitle() {
+        show()
+        compose.onNodeWithContentDescription("Search notes").performClick()
+        compose.waitForIdle()
+        val field = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the search field starts under the small bar (at ${with(compose.density) { field.top.toDp() }})", field.top <= with(compose.density) { 80.dp.toPx() })
     }
 
     // ------------------------------------------------------------------ Places dock
@@ -387,18 +460,52 @@ class NotesBarsUiTest {
         return results.single()
     }
 
-    /** At double text size the dock's labels grow with it and stay whole: no shrinking, no clipping, no word broken. */
+    /**
+     * At double text size the dock's labels grow (up to 1.3x, like display type) and stay whole,
+     * and the dock stays one compact row: at most 14% of a 640dp-tall phone, so the list keeps the screen.
+     */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
     @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text metrics: the legacy mode measures a letter as a pixel
     @Test fun dockLabelsGrowAndStayWholeAtDoubleTextSize() {
         show()
+        assertEquals(2f, compose.density.fontScale)
+        val tops = mutableListOf<Float>()
         for (label in listOf("Notes", "Tasks", "Web", "Settings", "New note")) {
-            val layout = compose.onNode(hasText(label) and (hasAnyAncestor(hasTestTag("places-dock"))), useUnmergedTree = true).layout()
-            if (label != "New note") assertEquals("$label keeps the meta size (it scales with the font)", 12.5.sp, layout.layoutInput.style.fontSize)
+            val node = compose.onNode(hasText(label) and (hasAnyAncestor(hasTestTag("places-dock"))), useUnmergedTree = true)
+            val layout = node.layout()
+            assertEquals("$label keeps the meta size in sp", 12.5.sp, layout.layoutInput.style.fontSize)
+            val scale = layout.layoutInput.density.fontScale
+            assertTrue("$label grows past normal size but stops at 1.3x (is ${scale}x)", scale > 1.05f && scale <= 1.3f + 1e-3f)
             assertEquals("$label on one line", 1, layout.lineCount)
             assertWhole(label, layout)
+            tops += node.fetchSemanticsNode().boundsInRoot.top
         }
-        assertEquals(2f, compose.density.fontScale)
+        assertTrue("every label on one row ($tops)", tops.max() - tops.min() < 2f)
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
+        assertTrue("the dock is ${dock.height / screen * 100}% of the screen", dock.height <= screen * 0.14f)
+        val enough = with(compose.density) { 48.dp.toPx() }
+        assertTrue("two or more cards show above it", cards().count { it.boundsInRoot.height >= enough && it.boundsInRoot.bottom <= dock.top + 0.5f } >= 2)
+    }
+
+    /**
+     * At double text size every folder's name is whole (no "Garden jour…"): the chips stay one row,
+     * which scrolls to the rest, so the notes still get the first screen.
+     */
+    @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun folderChipsShowWholeNamesAtDoubleTextSize() {
+        show()
+        val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        for (name in listOf("Garden journal", "Reading", "Letters", "New folder")) {
+            compose.onNodeWithTag("folder-chips").performScrollToNode(hasText(name))
+            val node = compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("folder-chips")), useUnmergedTree = true)
+            val l = node.layout()
+            assertWhole(name, l)
+            assertEquals("$name on one line", 1, l.lineCount)
+            assertFalse("$name is not cut short with an ellipsis", l.isLineEllipsized(0))
+            val b = node.fetchSemanticsNode().boundsInRoot
+            assertTrue("$name ($b) scrolls fully onto the screen", b.left >= 0f && b.right <= width + 0.5f && b.width >= l.size.width - 1f)
+        }
     }
 
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -109,14 +110,17 @@ internal class DockFanState(open: Boolean) {
 
 /**
  * The primary action set into the dock. In the single-row dock it is an accent lozenge with the
- * icon, its label in small caps under it like every other cell; stacked (large text) it is an
- * accent pill across the dock with the label beside the icon. Either way a small raised chevron
- * on the button says that holding it offers more.
+ * icon, its label in small caps under it like every other cell, and beside it a small raised
+ * paper seal with a chevron: "more rises from here". Stacked (only when even normal-size labels
+ * can't share a row) it is an accent pill across the dock, the label beside the icon and the
+ * chevron at its end.
  *
- * - Tap: [DockPrimary.onClick] (or, while the fan is open, closes it).
- * - Hold: the fan opens with a tick. Slide onto a way and let go to start it; let go elsewhere
- *   and it closes. Hold and let go without sliding and it stays open for a tap.
- * - TalkBack: every way is a custom action; the long-press opens the fan.
+ * - Tap the lozenge (or its label): [DockPrimary.onClick] (or, while the fan is open, closes it).
+ * - Tap the chevron: the fan opens (its own 48dp target, named [DockPrimary.waysLabel]); again closes it.
+ * - Hold the lozenge: the fan opens with a tick. Slide onto a way and let go to start it; let go
+ *   elsewhere and it closes. Hold and let go without sliding and it stays open for a tap.
+ * - While the fan is open the icon turns to a close mark and the label reads "Close".
+ * - TalkBack: every way is a custom action; the long-press opens the fan; the chevron is a button.
  */
 @Composable
 internal fun DockPrimaryButton(primary: DockPrimary, fan: DockFanState, stacked: Boolean, labelStyle: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
@@ -129,6 +133,7 @@ internal fun DockPrimaryButton(primary: DockPrimary, fan: DockFanState, stacked:
     val slack = with(LocalDensity.current) { 8.dp.toPx() }
     val turn by animateFloatAsState(if (fan.open) 1f else 0f, if (reduced) snap() else RhyMotion.snappy(), label = "primaryTurn")
     val hasMore = ways.isNotEmpty()
+    val label = if (fan.open) PrimaryCloseLabel else primary.label
 
     val gesture = if (!hasMore) Modifier else Modifier.pointerInput(fan) {
         awaitEachGesture {
@@ -184,39 +189,54 @@ internal fun DockPrimaryButton(primary: DockPrimary, fan: DockFanState, stacked:
         }
         .clickable(interaction, indication = null, role = Role.Button) { if (fan.open) fan.close() else primary.onClick() }
         // The visible label is the same words; TalkBack reads the description once.
-        .semantics { contentDescription = primary.label }
+        .semantics { contentDescription = label }
+        .testTag("dock-primary")
 
+    // The hold gesture maps the finger from this node's coordinates to the screen, and the fan's
+    // scrim leaves the whole primary (lozenge, seal and label) lit.
     val track = Modifier.onGloballyPositioned {
         fan.button = it
         fan.buttonOnScreen = Rect(it.localToScreen(Offset.Zero), it.size.toSize())
     }
+    val more: @Composable (Modifier) -> Unit = { m ->
+        MoreButton(fan, primary.waysLabel, turn, stacked, m) { haptics.tick() }
+    }
 
     if (!stacked) {
-        Column(
-            modifier
-                .then(track)
-                .pressScale(interaction, 0.95f)
-                .then(gesture)
-                .then(semantics)
-                .padding(start = CellPad, end = CellPad, top = DockCellTop, bottom = DockCellBottom),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
+        Box(modifier.then(track)) {
+            Column(
                 Modifier
-                    .height(DockIconZone)
-                    .width(60.dp)
-                    .raisedSurface(p, RhyShapes.pill, color = p.accent, lifted = true)
-                    .clip(RhyShapes.pill)
-                    .drawBehind { inkDrop(p.accent, p.dark) },
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .pressScale(interaction, 0.95f)
+                    .then(gesture)
+                    .then(semantics)
+                    .padding(start = CellPad, end = CellPad, top = DockCellTop, bottom = DockCellBottom),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // The icon a little left of centre, and the chevron after it: "more rises from here".
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    PrimaryGlyph(primary.icon, turn, p.onAccent)
-                    if (hasMore) MoreNotch(p.onAccent)
+                // The lozenge left of centre, so it and the seal beside it sit centred as one.
+                Box(Modifier.height(DockIconZone).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .offset(x = if (hasMore) -(SealSize + SealGap) / 2 else 0.dp)
+                            .height(DockIconZone)
+                            .width(LozengeWidth)
+                            .raisedSurface(p, RhyShapes.pill, color = p.accent, lifted = true)
+                            .clip(RhyShapes.pill)
+                            .drawBehind { inkDrop(p.accent, p.dark) },
+                        contentAlignment = Alignment.Center,
+                    ) { PrimaryGlyph(primary.icon, turn, p.onAccent) }
                 }
+                Text(label, style = labelStyle, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = DockLabelGap))
             }
-            Text(primary.label, style = labelStyle, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = DockLabelGap))
+            if (hasMore) {
+                // Its own 48dp target, centred on the seal; drawn last, so it takes touches over the lozenge's cell.
+                more(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(x = (LozengeWidth + SealGap) / 2, y = (DockCellTop + DockIconZone / 2 - 24.dp).coerceAtLeast(0.dp))
+                        .size(48.dp),
+                )
+            }
         }
     } else {
         Row(
@@ -226,21 +246,68 @@ internal fun DockPrimaryButton(primary: DockPrimary, fan: DockFanState, stacked:
                 .pressScale(interaction, 0.98f)
                 .raisedSurface(p, RhyShapes.control, color = p.accent, lifted = true)
                 .clip(RhyShapes.control)
-                .drawBehind { inkDrop(p.accent, p.dark) }
-                .then(gesture)
-                .then(semantics)
-                .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+                .drawBehind { inkDrop(p.accent, p.dark) },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PrimaryGlyph(primary.icon, turn, p.onAccent)
-            Text(
-                primary.label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = p.onAccent,
-                modifier = Modifier.weight(1f),
-            )
-            if (hasMore) MoreNotch(p.onAccent, Modifier.size(width = 13.dp, height = 7.dp))
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 52.dp)
+                    .then(gesture)
+                    .then(semantics)
+                    .padding(start = 18.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PrimaryGlyph(primary.icon, turn, p.onAccent)
+                // The dock's own Literata small caps, in the pill's ink: one family across the dock.
+                Text(label, style = labelStyle, color = p.onAccent, modifier = Modifier.weight(1f))
+            }
+            if (hasMore) more(Modifier.size(52.dp))
+        }
+    }
+}
+
+/** What the primary's label reads while its fan is open. */
+internal const val PrimaryCloseLabel = "Close"
+
+private val LozengeWidth = 52.dp
+private val SealSize = 26.dp
+private val SealGap = 4.dp
+
+/**
+ * The "more ways" chevron as a button of its own: a small raised paper seal beside the lozenge
+ * (or the end of the stacked pill), its chevron pointing up while closed and down while open.
+ */
+@Composable
+private fun MoreButton(fan: DockFanState, description: String, turn: Float, stacked: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+    val p = Rhy.palette
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .pressScale(interaction, 0.9f)
+            .clickable(interaction, indication = null, role = Role.Button) { if (fan.open) fan.close() else { fan.open = true; onOpen() } }
+            .semantics {
+                contentDescription = description
+                if (fan.open) stateDescription = "Showing more ways"
+            }
+            .testTag("dock-more"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (stacked) {
+            // On the pill: a hairline divider and the chevron in the pill's ink.
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawLine(p.onAccent.copy(alpha = 0.35f), Offset(0f, size.height * 0.25f), Offset(0f, size.height * 0.75f), strokeWidth = 1.dp.toPx())
+            })
+            MoreNotch(p.onAccent, turn, Modifier.size(width = 13.dp, height = 7.dp))
+        } else {
+            Box(
+                Modifier
+                    .size(SealSize)
+                    .raisedSurface(p, RhyShapes.pill, color = p.raised, lifted = true)
+                    .clip(RhyShapes.pill),
+                contentAlignment = Alignment.Center,
+            ) { MoreNotch(p.accent, turn, Modifier.size(width = 11.dp, height = 6.dp)) }
         }
     }
 }
@@ -259,12 +326,12 @@ private fun PrimaryGlyph(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     }
 }
 
-/** A tiny raised chevron: "more rises from here". */
+/** A small chevron: "more rises from here". It turns over (pointing down) as the fan opens. */
 @Composable
-private fun MoreNotch(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width = 9.dp, height = 5.dp)) {
+private fun MoreNotch(tint: Color, turn: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier.graphicsLayer { rotationZ = 180f * turn }) {
         val path = Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height) }
-        drawPath(path, tint.copy(alpha = 0.8f), style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, tint, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 
@@ -295,7 +362,12 @@ internal fun DockFan(fan: DockFanState, ways: List<DockWay>) {
     }
 }
 
-/** The fan's window: the scrim with the button left lit, and the card of ways rising from it. */
+/**
+ * The fan's window: the scrim with the button left lit, and the ways as a small hand of index
+ * cards rising from it, each tilted a little and nudged off the line like cards fanned from the
+ * thumb. The first way sits nearest the button. Each card springs up from the button in turn;
+ * with reduced motion they are simply there.
+ */
 @Composable
 private fun FanWindow(fan: DockFanState, ways: List<DockWay>, shown: Float) {
     val p = Rhy.palette
@@ -321,79 +393,97 @@ private fun FanWindow(fan: DockFanState, ways: List<DockWay>, shown: Float) {
         if (hole != null) {
             val gap = with(density) { 14.dp.roundToPx() }
             val margin = with(density) { 16.dp.roundToPx() }
-            // One sheet of paper holding the ways, so nothing behind shows between them.
-            val sheet by animateFloatAsState(if (fan.open) 1f else 0f, if (reduced) snap() else spring(dampingRatio = 0.78f, stiffness = 520f), label = "fanSheet")
-            Column(
-                Modifier
-                    .layout { m, c ->
-                        val placeable = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = (c.maxWidth - margin * 2).coerceAtLeast(0)))
-                        layout(c.maxWidth, c.maxHeight) {
-                            val x = (hole.center.x - placeable.width / 2f).toInt().coerceIn(margin, (c.maxWidth - margin - placeable.width).coerceAtLeast(margin))
-                            val y = (hole.top - holePad - gap - placeable.height).toInt().coerceAtLeast(margin)
-                            placeable.place(x, y)
-                        }
+            val spacing = with(density) { FanCardSpacing.roundToPx() }
+            val cardMax = with(density) { 320.dp.roundToPx() }
+            androidx.compose.ui.layout.Layout(
+                content = {
+                    for (i in ways.indices) {
+                        val way = ways[i]
+                        FanCard(
+                            way = way,
+                            index = i,
+                            hovered = fan.hovered == i,
+                            open = fan.open,
+                            reduced = reduced,
+                            onClick = { fan.close(); way.start() },
+                            // Recorded before the card's own tilt and rise, so slide-to-choose sees where it settles.
+                            track = Modifier.onGloballyPositioned { if (fan.open) fan.items[i] = Rect(it.localToScreen(Offset.Zero), it.size.toSize()) },
+                        )
                     }
-                    .graphicsLayer {
-                        alpha = sheet.coerceIn(0f, 1f)
-                        val sc = 0.92f + 0.08f * sheet.coerceIn(0f, 1.1f)
-                        scaleX = sc; scaleY = sc
-                        translationY = (1f - sheet.coerceIn(0f, 1f)) * 18.dp.toPx()
-                        transformOrigin = TransformOrigin(0.5f, 1f)
+                },
+                modifier = Modifier.fillMaxSize().testTag("dock-fan"),
+            ) { measurables, c ->
+                // One width for every card (the widest one's), so the hand reads as one set.
+                val widest = measurables.maxOfOrNull { it.maxIntrinsicWidth(c.maxHeight) } ?: 0
+                val w = widest.coerceAtMost(minOf(cardMax, (c.maxWidth - margin * 2).coerceAtLeast(0)))
+                val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = c.maxHeight)) }
+                layout(c.maxWidth, c.maxHeight) {
+                    var bottom = (hole.top - holePad - gap).toInt()
+                    placeables.forEachIndexed { i, pl ->
+                        val nudge = FanNudge[i % FanNudge.size].roundToPx()
+                        val x = (hole.center.x - pl.width / 2f + nudge).toInt().coerceIn(margin, (c.maxWidth - margin - pl.width).coerceAtLeast(margin))
+                        val y = (bottom - pl.height).coerceAtLeast(margin)
+                        pl.place(x, y)
+                        bottom = y - spacing
                     }
-                    .width(IntrinsicSize.Max)
-                    .raisedSurface(p, RhyShapes.card, color = p.raised, lifted = true)
-                    .clip(RhyShapes.card)
-                    .padding(6.dp)
-                    .testTag("dock-fan"),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                // Listed top to bottom; the first way sits nearest the button.
-                for (i in ways.indices.reversed()) {
-                    val way = ways[i]
-                    val t by animateFloatAsState(
-                        if (fan.open) 1f else 0f,
-                        when {
-                            reduced -> snap()
-                            fan.open -> spring(dampingRatio = 0.74f, stiffness = 700f - 110f * i)
-                            else -> RhyMotion.snappy()
-                        },
-                        label = "fanWay$i",
-                    )
-                    val rise = with(density) { (10.dp * (i + 1)).toPx() }
-                    FanRow(
-                        way = way,
-                        hovered = fan.hovered == i,
-                        enabled = fan.open,
-                        onClick = { fan.close(); way.start() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { if (fan.open) fan.items[i] = Rect(it.localToScreen(Offset.Zero), it.size.toSize()) }
-                            .graphicsLayer {
-                                translationY = (1f - t.coerceIn(0f, 1.2f)) * rise
-                                alpha = t.coerceIn(0f, 1f)
-                            },
-                    )
                 }
             }
         }
     }
 }
 
-/** A way in the fan: its icon and its name in the dock's small capitals; a wash under the finger. */
+/** Each card's tilt (degrees) and sideways nudge, nearest the button first: a loosely fanned hand, not a menu. */
+private val FanTilt = floatArrayOf(-1.8f, 2.0f, -1.2f, 2.6f)
+private val FanNudge = listOf(0.dp, 10.dp, (-8).dp, 6.dp)
+private val FanCardSpacing = 10.dp
+
+/**
+ * A way in the fan, as an index card: raised paper with a faint red margin rule, the icon left of
+ * the rule, the name in the dock's small capitals and its hint in italic to the right. Under the
+ * finger it lifts and takes the accent wash.
+ */
 @Composable
-private fun FanRow(way: DockWay, hovered: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun FanCard(way: DockWay, index: Int, hovered: Boolean, open: Boolean, reduced: Boolean, onClick: () -> Unit, track: Modifier) {
     val p = Rhy.palette
-    val wash by androidx.compose.animation.animateColorAsState(if (hovered) p.accentWash else Color.Transparent, RhyMotion.snappy(), label = "fanHover")
+    val density = LocalDensity.current
+    val t = remember { androidx.compose.animation.core.Animatable(if (open && reduced) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(open, reduced) {
+        when {
+            reduced -> t.snapTo(if (open) 1f else 0f)
+            open -> { kotlinx.coroutines.delay(index * 45L); t.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 380f)) }
+            else -> t.animateTo(0f, androidx.compose.animation.core.tween(110))
+        }
+    }
+    val lift by animateFloatAsState(if (hovered) 1f else 0f, if (reduced) snap() else RhyMotion.snappy(), label = "fanLift")
+    val wash by androidx.compose.animation.animateColorAsState(if (hovered) p.accentWash else p.raised, RhyMotion.snappy(), label = "fanHover")
     val ink = if (hovered) p.accentDeep else p.ink
+    val tilt = FanTilt[index % FanTilt.size]
+    val rise = with(density) { (64.dp * (index + 1)).toPx() }
+    val rule = p.accent.copy(alpha = if (p.dark) 0.45f else 0.30f)
     Row(
-        modifier
-            .heightIn(min = 52.dp)
-            .clip(RhyShapes.control)
-            .background(wash)
-            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(start = 14.dp, end = 22.dp, top = 9.dp, bottom = 9.dp),
+        track
+            .graphicsLayer {
+                val k = t.value
+                alpha = k.coerceIn(0f, 1f)
+                // From the button: lower, smaller, more tilted; then up into the hand.
+                translationY = (1f - k) * rise
+                rotationZ = tilt * (1f + 2.5f * (1f - k)) * (1f - 0.6f * lift)
+                val sc = (0.72f + 0.28f * k) * (1f + 0.035f * lift)
+                scaleX = sc; scaleY = sc
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            }
+            .heightIn(min = 56.dp)
+            .raisedSurface(p, RhyShapes.card, color = wash, lifted = true)
+            .clip(RhyShapes.card)
+            .drawBehind {
+                val x = (FanCardStart + 22.dp + FanCardRuleGap).toPx()
+                drawLine(rule, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = open, role = Role.Button, onClick = onClick)
+            .padding(start = FanCardStart, end = 22.dp, top = 10.dp, bottom = 10.dp)
+            .testTag("dock-fan-card"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(FanCardRuleGap * 2),
     ) {
         Icon(way.icon, contentDescription = null, tint = if (hovered) p.accent else p.inkSoft, modifier = Modifier.size(22.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -404,3 +494,6 @@ private fun FanRow(way: DockWay, hovered: Boolean, enabled: Boolean, onClick: ()
         }
     }
 }
+
+private val FanCardStart = 14.dp
+private val FanCardRuleGap = 12.dp

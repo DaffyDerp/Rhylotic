@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.heading
@@ -295,6 +296,13 @@ fun NotesListContent(
     val large = com.daffyderp.rhylotic.core.designsystem.largeText()
     androidx.compose.runtime.LaunchedEffect(large, scroll) {
         if (!large) return@LaunchedEffect
+        val limit = androidx.compose.runtime.snapshotFlow { scroll.state.heightOffsetLimit }.first { it > -100_000f && it < 0f }
+        scroll.state.heightOffset = limit
+    }
+    // Opening search settles the large title into the small bar, so results start near the top
+    // instead of under a display-size wordmark.
+    androidx.compose.runtime.LaunchedEffect(searchOpen, scroll) {
+        if (!searchOpen) return@LaunchedEffect
         val limit = androidx.compose.runtime.snapshotFlow { scroll.state.heightOffsetLimit }.first { it > -100_000f && it < 0f }
         scroll.state.heightOffset = limit
     }
@@ -655,27 +663,49 @@ private fun NoteList(
         }
         if (!state.searching && state.tagFilter == null) {
             item(key = "folders") {
+                val newFolderChip: @Composable () -> Unit = {
+                    RhyActionChip(
+                        onClick = onNewFolder,
+                        label = { Text("New folder") },
+                        leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+                val folderChip: @Composable (Folder) -> Unit = { folder ->
+                    FolderChip(
+                        folder = folder,
+                        onOpen = { onOpenFolder(folder.id) },
+                        onRename = { renaming = folder },
+                        onDelete = { onDeleteFolder(folder.id) },
+                    )
+                }
+                // One scrolling row at every text size (wrapping them at large text pushed the notes
+                // off the first screen); each name is whole, and the edge fades when more follow.
+                val row = androidx.compose.foundation.lazy.rememberLazyListState()
+                val p = Rhy.palette
                 LazyRow(
+                    state = row,
                     contentPadding = PaddingValues(horizontal = s.gutter, vertical = s.sm),
                     horizontalArrangement = Arrangement.spacedBy(s.sm),
+                    modifier = Modifier
+                        .testTag("folder-chips")
+                        // More chips past the edge fade out there, so the row reads as one that scrolls
+                        // rather than a chip cut off (or, beside the editor on a tablet, slid under it).
+                        .drawWithContent {
+                            drawContent()
+                            if (row.canScrollForward) {
+                                val w = 32.dp.toPx()
+                                drawRect(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.canvas.copy(alpha = 0f), p.canvas), startX = size.width - w, endX = size.width),
+                                    topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f),
+                                    size = androidx.compose.ui.geometry.Size(w, size.height),
+                                )
+                            }
+                        },
                 ) {
                     if (state.folderId != null) item(key = "collection-chip") { folderExtra() }
-                    items(state.childFolders, key = { it.id }) { folder ->
-                        FolderChip(
-                            folder = folder,
-                            onOpen = { onOpenFolder(folder.id) },
-                            onRename = { renaming = folder },
-                            onDelete = { onDeleteFolder(folder.id) },
-                        )
-                    }
-                    item(key = "new-folder") {
-                        RhyActionChip(
-                            onClick = onNewFolder,
-                            label = { Text("New folder") },
-                            leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-)
-                    }
+                    items(state.childFolders, key = { it.id }) { folder -> folderChip(folder) }
+                    item(key = "new-folder") { newFolderChip() }
                 }
             }
             if (notes.itemCount == 0) {
@@ -790,13 +820,13 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                 .padding(start = s.md, end = s.lg, top = s.md, bottom = s.md),
         ) {
             Icon(RhyIcons.Folder, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
+            // The whole name: on one line in the scrolling row, wrapping inside the chip only when
+            // it is longer than the row is wide.
             Text(
                 folder.name,
                 style = MaterialTheme.typography.labelLarge,
                 color = p.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 180.dp),
+                modifier = Modifier.widthIn(max = 280.dp),
             )
         }
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
