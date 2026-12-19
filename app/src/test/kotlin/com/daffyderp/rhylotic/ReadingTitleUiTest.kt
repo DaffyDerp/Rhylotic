@@ -46,6 +46,7 @@ class ReadingTitleUiTest {
 
     @Test fun rawModeStillShowsTheHeading() {
         show(SampleData.editorFormatted.copy(title = "The north bed", body = "# The north bed\n\nFoxgloves by the wall.", formatted = false))
-        compose.onNode(hasText("# The north bed", substring = true)).assertExists()
+        // Writing mode is the native live editor: the heading is in its text (shown as a heading).
+        org.junit.Assert.assertTrue(compose.noteText().startsWith("# The north bed"))
     }
 }

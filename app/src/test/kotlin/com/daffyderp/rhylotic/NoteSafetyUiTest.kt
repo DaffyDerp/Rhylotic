@@ -82,7 +82,7 @@ class NoteSafetyUiTest {
         pastWelcome()
         compose.onNodeWithContentDescription("New note").performClick()
         settle { compose.onAllNodesWithDescriptionSafe("Note text") }
-        compose.onNodeWithContentDescription("Note text").performTextInput("Remember the cat food")
+        compose.typeInNote("Remember the cat food")
         back()
 
         settle {
@@ -141,7 +141,7 @@ class NoteSafetyUiTest {
         runBlocking { data.notes.createNote(title = "Groceries", body = "eggs") }
         compose.onNodeWithContentDescription("New note").performClick()
         settle { compose.onAllNodesWithDescriptionSafe("Note text") }
-        compose.onNodeWithContentDescription("Note text").performTextInput("Buy [[Gro")
+        compose.typeInNote("Buy [[Gro")
         settle { compose.onAllNodes(androidx.compose.ui.test.hasText("Groceries") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         // The chip merges its label, so it is found in the merged tree.
         compose.onNode(androidx.compose.ui.test.hasText("Groceries") and androidx.compose.ui.test.hasClickAction()).performClick()
@@ -157,7 +157,7 @@ class NoteSafetyUiTest {
         settle { compose.onAllNodesWithDescriptionSafe("Edit Markdown") }
         compose.onNodeWithContentDescription("Edit Markdown").performClick()
         compose.onNodeWithContentDescription("Title").performTextClearance()
-        compose.onNodeWithContentDescription("Note text").performTextClearance()
+        compose.clearNote()
         back()
 
         settle { note(id)?.trashedAt != null }

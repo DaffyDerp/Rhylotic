@@ -489,8 +489,15 @@ class LiveEditText(context: Context) : EditText(context) {
         if (a == b) setSelection(a + open.length) else setSelection(b + open.length + close.length)
     }
 
-    private companion object {
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); attached += this }
+    override fun onDetachedFromWindow() { attached -= this; super.onDetachedFromWindow() }
+
+    companion object {
         /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
-        const val WINDOW_MARGIN = 160
+        private const val WINDOW_MARGIN = 160
+
+        /** Editors on screen, most recent last: lets UI tests reach the native view to type into it. */
+        @androidx.annotation.VisibleForTesting
+        val attached: MutableSet<LiveEditText> = java.util.Collections.synchronizedSet(LinkedHashSet())
     }
 }

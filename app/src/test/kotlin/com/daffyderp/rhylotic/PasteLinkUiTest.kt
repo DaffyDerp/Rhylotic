@@ -24,7 +24,7 @@ class PasteLinkUiTest {
         var body = ""
         val state = SampleData.editorFormatted.copy(formatted = false, body = "Seeds: ")
         compose.setContent { RhyloticTheme { EditorContent(state, emptyList(), emptyList(), EditorActions(onBody = { body = it })) } }
-        compose.onNodeWithContentDescription("Note text").performTextInput("https://example.com/seeds")
+        compose.liveEditor().let { v -> compose.runOnUiThread { v.requestFocus(); v.editableText.insert(v.selectionStart.coerceAtLeast(0), "https://example.com/seeds") } }; compose.waitForIdle()
         compose.onNodeWithText("Link to example.com/seeds").assertExists()
         compose.onNodeWithText("Make it a link").performClick()
         assertTrue(body, body.endsWith("[example.com/seeds](https://example.com/seeds)"))
