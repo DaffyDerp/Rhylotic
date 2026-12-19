@@ -286,6 +286,8 @@ private fun RhyloticNavHost() {
     // and rounds as the back gesture is drawn) both ride on these transitions. DESIGN.md §7.
     androidx.compose.animation.SharedTransitionLayout {
     androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalSharedTransitionScope provides this) {
+    // Ctrl+Shift+F in a note opens search in the list (beside it on wide screens, back to it on phones).
+    var searchRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     NavHost(
         navController = nav,
         startDestination = Routes.NOTES,
@@ -328,6 +330,7 @@ private fun RhyloticNavHost() {
                     onVoiceNote = { nav.navigate(Routes.capture("VOICE")) },
                     onPhotoNote = { nav.navigate(Routes.capture("PHOTO")) },
                     onOpenSearchResult = { id, word -> show(id, find = word) },
+                    searchRequest = searchRequest,
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
                         com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.goPlace(Place.Settings) })
@@ -344,6 +347,7 @@ private fun RhyloticNavHost() {
                             noteId = id, isNew = openNew, startCursor = openCursor, find = openFind,
                             onBack = { open = null },
                             onOpenNote = { show(it) },
+                            onSearchAll = { searchRequest++ },
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
                             onCreateNote = { show(it, isNew = true) },
                         )
@@ -401,6 +405,7 @@ private fun RhyloticNavHost() {
                 startCursor = entry.arguments?.getInt("cursor")?.takeIf { it >= 0 },
                 find = entry.arguments?.getString("find"),
                 onBack = { nav.popBackStack() },
+                onSearchAll = { searchRequest++; nav.popBackStack(Routes.NOTES, inclusive = false) },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onShowInWeb = { nav.navigate(Routes.web(id)) },
                 onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },

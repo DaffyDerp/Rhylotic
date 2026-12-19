@@ -100,6 +100,8 @@ class EditorActions(
     val onCommentMoved: (id: Long, start: Int) -> Unit = { _, _ -> },
     /** Ctrl+N: a new note. */
     val onNewNote: () -> Unit = {},
+    /** Ctrl+Shift+F: search every note. */
+    val onSearchAll: () -> Unit = {},
     val onTitle: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFormatted: (Boolean) -> Unit = {},
@@ -141,6 +143,8 @@ fun EditorScreen(
     find: String? = null,
     /** Opens a note just created (Ctrl+N), as a new note. */
     onCreateNote: (String) -> Unit = onOpenNote,
+    /** Ctrl+Shift+F: search every note. */
+    onSearchAll: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
@@ -236,6 +240,7 @@ fun EditorScreen(
                 suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
                 onShowInWeb = onShowInWeb,
                 onNewNote = { scope.launch { onCreateNote(data.notes.createNote()) } },
+                onSearchAll = onSearchAll,
                 onUnlock = vm::unlockWith,
                 onLock = vm::lock,
                 onRemoveLock = vm::removeLock,
@@ -667,10 +672,10 @@ fun EditorContent(
                             comments = anchors.map { (c, r) -> c.id to r },
                             onCommentTap = { id -> commentFocus = id; commentsOpen = true },
                             onCommentRequest = if (canComment) ({ requestComment() }) else null,
-                            onShortcut = { key, _ ->
+                            onShortcut = { key, shift ->
                                 when (key) {
                                     android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
-                                    android.view.KeyEvent.KEYCODE_F -> { findOpen = true; true }
+                                    android.view.KeyEvent.KEYCODE_F -> { if (shift) actions.onSearchAll() else findOpen = true; true }
                                     android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
                                     android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
                                     android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
@@ -891,7 +896,7 @@ internal fun ShortcutsSheet() {
     val rows = listOf(
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
         "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
-        "Ctrl F" to "Find in this note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
+        "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
         "Ctrl N" to "New note", "Ctrl /" to "This list",
     )
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {

@@ -1,5 +1,11 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.TopAppBarDefaults
 import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
@@ -169,6 +175,8 @@ fun NotesListScreen(
     onOpenCollection: (String) -> Unit = {},
     onOpenSearchResult: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
     banner: @Composable (notes: Int) -> Unit = {},
+    /** Bumped from elsewhere (Ctrl+Shift+F in a note) to open search here. */
+    searchRequest: Int = 0,
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -239,7 +247,7 @@ fun NotesListScreen(
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, searchRequest = searchRequest)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -270,6 +278,8 @@ fun NotesListContent(
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     /** How many notes are in the trash, when known: shown beside Trash, and as a link when the list is empty. */
     trashCount: Int? = null,
+    /** Bumped to open search from outside (Ctrl+Shift+F in a note). */
+    searchRequest: Int = 0,
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -281,6 +291,11 @@ fun NotesListContent(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(searchRequest) { if (searchRequest > 0) searchOpen = true }
+    var shortcutsOpen by rememberSaveable { mutableStateOf(false) }
+    // A hardware keyboard: Ctrl+N a new note, Ctrl+F or Ctrl+Shift+F search, Ctrl+/ the shortcuts card.
+    val keys = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
     val scope = rememberCoroutineScope()
     // The large title follows the list even when it moves without a finger (restored position, a
     // jump to the end): past the first row it is collapsed, so a scrolled list never sits under a
@@ -322,8 +337,19 @@ fun NotesListContent(
         )
     }
 
+    if (shortcutsOpen) com.daffyderp.rhylotic.core.designsystem.RhySheet(onDismissRequest = { shortcutsOpen = false }) { ShortcutsSheet() }
     RhyScaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection)
+            .focusRequester(keys).focusable()
+            .onPreviewKeyEvent { e ->
+                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || !e.isCtrlPressed) return@onPreviewKeyEvent false
+                when (e.key) {
+                    androidx.compose.ui.input.key.Key.N -> { actions.onCreateNote(); true }
+                    androidx.compose.ui.input.key.Key.F -> { searchOpen = true; true }
+                    androidx.compose.ui.input.key.Key.Slash -> { shortcutsOpen = true; true }
+                    else -> false
+                }
+            },
         snackbarHost = { RhySnackbarHost(snackbar) },
         bottomBar = {
             if (selecting) NotesSelectionDock(
