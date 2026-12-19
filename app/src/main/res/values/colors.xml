@@ -3,4 +3,8 @@
     <color name="ink">#FF16181C</color>
     <color name="icon_bg">#FF2F4A3A</color>
     <color name="icon_fg">#FFF1E6CF</color>
+    <!-- Widget: paper and moss in light, ink in dark (values-night). -->
+    <color name="widget_surface">#F4EFE4</color>
+    <color name="widget_button">#E6DFCF</color>
+    <color name="widget_text">#2F4A3A</color>
 </resources>

@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Rhylotic</string>
+    <string name="widget_note">Note</string>
+    <string name="widget_voice">Record a voice note</string>
+    <string name="widget_photo">Take a photo for a note</string>
+    <string name="widget_description">Write, record or photograph a note in one tap</string>
 </resources>

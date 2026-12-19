@@ -100,6 +100,20 @@ class NoteSafetyUiTest {
         settle { compose.onAllNodesWithDescriptionSafe("Note text") || compose.onAllNodesWithTextSafe("Decision: Which shed") }
     }
 
+    /** A share from another app arrives in Capture already filled; Save makes the note and opens it. */
+    @Test fun sharedTextBecomesANote() {
+        pastWelcome()
+        com.daffyderp.rhylotic.feature.notes.ShareInbox.pending =
+            com.daffyderp.rhylotic.feature.notes.SharedContent("https://example.org/whetstones\nWorth reading before buying.", subject = "Choosing a whetstone")
+        compose.onNodeWithContentDescription("Quick capture: photo, voice or text").performClick()
+        settle { compose.onAllNodesWithTextSafe("Worth reading before buying.") }
+        compose.onNodeWithText("Save").performClick()
+        settle { runBlocking { data.notes.activeNotes.first() }.any { it.title == "Choosing a whetstone" } }
+        val n = runBlocking { data.notes.activeNotes.first() }.first { it.title == "Choosing a whetstone" }
+        assertEquals("https://example.org/whetstones\nWorth reading before buying.", n.body)
+        settle { compose.onAllNodesWithTextSafe("Choosing a whetstone") }
+    }
+
     @Test fun realEmptyStatesAppearInsteadOfASpinner() {
         pastWelcome()
         settle { compose.onAllNodesWithTextSafe("A blank page") }

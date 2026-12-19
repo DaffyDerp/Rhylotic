@@ -108,6 +108,8 @@ private object Routes {
     const val SETTINGS = "settings"
     const val TRASH = "trash"
     const val TASKS = "tasks"
+    const val CAPTURE = "capture?start={start}"
+    fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
     fun collection(folder: String) = "collection/$folder"
     const val WEB = "web?focus={focus}"
@@ -125,9 +127,18 @@ private fun RhyloticNavHost() {
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     androidx.compose.runtime.LaunchedEffect(activity?.intent) {
         val intent = activity?.intent ?: return@LaunchedEffect
-        if (intent.getStringExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN) == com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_TASKS) {
-            intent.removeExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN)
-            nav.navigate(Routes.TASKS)
+        val key = com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN
+        when (intent.getStringExtra(key)) {
+            com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_TASKS -> nav.navigate(Routes.TASKS)
+            CaptureWidget.OPEN_CAPTURE -> nav.navigate(Routes.capture("TYPE"))
+            CaptureWidget.OPEN_CAPTURE_VOICE -> nav.navigate(Routes.capture("VOICE"))
+            CaptureWidget.OPEN_CAPTURE_PHOTO -> nav.navigate(Routes.capture("PHOTO"))
+        }
+        intent.removeExtra(key)
+        sharedContent(intent)?.let { shared ->
+            com.daffyderp.rhylotic.feature.notes.ShareInbox.pending = shared
+            intent.action = null // handled: rotation or return doesn't share it twice
+            nav.navigate(Routes.capture("TYPE"))
         }
     }
     NavHost(
@@ -148,9 +159,20 @@ private fun RhyloticNavHost() {
                 onOpenNewNoteAt = { id, cursor -> nav.navigate(Routes.editor(id, isNew = true, cursor = cursor)) },
                 onOpenCollection = { nav.navigate(Routes.collection(it)) },
                 onOpenTasks = { nav.navigate(Routes.TASKS) },
+                onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.CAPTURE, arguments = listOf(navArgument("start") { type = NavType.StringType; defaultValue = "TYPE" })) { entry ->
+            com.daffyderp.rhylotic.feature.notes.CaptureScreen(
+                start = runCatching { com.daffyderp.rhylotic.feature.notes.CaptureStart.valueOf(entry.arguments?.getString("start") ?: "TYPE") }.getOrDefault(com.daffyderp.rhylotic.feature.notes.CaptureStart.TYPE),
+                onDone = { id ->
+                    nav.popBackStack()
+                    if (id != null) nav.navigate(Routes.editor(id))
+                },
+                onCancel = { nav.popBackStack() },
+            )
+        }
         composable(Routes.TASKS) {
             com.daffyderp.rhylotic.feature.notes.TasksScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
@@ -201,4 +223,17 @@ private fun RhyloticNavHost() {
             )
         }
     }
+}
+
+/** What another app shared with us, if this is a share. */
+private fun sharedContent(intent: android.content.Intent): com.daffyderp.rhylotic.feature.notes.SharedContent? {
+    val action = intent.action
+    if (action != android.content.Intent.ACTION_SEND && action != android.content.Intent.ACTION_SEND_MULTIPLE) return null
+    val text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT).orEmpty()
+    val subject = intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT)
+    @Suppress("DEPRECATION")
+    val uris: List<android.net.Uri> = if (action == android.content.Intent.ACTION_SEND_MULTIPLE) intent.getParcelableArrayListExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM).orEmpty()
+    else listOfNotNull(intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM))
+    if (text.isBlank() && uris.isEmpty()) return null
+    return com.daffyderp.rhylotic.feature.notes.SharedContent(text, subject, uris)
 }

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick capture: three 48dp+ targets on a paper-coloured pill. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="6dp">
+
+    <TextView
+        android:id="@+id/widget_note"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1.4"
+        android:minHeight="48dp"
+        android:background="@drawable/widget_button"
+        android:drawableStart="@drawable/ic_widget_edit"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="8dp"
+        android:text="@string/widget_note"
+        android:textColor="@color/widget_text"
+        android:textSize="15sp" />
+
+    <ImageView
+        android:id="@+id/widget_voice"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:background="@drawable/widget_button"
+        android:contentDescription="@string/widget_voice"
+        android:scaleType="center"
+        android:src="@drawable/ic_widget_mic" />
+
+    <ImageView
+        android:id="@+id/widget_photo"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:background="@drawable/widget_button"
+        android:contentDescription="@string/widget_photo"
+        android:scaleType="center"
+        android:src="@drawable/ic_widget_camera" />
+</LinearLayout>

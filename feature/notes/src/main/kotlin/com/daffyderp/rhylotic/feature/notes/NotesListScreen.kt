@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -124,6 +125,7 @@ class NotesListActions(
     val onOpenTrash: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
     val onOpenTasks: () -> Unit = {},
+    val onQuickCapture: () -> Unit = {},
     val onPin: (NoteSummary) -> Unit = {},
     val onDuplicate: (NoteSummary) -> Unit = {},
     val onTrash: (NoteSummary) -> Unit = {},
@@ -147,6 +149,7 @@ fun NotesListScreen(
     onOpenTrash: () -> Unit,
     onOpenWeb: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onQuickCapture: () -> Unit = {},
     /** A note made from a template: open it with the cursor where the template asked. */
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
     onOpenCollection: (String) -> Unit = {},
@@ -174,6 +177,7 @@ fun NotesListScreen(
             onOpenTrash = onOpenTrash,
             onOpenWeb = onOpenWeb,
             onOpenTasks = onOpenTasks,
+            onQuickCapture = onQuickCapture,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
             onTrash = { note ->
@@ -277,6 +281,11 @@ fun NotesListContent(
         },
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
+            SmallFloatingActionButton(
+                onClick = actions.onQuickCapture,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) { Icon(Icons.Outlined.Mic, contentDescription = "Quick capture: photo, voice or text") }
             SmallFloatingActionButton(
                 onClick = actions.onNewFromTemplate,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
