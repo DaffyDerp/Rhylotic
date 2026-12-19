@@ -146,8 +146,15 @@ fun RhyLargeTopBar(
     val p = Rhy.palette
     val fraction = scrollBehavior?.state?.collapsedFraction ?: 0f
     val style = if (fraction > 0.5f) MaterialTheme.typography.titleLarge else Rhy.type.display
+    val density = androidx.compose.ui.platform.LocalDensity.current
     LargeTopAppBar(
-        title = { CompositionLocalProvider(LocalTextStyle provides style) { title() } },
+        // Display type caps at 1.3× the system text size; the bar itself still grows with it.
+        title = {
+            CompositionLocalProvider(
+                LocalTextStyle provides style,
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1.3f)),
+            ) { title() }
+        },
         modifier = modifier,
         navigationIcon = navigationIcon,
         actions = { CompositionLocalProvider(LocalContentColor provides p.inkSoft) { actions() } },

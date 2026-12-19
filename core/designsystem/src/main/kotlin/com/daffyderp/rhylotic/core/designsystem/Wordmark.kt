@@ -28,6 +28,9 @@ fun RhyWordmark(modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle
     val p = Rhy.palette
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val leaf = remember { Path() }
+    // Display sizes are already large: past 1.3× the system text size they only crowd the screen.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1.3f))) {
     Text(
         DOTLESS,
         style = style,
@@ -58,6 +61,7 @@ fun RhyWordmark(modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle
                 }
             },
     )
+    }
 }
 
 /** "Rhylotic" with a dotless i, so the leaf can take the dot's place. */

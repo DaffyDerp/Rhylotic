@@ -82,6 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import androidx.compose.ui.unit.sp
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.designsystem.staggered
 import com.daffyderp.rhylotic.core.designsystem.pressScale
@@ -451,12 +452,19 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
     when {
         state.query.isBlank() && state.recentSearches.isNotEmpty() -> Column(Modifier.padding(horizontal = s.gutter)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("RECENT", style = Rhy.type.overline, color = Rhy.palette.inkSoft, modifier = Modifier.weight(1f))
                 RhyTextButton(onClick = actions.onClearRecentSearches, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            // Recent searches as quiet rows: a faint clock-hand glyph and the words in italic.
+            Column {
                 state.recentSearches.forEach { q ->
-                    RhyActionChip(onClick = { actions.onQuery(q) }, label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.heightIn(min = 48.dp))
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Search again for $q") { actions.onQuery(q) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(RhyIcons.History, contentDescription = null, tint = Rhy.palette.inkFaint, modifier = Modifier.size(18.dp))
+                        Text(q, style = Rhy.type.caption.copy(fontSize = 16.sp, lineHeight = 22.sp), color = Rhy.palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.md))
+                    }
                 }
             }
         }
