@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
@@ -49,13 +51,14 @@ class SelectionUiTest {
         compose.onNodeWithText("2 selected").assertExists()
         assertEquals(null, opened)
         // The tag dialog itself (a standard text-field dialog) can't settle under Robolectric; tagging is tested in the repository.
-        compose.onNodeWithContentDescription("Pin selected").performClick()
+        // The actions are labelled in the selection dock, in the bottom dock's place.
+        compose.onNode(hasText("Pin") and hasClickAction() and hasAnyAncestor(hasTestTag("selection-dock"))).performClick()
         assertEquals(listOf(a.id, b.id) to true, pinned)
         assertTrue(compose.onAllNodes(hasText("selected", substring = true)).fetchSemanticsNodes().isEmpty()) // done: selection ends
         // Select again and trash both.
         compose.runOnIdle { compose.onNode(hasText(a.displayTitle) and hasClickAction()).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Select" }.action() }
         compose.onNodeWithText(b.displayTitle).performClick()
-        compose.onNodeWithContentDescription("Move selected to trash").performClick()
+        compose.onNode(hasText("Trash") and hasClickAction() and hasAnyAncestor(hasTestTag("selection-dock"))).performClick()
         assertEquals(listOf(a.id, b.id), trashed)
     }
 }
