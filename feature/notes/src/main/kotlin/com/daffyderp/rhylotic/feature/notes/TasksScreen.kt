@@ -354,11 +354,13 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
             modifier = Modifier.fillMaxWidth(),
 )
         Label("Priority")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-            for (p in listOf(null, "low", "medium", "high")) {
-                RhyChip(t.priority == p, { actions.onUpdate(t, mapOf("priority" to p), null) }, label = { Text(p?.replaceFirstChar { it.uppercase() } ?: "None") }, modifier = Modifier.heightIn(min = 48.dp))
-            }
-        }
+        // One track of four, not four loose chips: a priority is a single choice on a scale.
+        com.daffyderp.rhylotic.core.designsystem.RhySegmented(
+            options = listOf<String?>(null, "low", "medium", "high"), selected = t.priority,
+            onSelect = { p -> actions.onUpdate(t, mapOf("priority" to p), null) },
+            label = { it?.replaceFirstChar { c -> c.uppercase() } ?: "None" },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalAlignment = Alignment.CenterVertically) {
             RhySecondaryButton(onClick = { onDone(); actions.onOpenNote(t.noteId) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Open “${t.noteTitle.ifBlank { "Untitled" }}”", maxLines = 1, overflow = TextOverflow.Ellipsis)

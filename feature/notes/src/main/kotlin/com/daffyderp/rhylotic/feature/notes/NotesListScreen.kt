@@ -936,6 +936,7 @@ private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, 
         title = {
             // At large text the four actions leave room only for the number; TalkBack still hears "3 selected".
             Text(if (com.daffyderp.rhylotic.core.designsystem.largeText()) "$count" else "$count selected", maxLines = 1,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "lnum"), color = Rhy.palette.accent,
                 modifier = Modifier.semantics { contentDescription = "$count selected"; liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         },
         actions = {
