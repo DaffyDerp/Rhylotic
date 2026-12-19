@@ -174,15 +174,28 @@ internal fun WebChart(
         // Draw positions: layout plus drift, shared by drawing and hit-testing.
         val sx = remember(layout) { FloatArray(layout.size) }
         val sy = remember(layout) { FloatArray(layout.size) }
-        val phase = remember(layout) { FloatArray(layout.size) { (it * 2.3999632f) % (2f * PI.toFloat()) } }
+        // Each node's drift phase, kept as sines and cosines: with the angle-addition identities a
+        // frame needs four trig calls in all instead of two per node (benchmark traces, Phase 4).
+        val phaseSin = remember(layout) { FloatArray(layout.size) { sin((it * 2.3999632f) % (2f * PI.toFloat())) } }
+        val phaseCos = remember(layout) { FloatArray(layout.size) { cos((it * 2.3999632f) % (2f * PI.toFloat())) } }
+        val phase2Sin = remember(layout) { FloatArray(layout.size) { sin(((it * 2.3999632f) % (2f * PI.toFloat())) * 1.7f) } }
+        val phase2Cos = remember(layout) { FloatArray(layout.size) { cos(((it * 2.3999632f) % (2f * PI.toFloat())) * 1.7f) } }
         fun place() {
             val t = clock / 1e9f
             val amp = if (still) 0f else DRIFT * (1f - layout.alpha).coerceIn(0f, 1f)
-            for (i in 0 until layout.size) {
-                val dx = if (amp > 0f) sin(t * 0.31f + phase[i]) * amp else 0f
-                val dy = if (amp > 0f) cos(t * 0.27f + phase[i] * 1.7f) * amp else 0f
-                sx[i] = (layout.x[i] + dx) * scale + offset.x
-                sy[i] = (layout.y[i] + dy) * scale + offset.y
+            val k = scale; val ox = offset.x; val oy = offset.y
+            val x = layout.x; val y = layout.y
+            if (amp > 0f) {
+                // sin(a + p) = sin a cos p + cos a sin p;  cos(b + q) = cos b cos q - sin b sin q
+                val sa = sin(t * 0.31f) * amp; val ca = cos(t * 0.31f) * amp
+                val sb = sin(t * 0.27f) * amp; val cb = cos(t * 0.27f) * amp
+                for (i in 0 until layout.size) {
+                    sx[i] = (x[i] + sa * phaseCos[i] + ca * phaseSin[i]) * k + ox
+                    sy[i] = (y[i] + cb * phase2Cos[i] - sb * phase2Sin[i]) * k + oy
+                }
+            } else for (i in 0 until layout.size) {
+                sx[i] = x[i] * k + ox
+                sy[i] = y[i] * k + oy
             }
         }
         fun radius(i: Int) = (2.6f + sqrt(graph.nodes[i].degree.toFloat()) * 1.5f).coerceAtMost(11f) * px

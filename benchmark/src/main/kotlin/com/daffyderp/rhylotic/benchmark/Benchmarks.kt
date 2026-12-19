@@ -122,8 +122,9 @@ class GardenBenchmark {
 
     @Test fun gardenAnimation() = rule.measureRepeated(
         packageName = PACKAGE,
+        // No FrameTimingMetric here: on CI's software-rendered emulator the Garden's frames are so
+        // slow that the library's frame query fails ("Observed frame in trace missing id").
         metrics = listOf(
-            FrameTimingMetric(),
             TraceSectionMetric("garden.frame", TraceSectionMetric.Mode.Average),
             TraceSectionMetric("garden.frame", TraceSectionMetric.Mode.Max),
         ),
