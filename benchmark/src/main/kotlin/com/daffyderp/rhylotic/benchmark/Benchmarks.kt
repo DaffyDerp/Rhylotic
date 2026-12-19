@@ -39,8 +39,12 @@ private fun MacrobenchmarkScope.open(route: String? = null) {
  * Waits for the node tagged [res]. If it never shows, fails with the window hierarchy in the
  * message (and in logcat), so a CI failure says what was on screen instead of just "not found".
  */
-private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): androidx.test.uiautomator.UiObject2 =
-    device.wait(Until.findObject(By.res(res)), timeoutMs) ?: run {
+private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): androidx.test.uiautomator.UiObject2 {
+    // A system app's "isn't responding" dialog (the emulator is slow) can cover the app: wait it out.
+    device.findObject(By.res("android:id/aerr_wait"))?.click()
+    return device.wait(Until.findObject(By.res(res)), timeoutMs)
+        ?: device.findObject(By.res("android:id/aerr_wait"))?.let { it.click(); device.wait(Until.findObject(By.res(res)), timeoutMs) }
+        ?: run {
         val out = java.io.ByteArrayOutputStream()
         runCatching { device.dumpWindowHierarchy(out) }
         val screen = out.toString().lines().filter { "text=\"\"" !in it || "resource-id=\"\"" !in it }.joinToString("\n").take(8_000)
@@ -53,6 +57,7 @@ private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): and
         }
         error("$res not found. On screen:\n$screen")
     }
+}
 
 /** Cold start: target under 400 ms to first frame. */
 @RunWith(AndroidJUnit4::class)
