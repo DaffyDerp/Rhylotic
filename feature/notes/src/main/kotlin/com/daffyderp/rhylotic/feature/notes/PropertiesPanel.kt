@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,11 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -85,7 +81,7 @@ fun PropertiesPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(collection.item.replaceFirstChar { it.uppercase() } + " details", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                Icon(if (open) RhyIcons.ChevronUp else RhyIcons.ChevronDown, contentDescription = null)
             }
             if (open) for (f in fields) {
                 Row(
@@ -178,7 +174,7 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
                                 val max = f.max ?: 5
                                 Row {
                                     for (i in 1..max) IconButton(onClick = { number = if (number == i.toFloat()) 0f else i.toFloat() }, modifier = Modifier.semantics { stateDescription = if (number >= i) "On" else "Off" }) {
-                                        Icon(if (number >= i) Icons.Outlined.Star else Icons.Outlined.StarBorder, contentDescription = "$i of $max", tint = MaterialTheme.colorScheme.tertiary)
+                                        Icon(if (number >= i) RhyIcons.StarFilled else RhyIcons.Star, contentDescription = "$i of $max", tint = MaterialTheme.colorScheme.tertiary)
                                     }
                                 }
                             }

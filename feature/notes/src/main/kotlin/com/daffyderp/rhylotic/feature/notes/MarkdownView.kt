@@ -1,10 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
-import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Info
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,9 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -261,7 +254,7 @@ internal fun MarkdownView(
                         ) {
                             Text(ann(b.text), style = style, modifier = Modifier.weight(1f))
                             androidx.compose.material3.Icon(
-                                if (folded) Icons.AutoMirrored.Outlined.KeyboardArrowRight else Icons.Outlined.ExpandMore,
+                                if (folded) RhyIcons.ChevronRight else RhyIcons.ChevronDown,
                                 contentDescription = if (folded) "Folded" else null,
                                 tint = colors.outline,
                                 modifier = Modifier.size(20.dp),
@@ -516,11 +509,11 @@ internal fun spokenText(md: String): String = md
 private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
     val c = MaterialTheme.colorScheme
     val (bg, fg, icon) = when (b.kind) {
-        CalloutKind.Note -> Triple(c.secondaryContainer, c.onSecondaryContainer, Icons.Outlined.Info)
-        CalloutKind.Tip -> Triple(c.primaryContainer, c.onPrimaryContainer, Icons.Outlined.Lightbulb)
-        CalloutKind.Warning -> Triple(c.tertiaryContainer, c.onTertiaryContainer, Icons.Outlined.WarningAmber)
-        CalloutKind.Danger -> Triple(c.errorContainer, c.onErrorContainer, Icons.Outlined.ErrorOutline)
-        CalloutKind.Quote -> Triple(c.surfaceContainerHigh, c.onSurfaceVariant, Icons.Outlined.FormatQuote)
+        CalloutKind.Note -> Triple(c.secondaryContainer, c.onSecondaryContainer, RhyIcons.Info)
+        CalloutKind.Tip -> Triple(c.primaryContainer, c.onPrimaryContainer, RhyIcons.Lightbulb)
+        CalloutKind.Warning -> Triple(c.tertiaryContainer, c.onTertiaryContainer, RhyIcons.Warning)
+        CalloutKind.Danger -> Triple(c.errorContainer, c.onErrorContainer, RhyIcons.Error)
+        CalloutKind.Quote -> Triple(c.surfaceContainerHigh, c.onSurfaceVariant, RhyIcons.Quote)
     }
     androidx.compose.material3.Surface(color = bg.copy(alpha = 0.55f), contentColor = fg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {

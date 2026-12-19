@@ -1,9 +1,7 @@
 package com.daffyderp.rhylotic
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material.icons.outlined.Link
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +32,7 @@ fun WelcomeContent(onImport: () -> Unit, onStartFresh: () -> Unit) {
     // Scrolls, so at the largest text sizes the buttons are never out of reach.
     Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(s.xxl), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(s.lg)) {
-            Icon(Icons.Outlined.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+            Icon(RhyIcons.Book, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
             Text("Welcome to Rhylotic", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
             Text(
                 "A quiet place for notes, linked thoughts and lists.",
@@ -45,9 +41,9 @@ fun WelcomeContent(onImport: () -> Unit, onStartFresh: () -> Unit) {
             )
             Column(verticalArrangement = Arrangement.spacedBy(s.sm)) {
                 for ((icon, line) in listOf(
-                    Icons.Outlined.Link to "Markdown notes that link to each other, with tags, folders and search.",
-                    Icons.Outlined.TaskAlt to "Tasks with reminders, collections for books and recipes, quick capture.",
-                    Icons.Outlined.Lock to "Private: everything stays on this phone, with locks and your own backups.",
+                    RhyIcons.Link to "Markdown notes that link to each other, with tags, folders and search.",
+                    RhyIcons.Tasks to "Tasks with reminders, collections for books and recipes, quick capture.",
+                    RhyIcons.Lock to "Private: everything stays on this phone, with locks and your own backups.",
                 )) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.Top) {
                     Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).size(20.dp))
                     Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = s.md))

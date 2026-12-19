@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""
+Rhylotic Line: the app's own icon set (DESIGN.md §5).
+
+Every glyph is defined once here, on a 24-unit grid with a 20-unit live area. Stroke widths follow
+broad-nib logic, the way a calligraphy pen held at an angle leaves them: vertical strokes heavy (V),
+horizontal strokes light (H), diagonals and curves in between (D). That contrast is what makes the
+set feel drawn rather than built from a template.
+
+    python3 tools/icons/rhyicons.py kotlin  > core/designsystem/.../RhyIcons.kt
+    python3 tools/icons/rhyicons.py sheet out.svg   (contact sheet for review)
+"""
+import math
+import sys
+
+V, H, D, F = 1.75, 1.35, 1.5, 1.15  # vertical, horizontal, diagonal/curve, fine detail
+
+ICONS = {}
+MIRRORED = set()
+
+
+def icon(name, mirror=False):
+    def deco(fn):
+        ICONS[name] = fn()
+        if mirror:
+            MIRRORED.add(name)
+        return fn
+    return deco
+
+
+def s(d, w=D):
+    return ("s", d, w)
+
+
+def f(d):
+    return ("f", d, 0)
+
+
+def circle_d(cx, cy, r):
+    return f"M{cx - r:g} {cy:g}a{r:g} {r:g} 0 1 0 {2 * r:g} 0a{r:g} {r:g} 0 1 0 {-2 * r:g} 0z"
+
+
+def ring(cx, cy, r, w=D):
+    return s(circle_d(cx, cy, r), w)
+
+
+def dot(cx, cy, r):
+    return f(circle_d(cx, cy, r))
+
+
+def rrect(x, y, w, h, r):
+    return (f"M{x + r:g} {y:g}h{w - 2 * r:g}a{r:g} {r:g} 0 0 1 {r:g} {r:g}v{h - 2 * r:g}"
+            f"a{r:g} {r:g} 0 0 1 {-r:g} {r:g}h{-(w - 2 * r):g}a{r:g} {r:g} 0 0 1 {-r:g} {-r:g}"
+            f"v{-(h - 2 * r):g}a{r:g} {r:g} 0 0 1 {r:g} {-r:g}z")
+
+
+def taper(x1, y1, x2, y2, w1, w2):
+    """A nib stroke from (x1,y1) to (x2,y2), w1 wide at the start and w2 at the end, round-ended."""
+    ang = math.atan2(y2 - y1, x2 - x1)
+    nx, ny = -math.sin(ang), math.cos(ang)
+    r1, r2 = w1 / 2, w2 / 2
+    a = (x1 + nx * r1, y1 + ny * r1)
+    b = (x2 + nx * r2, y2 + ny * r2)
+    c = (x2 - nx * r2, y2 - ny * r2)
+    d = (x1 - nx * r1, y1 - ny * r1)
+    return f(f"M{a[0]:.2f} {a[1]:.2f}L{b[0]:.2f} {b[1]:.2f}A{r2:.2f} {r2:.2f} 0 0 1 {c[0]:.2f} {c[1]:.2f}"
+             f"L{d[0]:.2f} {d[1]:.2f}A{r1:.2f} {r1:.2f} 0 0 1 {a[0]:.2f} {a[1]:.2f}z")
+
+
+def corners(inset=4.0, arm=4.0, r=1.6, w=D):
+    a, b = inset, 24 - inset
+    return [
+        s(f"M{a} {a + arm}V{a + r}a{r} {r} 0 0 1 {r} {-r}H{a + arm}", w),
+        s(f"M{b - arm} {a}H{b - r}a{r} {r} 0 0 1 {r} {r}V{a + arm}", w),
+        s(f"M{b} {b - arm}V{b - r}a{r} {r} 0 0 1 {-r} {r}H{b - arm}", w),
+        s(f"M{a + arm} {b}H{a + r}a{r} {r} 0 0 1 {-r} {-r}V{b - arm}", w),
+    ]
+
+
+def star_d(cx=12, cy=12.4, R=8.4, r=3.7):
+    pts = []
+    for i in range(10):
+        ang = -math.pi / 2 + i * math.pi / 5
+        rad = R if i % 2 == 0 else r
+        pts.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    return "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in pts) + "z"
+
+
+def gear_d(cx=12, cy=12, ro=8.7, ri=6.7, teeth=8):
+    pts = []
+    step = 2 * math.pi / teeth
+    for i in range(teeth):
+        a = i * step - math.pi / 2
+        for da, r in ((-0.30, ri), (-0.17, ro), (0.17, ro), (0.30, ri)):
+            pts.append((cx + r * math.cos(a + da * step / 0.75 * 0.75), cy + r * math.sin(a + da * step / 0.75 * 0.75)))
+    return "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in pts) + "z"
+
+
+# ---------------------------------------------------------------- glyphs
+
+@icon("Close")
+def _(): return [s("M6.5 6.5Q11.8 11.7 17.5 17.5"), s("M17.5 6.5Q12.2 11.9 6.5 17.5")]
+
+@icon("Add")
+def _(): return [s("M12 5v14", V), s("M5 12h14", H)]
+
+@icon("Error")
+def _(): return [ring(12, 12, 8.5), s("M12 7.6v5.6", V), dot(12, 16.4, 1.05)]
+
+@icon("More")
+def _(): return [dot(12, 5.5, 1.5), dot(12, 12, 1.5), dot(12, 18.5, 1.5)]
+
+@icon("Search")
+def _(): return [ring(10.4, 10.4, 6.1), s("M7.4 9.3a3.3 3.3 0 0 1 2-2", F), s("M15 15l4.9 4.9", 2.2)]
+
+@icon("SearchOff")
+def _(): return [ring(10.4, 10.4, 6.1), s("M8.6 8.6l3.6 3.6M12.2 8.6l-3.6 3.6", F + .1), s("M15 15l4.9 4.9", 2.2)]
+
+@icon("Tasks")
+def _(): return [s("M20.2 11.4a8.2 8.2 0 1 1-4.5-6.8"), s("M8.3 11.9l2.8 2.8L20 5.4")]
+
+@icon("Tag")
+def _(): return [
+    s("M4 12.3V5.5A1.5 1.5 0 0 1 5.5 4h6.8l8.2 8.2a1.6 1.6 0 0 1 0 2.3l-5.9 5.9a1.6 1.6 0 0 1-2.3 0z"),
+    ring(8.3, 8.3, 1.35, F), s("M7.4 7.4C6.2 5.9 4.9 4.1 2.6 3.2", F - .15)]
+
+@icon("Lock")
+def _(): return [s("M8 10.5V8a4 4 0 0 1 8 0v2.5"), s(rrect(5, 10.5, 14, 10, 2.4)), dot(12, 14.9, 1.25), s("M12 15.6v2.1", 1.4)]
+
+@icon("Unlock")
+def _(): return [s("M8 10.5V8a4 4 0 0 1 7.7-1.5"), s(rrect(5, 10.5, 14, 10, 2.4)), dot(12, 14.9, 1.25), s("M12 15.6v2.1", 1.4)]
+
+@icon("Quill")
+def _(): return [
+    s("M19.6 4.4C13.8 4.9 9.6 8.7 7.7 15.2l1.1 1.1C15.3 14.4 19.1 10.2 19.6 4.4z", 1.3),
+    s("M15.6 8.4L11.2 12.8", F), taper(17.2, 6.8, 4.6, 19.4, .9, 1.9), s("M12 20.2h7.6", H)]
+
+@icon("Delete")
+def _(): return [s("M4.5 7.5h15", H), s("M6 7.5l1.4 11.4a1.8 1.8 0 0 0 1.8 1.6h5.6a1.8 1.8 0 0 0 1.8-1.6L18 7.5"),
+                 s("M10 10.6l.3 6.8", F), s("M14 10.6l-.3 6.8", F), s("M9.6 7.5c.2-1.8 1.1-2.9 2.4-2.9s2.2 1.1 2.4 2.9", F)]
+
+@icon("DeleteForever")
+def _(): return [s("M4.5 7.5h15", H), s("M6 7.5l1.4 11.4a1.8 1.8 0 0 0 1.8 1.6h5.6a1.8 1.8 0 0 0 1.8-1.6L18 7.5"),
+                 s("M10 11.6l4 4M14 11.6l-4 4", 1.35), s("M9.6 7.5c.2-1.8 1.1-2.9 2.4-2.9s2.2 1.1 2.4 2.9", F)]
+
+@icon("Pin")
+def _(): return [s("M8.8 3.8h6.4", H), s("M10 4v5.2l-3 3.1v1.4h10v-1.4l-3-3.1V4"), taper(12, 13.8, 12, 20.8, 1.7, .55)]
+
+@icon("Mic")
+def _(): return [s(rrect(9, 3.5, 6, 10.6, 3)), s("M5.8 11.4a6.2 6.2 0 0 0 12.4 0"), s("M12 17.7v2.8", V), s("M9 20.5h6", H)]
+
+@icon("Stop")
+def _(): return [f(rrect(6.5, 6.5, 11, 11, 2.4))]
+
+@icon("Collections")
+def _(): return [s(rrect(4, 6, 3.8, 14, .9)), s(rrect(9.2, 4, 3.8, 16, .9)),
+                 s("M14.7 6.8l3.4-.9 3.4 13.2-3.4.9z"), s("M4 9.2h3.8", F), s("M9.2 7.4h3.8", F), s("M9.2 16.6h3.8", F)]
+
+@icon("Book")
+def _(): return [s("M12 6.6c-2-1.6-4.8-2.2-8.5-2v13c3.7-.2 6.5.4 8.5 2 2-1.6 4.8-2.2 8.5-2v-13c-3.7-.2-6.5.4-8.5 2z", 1.4),
+                 s("M12 6.6v12.9", V - .1), s("M6 8.4c1.6 0 2.9.3 4 .9", F - .1), s("M18 8.4c-1.6 0-2.9.3-4 .9", F - .1),
+                 s("M6 11.4c1.6 0 2.9.3 4 .9", F - .1), s("M18 11.4c-1.6 0-2.9.3-4 .9", F - .1)]
+
+@icon("Sort")
+def _(): return [s("M4 7h16", H + .1), s("M4 12h11", H + .1), s("M4 17h6", H + .1)]
+
+@icon("Link")
+def _(): return [s("M10.2 13.8a3.6 3.6 0 0 0 5.1 0l3-3a3.6 3.6 0 0 0-5.1-5.1l-1.2 1.2"),
+                 s("M13.8 10.2a3.6 3.6 0 0 0-5.1 0l-3 3a3.6 3.6 0 0 0 5.1 5.1l1.2-1.2")]
+
+@icon("ChevronUp")
+def _(): return [s("M6.8 14.6l5.2-5.2 5.2 5.2", 1.6)]
+
+@icon("ChevronDown")
+def _(): return [s("M6.8 9.4l5.2 5.2 5.2-5.2", 1.6)]
+
+@icon("ChevronRight", mirror=True)
+def _(): return [s("M9.4 6.8l5.2 5.2-5.2 5.2", 1.6)]
+
+@icon("ChevronLeft", mirror=True)
+def _(): return [s("M14.6 6.8L9.4 12l5.2 5.2", 1.6)]
+
+@icon("Image")
+def _(): return [s(rrect(3.5, 5, 17, 14, 2.2)), s("M3.9 16.6l5-5 4.2 4.2 2.4-2.4 4.7 4.7", 1.4), ring(15.4, 9.3, 1.55, F + .1)]
+
+@icon("Web")
+def _():
+    nodes = {"a": (5.2, 7.2, 1.5), "b": (12, 4.4, 1.25), "c": (18.7, 8.4, 1.6), "d": (15.3, 16, 1.4),
+             "e": (7.4, 17.8, 1.2), "m": (11.6, 11.4, 2.1)}
+    edges = [("a", "m", -1), ("b", "m", 1), ("c", "m", -1), ("d", "m", 1), ("e", "m", -1), ("a", "b", 1), ("b", "c", 1), ("c", "d", -1), ("e", "a", 1)]
+    out = []
+    for p, q, bend in edges:
+        x1, y1, _ = nodes[p]; x2, y2, _ = nodes[q]
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        nx, ny = -(y2 - y1), (x2 - x1)
+        L = math.hypot(nx, ny) or 1
+        cx, cy = mx + nx / L * .9 * bend, my + ny / L * .9 * bend
+        out.append(s(f"M{x1} {y1}Q{cx:.2f} {cy:.2f} {x2} {y2}", .95))
+    for x, y, r in nodes.values():
+        out.append(dot(x, y, r))
+    return out
+
+@icon("History")
+def _(): return [s("M4.6 12a7.4 7.4 0 1 0 2.2-5.3"), s("M4.4 4.6v3.8h3.8", 1.4), s("M12 8v4.3l2.9 1.9")]
+
+@icon("BackupRestore")
+def _(): return [s("M4.6 12a7.4 7.4 0 1 0 2.2-5.3"), s("M4.4 4.6v3.8h3.8", 1.4), dot(12, 12, 1.7)]
+
+@icon("Warning")
+def _(): return [s("M10.6 4.7a1.6 1.6 0 0 1 2.8 0l7.6 13.4a1.6 1.6 0 0 1-1.4 2.4H4.4A1.6 1.6 0 0 1 3 18.1z"),
+                 s("M12 9.6v4.6", V), dot(12, 17.1, 1.05)]
+
+@icon("Visible")
+def _(): return [s("M2.8 12c2.2-4 5.4-6.2 9.2-6.2s7 2.2 9.2 6.2c-2.2 4-5.4 6.2-9.2 6.2S5 16 2.8 12z"), ring(12, 12, 3), dot(12, 12, 1.1)]
+
+@icon("Hidden")
+def _(): return [s("M3 10.2c2.4 3 5.4 4.7 9 4.7s6.6-1.7 9-4.7"),
+                 s("M6.2 13.1l-1.5 2.1", F + .1), s("M10 14.7l-.5 2.5", F + .1), s("M14 14.7l.5 2.5", F + .1), s("M17.8 13.1l1.5 2.1", F + .1)]
+
+@icon("Title")
+def _(): return [s("M5 6.5h14", H), s("M12 6.5v12", V), s("M9.4 18.5h5.2", H), s("M5 6.5v1.8", F + .1), s("M19 6.5v1.8", F + .1)]
+
+@icon("Star")
+def _(): return [s(star_d(), 1.4)]
+
+@icon("StarFilled")
+def _(): return [f(star_d()), s(star_d(), 1.4)]
+
+@icon("Settings")
+def _(): return [s(gear_d(), 1.4), ring(12, 12, 2.9)]
+
+@icon("Restore")
+def _(): return [s("M4.5 14.5v3.3a1.7 1.7 0 0 0 1.7 1.7h11.6a1.7 1.7 0 0 0 1.7-1.7v-3.3"), s("M12 15.2V4.6", V), s("M8 8.4l4-4 4 4")]
+
+@icon("Download")
+def _(): return [s("M4.5 14.5v3.3a1.7 1.7 0 0 0 1.7 1.7h11.6a1.7 1.7 0 0 0 1.7-1.7v-3.3"), s("M12 4.2v10.6", V), s("M8 11l4 4 4-4")]
+
+@icon("Repeat")
+def _(): return [s("M16.8 3.8l2.9 2.9-2.9 2.9"), s("M4.3 11.5V10a3.3 3.3 0 0 1 3.3-3.3h12"),
+                 s("M7.2 20.2l-2.9-2.9 2.9-2.9"), s("M19.7 12.5V14a3.3 3.3 0 0 1-3.3 3.3h-12")]
+
+@icon("Circle")
+def _(): return [ring(12, 12, 8)]
+
+@icon("QrScan")
+def _(): return corners() + [s(rrect(8, 8, 3.2, 3.2, .6), F), s(rrect(12.8, 8, 3.2, 3.2, .6), F), s(rrect(8, 12.8, 3.2, 3.2, .6), F), dot(14.4, 14.4, 1.05)]
+
+@icon("Camera")
+def _(): return [s("M4 8.2a1.7 1.7 0 0 1 1.7-1.7h2.5l1.5-2h4.6l1.5 2h2.5A1.7 1.7 0 0 1 20 8.2v9.6a1.7 1.7 0 0 1-1.7 1.7H5.7A1.7 1.7 0 0 1 4 17.8z"),
+                 ring(12, 13, 3.6), dot(17, 9.3, .8)]
+
+@icon("Lightbulb")
+def _(): return [s("M9 17.4v-1.1c0-1.2-.6-2.2-1.5-3.1A5.6 5.6 0 0 1 12 3.5a5.6 5.6 0 0 1 4.5 9.7c-.9.9-1.5 1.9-1.5 3.1v1.1"),
+                 s("M9.2 17.6h5.6", H), s("M10 20.3h4", H), s("M10.4 11.6l1.6 1.6 1.6-1.6", F - .1)]
+
+@icon("Info")
+def _(): return [ring(12, 12, 8.5), s("M12 11v5.6", V), dot(12, 7.8, 1.05), s("M10.7 11H12", F)]
+
+@icon("Quote")
+def _(): return [dot(7.8, 14.6, 2.4), s("M5.5 14.2C5.3 10.8 6.6 8.3 9.6 6.9"), dot(16.3, 14.6, 2.4), s("M14 14.2c-.2-3.4 1.1-5.9 4.1-7.3")]
+
+@icon("Italic")
+def _(): return [s("M14.4 5.1L9.6 18.9", 1.6), s("M11.2 5h6.3", H), s("M6.5 19h6.3", H)]
+
+@icon("Bold")
+def _(): return [s("M7.2 5h5.4a3.5 3.5 0 0 1 0 7H7.2", 1.9), s("M7.2 12h6.3a3.7 3.7 0 0 1 0 7.4H7.2", 1.9), s("M7.2 5v14.4", 2.2)]
+
+FOLDER = "M3.5 7.2A1.7 1.7 0 0 1 5.2 5.5h4l2 2h7.6a1.7 1.7 0 0 1 1.7 1.7v8.6a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"
+
+@icon("Folder")
+def _(): return [s(FOLDER), s("M3.8 10.2h16.4", F - .1)]
+
+@icon("NewFolder")
+def _(): return [s(FOLDER), s("M12 10.6v5.2", V - .15), s("M9.4 13.2h5.2", H)]
+
+@icon("Move")
+def _(): return [s(FOLDER), s("M8.4 13.2h6.6", H), s("M12.6 10.7l2.5 2.5-2.5 2.5")]
+
+@icon("Flag")
+def _(): return [taper(5.6, 3.8, 5.6, 20.6, 1.9, 1.5), s("M5.6 4.8c3-1.4 5.5 1.4 8.5 0s3.6-.8 4.5-.3v8c-.9-.5-1.6-1.4-4.5.3s-5.5-1.4-8.5 0", 1.4)]
+
+@icon("Fingerprint")
+def _(): return [s("M6 18c-1-1.8-1.5-3.8-1.5-6a7.5 7.5 0 0 1 13.8-4.1", 1.3), s("M19.4 11c.1.6.1 1.2.1 1.8", 1.3),
+                 s("M8.6 19.6c-.8-1.7-1.3-3.6-1.3-5.6v-2a4.7 4.7 0 0 1 9.4 0v1", 1.3), s("M16.7 16.5c-.2 1.3-.6 2.6-1.1 3.7", 1.3),
+                 s("M12 12v2.5c0 2.2.6 4.2 1.6 6", 1.3)]
+
+@icon("FilterOff")
+def _(): return [s("M3.5 5h13l-5 6v5.8l-3 1.6V11z"), s("M15.6 13.6l4.4 4.4M20 13.6l-4.4 4.4", 1.35)]
+
+@icon("Scan")
+def _(): return corners() + [s("M8.2 9.8h7.6", F + .05), s("M8.2 12.8h7.6", F + .05), s("M8.2 15.8h4.6", F + .05)]
+
+@icon("Note")
+def _(): return [s("M6.6 3.5H14l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H6.6A1.5 1.5 0 0 1 5.1 19V5a1.5 1.5 0 0 1 1.5-1.5z"),
+                 s("M14 3.6V8h4.4", F + .1), s("M8.4 12h6.8", F + .05), s("M8.4 15h6.8", F + .05), s("M8.4 18h3.8", F + .05)]
+
+@icon("Copy")
+def _(): return [s("M15.4 4.4H7a1.8 1.8 0 0 0-1.8 1.8v10", 1.4), s(rrect(8.8, 7.8, 10, 12.7, 1.8))]
+
+@icon("CloudOff")
+def _(): return [s("M7 18.5a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6-1.2 4.6 4.6 0 0 1 .6 9.2z"), s("M4.2 4.2l15.6 15.6", 1.4)]
+
+@icon("CheckCircle")
+def _(): return [ring(12, 12, 8.5), s("M8.2 12.3l2.6 2.6 5-5.4")]
+
+@icon("Checkbox")
+def _(): return [s(rrect(4.5, 4.5, 15, 15, 3.2)), s("M8.1 12.2l2.8 2.8 5.2-5.8")]
+
+@icon("Focus")
+def _(): return corners() + [ring(12, 12, 3.2), dot(12, 12, 1.2)]
+
+@icon("Archive")
+def _(): return [s(rrect(3.8, 5, 16.4, 4.6, 1.2)), s("M5.4 9.6v8.4A1.5 1.5 0 0 0 6.9 19.5h10.2A1.5 1.5 0 0 0 18.6 18V9.6"), s("M10 13h4", H)]
+
+@icon("Attach")
+def _(): return [s("M15.5 7.6l-6.4 6.5a1.8 1.8 0 0 0 2.6 2.6l7-7.2a3.6 3.6 0 0 0-5.1-5.1l-7.2 7.3a5.4 5.4 0 0 0 7.6 7.6l5.7-5.8")]
+
+@icon("Back", mirror=True)
+def _(): return [s("M19.6 12H5.2", H), s("M10.6 6L4.6 12l6 6", 1.6)]
+
+@icon("Forward", mirror=True)
+def _(): return [s("M4.4 12h14.4", H), s("M13.4 6l6 6-6 6", 1.6)]
+
+@icon("Undo", mirror=True)
+def _(): return [s("M8.8 6.4L4.4 10.8l4.4 4.4"), s("M4.8 10.8H14a5 5 0 0 1 0 10h-2.2")]
+
+@icon("Redo", mirror=True)
+def _(): return [s("M15.2 6.4l4.4 4.4-4.4 4.4"), s("M19.2 10.8H10a5 5 0 0 0 0 10h2.2")]
+
+@icon("List", mirror=True)
+def _(): return [dot(5, 7, 1.3), dot(5, 12, 1.3), dot(5, 17, 1.3), s("M9 7h11", H), s("M9 12h11", H), s("M9 17h11", H)]
+
+@icon("Sprout")
+def _(): return [s("M12 20.5v-9.2", V), s("M12 14.2C12 10.6 9.5 8.6 5.5 8.6c0 3.5 2.6 5.6 6.5 5.6z", 1.4),
+                 s("M12 11.6c0-3.6 2.4-6 6.5-6 0 3.8-2.6 6-6.5 6z", 1.4), s("M7.5 20.5h9", H)]
+
+@icon("Calendar")
+def _(): return [s(rrect(4, 5.5, 16, 14.5, 2.2)), s("M4 10h16", H), s("M8.5 3.6v3.6", V - .1), s("M15.5 3.6v3.6", V - .1), dot(8.5, 14, 1), dot(12, 14, 1), dot(15.5, 14, 1)]
+
+@icon("Board")
+def _(): return [s(rrect(3.8, 4.5, 4.6, 15, 1.2)), s(rrect(9.7, 4.5, 4.6, 10, 1.2)), s(rrect(15.6, 4.5, 4.6, 12.5, 1.2))]
+
+@icon("Table")
+def _(): return [s("M4 6.5h16", H), s("M4 11.5h16", F), s("M4 15.5h16", F), s("M4 19.5h16", F), s("M9.4 6.5v13", F)]
+
+
+ALIASES = {
+    # Material name -> Rhylotic name, used by the migration script.
+    "Close": "Close", "ArrowBack": "Back", "Add": "Add", "ErrorOutline": "Error", "MoreVert": "More",
+    "Search": "Search", "TaskAlt": "Tasks", "Tag": "Tag", "Lock": "Lock", "Edit": "Quill",
+    "DeleteOutline": "Delete", "Delete": "Delete", "PushPin": "Pin", "Mic": "Mic",
+    "CollectionsBookmark": "Collections", "AutoStories": "Book", "KeyboardArrowRight": "ChevronRight",
+    "KeyboardArrowLeft": "ChevronLeft", "KeyboardArrowUp": "ChevronUp", "KeyboardArrowDown": "ChevronDown",
+    "ExpandMore": "ChevronDown", "ExpandLess": "ChevronUp", "Sort": "Sort", "Link": "Link", "Image": "Image",
+    "Hub": "Web", "History": "History", "WarningAmber": "Warning", "VisibilityOff": "Hidden",
+    "Visibility": "Visible", "Title": "Title", "Stop": "Stop", "StarBorder": "Star", "Star": "StarFilled",
+    "SettingsBackupRestore": "BackupRestore", "Settings": "Settings", "SearchOff": "SearchOff",
+    "Restore": "Restore", "Repeat": "Repeat", "RadioButtonUnchecked": "Circle", "QrCodeScanner": "QrScan",
+    "PhotoCamera": "Camera", "Lightbulb": "Lightbulb", "Info": "Info", "FormatQuote": "Quote",
+    "FormatItalic": "Italic", "FormatBold": "Bold", "Folder": "Folder", "Flag": "Flag",
+    "Fingerprint": "Fingerprint", "FilterAltOff": "FilterOff", "DriveFileMove": "Move", "Download": "Download",
+    "DocumentScanner": "Scan", "Description": "Note", "DeleteForever": "DeleteForever",
+    "CreateNewFolder": "NewFolder", "ContentCopy": "Copy", "CloudOff": "CloudOff", "CheckCircle": "CheckCircle",
+    "CheckBox": "Checkbox", "CenterFocusStrong": "Focus", "Backup": "Archive", "AttachFile": "Attach",
+    "Undo": "Undo", "Redo": "Redo", "FormatListBulleted": "List",
+}
+
+
+def kotlin():
+    out = ["// Generated by tools/icons/rhyicons.py. Edit the generator, not this file.",
+           "package com.daffyderp.rhylotic.core.designsystem.icons", "",
+           "import androidx.compose.ui.graphics.Color",
+           "import androidx.compose.ui.graphics.SolidColor",
+           "import androidx.compose.ui.graphics.StrokeCap",
+           "import androidx.compose.ui.graphics.StrokeJoin",
+           "import androidx.compose.ui.graphics.vector.ImageVector",
+           "import androidx.compose.ui.graphics.vector.addPathNodes",
+           "import androidx.compose.ui.unit.dp", "",
+           "/**",
+           " * Rhylotic Line (DESIGN.md §5): fine-line, broad-nib icons drawn for this app. Every Material",
+           " * icon in the app is replaced by one of these. Tinted by LocalContentColor like any icon.",
+           " */",
+           "object RhyIcons {"]
+    for name in ICONS:
+        out.append(f"    val {name}: ImageVector by lazy {{ build(\"{name}\", {str(name in MIRRORED).lower()}, {name}_PARTS) }}")
+    out.append("")
+    for name, parts in ICONS.items():
+        items = ", ".join(f'P({"true" if k == "f" else "false"}, "{d}", {w}f)' for k, d, w in parts)
+        out.append(f"    private val {name}_PARTS = listOf({items})")
+    out += ["",
+            "    private class P(val fill: Boolean, val d: String, val w: Float)", "",
+            "    private fun build(name: String, mirror: Boolean, parts: List<P>): ImageVector {",
+            "        val b = ImageVector.Builder(name = \"Rhy.$name\", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = mirror)",
+            "        for (p in parts) {",
+            "            if (p.fill) b.addPath(addPathNodes(p.d), fill = SolidColor(Color.Black))",
+            "            else b.addPath(addPathNodes(p.d), stroke = SolidColor(Color.Black), strokeLineWidth = p.w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)",
+            "        }",
+            "        return b.build()",
+            "    }",
+            "}", ""]
+    return "\n".join(out)
+
+
+def sheet(path, ink="#1D1A15", bg="#FAF5EA", scale=3):
+    names = list(ICONS)
+    cols = 10
+    cell = 24 * scale + 40
+    rows = (len(names) + cols - 1) // cols
+    W, Hh = cols * cell, rows * (cell + 14)
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Hh}"><rect width="100%" height="100%" fill="{bg}"/>']
+    for i, n in enumerate(names):
+        x, y = (i % cols) * cell + 20, (i // cols) * (cell + 14) + 14
+        parts.append(f'<g transform="translate({x},{y}) scale({scale})">')
+        for k, d, w in ICONS[n]:
+            if k == "f":
+                parts.append(f'<path d="{d}" fill="{ink}"/>')
+            else:
+                parts.append(f'<path d="{d}" fill="none" stroke="{ink}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
+        parts.append("</g>")
+        parts.append(f'<text x="{x + 36}" y="{y + 24 * scale + 14}" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#7a6e60">{n}</text>')
+    parts.append("</svg>")
+    open(path, "w").write("".join(parts))
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "kotlin":
+        print(kotlin())
+    elif sys.argv[1] == "sheet":
+        sheet(sys.argv[2])
+    elif sys.argv[1] == "aliases":
+        for k, v in ALIASES.items():
+            print(k, v)

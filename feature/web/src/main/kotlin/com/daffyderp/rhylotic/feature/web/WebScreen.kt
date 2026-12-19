@@ -2,6 +2,7 @@
 
 package com.daffyderp.rhylotic.feature.web
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,12 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CenterFocusStrong
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -132,10 +127,10 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
             TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text(if (aroundOnly && focusTitle != null) "Around $focusTitle" else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = {
                     if (shown != null && !shown.first.isEmpty) {
-                        IconButton(onClick = { listOpen = true }) { Icon(Icons.Outlined.Search, contentDescription = "Find a note in the Web (as a list)") }
+                        IconButton(onClick = { listOpen = true }) { Icon(RhyIcons.Search, contentDescription = "Find a note in the Web (as a list)") }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -148,9 +143,9 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     LoadingState(Modifier.heightIn(max = 80.dp))
                     Text("Laying out your Web…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                load is WebLoad.Failed -> MessageState(Icons.Outlined.ErrorOutline, "The Web didn't load", load.message, actionLabel = "Back", onAction = onBack)
+                load is WebLoad.Failed -> MessageState(RhyIcons.Error, "The Web didn't load", load.message, actionLabel = "Back", onAction = onBack)
                 shown == null || shown.first.isEmpty -> MessageState(
-                    Icons.Outlined.Hub, "No links yet",
+                    RhyIcons.Web, "No links yet",
                     "The Web grows as you link notes with [[double brackets]]. Each linked note becomes a point, each link a thread.",
                     actionLabel = "Back to notes", onAction = onBack,
                 )
@@ -214,7 +209,7 @@ private fun SelectionCard(title: String, links: Int, onOpen: () -> Unit, onCentr
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                 Button(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open note") }
                 OutlinedButton(onClick = onCentre, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(RhyIcons.Focus, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(s.xs)); Text("Centre")
                 }
             }

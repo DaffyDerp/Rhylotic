@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,15 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,7 +97,7 @@ internal fun EditorScaffold(title: String, onBack: () -> Unit, action: (@Composa
             TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = { action?.invoke() },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -116,8 +108,8 @@ internal fun EditorScaffold(title: String, onBack: () -> Unit, action: (@Composa
 
 @Composable
 private fun MoveButtons(name: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit) {
-    IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Move $name up") }
-    IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Move $name down") }
+    IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(RhyIcons.ChevronUp, contentDescription = "Move $name up") }
+    IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(RhyIcons.ChevronDown, contentDescription = "Move $name down") }
 }
 
 @Composable
@@ -142,7 +134,7 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(f.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (f.hidden) Icon(Icons.Outlined.VisibilityOff, contentDescription = "Hidden", Modifier.padding(start = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (f.hidden) Icon(RhyIcons.Hidden, contentDescription = "Hidden", Modifier.padding(start = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(fieldSummary(f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -152,7 +144,7 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
             }
             item {
                 OutlinedButton(onClick = { onOpen(CollectionPage.NewField) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a field")
+                    Icon(RhyIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a field")
                 }
             }
         }
@@ -264,7 +256,7 @@ fun FieldPage(
                     Row(Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(adding, { adding = it }, label = { Text("New choice") }, singleLine = true, modifier = Modifier.weight(1f),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
-                        IconButton(onClick = add, enabled = adding.isNotBlank()) { Icon(Icons.Outlined.Add, contentDescription = "Add choice") }
+                        IconButton(onClick = add, enabled = adding.isNotBlank()) { Icon(RhyIcons.Add, contentDescription = "Add choice") }
                     }
                     Text("Removing a choice keeps it on ${c.items} that have it; it just isn't offered.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter))
                 }
@@ -274,7 +266,7 @@ fun FieldPage(
                     onClick = { countValues(field) { confirm = it } },
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.padding(Rhy.spacing.gutter).padding(top = Rhy.spacing.lg).heightIn(min = 48.dp),
-                ) { Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Remove field") }
+                ) { Icon(RhyIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Remove field") }
             }
         }
     }
@@ -302,7 +294,7 @@ private fun ChoiceRow(o: ChoiceOption, canUp: Boolean, canDown: Boolean, onColor
         // Reorder and remove live in a menu, so the name gets the room on small phones.
         var menu by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Options for ${o.name}") }
+            IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Options for ${o.name}") }
             androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Move up") }, enabled = canUp, onClick = { menu = false; onMove(-1) })
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Move down") }, enabled = canDown, onClick = { menu = false; onMove(1) })
@@ -328,13 +320,13 @@ fun ViewsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) ->
                         Text(viewSummary(c, v), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     MoveButtons(v.name, i > 0, i < c.views.size - 1) { by -> onEdit { CollectionEdits.moveView(it, v.id, by) } }
-                    IconButton(onClick = { onEdit { CollectionEdits.removeView(it, v.id) } }, enabled = c.views.size > 1) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove ${v.name}") }
+                    IconButton(onClick = { onEdit { CollectionEdits.removeView(it, v.id) } }, enabled = c.views.size > 1) { Icon(RhyIcons.Delete, contentDescription = "Remove ${v.name}") }
                 }
                 HorizontalDivider(Modifier.padding(start = Rhy.spacing.gutter), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             }
             item {
                 OutlinedButton(onClick = { onOpen(CollectionPage.NewView) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a view")
+                    Icon(RhyIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a view")
                 }
             }
         }
@@ -416,13 +408,13 @@ fun FiltersPage(c: NoteCollection, view: CollectionView, shown: Int, total: Int,
             itemsIndexedCompat(view.filters) { i, fs ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit filter") { onOpen(CollectionPage.Filter(i)) }.padding(start = Rhy.spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
                     Text(CollectionFilters.describe(c, fs, today), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { update(view.copy(filters = view.filters.filterIndexed { j, _ -> j != i })) }) { Icon(Icons.Outlined.Close, contentDescription = "Remove filter ${CollectionFilters.describe(c, fs, today)}") }
+                    IconButton(onClick = { update(view.copy(filters = view.filters.filterIndexed { j, _ -> j != i })) }) { Icon(RhyIcons.Close, contentDescription = "Remove filter ${CollectionFilters.describe(c, fs, today)}") }
                 }
                 HorizontalDivider(Modifier.padding(start = Rhy.spacing.gutter), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             }
             item {
                 OutlinedButton(onClick = { onOpen(CollectionPage.Filter(null)) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a filter")
+                    Icon(RhyIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a filter")
                 }
             }
         }

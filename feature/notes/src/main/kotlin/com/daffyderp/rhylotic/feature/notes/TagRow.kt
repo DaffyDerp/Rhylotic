@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -54,7 +52,7 @@ internal fun TagRow(
                 selected = false,
                 onClick = { onRemove(tag) },
                 label = { Text("#$tag") },
-                trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                trailingIcon = { Icon(RhyIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag. Double-tap to remove." },
             )
         }
@@ -69,7 +67,7 @@ internal fun TagRow(
         AssistChip(
             onClick = { adding = true },
             label = { Text("Tag") },
-            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            leadingIcon = { Icon(RhyIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add a tag" },
         )
     }

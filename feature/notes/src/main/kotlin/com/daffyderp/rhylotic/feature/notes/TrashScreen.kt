@@ -1,8 +1,8 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -96,14 +93,14 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
             TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Trash") },
-                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = {
                     if (!trashed.isNullOrEmpty()) {
                         val large = com.daffyderp.rhylotic.core.designsystem.largeText()
                         // At large text the title needs the room, so Empty trash joins the menu.
                         if (!large) TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Trash options") }
+                            IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Trash options") }
                             androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
                                 androidx.compose.material3.DropdownMenuItem(text = { Text("Restore all") }, onClick = { menu = false; actions.onRestoreAll() })
                                 if (large) androidx.compose.material3.DropdownMenuItem(text = { Text("Empty trash") }, onClick = { menu = false; confirmEmpty = true })
@@ -119,7 +116,7 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
         when {
             list == null -> LoadingState(Modifier.padding(padding))
             list.isEmpty() -> MessageState(
-                Icons.Outlined.DeleteOutline, "Trash is empty",
+                RhyIcons.Delete, "Trash is empty",
                 "Notes you move to the trash wait here until you restore them or delete them for good.",
                 modifier = Modifier.padding(padding),
             )

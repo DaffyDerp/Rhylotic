@@ -1,5 +1,17 @@
 package com.daffyderp.rhylotic.core.designsystem
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,11 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +32,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Centered message used for every empty, error and first-run state, so they share one calm voice. */
+/**
+ * Every empty, error and first-run state: a small engraved illustration, a Literata line and one
+ * sentence in italics (DESIGN.md §6). The illustration follows the icon's subject, or [art].
+ */
 @Composable
 fun MessageState(
     icon: ImageVector,
@@ -32,42 +44,67 @@ fun MessageState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    art: Engraving? = null,
 ) {
     val s = Rhy.spacing
-    Box(modifier.fillMaxSize().padding(s.xxl), contentAlignment = Alignment.Center) {
+    val p = Rhy.palette
+    Box(modifier.fillMaxSize().padding(horizontal = s.xxl, vertical = s.xl), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(s.md),
-            modifier = Modifier.widthIn(max = 360.dp),
+            modifier = Modifier.widthIn(max = 340.dp).verticalScroll(rememberScrollState()),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+            EngravingArt(art ?: engravingFor(icon), Modifier.size(if (largeText()) 112.dp else 148.dp))
             Text(
                 title,
                 style = MaterialTheme.typography.headlineSmall,
+                color = p.ink,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Rhy.type.caption.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                color = p.inkSoft,
                 textAlign = TextAlign.Center,
             )
             if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) { Text(actionLabel) }
+                Spacer(Modifier.height(s.xs))
+                RhySecondaryButton(onClick = onAction) { Text(actionLabel) }
             }
         }
     }
 }
 
+/** Which engraving suits a state, from the icon it was given. */
+fun engravingFor(icon: ImageVector): Engraving = when (icon.name.removePrefix("Rhy.")) {
+    "Search", "SearchOff", "FilterOff" -> Engraving.Magnifier
+    "Delete", "DeleteForever", "Restore" -> Engraving.Basket
+    "Web" -> Engraving.Constellation
+    "Sprout" -> Engraving.Seedling
+    "Tasks", "Checkbox", "CheckCircle", "Calendar", "History" -> Engraving.Ledger
+    "Error", "Warning", "CloudOff", "Lock", "Fingerprint" -> Engraving.Lantern
+    "Quill", "Note", "Mic", "Archive", "BackupRestore" -> Engraving.Inkwell
+    else -> Engraving.OpenBook
+}
+
+/** Waiting: an hourglass engraving and three ink dots that breathe in turn. */
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val p = Rhy.palette
+    Box(modifier.fillMaxSize().semantics { contentDescription = "Loading" }, contentAlignment = Alignment.Center) {
         // Previews and screenshot tests get a still frame: an endless animation never lets them settle.
-        if (LocalInspectionMode.current) {
-            CircularProgressIndicator(progress = { 0.7f }, strokeWidth = 2.dp, modifier = Modifier.size(28.dp).semantics { contentDescription = "Loading" })
-        } else {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(28.dp).semantics { contentDescription = "Loading" })
+        val still = LocalInspectionMode.current || reducedMotion()
+        val phase = if (still) 0.33f else {
+            val t = rememberInfiniteTransition(label = "loading")
+            t.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "dots").value
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (i in 0..2) {
+                val local = ((phase - i * 0.18f) % 1f + 1f) % 1f
+                val a = 0.25f + 0.75f * kotlin.math.max(0f, 1f - kotlin.math.abs(local - 0.25f) * 4f)
+                Box(Modifier.size(7.dp).background(p.ink.copy(alpha = a), RhyShapes.pill))
+            }
         }
     }
 }

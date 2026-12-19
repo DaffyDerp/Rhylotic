@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -7,9 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +93,7 @@ fun BackupNudgeContent(message: String?, action: String?, onAction: () -> Unit, 
                 .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium).padding(start = Rhy.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            Icon(RhyIcons.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
             if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
                 // At very large text the message gets the width and the button sits under it.
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm)) {
@@ -107,7 +105,7 @@ fun BackupNudgeContent(message: String?, action: String?, onAction: () -> Unit, 
                     modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm))
                 if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Dismiss backup reminder", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            IconButton(onClick = onDismiss) { Icon(RhyIcons.Close, contentDescription = "Dismiss backup reminder", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
         }
     }
 }

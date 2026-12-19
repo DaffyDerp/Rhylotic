@@ -2,17 +2,20 @@ package com.daffyderp.rhylotic.core.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.model.FontChoice
 import com.daffyderp.rhylotic.core.model.ThemeChoice
 
-/** A 4dp-based spacing scale used by every screen, so rhythm stays consistent. */
+/** The spacing scale (DESIGN.md §8). Every screen uses these steps, so rhythm stays consistent. */
 @Immutable
 data class Spacing(
     val xxs: Dp = 2.dp,
@@ -25,17 +28,31 @@ data class Spacing(
     val xxxl: Dp = 48.dp,
     /** Side margin of every screen. */
     val gutter: Dp = 20.dp,
-    /** Readable line length cap for long text on wide screens. */
-    val readingWidth: Dp = 640.dp,
+    /** About 66 characters of reading text: the measure for long text on wide screens. */
+    val readingWidth: Dp = 620.dp,
+    /** Gap between cards in a list. */
+    val cardGap: Dp = 10.dp,
+    /** Room left under the last item, so a floating button never covers content. */
+    val listEnd: Dp = 112.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }
 
+/** Corner radii (DESIGN.md §8). */
+@Immutable
+object RhyShapes {
+    val small = RoundedCornerShape(8.dp)
+    val control = RoundedCornerShape(14.dp)
+    val card = RoundedCornerShape(18.dp)
+    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val pill = RoundedCornerShape(percent = 50)
+}
+
 private val RhyloticShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
@@ -45,30 +62,40 @@ fun ThemeChoice.isDark(systemDark: Boolean): Boolean = when (this) {
     ThemeChoice.SYSTEM -> systemDark
 }
 
+fun ThemeChoice.palette(systemDark: Boolean): RhyPalette = when (this) {
+    ThemeChoice.LIGHT -> PaperPalette
+    ThemeChoice.DARK -> InkPalette
+    ThemeChoice.NIGHT -> NightGardenPalette
+    ThemeChoice.SYSTEM -> if (systemDark) InkPalette else PaperPalette
+}
+
 @Composable
 fun RhyloticTheme(
     theme: ThemeChoice = ThemeChoice.LIGHT,
     font: FontChoice = FontChoice.SERIF,
     content: @Composable () -> Unit,
 ) {
-    val systemDark = isSystemInDarkTheme()
-    val scheme = when (theme) {
-        ThemeChoice.LIGHT -> PaperScheme
-        ThemeChoice.DARK -> InkScheme
-        ThemeChoice.NIGHT -> NightGardenScheme
-        ThemeChoice.SYSTEM -> if (systemDark) InkScheme else PaperScheme
-    }
-    androidx.compose.runtime.CompositionLocalProvider(LocalSpacing provides Spacing()) {
-        MaterialTheme(
-            colorScheme = scheme,
-            typography = rhyloticTypography(font.family()),
-            shapes = RhyloticShapes,
-            content = content,
-        )
+    val palette = theme.palette(isSystemInDarkTheme())
+    val scheme = remember(palette) { palette.scheme() }
+    val family = font.family()
+    val type = remember(family) { rhyType(family) }
+    val typography = remember(family) { rhyloticTypography(family) }
+    CompositionLocalProvider(
+        LocalSpacing provides Spacing(),
+        LocalRhyPalette provides palette,
+        LocalRhyType provides type,
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = RhyloticShapes) {
+            CompositionLocalProvider(LocalContentColor provides palette.ink, content = content)
+        }
     }
 }
 
 object Rhy {
     val spacing: Spacing
         @Composable get() = LocalSpacing.current
+    val palette: RhyPalette
+        @Composable get() = LocalRhyPalette.current
+    val type: RhyType
+        @Composable get() = LocalRhyType.current
 }

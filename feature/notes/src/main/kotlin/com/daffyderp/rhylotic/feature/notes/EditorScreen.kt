@@ -1,7 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.liveRegion
@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,14 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -333,7 +321,7 @@ fun EditorContent(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }
+                    IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back to notes") }
                 },
                 actions = {
                     // No note yet (loading) or no note at all (missing): nothing to edit, so no edit controls.
@@ -341,17 +329,17 @@ fun EditorContent(
                     // A closed locked note has nothing to edit or act on until it's unlocked.
                     if (state.lockedClosed) return@TopAppBar
                     if (!state.formatted) {
-                        IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo") }
-                        IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo") }
+                        IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
+                        IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
                     IconButton(onClick = { actions.onFormatted(!state.formatted) }) {
                         Icon(
-                            if (state.formatted) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                            if (state.formatted) RhyIcons.Quill else RhyIcons.Visible,
                             contentDescription = if (state.formatted) "Edit Markdown" else "Show formatted",
                         )
                     }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
+                        IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
@@ -411,7 +399,7 @@ fun EditorContent(
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
             state.missing -> MessageState(
-                Icons.Outlined.ErrorOutline, "This note is gone",
+                RhyIcons.Error, "This note is gone",
                 "It may have been deleted. Your other notes are safe.",
                 modifier = Modifier.padding(padding),
                 actionLabel = "Back to notes", onAction = actions.onBack,
@@ -645,7 +633,7 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = Rhy.spacing.gutter, end = Rhy.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         BasicTextField(
             query, onQuery, singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
@@ -660,9 +648,9 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
             style = MaterialTheme.typography.labelMedium, color = if (query.isNotBlank() && matches == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         )
-        IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Previous match") }
-        IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match") }
-        IconButton(onClick = onClose) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Close find") }
+        IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }
+        IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronDown, contentDescription = "Next match") }
+        IconButton(onClick = onClose) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
     }
 }
 
@@ -683,7 +671,7 @@ fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
         }
-        IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Keep as plain address") }
+        IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Keep as plain address") }
     }
 }
 
@@ -698,7 +686,7 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
             drawStopIndicator = {}, modifier = Modifier.fillMaxWidth().height(3.dp),
         )
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (p.reached) { androidx.compose.material3.Icon(Icons.Outlined.TaskAlt, null, tint = color, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
+            if (p.reached) { androidx.compose.material3.Icon(RhyIcons.Tasks, null, tint = color, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
             Text(p.text, style = MaterialTheme.typography.labelMedium, color = if (p.reached) color else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

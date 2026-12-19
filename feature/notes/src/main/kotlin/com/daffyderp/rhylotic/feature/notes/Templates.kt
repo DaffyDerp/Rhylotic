@@ -2,6 +2,7 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -76,21 +72,21 @@ fun TemplatePickerContent(
         androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             Text("Start from a template", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, fill = true).align(Alignment.CenterVertically).semantics { heading() })
             OutlinedButton(onClick = onNewTemplate, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(RhyIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(s.xs)); Text("Template")
             }
         }
         OutlinedTextField(
             query, { query = it }, singleLine = true,
             placeholder = { Text("Find a template") },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            leadingIcon = { Icon(RhyIcons.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth().padding(vertical = s.sm),
         )
         LazyColumn(Modifier.heightIn(max = 560.dp)) {
             if (mine.isNotEmpty()) {
                 item(key = "h-yours") { SectionLabel("Your templates") }
                 items(mine, key = { "y" + it.id }) { t ->
-                    TemplateRow(t, onUse) { IconButton(onClick = { onEdit(t) }) { Icon(Icons.Outlined.Edit, contentDescription = "Edit template ${t.name}") } }
+                    TemplateRow(t, onUse) { IconButton(onClick = { onEdit(t) }) { Icon(RhyIcons.Quill, contentDescription = "Edit template ${t.name}") } }
                 }
             } else if (query.isBlank()) {
                 item(key = "yours-empty") {
@@ -104,7 +100,7 @@ fun TemplatePickerContent(
             for ((category, list) in groups) {
                 item(key = "h-$category") { SectionLabel(category) }
                 items(list, key = { "s" + it.id }) { t ->
-                    TemplateRow(t, onUse) { IconButton(onClick = { onCopyStarter(t) }) { Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy ${t.name} to your templates") } }
+                    TemplateRow(t, onUse) { IconButton(onClick = { onCopyStarter(t) }) { Icon(RhyIcons.Copy, contentDescription = "Copy ${t.name} to your templates") } }
                 }
             }
             if (mine.isEmpty() && groups.isEmpty()) {

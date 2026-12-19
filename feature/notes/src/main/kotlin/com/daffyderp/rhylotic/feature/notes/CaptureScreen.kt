@@ -2,6 +2,7 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -25,15 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DocumentScanner
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -219,7 +211,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
             TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Capture") },
-                navigationIcon = { IconButton(onClick = actions.onCancel) { Icon(Icons.Outlined.Close, contentDescription = "Discard and close") } },
+                navigationIcon = { IconButton(onClick = actions.onCancel) { Icon(RhyIcons.Close, contentDescription = "Discard and close") } },
                 actions = { Button(onClick = actions.onSave, enabled = canSave, modifier = Modifier.padding(end = s.sm).heightIn(min = 48.dp)) { Text(if (asTask) "Add task" else "Save") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -245,7 +237,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
-                        Icon(Icons.Outlined.Stop, null, Modifier.size(20.dp)); Spacer(Modifier.size(s.sm))
+                        Icon(RhyIcons.Stop, null, Modifier.size(20.dp)); Spacer(Modifier.size(s.sm))
                         Text("Stop recording  ${CaptureRepository.duration(recordingMs)}")
                     }
                     Text(
@@ -255,17 +247,17 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                 } else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                     // A flow row: equal widths when they fit, wrapping at large text sizes instead of clipping.
                     for ((icon, label, action) in listOf(
-                        Triple(Icons.Outlined.PhotoCamera, "Camera", actions.onTakePhoto),
-                        Triple(Icons.Outlined.Image, "Photos", actions.onPickPhoto),
-                        Triple(Icons.Outlined.Mic, "Voice", actions.onRecord),
+                        Triple(RhyIcons.Camera, "Camera", actions.onTakePhoto),
+                        Triple(RhyIcons.Image, "Photos", actions.onPickPhoto),
+                        Triple(RhyIcons.Mic, "Voice", actions.onRecord),
                     )) OutlinedButton(onClick = action, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
                 }
                 if (recordingMs == null) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     for ((icon, label, action) in listOf(
-                        Triple(Icons.Outlined.DocumentScanner, "Scan text", actions.onScanText),
-                        Triple(Icons.Outlined.QrCodeScanner, "Scan code", actions.onScanCode),
+                        Triple(RhyIcons.Scan, "Scan text", actions.onScanText),
+                        Triple(RhyIcons.QrScan, "Scan code", actions.onScanCode),
                     )) androidx.compose.material3.TextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
@@ -283,8 +275,8 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                         InputChip(
                             selected = false, onClick = { actions.onRemove(i) },
                             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { Icon(when { it.mime.startsWith("image/") -> Icons.Outlined.Image; it.mime.startsWith("audio/") -> Icons.Outlined.Mic; else -> Icons.Outlined.AttachFile }, null, Modifier.size(18.dp)) },
-                            trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Remove $label", modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(when { it.mime.startsWith("image/") -> RhyIcons.Image; it.mime.startsWith("audio/") -> RhyIcons.Mic; else -> RhyIcons.Attach }, null, Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(RhyIcons.Close, contentDescription = "Remove $label", modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }

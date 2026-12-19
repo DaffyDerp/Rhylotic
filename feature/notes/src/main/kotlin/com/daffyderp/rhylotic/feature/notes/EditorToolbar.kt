@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,14 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.FormatBold
-import androidx.compose.material.icons.outlined.FormatItalic
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,13 +71,13 @@ internal fun EditorToolbar(
 }
 
 enum class ToolbarAction(val label: String, val icon: ImageVector) {
-    BOLD("Bold", Icons.Outlined.FormatBold),
-    ITALIC("Italic", Icons.Outlined.FormatItalic),
-    HEADING("Heading", Icons.Outlined.Title),
-    BULLETS("Bulleted list", Icons.AutoMirrored.Outlined.FormatListBulleted),
-    TASK("Checkbox", Icons.Outlined.CheckBox),
-    LINK("Link to a note", Icons.Outlined.Link),
-    TAG("Tag", Icons.Outlined.Tag),
+    BOLD("Bold", RhyIcons.Bold),
+    ITALIC("Italic", RhyIcons.Italic),
+    HEADING("Heading", RhyIcons.Title),
+    BULLETS("Bulleted list", RhyIcons.List),
+    TASK("Checkbox", RhyIcons.Checkbox),
+    LINK("Link to a note", RhyIcons.Link),
+    TAG("Tag", RhyIcons.Tag),
     ;
 
     fun apply(e: Edit): Edit = when (this) {

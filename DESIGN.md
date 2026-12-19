@@ -1,0 +1,201 @@
+# Rhylotic design language
+
+**A private library at golden hour.** Editorial, literary, tactile, quietly luxurious. A room
+you'd want to sit in: warm paper, good type, brass and leather, light coming in low across a desk.
+Nothing in Rhylotic should look like a component sample. Every surface, control and motion is
+designed here and built in `core:designsystem`; screens only compose these parts.
+
+The test for every screen: *would it sit comfortably beside Things 3, Bear, Craft or Linear,
+and would someone screenshot it to show a friend?*
+
+---
+
+## 1. Principles
+
+1. **Type first.** Hierarchy comes from typography and space, not boxes and lines. If a divider
+   seems needed, the spacing is wrong.
+2. **Materials, not flat colour.** Surfaces are paper, card stock and lamplit glass: grained,
+   layered, softly shadowed (light) or edge-lit (dark).
+3. **One accent, used sparingly.** Each theme has one rich accent for the one thing that matters
+   on screen (the primary action, the selection, the current match). Everything else is ink.
+4. **Quiet until touched.** Rest states are calm; interaction answers with springs, ink and haptics.
+5. **Three atmospheres, one house.** Paper, Ink and Night garden differ in mood, not in layout.
+6. **Accessible by construction.** 48 dp targets, 4.5:1 for all text (7:1 for body), every control
+   labelled, every layout surviving font scale 2.0, reduced motion honoured.
+
+---
+
+## 2. Typography
+
+Families (bundled, OFL): **Literata** (serif: display, titles, reading), **Work Sans** (UI labels),
+**IBM Plex Mono** (code). Reading text follows the user's font choice; display and titles are
+always Literata.
+
+### Optical sizing
+Literata is used as a variable font with an optical-size axis: display sizes set `opsz` near the
+point size (tighter, higher-contrast letterforms), text sizes use `opsz 12`. Where the variable
+font isn't available, the static cuts are used with tighter tracking at display sizes.
+
+### Scale (sp · line height · tracking)
+| Role | Font | Size | Leading | Tracking | Use |
+|---|---|---|---|---|---|
+| Display | Literata Light, opsz 60 | 44 | 48 | −0.025em | Screen titles (large) |
+| Title 1 | Literata Regular, opsz 36 | 30 | 36 | −0.018em | Note title, section openers |
+| Title 2 | Literata Regular, opsz 24 | 23 | 30 | −0.012em | Card titles, sheet titles |
+| Title 3 | Literata Medium, opsz 18 | 18 | 25 | −0.006em | List row titles |
+| Reading | user font, opsz 12 | 17.5 | 28 (1.6) | 0 | Note body, long text |
+| Body | user font | 15.5 | 24 | 0 | Descriptions |
+| Caption | Literata Italic | 14 | 20 | 0 | Quiet asides, captions |
+| Label | Work Sans Medium | 14 | 20 | +0.01em | Buttons, chips |
+| Small caps meta | Literata, `smcp` + `c2sc`, Medium | 12.5 | 18 | +0.06em | Dates, counts, folder names |
+| Overline | Work Sans SemiBold, caps | 11 | 16 | +0.12em | Section labels |
+| Mono | Plex Mono | 14.5 | 22 | 0 | Code |
+
+### Rules
+- **Measure:** reading text never wider than 66 characters (≈ 620 dp at 17.5 sp); centred on wide screens.
+- **Leading:** 1.55–1.6 for anything read in paragraphs.
+- **Small caps for metadata:** "EDITED 2H AGO · 412 WORDS" is set in true small caps, not shouting caps.
+- **Typography:** curly quotes and apostrophes, en dashes for ranges, em dashes for breaks, proper
+  ellipses (`…`), non-breaking spaces before units. Rendered views apply smart punctuation.
+- **Hanging punctuation:** opening quotes in block quotes and pull quotes hang into the margin.
+- **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
+  counts (`tnum lnum`).
+- No ALL CAPS sentences; no underlines except links (thin, offset, accent-tinted).
+
+---
+
+## 3. Colour and atmosphere
+
+Every theme defines the same roles. Values are final unless a contrast check fails.
+
+| Role | Paper | Ink | Night garden |
+|---|---|---|---|
+| `canvas` (window) | #F3ECDF warm ivory | #0E131B blue-black | #0B130F deep moss |
+| `page` (sheet of paper) | #FAF5EA | #141B26 | #111B15 |
+| `raised` (card) | #FFFCF5 | #1A2230 | #16221B |
+| `sunken` (wells, fields) | #ECE4D5 | #0B1017 | #08100C |
+| `ink` (primary text) | #1D1A15 | #E9E3D5 parchment | #E8E4D2 |
+| `inkSoft` (secondary) | #5E554A | #A79F8F | #A7AE9B |
+| `inkFaint` (tertiary, rules) | #9A8F80 | #5F6675 | #5D6A60 |
+| `accent` | #7B2C30 oxblood | #D2A576 sepia | #E3A94E lamplight |
+| `onAccent` | #FCF3EC | #1E140A | #1F1404 |
+| `accentWash` (selection, highlight) | #F0DCD6 | #3A2C1F | #3A2B12 |
+| `forest` (growth, done) | #2F5040 | #8FB59C | #9BBE84 |
+| `gilt` (rare ornament) | #A27A32 | #C9A45C | #D9B160 |
+| `danger` | #9C3225 | #F0A090 | #F0A090 |
+
+### Surfaces and depth
+- **Paper:** canvas → page → raised, each lighter. Raised cards carry a **soft layered shadow**:
+  an ambient shadow (0 dp, 1 dp blur, 5% ink) and a key shadow (0, 6 dp, 18 dp blur, 7% warm
+  brown #3A2A1A). No outlines.
+- **Ink and Night garden:** surfaces step *up* in lightness and carry a **luminous edge**: a 1 dp
+  top highlight (white 7%) and a 1 dp outline of the accent at 6%, never a grey border.
+- **Night garden only:** a radial **vignette** (canvas 0 → 35% darker at corners) and stronger grain.
+- Dividers are replaced by space, tonal steps or ornament (a centred `· · ·` or a small fleuron
+  between sections in long pages).
+
+---
+
+## 4. Texture
+
+- **Paper grain:** an AGSL fractal-noise shader drawn behind every canvas and page: luminance-only,
+  amplitude 2.5% (Paper), 3% (Ink), 4.5% (Night garden), with a faint fibre direction. It is
+  static (computed once per size into a cached layer), so cost per frame is a texture blit,
+  far under 1 ms. Android 12 and older get a pre-baked noise tile instead.
+- **Watercolour washes** (Garden, empty states): soft-edged blots with darker pooled rims.
+- **Engraving:** hatching and stipple for illustrations; never stock clip art.
+
+---
+
+## 5. Iconography
+
+A custom set, **Rhylotic Line**, replaces every Material icon.
+- 24 dp grid, 20 dp live area, **1.5 dp stroke**, round caps and joins.
+- **Slightly calligraphic:** strokes taper at one terminal (a thin second stroke shadows the main
+  one, as a nib leaves a heavier downstroke), and curves are drawn by hand, not snapped to
+  circles. Corners are softened, never sharp right angles.
+- Metaphors come from the library and the desk: a quill for edit, a reading glass for search,
+  a luggage label for tags, a wicker basket for trash, a portfolio for folders, a constellation
+  for the Web, a sprout for the Garden, a brass compass rose for settings.
+- Icons inherit `LocalContentColor`; the accent is only for the active item.
+
+**Wordmark:** "Rhylotic" in Literata Light at display optical size, tracked −2%, with a swash
+`R` whose leg ends in a leaf. **App icon:** the leaf-legged R in oxblood on ivory, set inside a
+gilt hairline circle; monochrome version for themed icons.
+
+---
+
+## 6. Signature components
+
+All live in `core:designsystem` and are the only versions used.
+
+- **NoteCard:** raised paper, 18 dp radius, 20 dp inner padding; title in Title 3; preview in
+  Body at `inkSoft`, two lines; metadata in small caps. Pinned notes carry a tiny gilt ribbon on
+  the top-right edge rather than an icon. Press: scales to 0.985 with a spring and darkens
+  1 tone. No dividers between cards: 10 dp gaps.
+- **Chips:** pill, 36 dp tall (48 dp touch), Label type. Unselected: `sunken` fill, no outline.
+  Selected: `accentWash` fill, accent text, leading ink-dot that springs in.
+- **Buttons:** *Primary* is accent fill with a subtle top sheen and a 1 dp darker bottom edge
+  (pressed: sinks 1 dp). *Secondary* is `raised` with the soft shadow. *Quiet* is text in accent.
+  Heights 52 dp (primary) and 44 dp; radius 14 dp.
+- **Floating action:** an accent "ink drop" pill with the quill icon, docked above the bottom inset,
+  shrinking to a circle on scroll; the list always leaves 96 dp at the end so nothing is covered.
+- **Sheets:** paper sheet with grain, 28 dp top radius, a short gilt grabber, title in Title 2.
+- **Dialogs:** a raised card centred over a warm 40% scrim, title in Title 2, actions as quiet
+  buttons right-aligned, destructive action in `danger`.
+- **Checkbox:** a rounded square drawn in ink; ticking draws an **ink tick** stroke (path trim
+  0 → 1 over a spring) with a tiny blot at the end, plus a light haptic.
+- **Switch:** a brass-and-ivory toggle: track `sunken`, thumb `raised` with shadow; on, the track
+  fills with accent from the thumb outward.
+- **Text fields:** no outlined boxes. A `sunken` well with 12 dp radius; label above in small caps;
+  focused: the well brightens and a 2 dp accent underline grows from the centre.
+- **Tables (book style):** no grid or boxes. Header in small caps over a single 1 dp `inkFaint`
+  rule; rows separated by space; numbers tabular, right-aligned; frozen first column with a soft
+  fade where content scrolls beneath it.
+- **Empty states:** each has its own small engraved illustration (an open book, an empty vase,
+  a magnifier over a blank page, a sleeping cat on a closed ledger, …), a Title 2 line and one
+  sentence in Caption italics.
+- **Top bars:** no bar chrome. Large Display title that settles into a compact Title 3 title on
+  scroll, over the grained canvas; actions are bare Rhylotic Line icons.
+- **Snackbars:** a small dark "ink slip" (Paper) or parchment slip (dark themes) with Label type.
+
+---
+
+## 7. Motion
+
+Springs everywhere; durations only for fades.
+
+| Token | Damping | Stiffness | Use |
+|---|---|---|---|
+| `Spring.snappy` | 0.86 | 700 | Presses, toggles, chips |
+| `Spring.settle` | 0.82 | 380 | Cards, sheets, layout changes |
+| `Spring.gentle` | 0.9 | 180 | Large moves, shared elements |
+| `Spring.lively` | 0.6 | 500 | Delight: ink tick, pin ribbon, plant sway |
+
+- **Fades:** 160 ms in, 120 ms out, `FastOutSlowIn`.
+- **Staggered entrances:** list items rise 12 dp and fade in, 22 ms apart, capped at 10 items.
+- **Shared elements:** note card → editor (title and card surface morph), Garden plant → its note,
+  Web node → its note. Run on `Spring.gentle`.
+- **Predictive back:** enabled app-wide; screens scale to 0.94 and round their corners as the
+  back gesture progresses.
+- **Haptics:** `TextHandleMove`-light on ticks and chip selection; `LongPress` on drag start;
+  `Confirm` on save of a goal reached; never on scroll.
+- **Reduced motion:** when animator scale is 0, springs snap, staggers and ambient drift stop.
+
+---
+
+## 8. Layout
+
+- Spacing scale (dp): 2, 4, 8, 12, 16, 20, 24, 32, 40, 56, 72.
+- Gutters: 20 dp phones, 32 dp from 600 dp, reading column centred and capped at 66 characters.
+- Corner radii: 8 (small), 14 (controls), 18 (cards), 28 (sheets).
+- Wide screens: list column 340–400 dp beside the reading column; never stretch text.
+
+---
+
+## 9. Review rubric (SCREEN_REVIEW.md)
+
+Each screen is scored 1–10 on: hierarchy, rhythm and spacing, alignment, contrast and legibility,
+materials and depth, delight, consistency with the rest of the app, robustness (large text,
+tablet, empty and error states). A screen ships at **9 or above**: no stock components, no clipped
+text, no floating buttons covering content.

@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,17 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -82,7 +72,7 @@ fun ActivityContent(
             TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Activity") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = { if (!entries.isNullOrEmpty()) TextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -91,7 +81,7 @@ fun ActivityContent(
         Column(Modifier.padding(padding).fillMaxSize()) {
             when {
                 entries == null -> LoadingState()
-                entries.isEmpty() -> MessageState(Icons.Outlined.History, "Nothing recorded yet", "Notes you create, edit, trash and restore, imports and backups show here. This list stays on this phone.")
+                entries.isEmpty() -> MessageState(RhyIcons.History, "Nothing recorded yet", "Notes you create, edit, trash and restore, imports and backups show here. This list stays on this phone.")
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     item(key = "about") {
                         Text(
@@ -130,11 +120,11 @@ private fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
 }
 
 private fun icon(k: ActivityKind): ImageVector = when (k) {
-    ActivityKind.CREATED -> Icons.Outlined.Add; ActivityKind.EDITED -> Icons.Outlined.Edit
-    ActivityKind.TRASHED -> Icons.Outlined.DeleteOutline; ActivityKind.RESTORED -> Icons.Outlined.Restore
-    ActivityKind.DELETED, ActivityKind.EMPTIED -> Icons.Outlined.DeleteForever
-    ActivityKind.IMPORTED -> Icons.Outlined.Download; ActivityKind.BACKED_UP -> Icons.Outlined.Backup
-    ActivityKind.RESTORED_BACKUP -> Icons.Outlined.SettingsBackupRestore
+    ActivityKind.CREATED -> RhyIcons.Add; ActivityKind.EDITED -> RhyIcons.Quill
+    ActivityKind.TRASHED -> RhyIcons.Delete; ActivityKind.RESTORED -> RhyIcons.Restore
+    ActivityKind.DELETED, ActivityKind.EMPTIED -> RhyIcons.DeleteForever
+    ActivityKind.IMPORTED -> RhyIcons.Download; ActivityKind.BACKED_UP -> RhyIcons.Archive
+    ActivityKind.RESTORED_BACKUP -> RhyIcons.BackupRestore
 }
 
 @Composable
@@ -170,7 +160,7 @@ fun ActivityLink(onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("What happened to your notes and when. Stays on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(RhyIcons.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes.garden
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -34,10 +35,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -188,10 +185,10 @@ fun GardenContent(ui: GardenUi, sky: GardenSky, cat: Boolean, southern: Boolean,
                 TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                     title = { Text("Garden") },
-                    navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                    navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                     actions = {
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Garden options") }
+                            IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Garden options") }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("The cat") }, leadingIcon = { Checkbox(cat, null) }, onClick = { actions.onCat(!cat); menu = false })
                                 DropdownMenuItem(text = { Text("Southern hemisphere seasons") }, leadingIcon = { Checkbox(southern, null) }, onClick = { actions.onSouthern(!southern); menu = false })
@@ -411,7 +408,7 @@ private fun PlantCard(p: GardenPlant, onOpen: () -> Unit, onClose: () -> Unit) {
                 Text(details(p.plant), style = MaterialTheme.typography.bodySmall, color = GardenColors.ink.copy(alpha = 0.65f), modifier = Modifier.padding(top = 2.dp))
                 Button(onClick = onOpen, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Open note") }
             }
-            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Close") }
+            IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Close") }
         }
     }
 }

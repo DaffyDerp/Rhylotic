@@ -1,0 +1,364 @@
+package com.daffyderp.rhylotic.core.designsystem
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+// ------------------------------------------------------------------ Buttons (DESIGN.md §6)
+
+/**
+ * The primary action: accent fill with a soft top sheen and a darker bottom edge, like a pressed
+ * leather label. Pressing sinks it a dp. One per screen at most.
+ */
+@Composable
+fun RhyButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = Rhy.palette.accent,
+    contentColor: Color = Rhy.palette.onAccent,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val sink by animateFloatAsState(if (pressed) 1f else 0f, RhyMotion.snappy(), label = "sink")
+    val p = Rhy.palette
+    Row(
+        modifier
+            .defaultMinSize(minWidth = 64.dp, minHeight = 52.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .graphicsLayer { translationY = sink * 1.dp.toPx() }
+            .clip(RhyShapes.control)
+            .drawBehind {
+                val r = CornerRadius(14.dp.toPx())
+                drawRoundRect(lerp(color, Color.Black, 0.22f), cornerRadius = r)
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(lerp(color, Color.White, if (p.dark) 0.10f else 0.08f), color)),
+                    size = Size(size.width, size.height - (1.5f - sink).dp.toPx()),
+                    cornerRadius = r,
+                )
+                if (pressed) drawRoundRect(Color.Black.copy(alpha = 0.06f), cornerRadius = r)
+            }
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides contentColor,
+            LocalTextStyle provides MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = MaterialTheme.typography.labelLarge.letterSpacing),
+        ) { content() }
+    }
+}
+
+/** A secondary action: a raised paper button with the soft shadow, in ink. */
+@Composable
+fun RhySecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentColor: Color = Rhy.palette.ink,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val p = Rhy.palette
+    Row(
+        modifier
+            .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .pressScale(interaction, 0.97f)
+            .raisedSurface(p, RhyShapes.control)
+            .clip(RhyShapes.control)
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor, LocalTextStyle provides MaterialTheme.typography.labelLarge) { content() }
+    }
+}
+
+/** A quiet action: text in the accent; pressing lays a wash behind it. Dialog actions use these. */
+@Composable
+fun RhyTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentColor: Color = Rhy.palette.accent,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val wash by animateColorAsState(if (pressed) contentColor.copy(alpha = 0.12f) else Color.Transparent, RhyMotion.snappy(), label = "wash")
+    Row(
+        modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
+            .minimumInteractiveComponentSize()
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(RhyShapes.control)
+            .background(wash)
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides contentColor,
+            LocalTextStyle provides MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        ) { content() }
+    }
+}
+
+// ------------------------------------------------------------------ Chips
+
+/**
+ * A choice chip: a recessed pill at rest; chosen, it fills with the accent wash and a small ink dot
+ * springs in before the label. 36dp tall, 48dp to the touch.
+ */
+@Composable
+fun RhyChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val p = Rhy.palette
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val fill by animateColorAsState(if (selected) p.accentWash else p.sunken, RhyMotion.snappy(), label = "chipFill")
+    val ink by animateColorAsState(if (selected) p.accentDeep else p.inkSoft, RhyMotion.snappy(), label = "chipInk")
+    Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .heightIn(min = 36.dp)
+                .alpha(if (enabled) 1f else 0.4f)
+                .pressScale(interaction, 0.96f)
+                .clip(RhyShapes.pill)
+                .background(fill)
+                .toggleable(selected, interaction, indication = null, enabled = enabled, role = Role.Checkbox) { haptics.tick(); onClick() }
+                .padding(start = if (leadingIcon != null || selected) 12.dp else 16.dp, end = if (trailingIcon != null) 10.dp else 16.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides ink, LocalTextStyle provides MaterialTheme.typography.labelLarge) {
+                if (leadingIcon != null) Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { leadingIcon() }
+                else AnimatedVisibility(selected, enter = scaleIn(RhyMotion.lively()) + fadeIn(), exit = scaleOut(RhyMotion.snappy()) + fadeOut()) {
+                    Box(Modifier.size(6.dp).background(p.accent, RhyShapes.pill))
+                }
+                label()
+                if (trailingIcon != null) Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { trailingIcon() }
+            }
+        }
+    }
+}
+
+/** An action chip: a raised paper pill that does something when tapped (as opposed to choosing). */
+@Composable
+fun RhyActionChip(
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    val p = Rhy.palette
+    val interaction = remember { MutableInteractionSource() }
+    Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .heightIn(min = 36.dp)
+                .alpha(if (enabled) 1f else 0.4f)
+                .pressScale(interaction, 0.96f)
+                .raisedSurface(p, RhyShapes.pill, color = p.page)
+                .clip(RhyShapes.pill)
+                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(start = if (leadingIcon != null) 12.dp else 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides p.ink, LocalTextStyle provides MaterialTheme.typography.labelLarge) {
+                if (leadingIcon != null) Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { leadingIcon() }
+                label()
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Checkbox and switch
+
+/**
+ * The ink-tick checkbox: a soft square drawn in ink. Ticking draws the stroke like a pen, with a
+ * small overshoot and a blot where the nib lifts, plus a tick of haptics.
+ */
+@Composable
+fun RhyCheckbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val p = Rhy.palette
+    val haptics = rememberHaptics()
+    val progress by animateFloatAsState(if (checked) 1f else 0f, if (checked) RhyMotion.lively() else RhyMotion.snappy(), label = "tick")
+    val fill by animateColorAsState(if (checked) p.accentWash else Color.Transparent, RhyMotion.snappy(), label = "boxFill")
+    val box by animateColorAsState(if (checked) p.accent else p.inkSoft, RhyMotion.snappy(), label = "boxInk")
+    val toggle = if (onCheckedChange != null) Modifier.toggleable(checked, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Checkbox) {
+        if (it) haptics.tick(); onCheckedChange(it)
+    } else Modifier.semantics { role = Role.Checkbox }
+    val path = remember { Path() }
+    val seg = remember { Path() }
+    val measure = remember { PathMeasure() }
+    Box(modifier.minimumInteractiveComponentSize().then(toggle).alpha(if (enabled) 1f else 0.4f), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(22.dp)) {
+            val s = size.minDimension
+            val stroke = 1.5.dp.toPx()
+            val r = CornerRadius(6.dp.toPx())
+            drawRoundRect(fill, cornerRadius = r)
+            drawRoundRect(box, topLeft = Offset(stroke / 2, stroke / 2), size = Size(s - stroke, s - stroke), cornerRadius = r, style = Stroke(stroke))
+            if (progress > 0.001f) {
+                path.reset()
+                path.moveTo(s * 0.24f, s * 0.53f)
+                path.cubicTo(s * 0.33f, s * 0.60f, s * 0.38f, s * 0.67f, s * 0.43f, s * 0.75f)
+                path.cubicTo(s * 0.55f, s * 0.52f, s * 0.68f, s * 0.36f, s * 0.86f, s * 0.20f)
+                measure.setPath(path, false)
+                seg.reset()
+                val len = measure.length * progress.coerceIn(0f, 1.08f).coerceAtMost(1f)
+                measure.getSegment(0f, len, seg, true)
+                drawPath(seg, p.ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                if (progress > 0.96f) {
+                    val end = measure.getPosition(measure.length)
+                    drawCircle(p.ink, radius = 1.35.dp.toPx() * ((progress - 0.96f) / 0.04f).coerceIn(0f, 1f), center = end)
+                }
+            }
+        }
+    }
+}
+
+/** A brass-and-ivory toggle: the accent fills the track from the thumb outward. */
+@Composable
+fun RhySwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val p = Rhy.palette
+    val haptics = rememberHaptics()
+    val t by animateFloatAsState(if (checked) 1f else 0f, RhyMotion.settle(), label = "switch")
+    val toggle = if (onCheckedChange != null) Modifier.toggleable(checked, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Switch) {
+        haptics.tick(); onCheckedChange(it)
+    } else Modifier.semantics { role = Role.Switch }
+    Box(modifier.minimumInteractiveComponentSize().then(toggle).alpha(if (enabled) 1f else 0.4f), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(width = 50.dp, height = 30.dp).drawBehind {
+                val h = size.height
+                drawRoundRect(p.sunken, cornerRadius = CornerRadius(h / 2))
+                val x = h / 2 + (size.width - h) * t
+                if (t > 0.01f) drawRoundRect(p.accent.copy(alpha = t), size = Size(x + h / 2, h), cornerRadius = CornerRadius(h / 2))
+                drawCircle(Color.Black.copy(alpha = if (p.dark) 0.35f else 0.14f), radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2 + 1.dp.toPx()))
+                drawCircle(if (p.dark) lerp(p.ink, p.raised, 0.15f) else p.raised, radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2))
+            },
+        )
+    }
+}
+
+/** A radio dot in ink: an outline ring, with the accent dot springing in when chosen. */
+@Composable
+fun RhyRadio(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val p = Rhy.palette
+    val dot by animateFloatAsState(if (selected) 1f else 0f, RhyMotion.lively(), label = "radio")
+    val click = if (onClick != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick) else Modifier
+    Box(modifier.minimumInteractiveComponentSize().then(click).alpha(if (enabled) 1f else 0.4f), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(20.dp)) {
+            drawCircle(if (selected) p.accent else p.inkSoft, radius = size.minDimension / 2 - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+            if (dot > 0f) drawCircle(p.accent, radius = 4.5.dp.toPx() * dot)
+        }
+    }
+}
+
+/** A row of mutually exclusive choices on one recessed track; the chosen one is a raised tile. */
+@Composable
+fun <T> RhySegmented(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+) {
+    val p = Rhy.palette
+    val haptics = rememberHaptics()
+    Row(modifier.sunkenSurface(p, RhyShapes.control).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        for (o in options) {
+            val on = o == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 42.dp)
+                    .then(if (on) Modifier.raisedSurface(p, androidx.compose.foundation.shape.RoundedCornerShape(11.dp)) else Modifier)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp))
+                    .toggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { if (!on) { haptics.tick(); onSelect(o) } }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    label(o),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) p.ink else p.inkSoft,
+                    maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        }
+    }
+}

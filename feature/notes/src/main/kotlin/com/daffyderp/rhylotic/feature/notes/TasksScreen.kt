@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,14 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -160,7 +153,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
             TopAppBar(
                 expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Tasks") },
-                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -178,7 +171,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
                     if (overdue > 0) PlanMyDay(overdue, actions.onMoveOverdue)
                     if (tasks.none { it.bucket(today, LocalNow.current) != null }) {
                         MessageState(
-                            Icons.Outlined.TaskAlt, "Nothing to do",
+                            RhyIcons.Tasks, "Nothing to do",
                             "Add one above, or write one in any note as a checklist line with a date, like “- [ ] Buy seeds [due:: 2026-12-20]”. Tasks stay in their notes, so they're searched and backed up with them.",
                         )
                     } else TaskList(tasks, today, actions) { openKey = it.key }
@@ -208,7 +201,7 @@ private fun QuickAdd(today: LocalDate, onAdd: (String, TaskLine.When?) -> Unit) 
             text, { text = it }, singleLine = true, placeholder = { Text("Add a task") }, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
-            trailingIcon = { IconButton(onClick = submit, enabled = text.isNotBlank()) { Icon(Icons.Outlined.Add, contentDescription = "Add task") } },
+            trailingIcon = { IconButton(onClick = submit, enabled = text.isNotBlank()) { Icon(RhyIcons.Add, contentDescription = "Add task") } },
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
             for ((v, label) in listOf(0 to "Today", 1 to "Tomorrow", -1 to "No date")) {
@@ -278,13 +271,13 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 t.due?.let { Text(Tasks.dueLabel(it, today), style = MaterialTheme.typography.labelMedium, color = if (overdue) colors.error else colors.primary, fontWeight = FontWeight.Medium) }
-                t.repeat?.let { r -> Icon(Icons.Outlined.Repeat, contentDescription = "Repeats ${r.describe()}", tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp)) }
+                t.repeat?.let { r -> Icon(RhyIcons.Repeat, contentDescription = "Repeats ${r.describe()}", tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp)) }
                 if (t.subTotal > 0) Text("${t.subDone}/${t.subTotal}", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(t.noteTitle.ifBlank { "Untitled" }, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
         }
         t.priority?.let { p ->
-            Icon(Icons.Outlined.Flag, contentDescription = "$p priority", tint = priorityColor(p), modifier = Modifier.size(18.dp))
+            Icon(RhyIcons.Flag, contentDescription = "$p priority", tint = priorityColor(p), modifier = Modifier.size(18.dp))
         }
     }
     HorizontalDivider(Modifier.padding(start = 56.dp), color = colors.outlineVariant.copy(alpha = 0.5f))
@@ -431,9 +424,9 @@ private fun TaskCalendar(tasks: List<TaskItem>, today: LocalDate, actions: Tasks
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item(key = "month") {
             Row(Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous month") }
+                IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) { Icon(RhyIcons.ChevronLeft, contentDescription = "Previous month") }
                 Text(month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next month") }
+                IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) { Icon(RhyIcons.ChevronRight, contentDescription = "Next month") }
                 if (month != YearMonth.from(today) || day != today) TextButton(onClick = { monthKey = YearMonth.from(today).toString(); selected = today.toString() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Today") }
             }
         }

@@ -1,18 +1,10 @@
 package com.daffyderp.rhylotic.feature.notes
 
-import androidx.compose.material.icons.outlined.Edit
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.material.icons.outlined.DriveFileMove
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.collectAsState
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,20 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.SuggestionChip
@@ -111,7 +89,6 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
-import androidx.compose.material.icons.outlined.ErrorOutline
 import com.daffyderp.rhylotic.core.model.NoteSort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -308,20 +285,20 @@ fun NotesListContent(
                 navigationIcon = {
                     if (state.tagFilter != null) {
                         IconButton(onClick = { actions.onFilterTag(null) }) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Show all notes")
+                            Icon(RhyIcons.Back, contentDescription = "Show all notes")
                         }
                     } else if (state.folderId != null) {
                         IconButton(onClick = { actions.onOpenFolder(state.currentFolder?.parentId) }) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Up one folder")
+                            Icon(RhyIcons.Back, contentDescription = "Up one folder")
                         }
                     }
                 },
                 actions = {
                     IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) actions.onQuery("") }) {
-                        Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
+                        Icon(if (searchOpen) RhyIcons.Close else RhyIcons.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
                     }
                     Box {
-                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.Outlined.Sort, contentDescription = "Sort, tags and more") }
+                        IconButton(onClick = { sortMenu = true }) { Icon(RhyIcons.Sort, contentDescription = "Sort, tags and more") }
                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                             NoteSort.entries.forEach { sort ->
                                 DropdownMenuItem(
@@ -335,9 +312,9 @@ fun NotesListContent(
                             actions.onOpenGarden?.let { open -> DropdownMenuItem(text = { Text("Garden") }, onClick = { sortMenu = false; open() }) }
                         }
                     }
-                    IconButton(onClick = actions.onOpenTasks) { Icon(Icons.Outlined.TaskAlt, contentDescription = "Tasks") }
-                    IconButton(onClick = actions.onOpenWeb) { Icon(Icons.Outlined.Hub, contentDescription = "Web of linked notes") }
-                    IconButton(onClick = actions.onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                    IconButton(onClick = actions.onOpenTasks) { Icon(RhyIcons.Tasks, contentDescription = "Tasks") }
+                    IconButton(onClick = actions.onOpenWeb) { Icon(RhyIcons.Web, contentDescription = "Web of linked notes") }
+                    IconButton(onClick = actions.onOpenSettings) { Icon(RhyIcons.Settings, contentDescription = "Settings") }
                 },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -353,15 +330,15 @@ fun NotesListContent(
                 onClick = actions.onQuickCapture,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) { Icon(Icons.Outlined.Mic, contentDescription = "Quick capture: photo, voice or text") }
+            ) { Icon(RhyIcons.Mic, contentDescription = "Quick capture: photo, voice or text") }
             SmallFloatingActionButton(
                 onClick = actions.onNewFromTemplate,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) { Icon(Icons.Outlined.Description, contentDescription = "New from a template") }
+            ) { Icon(RhyIcons.Note, contentDescription = "New from a template") }
             ExtendedFloatingActionButton(
                 onClick = actions.onCreateNote,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                icon = { Icon(RhyIcons.Add, contentDescription = null) },
                 text = { Text("New note", Modifier.clearAndSetSemantics { }) },
                 // Said once, whether the label is showing or the button has shrunk to its icon.
                 modifier = Modifier.semantics { contentDescription = "New note" },
@@ -383,21 +360,21 @@ fun NotesListContent(
             when {
                 state.loading || refreshing -> LoadingState()
                 notes.loadState.refresh is LoadState.Error && notes.itemCount == 0 -> MessageState(
-                    Icons.Outlined.ErrorOutline, "Couldn't load notes",
+                    RhyIcons.Error, "Couldn't load notes",
                     "Something went wrong reading your notes. They are still saved.",
                     actionLabel = "Try again", onAction = notes::retry,
                 )
                 state.tagFilter != null && notes.itemCount == 0 -> MessageState(
-                    Icons.Outlined.Tag, "No notes with #${state.tagFilter}",
+                    RhyIcons.Tag, "No notes with #${state.tagFilter}",
                     "Add the tag in a note's tag row, or write #${state.tagFilter} in its text.",
                     actionLabel = "Show all notes", onAction = { actions.onFilterTag(null) },
                 )
                 state.searching && notes.itemCount == 0 -> MessageState(
-                    Icons.Outlined.SearchOff, "Nothing found",
+                    RhyIcons.SearchOff, "Nothing found",
                     "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
                 )
                 state.totalNotes == 0 && state.folders.isEmpty() -> MessageState(
-                    Icons.Outlined.AutoStories, "A blank page",
+                    RhyIcons.Book, "A blank page",
                     "Your notes will gather here. Start with a thought, a list or a line you want to keep.",
                     actionLabel = "Write the first note",
                     onAction = actions.onCreateNote,
@@ -416,7 +393,7 @@ fun NotesListContent(
                             AssistChip(
                                 onClick = { actions.onOpenCollection(fid) },
                                 label = { Text("Open as ${folderCollection.items}") },
-                                leadingIcon = { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             )
@@ -424,7 +401,7 @@ fun NotesListContent(
                             AssistChip(
                                 onClick = { actions.onMakeCollection(fid) },
                                 label = { Text("Make a collection") },
-                                leadingIcon = { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             )
                         }
@@ -512,7 +489,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () 
         value = query,
         onValueChange = onChange,
         placeholder = { Text("Search every note") },
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        leadingIcon = { Icon(RhyIcons.Search, contentDescription = null) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit() }),
@@ -581,7 +558,7 @@ private fun NoteList(
                             AssistChip(
                                 onClick = onOpenTags,
                                 label = { Text("Tags") },
-                                leadingIcon = { Icon(Icons.Outlined.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             )
                         }
@@ -599,7 +576,7 @@ private fun NoteList(
                         AssistChip(
                             onClick = onNewFolder,
                             label = { Text("New folder") },
-                            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
@@ -686,7 +663,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                 horizontalArrangement = Arrangement.spacedBy(s.sm),
                 modifier = Modifier.padding(horizontal = s.md, vertical = s.md),
             ) {
-                Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Icon(RhyIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Text(
                     folder.name,
                     style = MaterialTheme.typography.labelLarge,
@@ -778,13 +755,13 @@ private fun NoteRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selecting) {
                     Icon(
-                        if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, contentDescription = null,
+                        if (selected) RhyIcons.CheckCircle else RhyIcons.Circle, contentDescription = null,
                         tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp),
                     )
                     Spacer(Modifier.width(s.sm))
                 }
                 if (note.pinned) {
-                    Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                    Icon(RhyIcons.Pin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(s.xs))
                 }
                 Text(
@@ -915,7 +892,7 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
                         modifier = Modifier.weight(1f),
                     )
                     Text("${t.count}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (onRename != null) IconButton(onClick = { onRename(t.tag) }) { Icon(Icons.Outlined.Edit, contentDescription = "Rename #${t.tag}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (onRename != null) IconButton(onClick = { onRename(t.tag) }) { Icon(RhyIcons.Quill, contentDescription = "Rename #${t.tag}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }
@@ -936,8 +913,8 @@ fun SwipeBackground(direction: androidx.compose.material3.SwipeToDismissBoxValue
         Modifier.fillMaxSize().background(bg).padding(horizontal = Rhy.spacing.gutter),
         horizontalArrangement = if (trash) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (pin) { Icon(Icons.Outlined.PushPin, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(if (pinned) "Unpin" else "Pin", color = fg, style = MaterialTheme.typography.labelLarge) }
-        if (trash) { Text("Trash", color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(Icons.Outlined.Delete, null, tint = fg) }
+        if (pin) { Icon(RhyIcons.Pin, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(if (pinned) "Unpin" else "Pin", color = fg, style = MaterialTheme.typography.labelLarge) }
+        if (trash) { Text("Trash", color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(RhyIcons.Delete, null, tint = fg) }
     }
 }
 
@@ -948,23 +925,23 @@ private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, 
     var moveMenu by remember { mutableStateOf(false) }
     androidx.compose.material3.TopAppBar(
         expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
-        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Leave selection") } },
+        navigationIcon = { IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Leave selection") } },
         title = {
             // At large text the four actions leave room only for the number; TalkBack still hears "3 selected".
             Text(if (com.daffyderp.rhylotic.core.designsystem.largeText()) "$count" else "$count selected", maxLines = 1,
                 modifier = Modifier.semantics { contentDescription = "$count selected"; liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         },
         actions = {
-            IconButton(onClick = { onPin(!allPinned) }) { Icon(Icons.Outlined.PushPin, contentDescription = if (allPinned) "Unpin selected" else "Pin selected") }
+            IconButton(onClick = { onPin(!allPinned) }) { Icon(RhyIcons.Pin, contentDescription = if (allPinned) "Unpin selected" else "Pin selected") }
             Box {
-                IconButton(onClick = { moveMenu = true }) { Icon(Icons.Outlined.DriveFileMove, contentDescription = "Move selected to a folder") }
+                IconButton(onClick = { moveMenu = true }) { Icon(RhyIcons.Move, contentDescription = "Move selected to a folder") }
                 DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
                     DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
                     for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
                 }
             }
-            IconButton(onClick = onTag) { Icon(Icons.Outlined.Tag, contentDescription = "Tag selected") }
-            IconButton(onClick = onTrash) { Icon(Icons.Outlined.Delete, contentDescription = "Move selected to trash") }
+            IconButton(onClick = onTag) { Icon(RhyIcons.Tag, contentDescription = "Tag selected") }
+            IconButton(onClick = onTrash) { Icon(RhyIcons.Delete, contentDescription = "Move selected to trash") }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     )

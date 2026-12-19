@@ -2,6 +2,7 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.collectAsState
@@ -18,9 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -64,7 +62,7 @@ private fun PasswordGate(title: String, message: String, error: String?, fingerp
     var pw by remember { mutableStateOf("") }
     val submit = { if (pw.isNotEmpty()) { onUnlock(pw.toCharArray()); pw = "" } }
     Column(modifier.fillMaxSize().padding(Rhy.spacing.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+        Icon(RhyIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
         Spacer(Modifier.size(Rhy.spacing.md))
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Rhy.spacing.xs, bottom = Rhy.spacing.lg))
@@ -79,7 +77,7 @@ private fun PasswordGate(title: String, message: String, error: String?, fingerp
         )
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
             if (fingerprint) OutlinedButton(onClick = onFingerprint, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.Fingerprint, null, Modifier.size(18.dp)); Spacer(Modifier.size(Rhy.spacing.xs)); Text("Fingerprint")
+                Icon(RhyIcons.Fingerprint, null, Modifier.size(18.dp)); Spacer(Modifier.size(Rhy.spacing.xs)); Text("Fingerprint")
             }
             Button(onClick = submit, enabled = pw.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Unlock") }
         }
@@ -214,7 +212,7 @@ fun LockedNotesSectionContent(
         if (!setUp) {
             Text("One lock password locks single notes (from a note's menu) or the whole app. It comes with a recovery key in case you forget it.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs))
-            OutlinedButton(onClick = onSetUp, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Choose a lock password") }
+            OutlinedButton(onClick = onSetUp, modifier = Modifier.heightIn(min = 48.dp)) { Icon(RhyIcons.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Choose a lock password") }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
             return@Column
         }
@@ -223,7 +221,7 @@ fun LockedNotesSectionContent(
         if (fingerprintAvailable) SwitchRow("Unlock with fingerprint", "The password always works too.", fingerprintOn, onFingerprint)
         Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             OutlinedButton(onClick = onChangePassword, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("New password", maxLines = 1) }
-            OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Lock now", maxLines = 1) }
+            OutlinedButton(onClick = onLockNow, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(RhyIcons.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Lock now", maxLines = 1) }
         }
         Row(Modifier.padding(top = s.xs), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             OutlinedButton(onClick = onRecoveryKey, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (hasRecoveryKey) "New recovery key" else "Make a recovery key", maxLines = 1) }

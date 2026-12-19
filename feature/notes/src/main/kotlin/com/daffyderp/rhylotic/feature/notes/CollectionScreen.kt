@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.gestures.scrollBy
@@ -17,8 +18,6 @@ import com.daffyderp.rhylotic.core.model.CollectionFilters
 import com.daffyderp.rhylotic.core.model.CollectionEdits
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,15 +45,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -221,10 +211,10 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                         }
                     }
                 },
-                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = {
                     if (view != null) Box {
-                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.Outlined.Sort, contentDescription = "Sort ${view.name}") }
+                        IconButton(onClick = { sortMenu = true }) { Icon(RhyIcons.Sort, contentDescription = "Sort ${view.name}") }
                         DropdownMenu(sortMenu, { sortMenu = false }) {
                             DropdownMenuItem(text = { Text("By title") }, onClick = { sortMenu = false; actions.onSort(view, null) })
                             for (f in c.fields.filter { it.type !in setOf(FieldType.PICTURE, FieldType.FILE) }) {
@@ -237,7 +227,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                         }
                     }
                     if (view != null) Box {
-                        IconButton(onClick = { moreMenu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Collection options") }
+                        IconButton(onClick = { moreMenu = true }) { Icon(RhyIcons.More, contentDescription = "Collection options") }
                         DropdownMenu(moreMenu, { moreMenu = false }) {
                             DropdownMenuItem(text = { Text("Filter…" + if (view.filters.isNotEmpty()) "  (${view.filters.size})" else "") }, onClick = { moreMenu = false; page = CollectionPage.Filters })
                             DropdownMenuItem(text = { Text("Fields…") }, onClick = { moreMenu = false; page = CollectionPage.Fields })
@@ -253,7 +243,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
         floatingActionButton = {
             if (c != null) ExtendedFloatingActionButton(
                 onClick = actions.onNewItem,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                icon = { Icon(RhyIcons.Add, contentDescription = null) },
                 text = { Text("New ${c.item}", Modifier.clearAndSetSemantics { }) },
                 modifier = Modifier.semantics { contentDescription = "New ${c.item}" },
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -263,7 +253,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (ui) {
                 CollectionUi.Loading -> LoadingState()
-                CollectionUi.NotACollection -> MessageState(Icons.Outlined.ErrorOutline, "Not a collection any more", "This folder is a plain folder now. Its notes are safe.", actionLabel = "Back", onAction = actions.onBack)
+                CollectionUi.NotACollection -> MessageState(RhyIcons.Error, "Not a collection any more", "This folder is a plain folder now. Its notes are safe.", actionLabel = "Back", onAction = actions.onBack)
                 is CollectionUi.Ready -> Column(Modifier.fillMaxSize()) {
                     val s = ui.state
                     if (c!!.views.size > 1) {
@@ -284,7 +274,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                                     selected = true, onClick = { page = CollectionPage.Filter(i) },
                                     label = { Text(CollectionFilters.describe(c, fs, today), maxLines = 1) },
                                     trailingIcon = {
-                                        Icon(Icons.Outlined.Close, contentDescription = "Remove filter", Modifier.size(18.dp).clickable {
+                                        Icon(RhyIcons.Close, contentDescription = "Remove filter", Modifier.size(18.dp).clickable {
                                             val v = view; actions.onEdit { cc -> CollectionEdits.updateView(cc, v.copy(filters = v.filters.filterIndexed { j, _ -> j != i })) }
                                         })
                                     },
@@ -296,13 +286,13 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     }
                     if (s.items.isEmpty()) {
                         MessageState(
-                            Icons.Outlined.CollectionsBookmark, "No ${c.items} yet",
+                            RhyIcons.Collections, "No ${c.items} yet",
                             "Each ${c.item} is a note in this folder, with fields you can sort and group by.",
                             actionLabel = "New ${c.item}", onAction = actions.onNewItem,
                         )
                     } else if (filtered.isEmpty()) {
                         MessageState(
-                            Icons.Outlined.FilterAltOff, "No ${c.items} match",
+                            RhyIcons.FilterOff, "No ${c.items} match",
                             "${s.items.size} ${if (s.items.size == 1) c.item else c.items} in all; the filters hide them.",
                             actionLabel = "Clear filters", onAction = { val v = view!!; actions.onEdit { cc -> CollectionEdits.updateView(cc, v.copy(filters = emptyList())) } },
                         )
@@ -502,7 +492,7 @@ private fun HeaderCell(text: String, width: Int) {
 private fun BoardView(s: CollectionState, v: CollectionView, items: List<CollectionItem>, actions: CollectionActions, today: LocalDate) {
     val field = v.board?.let { s.collection.field(it) }?.takeIf { it.type == FieldType.CHOICE }
     if (field == null) {
-        MessageState(Icons.Outlined.ErrorOutline, "This board has no column field", "A board groups ${s.collection.items} by a Choice field. Pick another view for now.")
+        MessageState(RhyIcons.Error, "This board has no column field", "A board groups ${s.collection.items} by a Choice field. Pick another view for now.")
         return
     }
     val cover = v.cover?.let { s.collection.field(it) }
@@ -646,7 +636,7 @@ private fun BoardCard(
                     for (f in shown) FieldValue(item, f, s, today)
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Move ${item.note.title}") }
+                    IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Move ${item.note.title}") }
                     DropdownMenu(menu, { menu = false }) {
                         Text("Move to", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                         for (o in field.options) DropdownMenuItem(text = { ChoicePill(o.name, o.color) }, onClick = { menu = false; actions.onSetValue(item.note.id, field, PropValue.One(o.name)) })
@@ -710,7 +700,7 @@ private fun GalleryView(s: CollectionState, v: CollectionView, items: List<Colle
 private fun CalendarView(s: CollectionState, v: CollectionView, items: List<CollectionItem>, actions: CollectionActions, today: LocalDate) {
     val field = v.date?.let { s.collection.field(it) }?.takeIf { it.type == FieldType.DATE || it.type == FieldType.DATERANGE }
     if (field == null) {
-        MessageState(Icons.Outlined.ErrorOutline, "This calendar has no date field", "A calendar places ${s.collection.items} by a Date field. Pick another view for now.")
+        MessageState(RhyIcons.Error, "This calendar has no date field", "A calendar places ${s.collection.items} by a Date field. Pick another view for now.")
         return
     }
     fun span(item: CollectionItem): Pair<LocalDate, LocalDate>? =
@@ -724,12 +714,12 @@ private fun CalendarView(s: CollectionState, v: CollectionView, items: List<Coll
     fun on(d: LocalDate) = dated.filter { (_, r) -> !d.isBefore(r.first) && !d.isAfter(r.second) }.map { it.first }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Bottom)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous month") }
+            IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) { Icon(RhyIcons.ChevronLeft, contentDescription = "Previous month") }
             Text(
                 month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
                 style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() },
             )
-            IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next month") }
+            IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) { Icon(RhyIcons.ChevronRight, contentDescription = "Next month") }
         }
         val first = month.atDay(1)
         val lead = (first.dayOfWeek.value % 7) // weeks start on Sunday

@@ -1,0 +1,209 @@
+package com.daffyderp.rhylotic.core.designsystem
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+
+/**
+ * Rhylotic's text field (DESIGN.md §6). No outlined box: a label in small caps above a recessed
+ * well. Focus brightens the well and grows a 2dp accent rule from the centre. Errors tint the
+ * rule and the supporting line. Same parameters as Material's OutlinedTextField where they matter.
+ */
+@Composable
+fun RhyTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    FieldFrame(modifier, enabled, label, supportingText, isError, interaction) { style ->
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            readOnly = readOnly,
+            textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
+            visualTransformation = visualTransformation,
+            interactionSource = interaction,
+            cursorBrush = SolidColor(Rhy.palette.accent),
+            decorationBox = { inner -> FieldInner(value.isEmpty(), placeholder, leadingIcon, trailingIcon, prefix, suffix, inner) },
+        )
+    }
+}
+
+/** The same field for a TextFieldValue (keeps selection and composition). */
+@Composable
+fun RhyTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    prefix: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    FieldFrame(modifier, enabled, label, supportingText, isError, interaction) { style ->
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            readOnly = readOnly,
+            textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
+            visualTransformation = visualTransformation,
+            interactionSource = interaction,
+            cursorBrush = SolidColor(Rhy.palette.accent),
+            decorationBox = { inner -> FieldInner(value.text.isEmpty(), placeholder, leadingIcon, trailingIcon, prefix, suffix, inner) },
+        )
+    }
+}
+
+private fun androidx.compose.ui.graphics.Color.takeOrElse(style: TextStyle) =
+    if (this == androidx.compose.ui.graphics.Color.Unspecified) style.color else this
+
+@Composable
+private fun FieldFrame(
+    modifier: Modifier,
+    enabled: Boolean,
+    label: (@Composable () -> Unit)?,
+    supportingText: (@Composable () -> Unit)?,
+    isError: Boolean,
+    interaction: MutableInteractionSource,
+    field: @Composable (TextStyle) -> Unit,
+) {
+    val p = Rhy.palette
+    val focused by interaction.collectIsFocusedAsState()
+    val grow by animateFloatAsState(if (focused || isError) 1f else 0f, RhyMotion.settle(), label = "rule")
+    val well by animateColorAsState(
+        if (focused) (if (p.dark) lift(p.sunken, 0.04f) else p.raised) else p.sunken,
+        RhyMotion.snappy(), label = "well",
+    )
+    val ruleColor = if (isError) p.danger else p.accent
+    Column(modifier.alpha(if (enabled) 1f else 0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (label != null) {
+            CompositionLocalProvider(
+                LocalContentColor provides if (isError) p.danger else if (focused) p.accent else p.inkSoft,
+                LocalTextStyle provides Rhy.type.meta,
+            ) { Box(Modifier.padding(start = 4.dp)) { label() } }
+        }
+        Box(
+            Modifier
+                .heightIn(min = 50.dp)
+                .clip(RhyShapes.control)
+                .background(well)
+                .drawWithContent {
+                    drawContent()
+                    if (grow > 0f) {
+                        val w = size.width * grow
+                        val h = 2.dp.toPx()
+                        drawLine(ruleColor, Offset((size.width - w) / 2, size.height - h / 2), Offset((size.width + w) / 2, size.height - h / 2), strokeWidth = h)
+                    }
+                }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            field(MaterialTheme.typography.bodyLarge.copy(color = p.ink))
+        }
+        if (supportingText != null) {
+            CompositionLocalProvider(
+                LocalContentColor provides if (isError) p.danger else p.inkSoft,
+                LocalTextStyle provides MaterialTheme.typography.bodySmall,
+            ) { Box(Modifier.padding(start = 4.dp)) { supportingText() } }
+        }
+    }
+}
+
+@Composable
+private fun FieldInner(
+    empty: Boolean,
+    placeholder: (@Composable () -> Unit)?,
+    leadingIcon: (@Composable () -> Unit)?,
+    trailingIcon: (@Composable () -> Unit)?,
+    prefix: (@Composable () -> Unit)?,
+    suffix: (@Composable () -> Unit)?,
+    inner: @Composable () -> Unit,
+) {
+    val p = Rhy.palette
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (leadingIcon != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft) { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { leadingIcon() } }
+        if (prefix != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { prefix() }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (empty && placeholder != null) {
+                CompositionLocalProvider(LocalContentColor provides p.inkFaint, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { placeholder() }
+            }
+            inner()
+        }
+        if (suffix != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { suffix() }
+        if (trailingIcon != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft) { trailingIcon() }
+    }
+}
