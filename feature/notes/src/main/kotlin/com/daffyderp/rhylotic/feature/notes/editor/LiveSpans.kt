@@ -143,6 +143,9 @@ internal class RuleSpan(private val color: Int) : LineBackgroundSpan, LiveMark {
 /** Find matches painted over the text. */
 internal class MatchSpan(color: Int) : BackgroundColorSpan(color), OverlayMark
 
+/** Words a margin comment is about. Only a wash: the text itself never changes. */
+internal class CommentSpan(color: Int) : BackgroundColorSpan(color), OverlayMark
+
 /** Focus mode: everything but the paragraph being written recedes. */
 internal class FadeSpan(private val color: Int) : CharacterStyle(), OverlayMark {
     override fun updateDrawState(tp: TextPaint) { tp.color = color }

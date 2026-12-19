@@ -34,6 +34,10 @@ class LiveEditText(context: Context) : EditText(context) {
     var onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null
     /** Keyboard shortcuts this view doesn't handle itself (Ctrl+P, Ctrl+N…); return true if consumed. */
     var onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null
+    /** A margin comment's mark was tapped. */
+    var onCommentTap: ((Long) -> Unit)? = null
+    /** "Comment" was chosen in the selection menu. */
+    var onCommentRequest: (() -> Unit)? = null
     /** Undo history; replace it to restore a saved one for this note. */
     var history = UndoHistory()
 
@@ -120,6 +124,9 @@ class LiveEditText(context: Context) : EditText(context) {
     private val overlays = ArrayList<Any>()
     private val matchSpans = ArrayList<Any>()
     private var currentMatch = -1
+    private var comments: List<Pair<Long, IntRange>> = emptyList()
+    private val commentSpans = ArrayList<Any>()
+    private val markPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var scroller: ValueAnimator? = null
 
     init {
@@ -132,6 +139,19 @@ class LiveEditText(context: Context) : EditText(context) {
         includeFontPadding = false
         setHorizontallyScrolling(false)
         if (android.os.Build.VERSION.SDK_INT >= 26) importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
+        // "Comment" joins Cut, Copy and Paste when words are selected.
+        customSelectionActionModeCallback = object : android.view.ActionMode.Callback {
+            override fun onCreateActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
+                if (onCommentRequest != null) menu.add(android.view.Menu.NONE, COMMENT_ITEM, 200, "Comment")
+                return true
+            }
+            override fun onPrepareActionMode(mode: android.view.ActionMode, menu: android.view.Menu) = false
+            override fun onActionItemClicked(mode: android.view.ActionMode, item: android.view.MenuItem): Boolean {
+                if (item.itemId != COMMENT_ITEM) return false
+                onCommentRequest?.invoke(); mode.finish(); return true
+            }
+            override fun onDestroyActionMode(mode: android.view.ActionMode) {}
+        }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
                 removedBefore = s.subSequence(start, start + count).toString()
@@ -431,6 +451,50 @@ class LiveEditText(context: Context) : EditText(context) {
         ranges.getOrNull(current)?.let { r -> post { bringPointIntoView(r.first) } }
     }
 
+    /** Margin comments: each (id, range) gets a wash over its words and a mark in the margin by its first line. */
+    fun setComments(list: List<Pair<Long, IntRange>>) {
+        val t = theme ?: return
+        val s = editableText ?: return
+        if (list == comments && (list.isEmpty() || commentSpans.isNotEmpty())) return
+        commentSpans.forEach { s.removeSpan(it) }; commentSpans.clear()
+        comments = list
+        for ((_, r) in list) if (r.last < s.length) CommentSpan(t.comment).also { c -> commentSpans += c; s.setSpan(c, r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        invalidate()
+    }
+
+    /** For tests: the comments shown. */
+    val shownComments: List<Pair<Long, IntRange>> get() = comments
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val l = layout ?: return
+        val t = theme ?: return
+        if (comments.isEmpty()) return
+        // A short gilt rule in the margin beside each commented line, like a pencil mark.
+        markPaint.color = t.commentMark
+        val d = resources.displayMetrics.density
+        val x = totalPaddingLeft - 10f * d
+        for ((_, r) in comments) {
+            if (r.first > text.length) continue
+            val line = l.getLineForOffset(r.first)
+            val top = l.getLineTop(line) + totalPaddingTop
+            val bottom = l.getLineBottom(line) + totalPaddingTop
+            val h = (bottom - top).toFloat()
+            canvas.drawRoundRect(x - 1.5f * d, top + h * 0.2f, x + 1.5f * d, bottom - h * 0.2f, 1.5f * d, 1.5f * d, markPaint)
+        }
+    }
+
+    /** The comment whose margin mark is at [y] (view coordinates), if any. */
+    internal fun commentAtMargin(y: Float): Long? {
+        val l = layout ?: return null
+        for ((id, r) in comments) {
+            if (r.first > text.length) continue
+            val line = l.getLineForOffset(r.first)
+            if (y >= l.getLineTop(line) + totalPaddingTop && y <= l.getLineBottom(line) + totalPaddingTop) return id
+        }
+        return null
+    }
+
     private fun updateFocus() {
         val s = editableText ?: return
         val t = theme ?: return
@@ -497,6 +561,9 @@ class LiveEditText(context: Context) : EditText(context) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_UP && event.eventTime - event.downTime < 300 && event.x < totalPaddingLeft) {
+            commentAtMargin(event.y)?.let { id -> onCommentTap?.invoke(id); if (onCommentTap != null) return true }
+        }
         if (event.actionMasked == MotionEvent.ACTION_UP && event.eventTime - event.downTime < 300) {
             val off = getOffsetForPosition(event.x, event.y)
             val s = editableText
@@ -576,10 +643,12 @@ class LiveEditText(context: Context) : EditText(context) {
         history.seal()
     }
 
+
     override fun onAttachedToWindow() { super.onAttachedToWindow(); attached += this }
     override fun onDetachedFromWindow() { attached -= this; super.onDetachedFromWindow() }
 
     companion object {
+        private const val COMMENT_ITEM = 0x52_43
         /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
         private const val WINDOW_MARGIN = 160
 

@@ -43,6 +43,11 @@ fun LiveMarkdownEditor(
     saveHistory: (key: String, history: UndoHistory, text: String) -> Unit = { _, _, _ -> },
     onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null,
     onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null,
+    /** Margin comments to show: (id, the words they are about). */
+    comments: List<Pair<Long, IntRange>> = emptyList(),
+    onCommentTap: ((Long) -> Unit)? = null,
+    /** "Comment" in the selection menu; null hides it (locked notes). */
+    onCommentRequest: (() -> Unit)? = null,
     /** Page margins around the text, and room after its last line. */
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
     /**
@@ -57,6 +62,8 @@ fun LiveMarkdownEditor(
     val latestValue = rememberUpdatedState(value)
     val latestLink = rememberUpdatedState(onLinkTap)
     val latestShortcut = rememberUpdatedState(onShortcut)
+    val latestCommentTap = rememberUpdatedState(onCommentTap)
+    val latestCommentRequest = rememberUpdatedState(onCommentRequest)
     val latestSave = rememberUpdatedState(saveHistory)
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
@@ -83,6 +90,7 @@ fun LiveMarkdownEditor(
                 }
                 v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
+                v.onCommentTap = { id -> latestCommentTap.value?.invoke(id) }
                 v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
                 onView(v)
             }
@@ -116,6 +124,8 @@ fun LiveMarkdownEditor(
                 if (value.selection.end <= cur.length) v.setSelection(value.selection.start, value.selection.end)
             }
             v.setMatches(matches, currentMatch)
+            v.onCommentRequest = latestCommentRequest.value?.let { { latestCommentRequest.value?.invoke() } }
+            v.setComments(comments)
         },
     )
     LaunchedEffect(historyKey) {
@@ -156,6 +166,7 @@ fun rememberLiveTheme(): LiveTheme {
             accent = p.accent.toArgb(), onAccent = p.onAccent.toArgb(), accentWash = p.accentWash.toArgb(),
             highlight = p.giltWash.toArgb(), codeWell = p.sunken.toArgb(),
             match = p.giltWash.toArgb(), matchCurrent = p.gilt.copy(alpha = 0.55f).toArgb(),
+            comment = p.giltWash.copy(alpha = 0.7f).toArgb(), commentMark = p.gilt.toArgb(),
             calloutNote = p.accentWash.copy(alpha = 0.6f).toArgb(), calloutWarning = p.dangerWash.toArgb(), calloutTip = p.forestWash.toArgb(),
             textSize = textPx, lineHeight = lineHeight,
             face = ::face,

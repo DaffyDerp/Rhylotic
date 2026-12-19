@@ -21,6 +21,9 @@ data class LiveTheme(
     val face: (weight: Int, italic: Boolean, role: Role) -> Typeface,
     /** OpenType features for running text (old-style figures, ligatures). */
     val fontFeatures: String = "",
+    /** Margin comments: the wash over their words and the mark beside their line. */
+    val comment: Int = 0,
+    val commentMark: Int = 0,
 ) {
     enum class Role { Body, Heading, Mono }
 }

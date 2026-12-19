@@ -92,6 +92,12 @@ import java.util.Date
 
 class EditorActions(
     val onBack: () -> Unit = {},
+    /** Margin comments: add (quote, where, text), edit, resolve or reopen, delete, and note where its words moved. */
+    val onAddComment: (quote: String, start: Int, body: String) -> Unit = { _, _, _ -> },
+    val onEditComment: (id: Long, body: String) -> Unit = { _, _ -> },
+    val onResolveComment: (id: Long, resolved: Boolean) -> Unit = { _, _ -> },
+    val onDeleteComment: (id: Long) -> Unit = {},
+    val onCommentMoved: (id: Long, start: Int) -> Unit = { _, _ -> },
     /** Ctrl+N: a new note. */
     val onNewNote: () -> Unit = {},
     val onTitle: (String) -> Unit = {},
@@ -141,6 +147,7 @@ fun EditorScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val versions by vm.versions.collectAsState(initial = emptyList())
+    val comments by remember(noteId) { data.comments.observe(noteId) }.collectAsState(initial = emptyList())
     val knownTags by data.notes.tagCounts.collectAsState(initial = emptyList())
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
@@ -205,7 +212,13 @@ fun EditorScreen(
             initialCursor = startCursor,
             collection = collection,
             initialFind = find,
+            comments = comments,
             actions = EditorActions(
+                onAddComment = { q, at, body -> scope.launch { data.comments.add(noteId, q, at, body) } },
+                onEditComment = { id, body -> scope.launch { data.comments.edit(id, body) } },
+                onResolveComment = { id, done -> scope.launch { if (done) data.comments.resolve(id) else data.comments.reopen(id) } },
+                onDeleteComment = { id -> scope.launch { data.comments.delete(id) } },
+                onCommentMoved = { id, at -> scope.launch { data.comments.moved(id, at) } },
                 onPickFieldPicture = { f -> pictureFor = f; pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onBack = leave,
                 onTitle = vm::setTitle,
@@ -286,6 +299,10 @@ fun EditorContent(
     collection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
     /** For previews/screenshots: open with the find bar showing this query. */
     initialFind: String? = null,
+    /** Margin comments on this note. */
+    comments: List<com.daffyderp.rhylotic.core.model.NoteComment> = emptyList(),
+    /** For previews/screenshots: open with the comments sheet showing. */
+    initialCommentsOpen: Boolean = false,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -343,6 +360,28 @@ fun EditorContent(
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
     var outlineOpen by remember { mutableStateOf(false) }
+    var commentsOpen by remember { mutableStateOf(initialCommentsOpen) }
+    var commentFocus by remember { mutableStateOf<Long?>(null) }
+    /** Writing a new comment on (quote, start), or editing one. */
+    var commentDraft by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var commentEditing by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.NoteComment?>(null) }
+    val canComment = !state.isLocked && state.note != null
+    // Where each open comment's words are now; once the text settles, remember the new places.
+    val anchors = remember(field.text, comments) {
+        comments.filter { it.resolvedAt == null }.mapNotNull { c -> com.daffyderp.rhylotic.core.model.CommentAnchor.locate(field.text, c.quote, c.start)?.let { c to it } }
+    }
+    LaunchedEffect(anchors) {
+        kotlinx.coroutines.delay(1_500)
+        for ((c, r) in anchors) if (r.first != c.start) actions.onCommentMoved(c.id, r.first)
+    }
+    fun requestComment() {
+        com.daffyderp.rhylotic.core.model.CommentAnchor.quoteFor(field.text, field.selection.start, field.selection.end)?.let { q ->
+            // The words are captured; let the selection (and its toolbar) go before the dialog takes focus.
+            field = field.copy(selection = TextRange(q.second + q.first.length))
+            liveView.value?.let { v -> if (v.hasSelection()) v.setSelection(q.second + q.first.length) }
+            commentDraft = q
+        }
+    }
     // An outline jump or move scrolls once the editor has the new text and selection (a frame later).
     var revealAt by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(revealAt) {
@@ -432,6 +471,11 @@ fun EditorContent(
                                 )
                             }
                             if (writing) DropdownMenuItem(text = { Text("Outline") }, onClick = { menu = false; outlineOpen = true })
+                            if (writing && canComment) DropdownMenuItem(text = { Text("Comment on selection") }, onClick = { menu = false; requestComment() })
+                            if (canComment) DropdownMenuItem(
+                                text = { Text(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments") },
+                                onClick = { menu = false; commentFocus = null; commentsOpen = true },
+                            )
                             if (writing) DropdownMenuItem(text = { Text("Full screen") }, onClick = { menu = false; fullScreen = true })
                             if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
@@ -448,6 +492,12 @@ fun EditorContent(
                     }
                 },
 )
+            commentDraft?.let { (quote, start) ->
+                CommentSlip(quote, initial = "", onCancel = { commentDraft = null }, onSave = { body -> actions.onAddComment(quote, start, body); commentDraft = null })
+            }
+            commentEditing?.let { c ->
+                CommentSlip(c.quote, initial = c.body, onCancel = { commentEditing = null }, onSave = { body -> actions.onEditComment(c.id, body); commentEditing = null })
+            }
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
                 query = query, matches = matches.size, current = current,
                 onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q, findOptions); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
@@ -613,6 +663,9 @@ fun EditorContent(
                             padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
                             header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
                             onView = { liveView.value = it },
+                            comments = anchors.map { (c, r) -> c.id to r },
+                            onCommentTap = { id -> commentFocus = id; commentsOpen = true },
+                            onCommentRequest = if (canComment) ({ requestComment() }) else null,
                             onShortcut = { key, _ ->
                                 when (key) {
                                     android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
@@ -620,6 +673,7 @@ fun EditorContent(
                                     android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
                                     android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
                                     android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
+                                    android.view.KeyEvent.KEYCODE_M -> { if (canComment) requestComment(); canComment }
                                     else -> false
                                 }
                             },
@@ -631,6 +685,15 @@ fun EditorContent(
     }
 
     if (shortcutsOpen) RhySheet(onDismissRequest = { shortcutsOpen = false }) { ShortcutsSheet() }
+    if (commentsOpen) RhySheet(onDismissRequest = { commentsOpen = false }) {
+        CommentsPanel(
+            comments = comments, text = field.text, focus = commentFocus,
+            onGoTo = { _, r -> commentsOpen = false; field = field.copy(selection = TextRange(r.first, r.last + 1)); revealAt = r.first },
+            onEdit = { c -> commentsOpen = false; commentEditing = c },
+            onResolve = { c, done -> actions.onResolveComment(c.id, done) },
+            onDelete = { c -> actions.onDeleteComment(c.id) },
+        )
+    }
     if (outlineOpen) RhySheet(onDismissRequest = { outlineOpen = false }) {
         fun moved(m: com.daffyderp.rhylotic.core.model.Outline.Moved?) {
             m ?: return
@@ -827,7 +890,7 @@ internal fun ShortcutsSheet() {
     val rows = listOf(
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
         "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
-        "Ctrl F" to "Find in this note", "Ctrl O" to "Outline", "Ctrl E" to "Read (formatted view)",
+        "Ctrl F" to "Find in this note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
         "Ctrl N" to "New note", "Ctrl /" to "This list",
     )
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
