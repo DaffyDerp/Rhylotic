@@ -75,6 +75,8 @@ internal data class DropCapGeometry(
     val bodyCapHeight: Float,
     val line1Baseline: Float,
     val line3Baseline: Float,
+    /** Where the ink of the first letter beside the cap starts. */
+    val sideInkLeft: Float,
     /** The first three lines, set [sideWidth] wide at [sideX]. */
     val side: AnnotatedString,
     val sideStyle: TextStyle,
@@ -97,6 +99,9 @@ internal const val DROP_CAP_LINES = 3
 
 /** Space between the cap's ink and the text beside it, in ems of the body. */
 private const val GAP_EM = 0.2f
+
+/** Narrowest column beside the cap, in ems of the body: below it lines would hold a word or two. */
+private const val MIN_SIDE_EM = 5f
 
 /** An opening quote is set at this fraction of the cap's size. */
 private const val OPENER_SCALE = 0.42f
@@ -155,7 +160,8 @@ internal fun dropCapGeometry(
     if (measure(text, bodyStyle, widthPx).lineCount < DROP_CAP_LINES) return null
 
     val bodyPx = with(density) { bodyStyle.fontSize.toPx() }
-    val bodyCapHeight = capHeightRatio(resolveTypeface(resolver, bodyStyle.fontFamily, bodyStyle.fontWeight, bodyStyle.fontStyle)) * bodyPx
+    val bodyFace = resolveTypeface(resolver, bodyStyle.fontFamily, bodyStyle.fontWeight, bodyStyle.fontStyle)
+    val bodyCapHeight = capHeightRatio(bodyFace) * bodyPx
     val capFace = resolveTypeface(resolver, capFamily, FontWeight.Normal, FontStyle.Normal)
     val capRatio = capHeightRatio(capFace)
     val letterInk = inkBounds(capFace, letter)
@@ -168,17 +174,19 @@ internal fun dropCapGeometry(
     )
 
     val rest = text.subSequence(letterEnd, text.length)
-    // The cap's size depends only on line spacing, so a first guess at the width gives it exactly.
-    val probe = measure(rest, bodyStyle, widthPx)
+    // The cap's size depends only on the line spacing, so three short lines give it before the width is known.
+    val probe = measure(AnnotatedString("H\nH\nH"), bodyStyle, widthPx)
     val spacing = probe.getLineBaseline(2) - probe.getLineBaseline(0)
     var capPx = (spacing + bodyCapHeight) / capRatio
     val scale = capPx / REF_PX
     val openerPx = capPx * OPENER_SCALE
-    val openerW = openerInk?.let { it.width() * openerPx / REF_PX + 0.06f * capPx } ?: 0f
+    val openerW = openerInk?.let { it.width() * openerPx / REF_PX + 0.04f * capPx } ?: 0f
     val inkRight = openerW + letterInk.width() * scale
-    val sideX = ceil(inkRight + GAP_EM * bodyPx).toInt()
+    // The gap is measured ink to ink: the first letter beside the cap has its own side bearing.
+    val sideBearing = rest.text.firstOrNull()?.takeIf { !it.isWhitespace() }?.let { inkBounds(bodyFace, it.toString()).left * bodyPx / REF_PX } ?: 0f
+    val sideX = (inkRight + GAP_EM * bodyPx - sideBearing).roundToInt()
     val sideWidth = widthPx - sideX
-    if (sideWidth < bodyPx * 6) return null
+    if (sideWidth < bodyPx * MIN_SIDE_EM) return null
 
     // The three lines beside the cap. Set on their own they must break exactly as they did in the
     // paragraph; if the line breaker would rebalance them, both are set greedily instead.
@@ -230,7 +238,7 @@ internal fun dropCapGeometry(
         capLayout = capLayout, capOrigin = capOrigin, openerLayout = openerLayout, openerOrigin = openerOrigin,
         capTop = capTop, capBaseline = b3, capInkLeft = 0f, capInkRight = openerW + letterInk.width() * k,
         bodyCapHeight = bodyCapHeight, line1Baseline = b1, line3Baseline = b3,
-        side = side, sideStyle = sideStyle, sideX = sideX, sideWidth = sideWidth,
+        sideInkLeft = sideX + sideBearing, side = side, sideStyle = sideStyle, sideX = sideX, sideWidth = sideWidth,
         rest = restText, restY = restY, height = height,
     )
 }

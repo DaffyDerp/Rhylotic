@@ -93,7 +93,7 @@ class DropCapGeometryTest {
             assertTrue("$label: cap baseline $capBaseline vs line 3 baseline $b3", abs(capBaseline - b3) <= 1f)
 
             // Tight beside it, and line 4 one line below line 3, full width.
-            val gapEm = (g.sideX - g.capInkRight) / bodyPx
+            val gapEm = (g.sideInkLeft - g.capInkRight) / bodyPx
             assertTrue("$label: gap $gapEm em", gapEm in 0.15f..0.25f)
             assertTrue(label, g.rest.isNotEmpty())
             val rest = m.measure(g.rest, body, constraints = Constraints(maxWidth = width(d)))
