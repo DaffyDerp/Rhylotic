@@ -123,8 +123,6 @@ data class NotesListActions(
     val onQuickCapture: () -> Unit = {},
     /** Opening a search result: the note and the word to find in it. Null opens it plainly. */
     val onOpenSearchResult: ((id: String, find: String) -> Unit)? = null,
-    /** Null when the Garden is hidden (Settings → Garden). */
-    val onOpenGarden: (() -> Unit)? = null,
     val onPin: (NoteSummary) -> Unit = {},
     val onDuplicate: (NoteSummary) -> Unit = {},
     val onTrash: (NoteSummary) -> Unit = {},
@@ -159,12 +157,10 @@ fun NotesListScreen(
     /** A note made from a template: open it with the cursor where the template asked. */
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
     onOpenCollection: (String) -> Unit = {},
-    onOpenGarden: () -> Unit = {},
     onOpenSearchResult: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
     banner: @Composable (notes: Int) -> Unit = {},
 ) {
     val data = dataContainer()
-    val gardenShown by remember { data.settings.settings }.collectAsState(initial = null)
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
     val state by vm.state.collectAsStateWithLifecycle()
     val notes = vm.pagedNotes.collectAsLazyPagingItems()
@@ -188,7 +184,6 @@ fun NotesListScreen(
             onOpenWeb = onOpenWeb,
             onOpenTasks = onOpenTasks,
             onQuickCapture = onQuickCapture,
-            onOpenGarden = onOpenGarden,
             onOpenSearchResult = onOpenSearchResult,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
@@ -231,8 +226,7 @@ fun NotesListScreen(
         )
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
-    val shown = if (gardenShown?.gardenShown == true) actions else actions.copy(onOpenGarden = null)
-    NotesListContent(state, notes, shown, snackbar, folderCollection = folderCollection, banner = banner)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -319,7 +313,6 @@ fun NotesListContent(
                             RhyRule()
                             DropdownMenuItem(text = { Text("Tags") }, onClick = { sortMenu = false; tagSheet = true })
                             DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
-                            actions.onOpenGarden?.let { open -> DropdownMenuItem(text = { Text("Garden") }, onClick = { sortMenu = false; open() }) }
                         }
                     }
                     IconButton(onClick = actions.onOpenTasks) { Icon(RhyIcons.Tasks, contentDescription = "Tasks") }

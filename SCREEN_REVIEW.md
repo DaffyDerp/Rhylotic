@@ -33,8 +33,6 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 | Web | 4 | 9.5 | A celestial chart: folder-coloured stars sized by links, curved threads, graticule, night sky and twinkle in the dark themes, labels with zoom, drift. |
 | Web, around a note | 4 | 9.5 | Focus lights the threads in the accent and dims the rest; the selection is a raised paper card. |
 | Web, empty / loading | 4 | 9 | Engraved constellation. |
-| Garden | 6 | 9 | An engraved botanical plate: form-following hatching, cross-hatching, stipple, pooled watercolour; deckled plate in lamplight on dark themes; herbarium sheets for beds. |
-| Garden, plant card | 5 | 9 | Raised card, the plant on rag paper, small-caps species line. |
 | Collections, gallery | 3 | 9.5 | Typographic jackets: banded paperback, gilt on cloth, modernist, herbarium. Looks like a shelf. |
 | Collections, table | 4 | 9 | Book-style: small-caps header over a single rule, frozen title column with a soft edge, a fade where more columns wait, wrapping pills. |
 | Collections, list | 4 | 9 | Paper cards with jacket thumbnails (ornament only at that size). |
@@ -51,7 +49,7 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 | Trash | 4 | 9 | Each discarded page is a dimmed paper card; Restore in ink, Delete in red. (Pass 4.) |
 | Activity | 4 | 9 | A diary ledger: the time in the margin, a thread of ink with a bead per event, the verb in small caps over the note. At large text the time joins the verb line. (Pass 4.) |
 | Settings | 3 | 9 | Theme swatches that preview each atmosphere, font specimens, every section on paper with an overline, colophon with the wordmark. |
-| Settings sections (backups, import, locks, storage, garden, updates, activity) | 3 | 9 | Secondary actions inside every card share one shape: hairline, inked icon, label, chevron. Warnings are notice slips. (Pass 4.) |
+| Settings sections (backups, import, locks, storage, updates, activity) | 3 | 9 | Secondary actions inside every card share one shape: hairline, inked icon, label, chevron. Warnings are notice slips. (Pass 4.) |
 | App lock | 3 | 9 | Engraved padlock, Literata title, one field, full-width Unlock. |
 | Welcome | 4 | 9.5 | A title page: inkwell engraving, wordmark, asterism, three promises with Rhylotic Line icons. |
 | Template picker | 4 | 9 | Templates are index cards: a red head rule, faint ruling, the name in Literata and the use in italic. (Pass 4.) |
@@ -65,6 +63,5 @@ Every screen now scores 9 or above. Still worth doing, in order:
 
 1. Notes, selecting: the four action icons could carry labels at large text.
 2. Dialogs: the longest (Libraries 2 unlock) could become a sheet.
-3. Garden settings: the season and cat toggles as illustrated choices.
 
 Everything stays under review: a new state or a regression drops it back here.

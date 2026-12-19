@@ -23,9 +23,6 @@ class SettingsStore(private val context: Context) {
         val sort = stringPreferencesKey("sort")
         val onboarded = booleanPreferencesKey("onboarded")
         val appLock = booleanPreferencesKey("appLock")
-        val gardenShown = booleanPreferencesKey("gardenShown")
-        val gardenCat = booleanPreferencesKey("gardenCat")
-        val gardenSouthern = booleanPreferencesKey("gardenSouthern")
         val recentSearches = stringPreferencesKey("recentSearches")
     }
 
@@ -57,9 +54,6 @@ class SettingsStore(private val context: Context) {
             sort = p[Keys.sort].toEnum(NoteSort.UPDATED),
             onboarded = p[Keys.onboarded] ?: false,
             appLock = p[Keys.appLock] ?: false,
-            gardenShown = p[Keys.gardenShown] ?: true,
-            gardenCat = p[Keys.gardenCat] ?: true,
-            gardenSouthern = p[Keys.gardenSouthern] ?: false,
         )
     }
 
@@ -68,9 +62,6 @@ class SettingsStore(private val context: Context) {
     suspend fun setSort(value: NoteSort) { context.dataStore.edit { it[Keys.sort] = value.name } }
     suspend fun setOnboarded(value: Boolean) { context.dataStore.edit { it[Keys.onboarded] = value } }
     suspend fun setAppLock(value: Boolean) { context.dataStore.edit { it[Keys.appLock] = value } }
-    suspend fun setGarden(shown: Boolean? = null, cat: Boolean? = null, southern: Boolean? = null) {
-        context.dataStore.edit { p -> shown?.let { p[Keys.gardenShown] = it }; cat?.let { p[Keys.gardenCat] = it }; southern?.let { p[Keys.gardenSouthern] = it } }
-    }
 }
 
 private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =

@@ -32,11 +32,9 @@ targets = {
     "timeToInitialDisplayMs": "< 400 ms",
     "web.frameAverageMs": "< 8.3 ms (120 fps)",
     "web.frameMaxMs": "< 8.3 ms (120 fps)",
-    "garden.frameAverageMs": "< 4 ms",
     "notes.measureAndLayoutAverageMs": "< 8.3 ms with record and recompose",
-    "garden.frameMaxMs": "< 4 ms",
     "frameOverrunMs P90": "<= 0 (no janky frames)",
-    "frameDurationCpuMs P90": "< 8.3 ms (Web) / < 4 ms (Garden)",
+    "frameDurationCpuMs P90": "< 8.3 ms (Web)",
 }
 print("| Benchmark | Metric | Median / value | Min | Max | Target |")
 print("|---|---|---|---|---|---|")

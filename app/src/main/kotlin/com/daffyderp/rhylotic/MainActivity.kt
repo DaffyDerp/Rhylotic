@@ -77,14 +77,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val data = (application as RhyloticApplication).data
-        // Benchmark builds only: seed sample notes so the list, Web and Garden can be measured at size.
+        // Benchmark builds only: seed sample notes so the list and the Web can be measured at size.
         // Seeded once per install (a flag in plain prefs), so later launches measure the app, not the seeding.
         if (BuildConfig.BENCHMARK) intent.getIntExtra("seedNotes", 0).takeIf { it > 0 }?.let { count ->
             val prefs = getSharedPreferences("benchmark", MODE_PRIVATE)
             if (prefs.getInt("seeded", 0) != count) kotlinx.coroutines.runBlocking {
                 data.notes.seedForBenchmark(count, intent.getIntExtra("seedLinked", 0))
                 data.settings.setOnboarded(true)
-                data.settings.setGarden(shown = true)
                 prefs.edit().putInt("seeded", count).commit()
             }
         }
@@ -104,7 +103,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 onDispose {}
             }
             RhyloticTheme(theme = settings.theme, font = settings.font) {
-                // Test tags double as resource ids, so UI Automator (benchmarks) can find the list, Web and Garden.
+                // Test tags double as resource ids, so UI Automator (benchmarks) can find the list and the Web.
                 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
                 Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
                     AppLock(loaded) {
@@ -193,7 +192,6 @@ private object Routes {
     const val TRASH = "trash"
     const val TASKS = "tasks"
     const val ACTIVITY = "activity"
-    const val GARDEN = "garden"
     const val CAPTURE = "capture?start={start}"
     fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
@@ -226,7 +224,6 @@ private fun RhyloticNavHost() {
         // Benchmark builds only: open a screen directly for measuring.
         if (BuildConfig.BENCHMARK) when (intent.getStringExtra("benchRoute")) {
             "web" -> nav.navigate(Routes.web())
-            "garden" -> nav.navigate(Routes.GARDEN)
         }
         // A note tapped in the Notes widget.
         intent.getStringExtra(NotesWidget.EXTRA_OPEN_NOTE)?.let { id -> intent.removeExtra(NotesWidget.EXTRA_OPEN_NOTE); nav.navigate(Routes.editor(id)) }
@@ -279,7 +276,6 @@ private fun RhyloticNavHost() {
                     onOpenCollection = { nav.navigate(Routes.collection(it)) },
                     onOpenTasks = { nav.navigate(Routes.TASKS) },
                     onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
-                    onOpenGarden = { nav.navigate(Routes.GARDEN) },
                     onOpenSearchResult = { id, word -> show(id, find = word) },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
@@ -314,9 +310,6 @@ private fun RhyloticNavHost() {
                 },
                 onCancel = { nav.popBackStack() },
             )
-        }
-        rhyComposable(Routes.GARDEN) {
-            com.daffyderp.rhylotic.feature.notes.garden.GardenScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
         rhyComposable(Routes.ACTIVITY) {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
@@ -370,7 +363,6 @@ private fun RhyloticNavHost() {
                     ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
                     UpdateSection(updater)
                     com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
-                    com.daffyderp.rhylotic.feature.notes.garden.GardenSettingsSection()
                     com.daffyderp.rhylotic.feature.notes.StorageSection()
                     com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
                 },

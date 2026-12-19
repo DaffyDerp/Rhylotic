@@ -1,8 +1,8 @@
 # Rhylotic
 
-A calm, literary notes app for Android: Markdown notes, folders, tags, linked
-notes, search, and (coming) a mind map, collections, tasks, capture, privacy
-tools and a quiet Garden. Native Kotlin + Jetpack Compose. No AI, no accounts,
+A calm, literary app for notes and writing on Android: Markdown notes, folders,
+tags, linked notes, search, the Web (a map of linked notes), collections, tasks,
+capture and privacy tools. Native Kotlin + Jetpack Compose. No AI, no accounts,
 no tracking. The only network use is checking GitHub Releases for updates.
 
 **Install:** download the newest `Rhylotic-N.apk` from

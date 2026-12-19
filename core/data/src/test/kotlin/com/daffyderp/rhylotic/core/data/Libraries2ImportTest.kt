@@ -120,6 +120,23 @@ class Libraries2ImportTest : RepoTestBase() {
         assertEquals("my Rhylotic edit", repo.getNote("l2:k3x9a1")!!.body)
     }
 
+    /** Rhylotic has no Garden: Libraries 2's garden settings and state in a backup are skipped quietly. */
+    @Test fun gardenDataInABackupIsSkipped() = runBlocking {
+        val json = FakeLibraries2.backupJson().apply {
+            put("garden", org.json.JSONObject().put("cat", true).put("southern", false).put("plants", org.json.JSONArray().put(org.json.JSONObject().put("noteId", "n1").put("species", "fern"))))
+            getJSONObject("meta").put("garden", org.json.JSONObject().put("shown", true).put("lastVisit", "2026-12-01T00:00:00.000Z"))
+            val notes = getJSONArray("notes")
+            for (i in 0 until notes.length()) notes.getJSONObject(i).put("garden", org.json.JSONObject().put("species", "bellflower"))
+        }
+        val plain = Libraries2Reader.read(FakeLibraries2.backupZip())
+        val withGarden = Libraries2Reader.read(FakeLibraries2.backupZip(json))
+        assertEquals(plain.notes.map { it.title to it.body }, withGarden.notes.map { it.title to it.body })
+        val report = importer.import(withGarden)
+        assertEquals(6, report.added)
+        assertTrue(repo.folderList.first().none { "garden" in it.name.lowercase() && it.name != "Garden" })
+        assertTrue(db.notes().allWithTags().none { "species" in it.note.body || "bellflower" in it.note.body })
+    }
+
     @Test fun sealedBackupNeedsItsPassword() {
         val sealed = FakeLibraries2.seal(FakeLibraries2.backupZip(), "garden gate")
         assertThrows(PasswordRequired::class.java) { Libraries2Reader.read(sealed) }

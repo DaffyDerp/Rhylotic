@@ -102,7 +102,7 @@ Every theme defines the same roles. Values are final unless a contrast check fai
   amplitude 2.5% (Paper), 3% (Ink), 4.5% (Night garden), with a faint fibre direction. It is
   static (computed once per size into a cached layer), so cost per frame is a texture blit,
   far under 1 ms. Android 12 and older get a pre-baked noise tile instead.
-- **Watercolour washes** (Garden, empty states): soft-edged blots with darker pooled rims.
+- **Watercolour washes** (empty states): soft-edged blots with darker pooled rims.
 - **Engraving:** hatching and stipple for illustrations; never stock clip art.
 
 ---
@@ -116,7 +116,7 @@ A custom set, **Rhylotic Line**, replaces every Material icon.
   circles. Corners are softened, never sharp right angles.
 - Metaphors come from the library and the desk: a quill for edit, a reading glass for search,
   a luggage label for tags, a wicker basket for trash, a portfolio for folders, a constellation
-  for the Web, a sprout for the Garden, a brass compass rose for settings.
+  for the Web, a brass compass rose for settings.
 - Icons inherit `LocalContentColor`; the accent is only for the active item.
 
 **Wordmark:** "Rhylotic" in Literata Light at display optical size, tracked −2%, with a swash
@@ -174,7 +174,7 @@ Springs everywhere; durations only for fades.
 
 - **Fades:** 160 ms in, 120 ms out, `FastOutSlowIn`.
 - **Staggered entrances:** list items rise 12 dp and fade in, 22 ms apart, capped at 10 items.
-- **Shared elements:** note card → editor (title and card surface morph), Garden plant → its note,
+- **Shared elements:** note card → editor (title and card surface morph),
   Web node → its note. Run on `Spring.gentle`.
 - **Predictive back:** enabled app-wide; screens scale to 0.94 and round their corners as the
   back gesture progresses.

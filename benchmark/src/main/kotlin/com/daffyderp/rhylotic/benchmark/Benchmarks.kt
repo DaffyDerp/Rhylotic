@@ -141,29 +141,6 @@ class WebBenchmark {
     }
 }
 
-/** The Garden's living plate: target under 4 ms of frame work. */
-@OptIn(ExperimentalMetricApi::class)
-@RunWith(AndroidJUnit4::class)
-class GardenBenchmark {
-    @get:Rule val rule = MacrobenchmarkRule()
-
-    @Test fun gardenAnimation() = rule.measureRepeated(
-        packageName = PACKAGE,
-        // No FrameTimingMetric here: on CI's software-rendered emulator the Garden's frames are so
-        // slow that the library's frame query fails ("Observed frame in trace missing id").
-        metrics = listOf(
-            TraceSectionMetric("garden.frame", TraceSectionMetric.Mode.Average),
-            TraceSectionMetric("garden.frame", TraceSectionMetric.Mode.Max),
-        ),
-        iterations = 5,
-        startupMode = StartupMode.WARM,
-        compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
-        setupBlock = { open("garden") },
-    ) {
-        need("garden")
-        SystemClock.sleep(4_000) // breeze, cat and sky
-    }
-}
 
 /** Writes app/src/main/generated/baselineProfiles/baseline-prof.txt from the paths people take most. */
 @RunWith(AndroidJUnit4::class)

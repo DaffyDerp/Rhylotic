@@ -16,7 +16,7 @@ os.makedirs(out, exist_ok=True)
 GROUPS = {
     "notes": ["notes-list", "notes-empty-first-run", "notes-selecting", "notes-backup-nudge", "search-results", "tag-sheet"],
     "editor": ["editor-formatted", "editor-raw", "editor-locked", "editor-find", "editor-item", "editor-paste-link"],
-    "showpieces": ["web", "web-around-note", "garden", "garden-card", "collection-gallery", "collection-table"],
+    "showpieces": ["web", "web-around-note", "collection-gallery", "collection-table"],
     "lists": ["tasks", "tasks-calendar", "collection-board", "collection-list", "trash", "activity"],
     "settings": ["settings", "settings-backups", "settings-locked-notes", "app-lock", "welcome-first-run", "capture"],
 }
@@ -61,5 +61,5 @@ def sheet(name, screens, form="Phone", themes=THEMES):
 
 for g, screens in GROUPS.items():
     sheet(g, screens)
-sheet("large-text", ["notes-list", "editor-formatted", "collection-gallery", "garden", "settings", "tasks"], form="LargeText", themes=["light"])
+sheet("large-text", ["notes-list", "editor-formatted", "collection-gallery", "settings", "tasks"], form="LargeText", themes=["light"])
 sheet("tablet", ["tablet-two-pane", "tablet-no-note"], form="Tablet")

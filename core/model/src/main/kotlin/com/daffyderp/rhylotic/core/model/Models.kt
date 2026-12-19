@@ -92,8 +92,4 @@ data class UserSettings(
     val onboarded: Boolean = false,
     /** "Lock Rhylotic": the lock password (or fingerprint) opens the app. */
     val appLock: Boolean = false,
-    /** The Garden: listed in the notes menu, its cat, and seasons for the southern hemisphere. */
-    val gardenShown: Boolean = true,
-    val gardenCat: Boolean = true,
-    val gardenSouthern: Boolean = false,
 )

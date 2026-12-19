@@ -163,7 +163,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     /**
      * Benchmark builds only: fills an empty database with [count] notes in 12 folders, the first
-     * [linked] of them linked to each other (two links each), so the list, the Web and the Garden
+     * [linked] of them linked to each other (two links each), so the list and the Web
      * can be measured at size. Does nothing if any note exists.
      */
     suspend fun seedForBenchmark(count: Int, linked: Int) {
