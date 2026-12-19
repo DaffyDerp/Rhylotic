@@ -37,3 +37,24 @@ fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?
         }
     }
 }
+
+/**
+ * Editor state for notes opened in the right pane, one store per note. It lives in a ViewModel, so
+ * it survives rotation, and a note's store is released once its pane is closed or shows another
+ * note (the editor has saved by then: it saves when it leaves the screen).
+ */
+class PaneStores : androidx.lifecycle.ViewModel() {
+    private val stores = HashMap<String, androidx.lifecycle.ViewModelStore>()
+
+    fun owner(id: String): androidx.lifecycle.ViewModelStoreOwner {
+        val store = stores.getOrPut(id) { androidx.lifecycle.ViewModelStore() }
+        return object : androidx.lifecycle.ViewModelStoreOwner { override val viewModelStore = store }
+    }
+
+    /** Clears every store but [keep]'s. */
+    fun release(keep: String?) { stores.keys.filter { it != keep }.forEach { stores.remove(it)?.clear() } }
+
+    val size: Int get() = stores.size
+
+    override fun onCleared() { stores.values.forEach { it.clear() }; stores.clear() }
+}

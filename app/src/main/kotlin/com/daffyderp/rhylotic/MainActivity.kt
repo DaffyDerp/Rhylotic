@@ -233,6 +233,14 @@ private fun RhyloticNavHost() {
                 else nav.navigate(Routes.editor(id, isNew = isNew, cursor = cursor, find = find))
             }
             androidx.activity.compose.BackHandler(enabled = wide && open != null) { open = null }
+            val panes: PaneStores = androidx.lifecycle.viewmodel.compose.viewModel()
+            // After a pane closes or switches note (and that editor has saved on leaving), let its state go.
+            androidx.compose.runtime.LaunchedEffect(open, wide) { panes.release(keep = if (wide) open else null) }
+            // Narrowing (rotating, folding) with a note open carries it over to the full-screen editor.
+            androidx.compose.runtime.LaunchedEffect(wide) {
+                val id = open
+                if (!wide && id != null) { open = null; nav.navigate(Routes.editor(id, find = openFind)) }
+            }
             val list: @Composable () -> Unit = {
                 NotesListScreen(
                     onOpenNote = { show(it) },
@@ -257,12 +265,14 @@ private fun RhyloticNavHost() {
                 {
                     // Keyed by note, so each note gets its own editor state.
                     androidx.compose.runtime.key(id) {
+                      androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides panes.owner(id)) {
                         EditorScreen(
                             noteId = id, isNew = openNew, startCursor = openCursor, find = openFind,
                             onBack = { open = null },
                             onOpenNote = { show(it) },
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
                         )
+                      }
                     }
                 }
             })

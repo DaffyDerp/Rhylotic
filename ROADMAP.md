@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** quality pass 8 (after 15e–h): review every screenshot set (three themes, two phone sizes, large text, tablet); in two-pane mode, editor view models are scoped to the notes screen and pile up per opened note: clear them when a note pane closes; check rotating between one and two panes keeps the open note. Then write the next polish audit (at least 5 tasks) under Next and work through it.
+- **Next task:** the next polish audit (16), written below under Next: work through it in order, with a quality pass after every two items.
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.
   - Collections follow-ups worth doing in that pass: editing fields/views themselves (add, rename, reorder a field; add a view), filters (Libraries 2 `filters`/`match` are kept in the JSON but not applied yet), board drag-and-drop (moving works from the card menu today), totals row in tables.
@@ -87,6 +87,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Polish 15f, large text: every screen is now also shot at the largest system text size (font scale 2.0, small phone, light theme; app/build/outputs/roborazzi/LargeText). Fixed what that showed: every top bar grows with the text instead of clipping its title (rhyBarHeight); button and chip rows (capture, the lock screens, the Web, the template picker header) flow onto a second line instead of crushing labels to "Un/lo/ck" or "Phot"; the backup reminder and the overdue-tasks banner stack their message over the button (largeText()); table columns widen with the text up to 1.5× so titles don't break mid-word.
 - 2026-12-18 Polish 15g, first run: the welcome screen says what Rhylotic does in three short lines with icons (linked Markdown notes; tasks, collections, capture; private on this phone with locks and backups), offers the Libraries 2 import first and a blank page second, and scrolls, so at the largest text both choices stay reachable. (WelcomeUiTest; welcome-first-run screenshots incl. LargeText.)
 - 2026-12-18 Polish 15h, wide screens: from 600dp wide (tablets, landscape phones, unfolded foldables) the notes list (340dp, 400dp from 900dp) and the open note sit side by side; tapping a note, a new note, a template or a search result opens it on the right; Back or the editor's back arrow closes the note pane first; with nothing open the right side says "No note open". Phones are unchanged. (tablet-two-pane and tablet-no-note screenshots at 1024×768dp in three themes.)
+- 2026-12-18 Quality pass 8 (after 15e–h): every screenshot set reviewed (three themes × two phones, large text, tablet). In two-pane mode each opened note's editor state now has its own store that survives rotation and is released when its pane closes or shows another note, instead of piling up for the session (PaneStoresTest). Narrowing the window with a note open in the pane (rotating, folding) carries the note to the full-screen editor.
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
@@ -112,6 +113,15 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
     f. Large text: done (see Done).
     g. First run: done (see Done).
     h. Two panes on wide screens: done (see Done).
+
+16. Polish, second audit (2026-12-18, as a demanding user and designer), in order:
+    a. Editor: pasting a web link offers to make it a Markdown link with the page's address as text; pasting an image from the clipboard attaches it.
+    b. Trash: show how long until each note is gone for good (if auto-empty exists) or offer "Empty trash" with a count; sort by deleted date; restore all.
+    c. Notes list: multi-select (long-press then tap) to move, tag, pin or trash several notes at once, with Undo.
+    d. Tags: rename and merge a tag everywhere it's used (front matter and inline #tags), with a count first.
+    e. Settings: a "Storage" line showing notes, attachments and their size, and a way to find unused attachments and delete them.
+    f. Widgets: a second home-screen widget listing pinned or recent notes, opening one with a tap.
+    g. Accessibility: a TalkBack pass on the Garden beds and the board drag announcing where a card was moved.
 
 ## Known issues / ideas
 - Robolectric doesn't route touches into sheet/dialog windows, so UI tests use semantics actions there; and a live dialog with stacked text fields never settles under the paused clock when screenshotted, so the questions dialog is shot as its card (TemplateQuestionsCard) over a scrim.
