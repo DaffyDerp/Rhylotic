@@ -177,19 +177,24 @@ All live in `core:designsystem` and are the only versions used.
 - **Buttons:** *Primary* is accent fill with a subtle top sheen and a 1 dp darker bottom edge
   (pressed: sinks 1 dp). *Secondary* is `raised` with the soft shadow. *Quiet* is text in accent.
   Heights 52 dp (primary) and 44 dp; radius 14 dp.
-- **Places dock:** the one bottom bar, on Notes, Tasks, Web and Settings alike (they are tabs:
-  each keeps its state, back always returns to Notes, none has a back arrow). A paper strip under
-  a hairline with four labelled places in small caps that grow with font scale. The current place
-  is in the accent under a small silk bookmark ribbon hanging from the dock's top rule, over a
-  soft round wash; no Material pill. Cells share the width; long labels size cells by their
-  width, and only past that does the dock stack (primary across the full width, places two to a
-  row).
-- **Primary action (New note):** an accent pill at the centre of the dock with a small chevron
-  saying it holds more. Tap: new note. Hold: the fan opens over a warm scrim (55% brown on
-  Paper, 66% black on the dark themes) with the button cut out of it, and the other ways (Quick
-  capture, From template, Photo, Voice note) sit on one paper card with small-caps labels;
-  slide to choose. Each way is also a TalkBack action. Nothing floats over content: the list
-  ends with breathing room, not a 96 dp hole.
+- **Places dock:** the one bottom bar, on Notes, Tasks, Web and Settings alike. They are tabs:
+  each keeps its state, back always returns to Notes, none has a back arrow, and every place has
+  New note in the centre so the places never shift sideways between tabs. A paper strip under a
+  hairline with four labelled places in Literata small caps. Labels grow with font scale to 1.3×,
+  then step down until the row fits (never below normal size), so the dock stays one row: about
+  12% of a 640 dp phone at 2.0×. The current place is in the accent under a silk bookmark
+  (16 × 12 dp) hanging from the top rule, centred on its cell, over a thin wash of the accent; no
+  Material pill. Stacking (primary across, places two to a row) is only a fallback for screens
+  too narrow for one row.
+- **Primary action (New note):** an accent lozenge at the centre of the dock. Tap: a new note.
+  Beside it a small raised paper seal with a chevron (its own 48 dp target, "More ways to start
+  a note") opens the fan; holding the lozenge does too. The fan is a hand of index cards with a
+  faint red margin rule, each slightly tilted, springing up one after another (snapping into
+  place under reduced motion): Quick capture (with its hint), From template, Photo, Voice note;
+  slide to choose. Each way is also a TalkBack action. While open, the label reads Close. Nothing
+  floats over content: the list ends with breathing room.
+- **Backup nudge:** a gilt notice slip: "Last backup 3 weeks ago" on one line, "Back up now"
+  under it, in the theme's gilt darkened only as far as it needs to reach 4.5:1.
 - **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
   Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
   than truncating.
