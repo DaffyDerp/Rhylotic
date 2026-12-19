@@ -99,9 +99,13 @@ fun SettingsContent(
         ) {
             com.daffyderp.rhylotic.core.designsystem.SettingsCard("Appearance") {
                 Text("Each theme is drawn on its own, not inverted.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
-                Row(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.fillMaxWidth()) {
-                    ThemeChoice.entries.forEach { t ->
-                        ThemeSwatch(t, selected = settings.theme == t, onClick = { onTheme(t) }, modifier = Modifier.weight(1f))
+                // Four abreast; at large text, two by two so each name fits on its own line.
+                val perRow = if (com.daffyderp.rhylotic.core.designsystem.largeText()) 2 else 4
+                Column(verticalArrangement = Arrangement.spacedBy(s.md)) {
+                    ThemeChoice.entries.chunked(perRow).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { t -> ThemeSwatch(t, selected = settings.theme == t, onClick = { onTheme(t) }, modifier = Modifier.weight(1f)) }
+                        }
                     }
                 }
                 Spacer(Modifier.height(s.sm))
@@ -158,7 +162,7 @@ private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, onClick: () -> Un
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         androidx.compose.foundation.Canvas(
-            Modifier.fillMaxWidth().aspectRatio(0.78f)
+            Modifier.fillMaxWidth().then(if (com.daffyderp.rhylotic.core.designsystem.largeText()) Modifier.height(96.dp) else Modifier.aspectRatio(0.78f))
                 .border(if (selected) 2.dp else 1.dp, if (selected) ui.accent else ui.inkFaint.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                 .padding(3.dp).clip(RoundedCornerShape(9.dp)),
         ) {
@@ -197,7 +201,11 @@ private fun FontSpecimen(font: FontChoice, selected: Boolean, onClick: () -> Uni
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Aa", fontFamily = font.family(), fontSize = 28.sp, lineHeight = 32.sp, color = ui.ink)
+        // The specimen is a picture of the face: it stays its size; the name below grows with text.
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1f)) {
+            Text("Aa", fontFamily = font.family(), fontSize = 28.sp, lineHeight = 34.sp, color = ui.ink)
+        }
         Text(font.label, style = MaterialTheme.typography.labelMedium, color = if (selected) ui.accent else ui.inkSoft)
     }
 }
