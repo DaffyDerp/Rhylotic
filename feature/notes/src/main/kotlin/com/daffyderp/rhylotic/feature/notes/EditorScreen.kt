@@ -70,6 +70,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -609,10 +612,12 @@ private fun BodyField(
     val all = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
     val here = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary)
     // Find matches are painted over the text without changing it (offsets map one to one).
-    val marks = remember(highlights, current, all, here, focusRange, faded) {
-        if (highlights.isEmpty() && focusRange == null) androidx.compose.ui.text.input.VisualTransformation.None
-        else androidx.compose.ui.text.input.VisualTransformation { t ->
+    val syntax = SpanStyle(color = Rhy.palette.inkFaint)
+    val marks = remember(highlights, current, all, here, focusRange, faded, syntax) {
+        androidx.compose.ui.text.input.VisualTransformation { t ->
             val b = androidx.compose.ui.text.AnnotatedString.Builder(t)
+            // Markdown's punctuation recedes, so the words lead.
+            for (r in markdownSyntax(t.text)) b.addStyle(syntax, r.first, r.last + 1)
             if (focusRange != null) {
                 if (focusRange.first > 0) b.addStyle(faded, 0, focusRange.first.coerceAtMost(t.length))
                 if (focusRange.last + 1 < t.length) b.addStyle(faded, focusRange.last + 1, t.length)
@@ -687,23 +692,28 @@ private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
 internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // A slip of paper under the bar: the word, the count in figures, and the way through.
+    val pal = Rhy.palette
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = Rhy.spacing.gutter, end = Rhy.spacing.xs),
+        Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs)
+            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+            .padding(start = Rhy.spacing.lg, end = Rhy.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
         BasicTextField(
             query, onQuery, singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+            cursorBrush = SolidColor(pal.accent),
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
             modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline); inner() } },
+            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } },
         )
         Text(
             when { query.isBlank() -> ""; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
-            style = MaterialTheme.typography.labelMedium, color = if (query.isNotBlank() && matches == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0) pal.danger else pal.inkSoft,
             modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         )
         IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }
@@ -735,3 +745,18 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
         }
     }
 }
+
+
+private val syntaxRes = listOf(
+    Regex("""(?m)^#{1,6}(?= )"""),
+    Regex("""(?m)^\s*(?:[-*+]|\d+[.)])(?: \[[ xX]])?(?= )"""),
+    Regex("""(?m)^>"""),
+    Regex("""\*\*|__|(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])|~~"""),
+    Regex("""\[\[|]]|\|"""),
+    Regex("""(?m)^```.*$"""),
+    Regex("""`"""),
+)
+
+/** Where the Markdown punctuation is in [text], so raw mode can set it in a faint tone. */
+internal fun markdownSyntax(text: String): List<IntRange> =
+    if (text.length > 60_000) emptyList() else syntaxRes.flatMap { re -> re.findAll(text).map { it.range }.filter { !it.isEmpty() } }

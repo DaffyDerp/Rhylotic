@@ -876,14 +876,17 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .clickable(onClickLabel = "Show notes tagged ${t.tag}") { onPick(t.tag) },
                 ) {
+                    val on = t.tag.equals(selected, ignoreCase = true)
+                    // A luggage label for each tag: its name, how many notes, a quill to rename it.
+                    Icon(RhyIcons.Tag, contentDescription = null, tint = if (on) Rhy.palette.accent else Rhy.palette.inkFaint, modifier = Modifier.size(18.dp))
                     Text(
-                        "#${t.tag}",
+                        t.tag,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (t.tag.equals(selected, ignoreCase = true)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
+                        color = if (on) Rhy.palette.accent else Rhy.palette.ink,
+                        modifier = Modifier.weight(1f).padding(start = s.md, top = 10.dp, bottom = 10.dp),
                     )
-                    Text("${t.count}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (onRename != null) IconButton(onClick = { onRename(t.tag) }) { Icon(RhyIcons.Quill, contentDescription = "Rename #${t.tag}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(if (t.count == 1) "1 note" else "${t.count} notes", style = Rhy.type.meta, color = Rhy.palette.inkSoft)
+                    if (onRename != null) IconButton(onClick = { onRename(t.tag) }) { Icon(RhyIcons.Quill, contentDescription = "Rename #${t.tag}", tint = Rhy.palette.inkFaint, modifier = Modifier.size(20.dp)) }
                 }
             }
         }

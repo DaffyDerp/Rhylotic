@@ -64,6 +64,11 @@ import androidx.core.content.FileProvider
 import com.daffyderp.rhylotic.core.data.CaptureRepository
 import com.daffyderp.rhylotic.core.data.Captured
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.model.TaskLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -219,13 +224,11 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                 RhyChip(!asTask, { actions.onAsTask(false) }, label = { Text("New note") }, modifier = Modifier.heightIn(min = 48.dp))
                 RhyChip(asTask, { actions.onAsTask(true) }, label = { Text("Task for today") }, modifier = Modifier.heightIn(min = 48.dp))
             }
-            RhyTextField(
+            RuledSheet(
                 text, actions.onText,
-                placeholder = { Text(if (asTask) "What needs doing?" else "First line is the title") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                minLines = if (asTask) 1 else 6,
-                modifier = Modifier.fillMaxWidth(),
-)
+                placeholder = if (asTask) "What needs doing?" else "First line is the title",
+                lines = if (asTask) 2 else 7,
+            )
             if (!asTask) {
                 if (recordingMs != null) {
                     // While recording, one big obvious way to stop.
@@ -322,4 +325,44 @@ private class VoiceRecorder(private val context: Context, private val file: File
         r.release()
         return if (ok && ms >= 1000 && file.length() > 0) (file.readBytes() to ms).also { file.delete() } else null.also { file.delete() }
     }
+}
+
+
+/**
+ * A sheet of ruled paper to write on: a raised page, faint rules at the reading line height and
+ * a margin rule in the accent, like a good notebook. The first line, the title, sits a little larger.
+ */
+@Composable
+private fun RuledSheet(text: String, onText: (String) -> Unit, placeholder: String, lines: Int) {
+    val p = Rhy.palette
+    val style = Rhy.type.reading.copy(color = p.ink)
+    val lineH = with(androidx.compose.ui.platform.LocalDensity.current) { style.lineHeight.toPx() }
+    androidx.compose.foundation.text.BasicTextField(
+        value = text, onValueChange = onText,
+        textStyle = style,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        minLines = lines,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth()
+                    .raisedSurface(p, com.daffyderp.rhylotic.core.designsystem.RhyShapes.card)
+                    .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.card)
+                    .drawBehind {
+                        val top = 18.dp.toPx()
+                        var y = top + lineH
+                        while (y < size.height - 8.dp.toPx()) {
+                            drawLine(p.inkFaint.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1f)
+                            y += lineH
+                        }
+                        drawLine(p.accent.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(36.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(36.dp.toPx(), size.height), strokeWidth = 1.2f)
+                    }
+                    .padding(start = 48.dp, end = 18.dp, top = 18.dp + 4.dp, bottom = 14.dp),
+            ) {
+                if (text.isEmpty()) Text(placeholder, style = Rhy.type.caption.copy(fontSize = style.fontSize, lineHeight = style.lineHeight), color = p.inkFaint)
+                inner()
+            }
+        },
+    )
 }

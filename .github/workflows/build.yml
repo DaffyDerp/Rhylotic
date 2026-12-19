@@ -31,7 +31,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit, UI and screenshot tests
-        run: ./gradlew --no-daemon testDebugUnitTest :core:model:test
+        # One retry: Robolectric fetches its Android jars from Maven on first use, and a dropped
+        # download there once failed a release run with no code at fault.
+        run: ./gradlew --no-daemon testDebugUnitTest :core:model:test || ./gradlew --no-daemon testDebugUnitTest :core:model:test
 
       - name: Record screenshots
         run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'
