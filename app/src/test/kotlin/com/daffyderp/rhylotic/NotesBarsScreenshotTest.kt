@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.core.model.ThemeChoice
@@ -85,8 +87,11 @@ class NotesBarsScreenshotTest {
         var index by mutableIntStateOf(0)
         compose.setContent {
             key(theme, index) {
-                RhyloticTheme(theme = theme) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { which[index].second() }
+                // Inspection mode, like the other screenshot tests: the grain is the baked tile, so images are stable.
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    RhyloticTheme(theme = theme) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { which[index].second() }
+                    }
                 }
             }
         }

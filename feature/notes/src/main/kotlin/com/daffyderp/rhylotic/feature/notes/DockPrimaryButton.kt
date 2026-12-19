@@ -281,86 +281,98 @@ private object WholeWindow : PopupPositionProvider {
  */
 @Composable
 internal fun DockFan(fan: DockFanState, ways: List<DockWay>) {
-    val p = Rhy.palette
     val reduced = reducedMotion()
     val shown by animateFloatAsState(if (fan.open) 1f else 0f, if (reduced) snap() else RhyMotion.settle(), label = "fanScrim")
     androidx.activity.compose.BackHandler(enabled = fan.open) { fan.close() }
     if (!fan.open && shown <= 0.01f) return
-    Popup(popupPositionProvider = WholeWindow, properties = PopupProperties(focusable = false, clippingEnabled = false)) {
-        var origin by remember { mutableStateOf<Offset?>(null) }
-        val density = LocalDensity.current
-        Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.localToScreen(Offset.Zero) }) {
-            val hole = fan.buttonOnScreen?.let { b -> origin?.let { o -> b.translate(-o) } }
-            // Paper: a deep warm brown at half strength. Dark themes: nearly black, a little stronger.
-            val scrim = if (p.dark) Color.Black.copy(alpha = 0.66f) else p.shadow.copy(alpha = 0.55f)
-            val holePad = with(density) { 6.dp.toPx() }
-            val holeRadius = with(density) { 18.dp.toPx() }
-            Canvas(
+    // Always a real window, even under inspection (screenshot tests): inline, a popup would be
+    // squeezed into the dock's cell, and the fan must cover the whole window, both panes included.
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides false) {
+        Popup(popupPositionProvider = WholeWindow, properties = PopupProperties(focusable = false, clippingEnabled = false)) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides inspecting) { FanWindow(fan, ways, shown) }
+        }
+    }
+}
+
+/** The fan's window: the scrim with the button left lit, and the card of ways rising from it. */
+@Composable
+private fun FanWindow(fan: DockFanState, ways: List<DockWay>, shown: Float) {
+    val p = Rhy.palette
+    val reduced = reducedMotion()
+    var origin by remember { mutableStateOf<Offset?>(null) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.localToScreen(Offset.Zero) }) {
+        val hole = fan.buttonOnScreen?.let { b -> origin?.let { o -> b.translate(-o) } }
+        // Paper: a deep warm brown at half strength. Dark themes: nearly black, a little stronger.
+        val scrim = if (p.dark) Color.Black.copy(alpha = 0.66f) else p.shadow.copy(alpha = 0.55f)
+        val holePad = with(density) { 6.dp.toPx() }
+        val holeRadius = with(density) { 18.dp.toPx() }
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = shown.coerceIn(0f, 1f) }
+                .then(if (fan.open) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", role = Role.Button) { fan.close() } else Modifier)
+                .testTag("dock-fan-scrim"),
+        ) {
+            if (hole == null) drawRect(scrim)
+            else clipPath(Path().apply { addRoundRect(RoundRect(hole.inflate(holePad), CornerRadius(holeRadius))) }, ClipOp.Difference) { drawRect(scrim) }
+        }
+        if (hole != null) {
+            val gap = with(density) { 14.dp.roundToPx() }
+            val margin = with(density) { 16.dp.roundToPx() }
+            // One sheet of paper holding the ways, so nothing behind shows between them.
+            val sheet by animateFloatAsState(if (fan.open) 1f else 0f, if (reduced) snap() else spring(dampingRatio = 0.78f, stiffness = 520f), label = "fanSheet")
+            Column(
                 Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = shown.coerceIn(0f, 1f) }
-                    .then(if (fan.open) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", role = Role.Button) { fan.close() } else Modifier)
-                    .testTag("dock-fan-scrim"),
-            ) {
-                if (hole == null) drawRect(scrim)
-                else clipPath(Path().apply { addRoundRect(RoundRect(hole.inflate(holePad), CornerRadius(holeRadius))) }, ClipOp.Difference) { drawRect(scrim) }
-            }
-            if (hole != null) {
-                val gap = with(density) { 14.dp.roundToPx() }
-                val margin = with(density) { 16.dp.roundToPx() }
-                // One sheet of paper holding the ways, so nothing behind shows between them.
-                val sheet by animateFloatAsState(if (fan.open) 1f else 0f, if (reduced) snap() else spring(dampingRatio = 0.78f, stiffness = 520f), label = "fanSheet")
-                Column(
-                    Modifier
-                        .layout { m, c ->
-                            val placeable = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = (c.maxWidth - margin * 2).coerceAtLeast(0)))
-                            layout(c.maxWidth, c.maxHeight) {
-                                val x = (hole.center.x - placeable.width / 2f).toInt().coerceIn(margin, (c.maxWidth - margin - placeable.width).coerceAtLeast(margin))
-                                val y = (hole.top - holePad - gap - placeable.height).toInt().coerceAtLeast(margin)
-                                placeable.place(x, y)
-                            }
+                    .layout { m, c ->
+                        val placeable = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = (c.maxWidth - margin * 2).coerceAtLeast(0)))
+                        layout(c.maxWidth, c.maxHeight) {
+                            val x = (hole.center.x - placeable.width / 2f).toInt().coerceIn(margin, (c.maxWidth - margin - placeable.width).coerceAtLeast(margin))
+                            val y = (hole.top - holePad - gap - placeable.height).toInt().coerceAtLeast(margin)
+                            placeable.place(x, y)
                         }
-                        .graphicsLayer {
-                            alpha = sheet.coerceIn(0f, 1f)
-                            val sc = 0.92f + 0.08f * sheet.coerceIn(0f, 1.1f)
-                            scaleX = sc; scaleY = sc
-                            translationY = (1f - sheet.coerceIn(0f, 1f)) * 18.dp.toPx()
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                        }
-                        .width(IntrinsicSize.Max)
-                        .raisedSurface(p, RhyShapes.card, color = p.raised, lifted = true)
-                        .clip(RhyShapes.card)
-                        .padding(6.dp)
-                        .testTag("dock-fan"),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    // Listed top to bottom; the first way sits nearest the button.
-                    for (i in ways.indices.reversed()) {
-                        val way = ways[i]
-                        val t by animateFloatAsState(
-                            if (fan.open) 1f else 0f,
-                            when {
-                                reduced -> snap()
-                                fan.open -> spring(dampingRatio = 0.74f, stiffness = 700f - 110f * i)
-                                else -> RhyMotion.snappy()
-                            },
-                            label = "fanWay$i",
-                        )
-                        val rise = with(density) { (10.dp * (i + 1)).toPx() }
-                        FanRow(
-                            way = way,
-                            hovered = fan.hovered == i,
-                            enabled = fan.open,
-                            onClick = { fan.close(); way.start() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { if (fan.open) fan.items[i] = Rect(it.localToScreen(Offset.Zero), it.size.toSize()) }
-                                .graphicsLayer {
-                                    translationY = (1f - t.coerceIn(0f, 1.2f)) * rise
-                                    alpha = t.coerceIn(0f, 1f)
-                                },
-                        )
                     }
+                    .graphicsLayer {
+                        alpha = sheet.coerceIn(0f, 1f)
+                        val sc = 0.92f + 0.08f * sheet.coerceIn(0f, 1.1f)
+                        scaleX = sc; scaleY = sc
+                        translationY = (1f - sheet.coerceIn(0f, 1f)) * 18.dp.toPx()
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
+                    .width(IntrinsicSize.Max)
+                    .raisedSurface(p, RhyShapes.card, color = p.raised, lifted = true)
+                    .clip(RhyShapes.card)
+                    .padding(6.dp)
+                    .testTag("dock-fan"),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // Listed top to bottom; the first way sits nearest the button.
+                for (i in ways.indices.reversed()) {
+                    val way = ways[i]
+                    val t by animateFloatAsState(
+                        if (fan.open) 1f else 0f,
+                        when {
+                            reduced -> snap()
+                            fan.open -> spring(dampingRatio = 0.74f, stiffness = 700f - 110f * i)
+                            else -> RhyMotion.snappy()
+                        },
+                        label = "fanWay$i",
+                    )
+                    val rise = with(density) { (10.dp * (i + 1)).toPx() }
+                    FanRow(
+                        way = way,
+                        hovered = fan.hovered == i,
+                        enabled = fan.open,
+                        onClick = { fan.close(); way.start() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { if (fan.open) fan.items[i] = Rect(it.localToScreen(Offset.Zero), it.size.toSize()) }
+                            .graphicsLayer {
+                                translationY = (1f - t.coerceIn(0f, 1.2f)) * rise
+                                alpha = t.coerceIn(0f, 1f)
+                            },
+                    )
                 }
             }
         }
