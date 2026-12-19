@@ -96,6 +96,8 @@ class LockRepository(private val db: RhyloticDatabase, private val notes: NotesR
         notes.save(n.copy(title = if (hideTitle) HIDDEN_TITLE else n.title, body = "", lockPayload = payload))
         db.notes().deleteVersions(noteId)
         db.pendingRenames().clear(noteId)
+        // Comments quote the note's words, so they would leak what the lock hides.
+        db.comments().deleteFor(noteId)
         return true
     }
 

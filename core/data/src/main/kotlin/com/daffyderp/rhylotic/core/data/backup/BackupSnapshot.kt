@@ -14,6 +14,8 @@ data class BackupSnapshot(
     val appVersion: String = "",
     /** The locked-notes vault: the key wrapped by the lock password (never the key itself). */
     val vault: String? = null,
+    /** Margin comments (they never live in a note's text, so they travel on their own). */
+    val comments: List<BackupComment> = emptyList(),
 ) {
     val activeNoteCount: Int get() = notes.count { it.trashedAt == null }
 }
@@ -53,6 +55,15 @@ data class BackupAttachment(
     val size: Long,
     val createdAt: Long,
     val sourceId: String?,
+)
+
+data class BackupComment(
+    val noteId: String,
+    val quote: String,
+    val start: Int,
+    val body: String,
+    val createdAt: Long,
+    val resolvedAt: Long?,
 )
 
 data class BackupVersion(

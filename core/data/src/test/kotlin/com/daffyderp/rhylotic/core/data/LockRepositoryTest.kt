@@ -20,6 +20,7 @@ class LockRepositoryTest : RepoTestBase() {
     @Test fun lockedTextIsNowhereButThePayload() = runBlocking {
         val id = repo.createNote(title = "Diary", body = "The paring knife is #private and see [[Seed list]], sapphire")
         repo.saveEdit(repo.getNote(id)!!.copy(body = "sapphire, older version kept in history"), now = 10_000_000)
+        CommentsRepository(db).add(id, "sapphire", 0, "Is this the ring?")
         assertFalse(locks.lock(id, hideTitle = true)) // vault not open
         locks.setUp("moss".toCharArray())
         assertTrue(locks.lock(id, hideTitle = true))
@@ -31,6 +32,8 @@ class LockRepositoryTest : RepoTestBase() {
         assertEquals(emptyList<String>(), repo.rankedSearchIds("sapphire"))
         assertEquals(emptyList<String>(), repo.rankedSearchIds("Diary"))
         assertEquals(0, repo.versions(id).first().size)
+        // A comment quotes the words it is about, so it goes with the lock.
+        assertEquals(0, CommentsRepository(db).observe(id).first().size)
         assertEquals(LOCKED_PREVIEW, db.notes().get(id)!!.note.preview)
         assertTrue(repo.tagCounts.first().none { it.tag == "private" })
         assertEquals(emptyList<String>(), repo.backlinks("Seed list").first().map { it.id })

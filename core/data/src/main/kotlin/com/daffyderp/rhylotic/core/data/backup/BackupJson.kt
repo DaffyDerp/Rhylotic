@@ -6,7 +6,8 @@ import org.json.JSONObject
 /** The JSON inside a backup zip (`rhylotic-backup.json`). Versioned so later apps can read older backups. */
 object BackupJson {
     const val FORMAT = "rhylotic-backup"
-    const val VERSION = 1
+    /** 2: margin comments. An older app refuses a v2 backup rather than restoring it without them. */
+    const val VERSION = 2
 
     fun encode(s: BackupSnapshot): String = JSONObject().apply {
         put("format", FORMAT)
@@ -44,6 +45,12 @@ object BackupJson {
         put("versions", JSONArray(s.versions.map { v ->
             JSONObject().apply { put("noteId", v.noteId); put("title", v.title); put("body", v.body); put("savedAt", v.savedAt) }
         }))
+        put("comments", JSONArray(s.comments.map { c ->
+            JSONObject().apply {
+                put("noteId", c.noteId); put("quote", c.quote); put("start", c.start); put("body", c.body)
+                put("createdAt", c.createdAt); put("resolvedAt", c.resolvedAt ?: JSONObject.NULL)
+            }
+        }))
     }.toString()
 
     /** @throws BackupException when the text isn't a Rhylotic backup or is from a newer app. */
@@ -79,6 +86,9 @@ object BackupJson {
             createdAt = o.optLong("created"),
             appVersion = o.optString("app"),
             vault = o.optJSONObject("vault")?.toString(),
+            comments = o.optJSONArray("comments").objects().map { c ->
+                BackupComment(c.getString("noteId"), c.optString("quote"), c.optInt("start"), c.optString("body"), c.optLong("createdAt"), c.optLongOrNull("resolvedAt"))
+            },
         )
     }
 

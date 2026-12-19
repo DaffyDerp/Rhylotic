@@ -137,6 +137,25 @@ data class NoteVersionEntity(
     val savedAt: Long,
 )
 
+/**
+ * A comment in the margin of a note. It never changes the note's text: it is anchored to the words
+ * it is about ([quote]) near where they were ([start]), and re-found as the text around them moves.
+ */
+@Entity(
+    tableName = "note_comments",
+    indices = [Index("noteId")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE)],
+)
+data class CommentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val noteId: String,
+    val quote: String,
+    val start: Int,
+    val body: String,
+    val createdAt: Long,
+    val resolvedAt: Long? = null,
+)
+
 data class NoteWithTags(
     @androidx.room.Embedded val note: NoteEntity,
     @androidx.room.Relation(parentColumn = "id", entityColumn = "noteId")

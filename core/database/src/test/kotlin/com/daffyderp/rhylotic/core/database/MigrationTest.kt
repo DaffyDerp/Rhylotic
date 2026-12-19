@@ -127,4 +127,18 @@ class Migration7to8Test {
             db.query("SELECT body, lockPayload FROM notes").use { c -> c.moveToFirst(); assertEquals("body", c.getString(0)); assertEquals(true, c.isNull(1)) }
         }
     }
+
+    @Test fun v8ToV9AddsCommentsAndTheyGoWithTheirNote() {
+        helper.createDatabase("m89", 8).use { db ->
+            db.execSQL("INSERT INTO notes (id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview, lockPayload) VALUES ('n1', 'Kept', 'the quiet field', NULL, 0, 0, 1, 1, NULL, NULL, 'the quiet field', NULL)")
+        }
+        helper.runMigrationsAndValidate("m89", 9, true, *Migrations.ALL).use { db ->
+            db.query("SELECT body FROM notes").use { c -> c.moveToFirst(); assertEquals("the quiet field", c.getString(0)) }
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO note_comments (noteId, quote, start, body, createdAt, resolvedAt) VALUES ('n1', 'quiet field', 4, 'Name the field?', 2, NULL)")
+            db.query("SELECT COUNT(*) FROM note_comments").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+            db.execSQL("DELETE FROM notes WHERE id = 'n1'")
+            db.query("SELECT COUNT(*) FROM note_comments").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+    }
 }

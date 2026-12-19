@@ -2,6 +2,7 @@ package com.daffyderp.rhylotic.core.data
 
 import androidx.room.withTransaction
 import com.daffyderp.rhylotic.core.data.backup.BackupAttachment
+import com.daffyderp.rhylotic.core.data.backup.BackupComment
 import com.daffyderp.rhylotic.core.data.backup.BackupFolder
 import com.daffyderp.rhylotic.core.data.backup.BackupNote
 import com.daffyderp.rhylotic.core.data.backup.BackupSnapshot
@@ -48,6 +49,7 @@ class BackupRepository(
                 createdAt = now,
                 appVersion = appVersion,
                 vault = vaultStore?.read()?.let { it.copy(byBiometric = null).toJson() },
+                comments = db.comments().all().map { BackupComment(it.noteId, it.quote, it.start, it.body, it.createdAt, it.resolvedAt) },
             )
         }
 
@@ -73,6 +75,10 @@ class BackupRepository(
             val versions = snapshot.versions.filter { it.noteId in ids }
             if (versions.isNotEmpty()) {
                 db.notes().insertVersions(versions.map { NoteVersionEntity(noteId = it.noteId, title = it.title, body = it.body, savedAt = it.savedAt) })
+            }
+            val comments = snapshot.comments.filter { it.noteId in ids }
+            if (comments.isNotEmpty()) {
+                db.comments().insertAll(comments.map { com.daffyderp.rhylotic.core.database.CommentEntity(noteId = it.noteId, quote = it.quote, start = it.start, body = it.body, createdAt = it.createdAt, resolvedAt = it.resolvedAt) })
             }
         }
         // The backup's vault goes with its locked notes; a biometric wrap belongs to the old phone and is dropped.

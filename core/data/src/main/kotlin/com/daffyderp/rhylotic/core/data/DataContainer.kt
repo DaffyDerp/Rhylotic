@@ -22,6 +22,7 @@ class DataContainer(context: Context) {
     val capture = CaptureRepository(notes, attachments, tasks)
     val libraries2 = com.daffyderp.rhylotic.core.data.importer.Libraries2Importer(database, notes, attachments)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
+    val comments = CommentsRepository(database)
 
     /**
      * Lives as long as the process. Final saves run here so they finish even

@@ -328,3 +328,34 @@ interface ActivityDao {
     @Query("SELECT COUNT(*) FROM activity_log")
     suspend fun count(): Int
 }
+
+@Dao
+interface CommentDao {
+    @Query("SELECT * FROM note_comments WHERE noteId = :noteId ORDER BY start, id")
+    fun observe(noteId: String): Flow<List<CommentEntity>>
+
+    @Query("SELECT * FROM note_comments ORDER BY noteId, start, id")
+    suspend fun all(): List<CommentEntity>
+
+    @Insert
+    suspend fun insert(c: CommentEntity): Long
+
+    @Insert
+    suspend fun insertAll(cs: List<CommentEntity>)
+
+    @Query("UPDATE note_comments SET body = :body WHERE id = :id")
+    suspend fun setBody(id: Long, body: String)
+
+    @Query("UPDATE note_comments SET resolvedAt = :at WHERE id = :id")
+    suspend fun setResolved(id: Long, at: Long?)
+
+    /** Where its words were last found, so the next search starts close by. */
+    @Query("UPDATE note_comments SET start = :start WHERE id = :id")
+    suspend fun setStart(id: Long, start: Int)
+
+    @Query("DELETE FROM note_comments WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM note_comments WHERE noteId = :noteId")
+    suspend fun deleteFor(noteId: String)
+}
