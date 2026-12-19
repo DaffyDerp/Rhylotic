@@ -189,8 +189,20 @@ internal fun DrawScope.drawSky(l: SceneLayout, sky: GardenSky, t: Float, pen: Pe
 
 // --- The room.
 
+/**
+ * Which part of the room to draw. The living view draws [Backdrop] in a layer of its own that
+ * reads no animated state, so it is recorded once and reused; only [Plants] (pots and the swaying
+ * plants) redraws each frame. Stills draw [All].
+ */
+internal enum class RoomPart { All, Backdrop, Plants }
+
 /** [grow] 0..1 brings the plants up from their pots when the Garden opens; staggered by depth. */
-internal fun DrawScope.drawRoom(l: SceneLayout, sky: GardenSky, pen: Pen, sway: (String) -> Float, grow: Float = 1f) {
+internal fun DrawScope.drawRoom(l: SceneLayout, sky: GardenSky, pen: Pen, sway: (String) -> Float, grow: Float = 1f, part: RoomPart = RoomPart.All) {
+    if (part != RoomPart.Plants) drawBackdrop(l, sky, pen)
+    if (part != RoomPart.Backdrop) drawPlants(l, pen, sway, grow)
+}
+
+private fun DrawScope.drawBackdrop(l: SceneLayout, sky: GardenSky, pen: Pen) {
     val (w, h) = l.w to l.h
     // Wall, with the window cut out so the sky shows through.
     clipPath(l.windowPath, clipOp = ClipOp.Difference) {
@@ -233,6 +245,9 @@ internal fun DrawScope.drawRoom(l: SceneLayout, sky: GardenSky, pen: Pen, sway: 
     drawLine(GardenColors.ink.copy(alpha = 0.7f), Offset(0f, h - pen.line / 2), Offset(w, h - pen.line / 2), pen.line)
     windowFrame(l, sky, pen)
     shelf(l, pen)
+}
+
+private fun DrawScope.drawPlants(l: SceneLayout, pen: Pen, sway: (String) -> Float, grow: Float) {
     for ((k, p) in l.placed.withIndex()) {
         val soil = pot(p.base, p.potWidth, pen, p.potColor)
         val g = if (grow >= 1f) 1f else ((grow * 1.4f - k * 0.02f).coerceIn(0f, 1f))

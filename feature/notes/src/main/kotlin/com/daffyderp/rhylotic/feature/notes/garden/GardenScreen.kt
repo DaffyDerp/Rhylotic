@@ -255,9 +255,11 @@ private fun Corner(
                 },
             ) {
                 Canvas(Modifier.fillMaxSize()) { drawSky(layout, sky, if (sky.weather == Garden.Weather.CLEAR) 0f else t.value, pen) }
+                // The room is drawn once into its own layer; only the plants redraw as they move.
+                Canvas(Modifier.fillMaxSize()) { drawRoom(layout, sky, pen, { 0f }, part = RoomPart.Backdrop) }
                 Canvas(Modifier.fillMaxSize()) {
                     android.os.Trace.beginSection("garden.frame")
-                    drawRoom(layout, sky, pen, { id -> sway(id) + breeze(id) }, grow.value)
+                    drawRoom(layout, sky, pen, { id -> sway(id) + breeze(id) }, grow.value, part = RoomPart.Plants)
                     android.os.Trace.endSection()
                 }
                 if (cat) Canvas(Modifier.fillMaxSize()) { drawCat(layout, sky, t.value, pet.value, pen) }
