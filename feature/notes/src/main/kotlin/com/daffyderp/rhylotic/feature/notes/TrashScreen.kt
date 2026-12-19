@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import androidx.compose.ui.draw.clip
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
 import kotlinx.coroutines.Dispatchers
@@ -130,17 +132,24 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                     )
                 }
                 items(list, key = { it.id }) { note ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.md), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-                        Text(note.displayTitle, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val preview = if (note.locked) "🔒 Locked" else Markdown.preview(note.body)
+                    // A discarded page: the same paper card as in the list, a shade dimmer.
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.cardGap / 2)
+                            .raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.card, color = Rhy.palette.page)
+                            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.card)
+                            .padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(s.xs),
+                    ) {
+                        Text(note.displayTitle, style = MaterialTheme.typography.titleMedium, color = Rhy.palette.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val preview = if (note.locked) "Locked" else Markdown.preview(note.body)
                         if (preview.isNotEmpty()) {
-                            Text(preview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(preview, style = MaterialTheme.typography.bodyMedium, color = Rhy.palette.inkFaint, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         val meta = listOfNotNull(note.trashedAt?.let { "Trashed ${relativeTime(it)}" }, note.folderId?.let(folderName::get)?.let { "from $it" }).joinToString(" · ")
                         val buttons: @Composable () -> Unit = {
                             RhyTextButton(onClick = { actions.onRestore(note) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore") }
                             RhyTextButton(onClick = { confirmDelete = note }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Delete", color = MaterialTheme.colorScheme.error)
+                                Text("Delete", color = Rhy.palette.danger)
                             }
                         }
                         if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
@@ -151,7 +160,6 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                             buttons()
                         }
                     }
-                    Spacer(Modifier.height(s.sm))
                 }
             }
         }
