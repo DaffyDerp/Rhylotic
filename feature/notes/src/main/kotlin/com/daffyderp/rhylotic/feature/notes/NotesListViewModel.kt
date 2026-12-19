@@ -118,6 +118,7 @@ class NotesListViewModel(
     fun restoreMany(ids: List<String>) = viewModelScope.launch { ids.forEach { notes.restore(it) } }
     /** Adds an explicit tag to each note that doesn't have it yet (through the normal save, so search and tag counts follow). */
     fun tagMany(ids: List<String>, tag: String) = viewModelScope.launch { notes.addTag(ids, tag) }
+    suspend fun renameTag(old: String, new: String) = notes.renameTag(old, new).also { if (state.value.tagFilter.equals(old, true)) filterByTag(new.trim().removePrefix("#")) }
     fun createFolder(name: String) = viewModelScope.launch { notes.createFolder(name, folderId.value) }
     fun renameFolder(id: String, name: String) = viewModelScope.launch { notes.renameFolder(id, name) }
     fun deleteFolder(id: String) = viewModelScope.launch {

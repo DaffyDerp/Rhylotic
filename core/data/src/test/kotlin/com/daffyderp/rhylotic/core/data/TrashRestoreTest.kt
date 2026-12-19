@@ -29,4 +29,19 @@ class TrashRestoreTest : RepoTestBase() {
         assertEquals(3, repo.tagCounts.first().first { it.tag.equals("autumn", true) }.count)
         assertEquals(0, repo.addTag(listOf(a), "  "))
     }
+
+    @Test fun renamingATagChangesItEverywhereAndMerges() = runBlocking {
+        val a = repo.createNote(title = "A", body = "about #garden and #garden/herbs")
+        val b = repo.createNote(title = "B", body = "plain")
+        repo.addTag(listOf(b), "garden")
+        val c = repo.createNote(title = "C", body = "already #allotment and #garden")
+        assertEquals(3, repo.tagUseCount("garden"))
+        assertEquals(NotesRepository.TagRename(3, 0), repo.renameTag("#garden", "allotment"))
+        assertEquals("about #allotment and #allotment/herbs", repo.getNote(a)!!.body)
+        assertEquals(listOf("allotment"), repo.getNote(b)!!.tags)
+        assertEquals("already #allotment and #allotment", repo.getNote(c)!!.body)
+        val counts = repo.tagCounts.first().associate { it.tag.lowercase() to it.count }
+        assertEquals(null, counts["garden"]); assertEquals(3, counts["allotment"])
+        assertEquals(NotesRepository.TagRename(0, 0), repo.renameTag("allotment", "allotment"))
+    }
 }

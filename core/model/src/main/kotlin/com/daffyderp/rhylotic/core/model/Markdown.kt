@@ -17,6 +17,29 @@ object Markdown {
         wikiLink.findAll(withoutCode(md)).map { it.groupValues[1].trim() }
             .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.toList()
 
+    /**
+     * Renames inline `#old` to `#new` wherever it is a tag (not in code), keeping any trailing `/`
+     * or `-`; nested tags follow (`#old/sub` becomes `#new/sub`). Case doesn't matter for matching.
+     */
+    fun renameInlineTag(md: String, old: String, new: String): String {
+        val o = old.removePrefix("#"); val n = new.removePrefix("#")
+        if (o.isEmpty() || n.isEmpty()) return md
+        val sb = StringBuilder(md)
+        var shift = 0
+        for (m in inlineTag.findAll(withoutCode(md))) {
+            val g = m.groups[1] ?: continue
+            val tag = g.value.trimEnd('/', '-')
+            val replacement = when {
+                tag.equals(o, ignoreCase = true) -> n + g.value.substring(tag.length)
+                tag.lowercase().startsWith(o.lowercase() + "/") -> n + g.value.substring(o.length)
+                else -> continue
+            }
+            sb.replace(g.range.first + shift, g.range.last + 1 + shift, replacement)
+            shift += replacement.length - g.value.length
+        }
+        return sb.toString()
+    }
+
     /** Inline `#tags`; pure numbers (like `#1`) are not tags. */
     fun inlineTags(md: String): List<String> =
         inlineTag.findAll(withoutCode(md)).map { it.groupValues[1].trimEnd('/', '-') }

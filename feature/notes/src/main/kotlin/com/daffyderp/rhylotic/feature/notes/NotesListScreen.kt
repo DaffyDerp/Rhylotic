@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.outlined.DriveFileMove
@@ -146,6 +147,8 @@ data class NotesListActions(
     val onMoveMany: (List<String>, String?) -> Unit = { _, _ -> },
     val onTagMany: (List<String>, String) -> Unit = { _, _ -> },
     val onTrashMany: (List<String>) -> Unit = {},
+    /** Renames a tag everywhere (merging into an existing one of that name). */
+    val onRenameTag: (old: String, new: String) -> Unit = { _, _ -> },
     val onCreateFolder: (String) -> Unit = {},
     val onRenameFolder: (String, String) -> Unit = { _, _ -> },
     val onDeleteFolder: (String) -> Unit = {},
@@ -211,6 +214,17 @@ fun NotesListScreen(
             },
             onMove = { n, f -> vm.move(n, f) },
             onPinMany = { ids, pin -> vm.pinMany(ids, pin) },
+            onRenameTag = { old, new ->
+                scope.launch {
+                    val r = vm.renameTag(old, new)
+                    val clean = new.trim().removePrefix("#")
+                    snackbar.showSnackbar(
+                        (if (r.changed == 1) "Renamed #$old to #$clean in 1 note" else "Renamed #$old to #$clean in ${r.changed} notes") +
+                            if (r.skippedLocked > 0) "; ${r.skippedLocked} locked ${if (r.skippedLocked == 1) "note keeps" else "notes keep"} the old name" else "",
+                        withDismissAction = true,
+                    )
+                }
+            },
             onMoveMany = { ids, f -> vm.moveMany(ids, f) },
             onTagMany = { ids, t -> vm.tagMany(ids, t) },
             onTrashMany = { ids ->
@@ -261,6 +275,7 @@ fun NotesListContent(
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var taggingMany by remember { mutableStateOf(false) }
+    var renamingTag by rememberSaveable { mutableStateOf<String?>(null) }
     val selecting = selection.isNotEmpty()
     val toggle: (String) -> Unit = { id -> selection = if (id in selection) selection - id else selection + id }
     androidx.activity.compose.BackHandler(enabled = selecting) { selection = emptyList() }
@@ -436,6 +451,14 @@ fun NotesListContent(
             selected = state.tagFilter,
             onPick = { actions.onFilterTag(it); tagSheet = false },
             onDismiss = { tagSheet = false },
+            onRename = { renamingTag = it; tagSheet = false },
+        )
+    }
+    renamingTag?.let { old ->
+        NameDialog(
+            title = "Rename #$old", initial = old, confirm = "Rename",
+            onDismiss = { renamingTag = null },
+            onConfirm = { new -> actions.onRenameTag(old, new); renamingTag = null },
         )
     }
 
@@ -858,16 +881,16 @@ internal fun relativeTime(at: Long, now: Long = System.currentTimeMillis()): Str
 /** Every tag with how many notes carry it; picking one filters the list across all folders. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TagSheet(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun TagSheet(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit, onDismiss: () -> Unit, onRename: ((String) -> Unit)? = null) {
     val s = Rhy.spacing
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        TagSheetContent(tags, selected, onPick)
+        TagSheetContent(tags, selected, onPick, onRename)
         Spacer(Modifier.size(s.xl))
     }
 }
 
 @Composable
-fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit) {
+fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit, onRename: ((String) -> Unit)? = null) {
     val s = Rhy.spacing
     Column(Modifier.padding(horizontal = s.gutter)) {
         Text("Tags", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.sm))
@@ -892,6 +915,7 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
                         modifier = Modifier.weight(1f),
                     )
                     Text("${t.count}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (onRename != null) IconButton(onClick = { onRename(t.tag) }) { Icon(Icons.Outlined.Edit, contentDescription = "Rename #${t.tag}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }

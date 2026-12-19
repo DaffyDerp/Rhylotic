@@ -249,6 +249,37 @@ class NotesRepository(private val db: RhyloticDatabase) {
         return n
     }
 
+    /** What a tag rename did: notes changed, and locked notes left as they were (they can't be read while locked). */
+    data class TagRename(val changed: Int, val skippedLocked: Int)
+
+    /**
+     * Renames a tag everywhere: explicit tags and inline `#tags` in the text (not in code), nested
+     * tags included. Renaming onto a tag that already exists merges the two.
+     */
+    suspend fun renameTag(old: String, new: String): TagRename {
+        val o = old.trim().removePrefix("#"); val n = new.trim().removePrefix("#").replace(Regex("\\s+"), "-")
+        if (o.isEmpty() || n.isEmpty() || o == n) return TagRename(0, 0)
+        var changed = 0; var skipped = 0
+        db.withTransaction {
+            for (id in notes.idsWithTagOrNested(o)) {
+                val note = getNote(id) ?: continue
+                if (note.locked) { skipped++; continue }
+                fun rename(t: String) = when {
+                    t.equals(o, true) -> n
+                    t.lowercase().startsWith(o.lowercase() + "/") -> n + t.substring(o.length)
+                    else -> t
+                }
+                val tags = note.tags.map(::rename).distinctBy { it.lowercase() }
+                val body = Markdown.renameInlineTag(note.body, o, n)
+                if (tags != note.tags || body != note.body) { saveEdit(note.copy(tags = tags, body = body)); changed++ }
+            }
+        }
+        return TagRename(changed, skipped)
+    }
+
+    /** How many notes carry a tag (or one nested under it). */
+    suspend fun tagUseCount(tag: String): Int = notes.idsWithTagOrNested(tag.removePrefix("#")).size
+
     /** Puts every trashed note back; returns how many. */
     suspend fun restoreAll(): Int = db.withTransaction {
         val ids = notes.observeTrash().first().map { it.note.id }

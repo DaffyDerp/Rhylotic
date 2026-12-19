@@ -135,6 +135,10 @@ interface NoteDao {
     @Query("SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)")
     suspend fun idsWithTag(tag: String): List<String>
 
+    /** Notes with the tag or one nested under it (`tag/…`). */
+    @Query("SELECT DISTINCT noteId FROM note_tags WHERE lower(tag) = lower(:tag) OR lower(tag) LIKE lower(:tag) || '/%'")
+    suspend fun idsWithTagOrNested(tag: String): List<String>
+
     // ----- Whole-database access for backup and restore -----
 
     @Transaction
