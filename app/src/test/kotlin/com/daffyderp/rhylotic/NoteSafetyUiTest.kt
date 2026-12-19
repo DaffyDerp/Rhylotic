@@ -54,6 +54,13 @@ class NoteSafetyUiTest {
         throw AssertionError("Condition not met within $timeoutMs ms. On screen:\n$tree")
     }
 
+    /** The other ways to start a note live in the New note button's fan; TalkBack's custom action is the steady path to them. */
+    private fun newNoteWay(label: String) {
+        val node = compose.onNodeWithContentDescription("New note").fetchSemanticsNode()
+        val action = node.config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].first { it.label == label }
+        compose.runOnIdle { action.action() }
+    }
+
     /** On a fresh install the welcome screen comes first; choose "Start with a blank page". */
     private fun pastWelcome() {
         settle { compose.onAllNodesWithTextSafe("Start with a blank page") || compose.onAllNodesWithDescriptionSafe("New note") }
@@ -89,7 +96,7 @@ class NoteSafetyUiTest {
     /** The whole template path: pick a starter, answer its question, land in the filled note. */
     @Test fun newNoteFromATemplateAsksThenFillsTheNote() {
         pastWelcome()
-        compose.onNodeWithContentDescription("New from a template").performClick()
+        newNoteWay("From template")
         settle { compose.onAllNodesWithTextSafe("Start from a template") }
         // Sheets and dialogs are separate windows; Robolectric doesn't route touches there, so use semantics actions.
         compose.onNode(hasSetTextAction()).performTextReplacement("decision")
@@ -110,7 +117,7 @@ class NoteSafetyUiTest {
         pastWelcome()
         com.daffyderp.rhylotic.feature.notes.ShareInbox.pending =
             com.daffyderp.rhylotic.feature.notes.SharedContent("https://example.org/whetstones\nWorth reading before buying.", subject = "Choosing a whetstone")
-        compose.onNodeWithContentDescription("Quick capture: photo, voice or text").performClick()
+        newNoteWay("Quick capture")
         settle { compose.onAllNodesWithTextSafe("Worth reading before buying.") }
         compose.onNodeWithText("Save").performClick()
         settle { runBlocking { data.notes.activeNotes.first() }.any { it.title == "Choosing a whetstone" } }
