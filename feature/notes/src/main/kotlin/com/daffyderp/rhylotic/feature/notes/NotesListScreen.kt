@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.SuggestionChip
@@ -111,6 +112,7 @@ class NotesListActions(
     val onCreateNote: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onOpenTrash: () -> Unit = {},
+    val onOpenWeb: () -> Unit = {},
     val onPin: (NoteSummary) -> Unit = {},
     val onDuplicate: (NoteSummary) -> Unit = {},
     val onTrash: (NoteSummary) -> Unit = {},
@@ -131,6 +133,7 @@ fun NotesListScreen(
     onCreateNote: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenWeb: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -148,6 +151,7 @@ fun NotesListScreen(
             onCreateNote = { scope.launch { onCreateNote(vm.newNote()) } },
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
+            onOpenWeb = onOpenWeb,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
             onTrash = { note ->
@@ -227,6 +231,7 @@ fun NotesListContent(
                             DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
                         }
                     }
+                    IconButton(onClick = actions.onOpenWeb) { Icon(Icons.Outlined.Hub, contentDescription = "Web of linked notes") }
                     IconButton(onClick = actions.onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
                 },
                 scrollBehavior = scroll,

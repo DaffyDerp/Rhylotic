@@ -55,6 +55,11 @@ class TouchTargetTest {
         assertAllClickablesAtLeast48dp("editor")
     }
 
+    @Test fun webWithSelection() {
+        compose.setContent { RhyloticTheme { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = "w1") } }
+        assertAllClickablesAtLeast48dp("web")
+    }
+
     @Test fun settings() {
         compose.setContent { RhyloticTheme { SettingsContent(UserSettings(), "0.1") } }
         assertAllClickablesAtLeast48dp("settings")

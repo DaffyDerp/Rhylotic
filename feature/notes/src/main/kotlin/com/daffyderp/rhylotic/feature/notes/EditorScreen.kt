@@ -92,6 +92,7 @@ class EditorActions(
     val onAddTag: (String) -> Unit = {},
     val onRemoveTag: (String) -> Unit = {},
     val onPickCover: () -> Unit = {},
+    val onShowInWeb: () -> Unit = {},
     val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
     val suggestTitles: suspend (String) -> List<String> = { emptyList() },
@@ -103,6 +104,7 @@ fun EditorScreen(
     isNew: Boolean,
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit,
+    onShowInWeb: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope) }
@@ -175,6 +177,7 @@ fun EditorScreen(
             onAddTag = vm::addTag,
             onRemoveTag = vm::removeTag,
             suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
+            onShowInWeb = onShowInWeb,
             onPickCover = { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemoveCover = { vm.setBody(Markdown.setCover(state.body, null)) },
         ),
@@ -263,6 +266,7 @@ fun EditorContent(
                             val hasCover = Markdown.coverOf(state.body) != null
                             DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
+                            DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
                             DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
                             DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; actions.onTrash() })
                         }

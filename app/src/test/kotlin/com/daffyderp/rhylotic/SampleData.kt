@@ -89,4 +89,18 @@ object SampleData {
     val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)
     val editorMissing = EditorState(loading = false, missing = true)
     val backlinks = listOf(notes[2], notes[5])
+
+    /** A believable garden-and-reading web: two clusters joined through "Seed list". */
+    val web: com.daffyderp.rhylotic.core.data.WebGraph by lazy {
+        val titles = listOf(
+            "The north bed", "Seed list", "Frost dates", "Foxglove care", "Sweet pea trial", "Compost", "Wall border", "Herb spiral",
+            "Rain log", "Tool shed", "Pond notes", "Quillwort", "Reading list", "The Name of the Rose", "Labyrinths", "Libraries",
+            "Margins", "Letters to send", "Aunt May", "Knife sharpening", "Customers", "Spring plan", "Bulbs", "Mulch",
+        )
+        val e = listOf(0 to 1, 0 to 2, 0 to 3, 1 to 4, 1 to 21, 2 to 21, 3 to 6, 5 to 23, 0 to 5, 6 to 7, 7 to 1, 8 to 2, 9 to 5, 10 to 11,
+            10 to 8, 12 to 13, 13 to 14, 14 to 15, 15 to 12, 16 to 13, 12 to 1, 17 to 18, 17 to 20, 19 to 20, 21 to 22, 22 to 23, 21 to 0)
+        val deg = IntArray(titles.size).also { d -> e.forEach { (a, b) -> d[a]++; d[b]++ } }
+        com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i]) }, e)
+    }
+    fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.ForceLayout(web.nodes.size, web.edges).apply { settle() })
 }

@@ -33,6 +33,7 @@ import com.daffyderp.rhylotic.feature.notes.EditorScreen
 import com.daffyderp.rhylotic.feature.notes.PendingRenameCheck
 import com.daffyderp.rhylotic.feature.notes.NotesListScreen
 import com.daffyderp.rhylotic.feature.notes.TrashScreen
+import com.daffyderp.rhylotic.feature.web.WebScreen
 import com.daffyderp.rhylotic.feature.settings.SettingsScreen
 import com.daffyderp.rhylotic.feature.update.UpdateSection
 import com.daffyderp.rhylotic.feature.backup.BackupSection
@@ -99,6 +100,8 @@ private object Routes {
     const val EDITOR = "note/{id}?new={new}"
     const val SETTINGS = "settings"
     const val TRASH = "trash"
+    const val WEB = "web?focus={focus}"
+    fun web(focus: String? = null) = if (focus == null) "web" else "web?focus=$focus"
     fun editor(id: String, isNew: Boolean = false) = "note/$id?new=$isNew"
 }
 
@@ -122,9 +125,17 @@ private fun RhyloticNavHost() {
                 onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenTrash = { nav.navigate(Routes.TRASH) },
+                onOpenWeb = { nav.navigate(Routes.web()) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.WEB, arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            WebScreen(
+                focusId = entry.arguments?.getString("focus"),
+                onOpenNote = { nav.navigate(Routes.editor(it)) },
+                onBack = { nav.popBackStack() },
+            )
+        }
         composable(Routes.EDITOR, arguments = listOf(
                 navArgument("id") { type = NavType.StringType },
                 navArgument("new") { type = NavType.BoolType; defaultValue = false },
@@ -136,6 +147,7 @@ private fun RhyloticNavHost() {
                 isNew = entry.arguments?.getBoolean("new") ?: false,
                 onBack = { nav.popBackStack() },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
+                onShowInWeb = { nav.navigate(Routes.web(id)) },
             )
         }
         composable(Routes.SETTINGS) {

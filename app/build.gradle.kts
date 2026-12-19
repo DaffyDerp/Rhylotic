@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:update"))
     implementation(project(":feature:backup"))
+    implementation(project(":feature:web"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

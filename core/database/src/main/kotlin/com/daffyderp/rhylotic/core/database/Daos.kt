@@ -38,6 +38,13 @@ interface NoteDao {
     )
     suspend fun titlesMatching(q: String, excludeId: String, limit: Int): List<String>
 
+    // ----- Web (graph of links) -----
+    @Query("SELECT l.fromId AS fromId, l.toTitleKey AS toTitleKey FROM note_links l JOIN notes n ON n.id = l.fromId WHERE n.trashedAt IS NULL")
+    suspend fun allLinks(): List<LinkRow>
+
+    @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL")
+    suspend fun allTitles(): List<IdTitle>
+
     @Query("SELECT id FROM notes WHERE sourceId = :sourceId LIMIT 1")
     suspend fun idForSource(sourceId: String): String?
 
@@ -195,6 +202,8 @@ interface NoteDao {
 }
 
 data class TagCount(val tag: String, val count: Int)
+data class LinkRow(val fromId: String, val toTitleKey: String)
+data class IdTitle(val id: String, val title: String)
 
 private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)"
 

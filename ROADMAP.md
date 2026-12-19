@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** roadmap item 9, Web (mind map of linked notes), then a quality pass (consistency, motion, 5,000-note performance, TalkBack).
+- **Next task:** quality pass after Search polish + Web (consistency, motion, 5,000-note performance, TalkBack), then roadmap item 10, Templates → Collections.
 - **How work is checked:** `./gradlew testDebugUnitTest :core:model:test` (Robolectric unit, UI and touch-target tests); screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'` → `app/build/outputs/roborazzi/<Phone|SmallPhone>/<light|dark|night>/*.png`. After a push, CI's `screenshots` artifact can be downloaded with `gh api repos/EmotionalLeaves/writing-/actions/artifacts/<id>/zip` and reviewed.
 - **Conventions:** stateless `*Content` composables for every screen (screenshots render them with sample data in `app/src/test/.../SampleData.kt`); UI coroutine scopes use `Dispatchers.Main.immediate`; previews/screenshots use `LocalInspectionMode` for still frames and synchronous loads; each DB change gets a migration + `MigrationTestHelper` test; tests run against real in-memory Room.
 - **Limits of the build session:** tag pushes and GitHub API writes are refused by the session proxy; tags are made by GitHub Actions instead (see .github/workflows/tag-legacy.yml). Release signing uses the repo secrets.
@@ -53,6 +53,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Importer checked line by line against legacy app.js (HE, zZ, Bb, Bv, buildZip, ML, KO, ib/lJ): fixed locked-note titles (taken from the placeholder md, not the lock), trashed folders and deleted notebooks (not recreated; their notes arrive in the trash), version history imported (encrypted versions counted and skipped), templates imported into a Templates folder. Fixture rebuilt to the exact record shapes (Libraries2ImportTest, 6 tests).
 - 2026-12-18 Search polish: results show an FTS snippet around the match with matched words highlighted (title too); search can be narrowed to the current folder tree or tag; the last 5 searches show under an empty field (SearchPolishTest, HighlightTest; search-results, search-recent, search-scoped screenshots). Selected chips share one moss/sage style (rhyFilterChipColors).
 - 2026-12-18 Scale: DB v3 stores a 200-char preview; the list pages a projection (no bodies) with Paging 3; search ranked by BM25 from FTS4 matchinfo with titles weighted 4×, then recency. ScaleTest with 5,000 notes (local): first page ≈50 ms; a word in every note ranked in ≈100 ms; a rare word ≈3 ms. The FTS query uses CROSS JOIN, because a plain JOIN with a bound MATCH took 4.9 s.
+- 2026-12-18 Web: a map of linked notes (feature:web). Each linked note is a dot sized by its links; pinch to zoom, drag to pan, tap to select (its links light up and a card offers Open note / Centre), double-tap to open. Opened from the list's top bar or a note's menu ("Show in Web"), which starts on "Around this note" (2 links out) with a "Whole Web" switch. The layout is a force simulation (grid-bucketed repulsion, springs, cooling) warmed up off screen, so it opens already calm and stops computing once settled; labels are placed best-connected first and skipped where they would overlap. Over 1,500 linked notes it keeps the most-linked and says so. "Find a note" opens the Web as a searchable list, which is also the TalkBack route. States: loading, failed, no links yet, note not in the Web (WebGraphTest, ForceLayoutTest incl. 5,000 nodes, WebUiTest, touch targets; web, web-around-note, web-empty, web-loading screenshots).
 
 
 ## Next (in build order, after the safety work)
@@ -64,7 +65,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 6. **Editor toolbar**: done (see Done).
 7. **Embedding, covers, outlines**: done (see Done).
 8. **Search polish**: done (see Done).
-9. **Web** mind map of linked notes (pan, zoom, centre on note, physics).
+9. **Web**: done (see Done).
 10. Templates → Collections (fields; table/board/calendar/timeline/gallery views).
 11. Tasks, due dates, repeats, reminders (WorkManager), calendar, Plan my day, Go to today.
 12. Capture: quick capture, home-screen widget, share sheet, voice recording, photos, ML Kit OCR, barcode scan.

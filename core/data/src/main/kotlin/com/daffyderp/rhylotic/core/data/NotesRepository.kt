@@ -81,6 +81,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     suspend fun idForTitle(title: String): String? = notes.idForTitle(title.trim())
 
+    /** The Web: linked notes and their links, at most [maxNodes] of the most-linked notes. */
+    suspend fun webGraph(maxNodes: Int = WEB_MAX_NODES): WebGraph = WebGraphBuilder.build(db, maxNodes)
+
     /** Note titles for `[[` autocomplete: ones starting with [text] first, then ones containing it, newest first. */
     suspend fun titlesMatching(text: String, excludeId: String = "", limit: Int = 6): List<String> {
         val escaped = text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -250,6 +253,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
         /** Per-note cap so history never bloats the database. */
         const val MAX_VERSIONS = 50
+
+        /** Beyond this the map is a blur of dots on a phone; the most-linked notes are shown instead. */
+        const val WEB_MAX_NODES = 1500
 
         /** Rows per page: about three screens of the list, so scrolling rarely waits. */
         const val PAGE_SIZE = 40
