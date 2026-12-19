@@ -1,5 +1,8 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
@@ -170,6 +173,19 @@ class ScreenshotTest {
         "activity-empty" to { com.daffyderp.rhylotic.feature.notes.ActivityContent(emptyList()) },
         "editor-locked" to { EditorContent(EditorState(loading = false, note = SampleData.notes[0].copy(title = "Codes", body = "", lockPayload = "rv1:x"), title = "Codes", lockedClosed = true, formatted = true), emptyList(), emptyList(), EditorActions()) },
         "editor-locked-wrong" to { EditorContent(EditorState(loading = false, note = SampleData.notes[0].copy(title = "Locked note", body = "", lockPayload = "rv1:x"), title = "Locked note", lockedClosed = true, formatted = true, lockError = "That isn't the lock password."), emptyList(), emptyList(), EditorActions(vault = { Triple(true, false, true) })) },
+        "notes-swipe" to {
+            // Both swipes half-way, drawn still: pin on the left, trash on the right.
+            androidx.compose.foundation.layout.Column {
+                for ((dir, dx) in listOf(androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd to 140, androidx.compose.material3.SwipeToDismissBoxValue.EndToStart to -140)) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(96.dp)) {
+                        com.daffyderp.rhylotic.feature.notes.SwipeBackground(dir, armed = true, pinned = false)
+                        androidx.compose.foundation.layout.Box(Modifier.offset(dx.dp, 0.dp).fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+                            androidx.compose.material3.Text(SampleData.summaries[1].displayTitle, style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+            }
+        },
         "garden" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
         "garden-winter-night" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.winterNight, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
         "garden-autumn-rain" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.autumnEvening, cat = false, southern = true, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },

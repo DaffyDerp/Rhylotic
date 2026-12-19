@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.collectAsState
@@ -640,7 +642,29 @@ private fun NoteRow(
         val (clean, ranges) = Highlight.markers(note.preview)
         Highlight.annotate(clean, ranges.ifEmpty { Highlight.termRanges(clean, terms) }, mark)
     }
-    Box(modifier) {
+    // Swipe right to pin or unpin (the row springs back), left to trash (Undo is in the snackbar).
+    val pinNow by androidx.compose.runtime.rememberUpdatedState(onPin)
+    val trashNow by androidx.compose.runtime.rememberUpdatedState(onTrash)
+    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            when (v) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> { pinNow(); false }
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> { trashNow(); true }
+                else -> false
+            }
+        },
+        positionalThreshold = { it * 0.4f },
+    )
+    androidx.compose.runtime.LaunchedEffect(swipe.currentValue) {
+        // Once the list has let go of a trashed row, put the swipe back: if Undo brings the note
+        // back into this same row, it must not reappear swiped away.
+        if (swipe.currentValue == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) { kotlinx.coroutines.delay(700); swipe.snapTo(androidx.compose.material3.SwipeToDismissBoxValue.Settled) }
+    }
+    androidx.compose.material3.SwipeToDismissBox(
+        state = swipe, modifier = modifier,
+        backgroundContent = { SwipeBackground(swipe.dismissDirection, swipe.targetValue != androidx.compose.material3.SwipeToDismissBoxValue.Settled, note.pinned) },
+    ) {
+    Box(Modifier.background(MaterialTheme.colorScheme.background)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -708,6 +732,7 @@ private fun NoteRow(
                 DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
             }
         }
+    }
     }
 }
 
@@ -789,5 +814,24 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
                 }
             }
         }
+    }
+}
+
+/** What shows under a note row as it's swiped: pin on the left, trash on the right. */
+@Composable
+fun SwipeBackground(direction: androidx.compose.material3.SwipeToDismissBoxValue, armed: Boolean, pinned: Boolean) {
+    val pin = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+    val trash = direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
+    val scheme = MaterialTheme.colorScheme
+    val bg by androidx.compose.animation.animateColorAsState(
+        when { pin && armed -> scheme.primaryContainer; trash && armed -> scheme.errorContainer; else -> scheme.surfaceContainerHigh }, label = "swipe",
+    )
+    val fg = when { pin -> scheme.onPrimaryContainer; trash -> scheme.onErrorContainer; else -> scheme.onSurfaceVariant }
+    Row(
+        Modifier.fillMaxSize().background(bg).padding(horizontal = Rhy.spacing.gutter),
+        horizontalArrangement = if (trash) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (pin) { Icon(Icons.Outlined.PushPin, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(if (pinned) "Unpin" else "Pin", color = fg, style = MaterialTheme.typography.labelLarge) }
+        if (trash) { Text("Trash", color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(Icons.Outlined.Delete, null, tint = fg) }
     }
 }
