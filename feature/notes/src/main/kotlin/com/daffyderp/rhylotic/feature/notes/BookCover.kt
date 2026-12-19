@@ -47,6 +47,10 @@ internal fun BookCover(title: String, byline: String?, modifier: Modifier = Modi
     val cloth = Cloths[seed.mod(Cloths.size)]
     val style = (seed ushr 8).mod(4)
     val shape = RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = corner, bottomEnd = corner)
+    // The jacket is artwork; its title is also set below it in real text that follows the font
+    // size. So the lettering on the jacket keeps its designed size and never breaks mid-word.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1f)) {
     BoxWithConstraints(
         modifier
             .shadow(5.dp, shape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.3f))
@@ -72,6 +76,7 @@ internal fun BookCover(title: String, byline: String?, modifier: Modifier = Modi
             drawRect(Color.White.copy(alpha = 0.10f), topLeft = Offset(this.size.width * 0.07f, 0f), size = Size(1.2f, this.size.height))
             drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent, Color.Black.copy(alpha = 0.06f)), start = Offset.Zero, end = Offset(this.size.width, this.size.height)))
         }
+    }
     }
 }
 
