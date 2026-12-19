@@ -159,9 +159,12 @@ internal fun WebChart(
         if (!inspection) LaunchedEffect(layout) {
             val start = withFrameNanos { it }
             while (true) {
-                withFrameNanos { now ->
-                    if (!layout.settled) { android.os.Trace.beginSection("web.layoutStep"); layout.step(); android.os.Trace.endSection() }
-                    clock = now - start
+                withFrameNanos { now -> clock = now - start }
+                // The physics tick runs on a background core, so the frame's main-thread work is
+                // only drawing. Drawing may read positions mid-tick: a node is at worst one tick
+                // (well under a pixel at rest) behind its neighbours, never torn.
+                if (!layout.settled) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    android.os.Trace.beginSection("web.layoutStep"); layout.step(); android.os.Trace.endSection()
                 }
                 frame++
                 if (layout.settled && still) break
@@ -259,6 +262,7 @@ internal fun WebChart(
                 },
         ) {
             frame // each tick redraws
+            android.os.Trace.beginSection("web.frame")
             android.os.Trace.beginSection("web.place")
             place()
             android.os.Trace.endSection()
@@ -355,6 +359,7 @@ internal fun WebChart(
                 label(i, shown * edge * dim)
             }
             android.os.Trace.endSection()
+            android.os.Trace.endSection() // web.frame
         }
 
         // The selected star as a shared element: opening the note grows its page out of the star.

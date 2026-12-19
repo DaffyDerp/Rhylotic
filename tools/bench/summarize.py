@@ -27,8 +27,13 @@ for f in files:
             rows.append((name, metric + " P99", v.get("P99"), None, None))
 if device:
     print(f"Device: {device.get('model', '?')} (API {device.get('version', {}).get('sdk', '?')}), emulator numbers: slower and noisier than a phone.\n")
+    print("CI's emulator has no GPU: frame timing (frameDurationCpuMs, frameOverrunMs) includes software rendering and is far above a phone's. The `*.frame` trace sections are the app's own drawing work on the main thread, which the emulator's CPU runs at close to real speed.\n")
 targets = {
     "timeToInitialDisplayMs": "< 400 ms",
+    "web.frameAverageMs": "< 8.3 ms (120 fps)",
+    "web.frameMaxMs": "< 8.3 ms (120 fps)",
+    "garden.frameAverageMs": "< 4 ms",
+    "garden.frameMaxMs": "< 4 ms",
     "frameOverrunMs P90": "<= 0 (no janky frames)",
     "frameDurationCpuMs P90": "< 8.3 ms (Web) / < 4 ms (Garden)",
 }

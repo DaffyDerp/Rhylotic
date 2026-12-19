@@ -255,7 +255,11 @@ private fun Corner(
                 },
             ) {
                 Canvas(Modifier.fillMaxSize()) { drawSky(layout, sky, if (sky.weather == Garden.Weather.CLEAR) 0f else t.value, pen) }
-                Canvas(Modifier.fillMaxSize()) { drawRoom(layout, sky, pen, { id -> sway(id) + breeze(id) }, grow.value) }
+                Canvas(Modifier.fillMaxSize()) {
+                    android.os.Trace.beginSection("garden.frame")
+                    drawRoom(layout, sky, pen, { id -> sway(id) + breeze(id) }, grow.value)
+                    android.os.Trace.endSection()
+                }
                 if (cat) Canvas(Modifier.fillMaxSize()) { drawCat(layout, sky, t.value, pet.value, pen) }
             }
             if (cat) {

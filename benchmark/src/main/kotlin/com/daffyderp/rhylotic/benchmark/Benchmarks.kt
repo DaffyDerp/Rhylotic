@@ -9,6 +9,7 @@ import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,9 +89,17 @@ class NotesScrollBenchmark {
 class WebBenchmark {
     @get:Rule val rule = MacrobenchmarkRule()
 
+    @OptIn(ExperimentalMetricApi::class)
     @Test fun web2000Nodes() = rule.measureRepeated(
         packageName = PACKAGE,
-        metrics = listOf(FrameTimingMetric()),
+        // Frame timing includes the GPU's share, which on CI's software-rendered emulator is most
+        // of it; the trace sections are the app's own main-thread work per frame.
+        metrics = listOf(
+            FrameTimingMetric(),
+            TraceSectionMetric("web.frame", TraceSectionMetric.Mode.Average),
+            TraceSectionMetric("web.frame", TraceSectionMetric.Mode.Max),
+            TraceSectionMetric("web.layoutStep", TraceSectionMetric.Mode.Average),
+        ),
         iterations = 5,
         startupMode = StartupMode.WARM,
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
@@ -113,7 +122,11 @@ class GardenBenchmark {
 
     @Test fun gardenAnimation() = rule.measureRepeated(
         packageName = PACKAGE,
-        metrics = listOf(FrameTimingMetric()),
+        metrics = listOf(
+            FrameTimingMetric(),
+            TraceSectionMetric("garden.frame", TraceSectionMetric.Mode.Average),
+            TraceSectionMetric("garden.frame", TraceSectionMetric.Mode.Max),
+        ),
         iterations = 5,
         startupMode = StartupMode.WARM,
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
