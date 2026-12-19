@@ -26,7 +26,8 @@ data class WebGraph(val nodes: List<WebNode>, val edges: List<Pair<Int, Int>>) {
     }
 }
 
-data class WebNode(val id: String, val title: String, val degree: Int)
+/** A note in the Web. [group] is its folder (null at the top level), for colour and clustering. */
+data class WebNode(val id: String, val title: String, val degree: Int, val group: String? = null)
 
 internal object WebGraphBuilder {
     /**
@@ -36,10 +37,11 @@ internal object WebGraphBuilder {
      * linked notes, the most-linked are kept.
      */
     suspend fun build(db: RhyloticDatabase, maxNodes: Int): WebGraph {
-        val titles = db.notes().allTitles()
+        val titles = db.notes().allTitlesWithFolder()
         val byTitle = HashMap<String, String>(titles.size * 2)
         titles.forEach { if (it.title.isNotBlank()) byTitle.putIfAbsent(it.title.trim().lowercase(), it.id) }
         val titleOf = titles.associate { it.id to it.title }
+        val folderOf = titles.associate { it.id to it.folderId }
         val pairs = LinkedHashSet<Pair<String, String>>()
         for (l in db.notes().allLinks()) {
             val to = byTitle[l.toTitleKey] ?: continue
@@ -52,7 +54,7 @@ internal object WebGraphBuilder {
             .take(maxNodes).map { it.key }
         val index = kept.withIndex().associate { (i, id) -> id to i }
         return WebGraph(
-            kept.map { WebNode(it, titleOf[it].orEmpty().ifBlank { "Untitled" }, degree.getValue(it)) },
+            kept.map { WebNode(it, titleOf[it].orEmpty().ifBlank { "Untitled" }, degree.getValue(it), folderOf[it]) },
             pairs.mapNotNull { (a, b) -> val ia = index[a]; val ib = index[b]; if (ia != null && ib != null) ia to ib else null },
         )
     }

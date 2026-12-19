@@ -100,9 +100,11 @@ object SampleData {
         val e = listOf(0 to 1, 0 to 2, 0 to 3, 1 to 4, 1 to 21, 2 to 21, 3 to 6, 5 to 23, 0 to 5, 6 to 7, 7 to 1, 8 to 2, 9 to 5, 10 to 11,
             10 to 8, 12 to 13, 13 to 14, 14 to 15, 15 to 12, 16 to 13, 12 to 1, 17 to 18, 17 to 20, 19 to 20, 21 to 22, 22 to 23, 21 to 0)
         val deg = IntArray(titles.size).also { d -> e.forEach { (a, b) -> d[a]++; d[b]++ } }
-        com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i]) }, e)
+        // Folders, as the Web colours them: the garden journal, reading, letters and the shop.
+        val folder = { i: Int -> when (i) { in 0..11, in 21..23 -> "garden"; in 12..16 -> "reading"; 17, 18 -> "letters"; else -> "shop" } }
+        com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i], folder(i)) }, e)
     }
-    fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.ForceLayout(web.nodes.size, web.edges).apply { settle() })
+    fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() })
 
     val yourTemplates = listOf(
         com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Plant card", "Sowing, spacing and where it went", "{{ask:Plant}}", "## {{ask:Plant}}\n"),

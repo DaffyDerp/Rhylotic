@@ -44,12 +44,17 @@ object RhyMotion {
     const val STAGGER_MAX = 10
 }
 
-/** True when the system's animator scale is 0 ("Remove animations"): springs snap, ambient motion stops. */
+/**
+ * True when the system's animator scale is 0 ("Remove animations"): springs snap, ambient motion
+ * stops. Also true under Robolectric, where an endless ambient animation would never let a UI
+ * test settle.
+ */
 @Composable
 fun reducedMotion(): Boolean {
     val context = LocalContext.current
     return remember(context) {
-        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) == 0f
+        Build.FINGERPRINT == "robolectric" ||
+            runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) == 0f
     }
 }
 

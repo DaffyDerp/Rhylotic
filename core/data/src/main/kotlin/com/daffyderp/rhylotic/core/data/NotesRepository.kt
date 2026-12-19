@@ -331,7 +331,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
         const val MAX_VERSIONS = 50
 
         /** Beyond this the map is a blur of dots on a phone; the most-linked notes are shown instead. */
-        const val WEB_MAX_NODES = 1500
+        const val WEB_MAX_NODES = 2000
 
         /** Rows per page: about three screens of the list, so scrolling rarely waits. */
         const val PAGE_SIZE = 40

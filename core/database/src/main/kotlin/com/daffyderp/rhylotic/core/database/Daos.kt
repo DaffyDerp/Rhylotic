@@ -64,6 +64,10 @@ interface NoteDao {
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitles(): List<IdTitle>
 
+    /** For the Web: each live note's title and folder (the folder colours and clusters it). */
+    @Query("SELECT id, title, folderId FROM notes WHERE trashedAt IS NULL")
+    suspend fun allTitlesWithFolder(): List<IdTitleFolder>
+
     /** For the home-screen widget: pinned first, then the most recently edited. */
     @Query("SELECT id, title, preview, pinned, updatedAt FROM notes WHERE trashedAt IS NULL ORDER BY pinned DESC, updatedAt DESC LIMIT :limit")
     suspend fun widgetRows(limit: Int): List<WidgetRow>
@@ -239,6 +243,7 @@ interface NoteDao {
 data class TagCount(val tag: String, val count: Int)
 data class LinkRow(val fromId: String, val toTitleKey: String)
 data class IdTitle(val id: String, val title: String)
+data class IdTitleFolder(val id: String, val title: String, val folderId: String?)
 data class WidgetRow(val id: String, val title: String, val preview: String, val pinned: Boolean, val updatedAt: Long)
 data class GardenRow(val id: String, val title: String, val body: String, val folderId: String?, val favorite: Boolean, val createdAt: Long, val updatedAt: Long)
 
