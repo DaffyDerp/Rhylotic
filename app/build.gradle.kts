@@ -28,8 +28,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Phones only: ML Kit's native readers are ~20 MB per CPU type, and x86 is just emulators.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + if (benchmarkBuild) listOf("x86_64") else emptyList() }
+        // 64-bit ARM phones only (every phone sold in years); x86_64 just for the CI benchmark emulator.
+        ndk { abiFilters += listOf("arm64-v8a") + if (benchmarkBuild) listOf("x86_64") else emptyList() }
         applicationId = "com.daffyderp.rhylotic"
         minSdk = 26
         targetSdk = 35
@@ -37,6 +37,10 @@ android {
         versionName = "0.1.$ciVersionCode"
         buildConfigField("String", "UPDATE_REPO", "\"EmotionalLeaves/writing-\"")
         buildConfigField("boolean", "BENCHMARK", benchmarkBuild.toString())
+        // The app is English-only: don't ship libraries' translations of their own strings.
+        // (AGP 8.8+ calls this androidResources.localeFilters.)
+        @Suppress("DEPRECATION")
+        resourceConfigurations += "en"
     }
 
     signingConfigs {
@@ -72,7 +76,13 @@ android {
         buildConfig = true
     }
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin")
+        resources.excludes += setOf(
+            "/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin",
+            // Build metadata nothing reads on the phone: library version stamps, VCS info, Kotlin
+            // tooling info, and the builtins only kotlin-reflect (not used) would load.
+            "/META-INF/*.version", "/META-INF/version-control-info.textproto",
+            "/kotlin-tooling-metadata.json", "/kotlin/**.kotlin_builtins",
+        )
     }
 }
 

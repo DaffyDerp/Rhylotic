@@ -30,4 +30,11 @@ class ManifestPrivacyTest {
         // Never: location, contacts, camera (the system camera app takes photos), storage.
         for (p in listOf("android.permission.ACCESS_FINE_LOCATION", "android.permission.READ_CONTACTS", "android.permission.CAMERA", "android.permission.READ_EXTERNAL_STORAGE")) assertTrue(p, p !in asked)
     }
+
+    /** The text and barcode readers come from Play services, downloaded at install rather than bundled. */
+    @Test fun scanReadersAreRequestedAtInstall() {
+        @Suppress("DEPRECATION")
+        val app = ctx.packageManager.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA)
+        assertEquals("ocr,barcode", app.metaData?.getString("com.google.mlkit.vision.DEPENDENCIES"))
+    }
 }

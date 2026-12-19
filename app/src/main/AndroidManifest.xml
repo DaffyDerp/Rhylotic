@@ -69,6 +69,14 @@
         </provider>
 
         <!--
+          ML Kit's text and barcode readers live in Google Play services, not in the APK: ask Play
+          services to download them when the app is installed, so scanning works the first time.
+        -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr,barcode" />
+
+        <!--
           Privacy: ML Kit (on-device text and barcode reading) brings Google's datatransport,
           which uploads usage metrics. Rhylotic's only network use is the update check, so its
           backend and schedulers are removed; with no backend nothing is ever sent.

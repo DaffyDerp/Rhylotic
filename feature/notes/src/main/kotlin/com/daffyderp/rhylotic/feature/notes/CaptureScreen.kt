@@ -140,7 +140,11 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
         scope.launch {
             val found = runCatching {
                 if (scanKind == "text") Scanner.text(context, uri) else Scanner.codes(context, uri).joinToString("\n")
-            }.getOrElse { "" }
+            }.getOrElse { e ->
+                // The reader lives in Google Play services: say plainly when it is missing or still downloading.
+                if (e is Scanner.Unavailable) { scanning = null; scanFile.delete(); message = e.message; return@launch }
+                ""
+            }
             scanning = null
             scanFile.delete()
             if (found.isBlank()) message = if (scanKind == "text") "No text found in that photo. Try closer, with more light." else "No barcode or QR code found. Fill the frame with it and hold steady."
