@@ -1,0 +1,133 @@
+package com.daffyderp.rhylotic.feature.notes.editor
+
+import android.graphics.Typeface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.viewinterop.AndroidView
+import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.RhyFeatures
+import com.daffyderp.rhylotic.core.designsystem.RhyFonts
+
+/**
+ * The live-preview Markdown editor as a composable, speaking [TextFieldValue] so screens can use
+ * it like a text field. Colours, faces and sizes come from the Rhylotic theme and the reading
+ * font the person chose.
+ *
+ * [historyKey] names the note: its undo history is loaded from [loadHistory] when it changes and
+ * handed to [saveHistory] when the editor leaves, so undo survives closing the app.
+ */
+@Composable
+fun LiveMarkdownEditor(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String = "",
+    focusMode: Boolean = false,
+    typewriter: Boolean = false,
+    matches: List<IntRange> = emptyList(),
+    currentMatch: Int = -1,
+    historyKey: String? = null,
+    loadHistory: (key: String, text: String) -> UndoHistory = { _, _ -> UndoHistory() },
+    saveHistory: (key: String, history: UndoHistory, text: String) -> Unit = { _, _, _ -> },
+    onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null,
+    onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null,
+    onView: (LiveEditText) -> Unit = {},
+) {
+    val theme = rememberLiveTheme()
+    val latestChange = rememberUpdatedState(onValueChange)
+    val latestValue = rememberUpdatedState(value)
+    val latestLink = rememberUpdatedState(onLinkTap)
+    val latestShortcut = rememberUpdatedState(onShortcut)
+    val latestSave = rememberUpdatedState(saveHistory)
+    val holder = remember { arrayOfNulls<LiveEditText>(1) }
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            LiveEditText(ctx).also { v ->
+                holder[0] = v
+                v.theme = theme
+                v.hint = hint
+                v.setMarkdown(value.text, value.selection.start, value.selection.end)
+                v.onChange = { text, a, b ->
+                    val cur = latestValue.value
+                    if (cur.text != text || cur.selection.start != a || cur.selection.end != b) {
+                        latestChange.value(TextFieldValue(text, TextRange(a.coerceAtLeast(0), b.coerceAtLeast(0))))
+                    }
+                }
+                v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
+                v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
+                onView(v)
+            }
+        },
+        update = { v ->
+            holder[0] = v
+            if (v.theme != theme) v.theme = theme
+            v.focusMode = focusMode
+            v.typewriter = typewriter
+            val cur = v.text.toString()
+            // Changes made outside the view (toolbar commands, templates, find and replace) arrive
+            // as a new value: apply them as a minimal replacement so they are one undo step.
+            if (cur != value.text) v.replaceWith(value.text, value.selection.start, value.selection.end)
+            else if (v.selectionStart != value.selection.start || v.selectionEnd != value.selection.end) {
+                if (value.selection.end <= cur.length) v.setSelection(value.selection.start, value.selection.end)
+            }
+            v.setMatches(matches, currentMatch)
+        },
+    )
+    LaunchedEffect(historyKey) {
+        val k = historyKey ?: return@LaunchedEffect
+        holder[0]?.let { v -> v.history = loadHistory(k, v.text.toString()) }
+    }
+    DisposableEffect(historyKey) {
+        onDispose {
+            val k = historyKey ?: return@onDispose
+            holder[0]?.let { v -> latestSave.value(k, v.history, v.text.toString()) }
+        }
+    }
+}
+
+/** Builds the editor's theme from the current Rhylotic palette, reading style and font choice. */
+@Composable
+fun rememberLiveTheme(): LiveTheme {
+    val p = Rhy.palette
+    val reading = Rhy.type.reading
+    val density = LocalDensity.current
+    val resolver = LocalFontFamilyResolver.current
+    val family = reading.fontFamily ?: RhyFonts.Literata
+    val textPx = with(density) { reading.fontSize.toPx() }
+    val lineHeight = with(density) { reading.lineHeight.toPx() } / textPx
+    return remember(p, family, textPx, lineHeight) {
+        val cache = HashMap<Triple<Int, Boolean, LiveTheme.Role>, Typeface>()
+        fun face(weight: Int, italic: Boolean, role: LiveTheme.Role): Typeface = cache.getOrPut(Triple(weight, italic, role)) {
+            val fam: FontFamily = when (role) {
+                LiveTheme.Role.Mono -> RhyFonts.PlexMono
+                LiveTheme.Role.Heading -> if (family == RhyFonts.Literata) RhyFonts.LiterataTitle else family
+                LiveTheme.Role.Body -> family
+            }
+            (resolver.resolve(fam, FontWeight(weight), if (italic) FontStyle.Italic else FontStyle.Normal).value as? Typeface)
+                ?: Typeface.create(Typeface.SERIF, if (weight >= 600) (if (italic) Typeface.BOLD_ITALIC else Typeface.BOLD) else if (italic) Typeface.ITALIC else Typeface.NORMAL)
+        }
+        LiveTheme(
+            ink = p.ink.toArgb(), inkSoft = p.inkSoft.toArgb(), inkFaint = p.inkFaint.toArgb(),
+            accent = p.accent.toArgb(), onAccent = p.onAccent.toArgb(), accentWash = p.accentWash.toArgb(),
+            highlight = p.giltWash.toArgb(), codeWell = p.sunken.toArgb(),
+            match = p.giltWash.toArgb(), matchCurrent = p.gilt.copy(alpha = 0.55f).toArgb(),
+            calloutNote = p.accentWash.copy(alpha = 0.6f).toArgb(), calloutWarning = p.dangerWash.toArgb(), calloutTip = p.forestWash.toArgb(),
+            textSize = textPx, lineHeight = lineHeight,
+            face = ::face,
+            fontFeatures = RhyFeatures.READING,
+        )
+    }
+}

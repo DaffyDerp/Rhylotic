@@ -276,6 +276,8 @@ private fun RhyloticNavHost() {
                     onOpenCollection = { nav.navigate(Routes.collection(it)) },
                     onOpenTasks = { nav.navigate(Routes.TASKS) },
                     onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
+                    onVoiceNote = { nav.navigate(Routes.capture("VOICE")) },
+                    onPhotoNote = { nav.navigate(Routes.capture("PHOTO")) },
                     onOpenSearchResult = { id, word -> show(id, find = word) },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
