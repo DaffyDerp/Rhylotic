@@ -80,7 +80,7 @@ fun clusterGroups(graph: WebGraph): IntArray {
 fun layoutFor(graph: WebGraph) = ForceLayout(graph.nodes.size, graph.edges, clusterGroups(graph))
 
 @Composable
-fun WebScreen(focusId: String?, onOpenNote: (String) -> Unit, onBack: () -> Unit) {
+fun WebScreen(focusId: String?, onOpenNote: (String) -> Unit, onBack: (() -> Unit)?, onNotes: () -> Unit = { onBack?.invoke() }) {
     val data = (LocalContext.current.applicationContext as DataContainerOwner).data
     val load by produceState<WebLoad>(WebLoad.Loading) {
         value = try {
@@ -92,12 +92,13 @@ fun WebScreen(focusId: String?, onOpenNote: (String) -> Unit, onBack: () -> Unit
             WebLoad.Failed("Couldn't build the Web. Your notes are fine; try again later.")
         }
     }
-    WebContent(load, focusId, onOpenNote, onBack)
+    WebContent(load, focusId, onOpenNote, onBack, onNotes)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {}, onBack: () -> Unit = {}) {
+/** [onBack] null: the Web is a place in the dock, so no back arrow; [onNotes] is where "Back to notes" goes. */
+fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {}, onBack: (() -> Unit)? = {}, onNotes: () -> Unit = { onBack?.invoke() }) {
     val s = Rhy.spacing
     val p = Rhy.palette
     var aroundOnly by rememberSaveable { mutableStateOf(focusId != null) }
@@ -120,7 +121,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
         topBar = {
             RhyTopBar(
                 title = { Text(if (aroundOnly && focusTitle != null) "Around $focusTitle" else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
+                navigationIcon = { onBack?.let { b -> IconButton(onClick = b) { Icon(RhyIcons.Back, contentDescription = "Back") } } },
                 actions = {
                     if (shown != null && !shown.first.isEmpty) {
                         IconButton(onClick = { listOpen = true }) { Icon(RhyIcons.Search, contentDescription = "Find a note in the Web (as a list)") }
@@ -136,11 +137,11 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     Text("Charting your Web…", style = Rhy.type.caption, color = p.inkSoft)
                     RhyInkDots()
                 }
-                load is WebLoad.Failed -> MessageState(RhyIcons.Error, "The Web didn't load", load.message, actionLabel = "Back", onAction = onBack)
+                load is WebLoad.Failed -> MessageState(RhyIcons.Error, "The Web didn't load", load.message, actionLabel = "Back to notes", onAction = onNotes)
                 shown == null || shown.first.isEmpty -> MessageState(
                     RhyIcons.Web, "No links yet",
                     "The Web grows as you link notes with [[double brackets]]. Each linked note becomes a star, each link a thread.",
-                    actionLabel = "Back to notes", onAction = onBack,
+                    actionLabel = "Back to notes", onAction = onNotes,
                 )
                 else -> {
                     val (graph, layout) = shown

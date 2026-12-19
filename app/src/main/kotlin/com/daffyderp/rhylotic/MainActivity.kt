@@ -1,5 +1,10 @@
 package com.daffyderp.rhylotic
 
+import com.daffyderp.rhylotic.feature.notes.Place
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.consumeWindowInsets
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -185,6 +190,28 @@ private fun FirstRunGate(settings: UserSettings?, content: @Composable () -> Uni
     }
 }
 
+/** The places in the dock are tabs: each keeps its state, and Notes is always the root. */
+private fun androidx.navigation.NavController.goPlace(place: Place) {
+    if (place == Place.Notes) { popBackStack(Routes.NOTES, inclusive = false); return }
+    navigate(when (place) { Place.Tasks -> Routes.TASKS; Place.Web -> Routes.web(); else -> Routes.SETTINGS }) {
+        popUpTo(Routes.NOTES) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+/** A place screen with the dock under it; the screen's own bottom inset is the dock's. */
+@androidx.compose.runtime.Composable
+private fun PlaceFrame(place: Place, onPlace: (Place) -> Unit, content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()
+                .consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars),
+        ) { content() }
+        com.daffyderp.rhylotic.feature.notes.PlacesDock(current = place, onPlace = onPlace)
+    }
+}
+
 private object Routes {
     const val NOTES = "notes"
     const val EDITOR = "note/{id}?new={new}&cursor={cursor}&find={find}"
@@ -269,12 +296,12 @@ private fun RhyloticNavHost() {
                 NotesListScreen(
                     onOpenNote = { show(it) },
                     onCreateNote = { show(it, isNew = true) },
-                    onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                    onOpenSettings = { nav.goPlace(Place.Settings) },
                     onOpenTrash = { nav.navigate(Routes.TRASH) },
-                    onOpenWeb = { nav.navigate(Routes.web()) },
+                    onOpenWeb = { nav.goPlace(Place.Web) },
                     onOpenNewNoteAt = { id, cursor -> show(id, isNew = true, cursor = cursor) },
                     onOpenCollection = { nav.navigate(Routes.collection(it)) },
-                    onOpenTasks = { nav.navigate(Routes.TASKS) },
+                    onOpenTasks = { nav.goPlace(Place.Tasks) },
                     onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
                     onVoiceNote = { nav.navigate(Routes.capture("VOICE")) },
                     onPhotoNote = { nav.navigate(Routes.capture("PHOTO")) },
@@ -317,7 +344,9 @@ private fun RhyloticNavHost() {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
         rhyComposable(Routes.TASKS) {
-            com.daffyderp.rhylotic.feature.notes.TasksScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
+            PlaceFrame(Place.Tasks, nav::goPlace) {
+                com.daffyderp.rhylotic.feature.notes.TasksScreen(onBack = null, onOpenNote = { nav.navigate(Routes.editor(it)) })
+            }
         }
         rhyComposable(Routes.COLLECTION, arguments = listOf(navArgument("folder") { type = NavType.StringType })) { entry ->
             com.daffyderp.rhylotic.feature.notes.CollectionScreen(
@@ -328,11 +357,12 @@ private fun RhyloticNavHost() {
             )
         }
         rhyComposable(Routes.WEB, arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-            WebScreen(
-                focusId = entry.arguments?.getString("focus"),
-                onOpenNote = { nav.navigate(Routes.editor(it)) },
-                onBack = { nav.popBackStack() },
-            )
+            val focus = entry.arguments?.getString("focus")
+            // From a note ("Show in Web") it is a detour with a back arrow; as a place it gets the dock.
+            if (focus != null) WebScreen(focusId = focus, onOpenNote = { nav.navigate(Routes.editor(it)) }, onBack = { nav.popBackStack() })
+            else PlaceFrame(Place.Web, nav::goPlace) {
+                WebScreen(focusId = null, onOpenNote = { nav.navigate(Routes.editor(it)) }, onBack = null, onNotes = { nav.goPlace(Place.Notes) })
+            }
         }
         rhyComposable(Routes.EDITOR, arguments = listOf(
                 navArgument("id") { type = NavType.StringType },
@@ -357,18 +387,20 @@ private fun RhyloticNavHost() {
             val updater = remember {
                 Updater(context.applicationContext, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE)
             }
-            SettingsScreen(
-                versionName = BuildConfig.VERSION_NAME,
-                onBack = { nav.popBackStack() },
-                extraSections = {
-                    BackupSection((context.applicationContext as RhyloticApplication).backupManager)
-                    ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
-                    UpdateSection(updater)
-                    com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
-                    com.daffyderp.rhylotic.feature.notes.StorageSection()
-                    com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
-                },
-            )
+            PlaceFrame(Place.Settings, nav::goPlace) {
+                SettingsScreen(
+                    versionName = BuildConfig.VERSION_NAME,
+                    onBack = null,
+                    extraSections = {
+                        BackupSection((context.applicationContext as RhyloticApplication).backupManager)
+                        ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
+                        UpdateSection(updater)
+                        com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
+                        com.daffyderp.rhylotic.feature.notes.StorageSection()
+                        com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
+                    },
+                )
+            }
         }
     }
     }

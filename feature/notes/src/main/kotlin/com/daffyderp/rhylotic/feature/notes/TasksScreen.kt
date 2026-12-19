@@ -94,7 +94,8 @@ sealed interface TasksUi {
 }
 
 class TasksActions(
-    val onBack: () -> Unit = {},
+    /** Null when Tasks is a place in the dock: no back arrow then. */
+    val onBack: (() -> Unit)? = {},
     val onToggle: (TaskItem) -> Unit = {},
     val onAdd: (String, TaskLine.When?) -> Unit = { _, _ -> },
     val onReschedule: (TaskItem, TaskLine.When?) -> Unit = { _, _ -> },
@@ -106,7 +107,7 @@ class TasksActions(
 )
 
 @Composable
-fun TasksScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+fun TasksScreen(onBack: (() -> Unit)?, onOpenNote: (String) -> Unit) {
     val data = dataContainer()
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val ui by produceState<TasksUi>(TasksUi.Loading) { data.tasks.tasks.collect { value = TasksUi.Ready(it) } }
@@ -156,7 +157,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
         topBar = {
             RhyTopBar(
                 title = { Text("Tasks") },
-                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
+                navigationIcon = { actions.onBack?.let { b -> IconButton(onClick = b) { Icon(RhyIcons.Back, contentDescription = "Back") } } },
 )
         },
 ) { padding ->

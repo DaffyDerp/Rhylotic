@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     versionName: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     extraSections: @Composable () -> Unit = {},
 ) {
     val data = (LocalContext.current.applicationContext as DataContainerOwner).data
@@ -79,7 +79,7 @@ fun SettingsScreen(
 fun SettingsContent(
     settings: UserSettings,
     versionName: String,
-    onBack: () -> Unit = {},
+    onBack: (() -> Unit)? = {},
     onTheme: (ThemeChoice) -> Unit = {},
     onFont: (FontChoice) -> Unit = {},
     extraSections: @Composable () -> Unit = {},
@@ -89,7 +89,7 @@ fun SettingsContent(
         topBar = {
             RhyTopBar(
                 title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
+                navigationIcon = { onBack?.let { b -> IconButton(onClick = b) { Icon(RhyIcons.Back, contentDescription = "Back") } } },
 )
         },
 ) { padding ->
