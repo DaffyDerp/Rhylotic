@@ -1,5 +1,10 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.outlined.Mic
@@ -136,6 +141,11 @@ data class NotesListActions(
     val onDuplicate: (NoteSummary) -> Unit = {},
     val onTrash: (NoteSummary) -> Unit = {},
     val onMove: (NoteSummary, String?) -> Unit = { _, _ -> },
+    // Selection mode: the same, for several notes at once.
+    val onPinMany: (List<String>, Boolean) -> Unit = { _, _ -> },
+    val onMoveMany: (List<String>, String?) -> Unit = { _, _ -> },
+    val onTagMany: (List<String>, String) -> Unit = { _, _ -> },
+    val onTrashMany: (List<String>) -> Unit = {},
     val onCreateFolder: (String) -> Unit = {},
     val onRenameFolder: (String, String) -> Unit = { _, _ -> },
     val onDeleteFolder: (String) -> Unit = {},
@@ -200,6 +210,16 @@ fun NotesListScreen(
                 }
             },
             onMove = { n, f -> vm.move(n, f) },
+            onPinMany = { ids, pin -> vm.pinMany(ids, pin) },
+            onMoveMany = { ids, f -> vm.moveMany(ids, f) },
+            onTagMany = { ids, t -> vm.tagMany(ids, t) },
+            onTrashMany = { ids ->
+                vm.trashMany(ids)
+                scope.launch {
+                    val r = snackbar.showSnackbar(if (ids.size == 1) "Moved 1 note to trash" else "Moved ${ids.size} notes to trash", actionLabel = "Undo", withDismissAction = true)
+                    if (r == SnackbarResult.ActionPerformed) vm.restoreMany(ids)
+                }
+            },
             onCreateFolder = { vm.createFolder(it) },
             onRenameFolder = { id, name -> vm.renameFolder(id, name) },
             onDeleteFolder = { vm.deleteFolder(it) },
@@ -235,8 +255,15 @@ fun NotesListContent(
     folderCollection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
     /** A reminder line at the top of All notes (the app's backup nudge). */
     banner: @Composable (notes: Int) -> Unit = {},
+    /** For previews and tests: start in selection mode with these notes chosen. */
+    initialSelection: List<String> = emptyList(),
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
+    var selection by rememberSaveable { mutableStateOf(initialSelection) }
+    var taggingMany by remember { mutableStateOf(false) }
+    val selecting = selection.isNotEmpty()
+    val toggle: (String) -> Unit = { id -> selection = if (id in selection) selection - id else selection + id }
+    androidx.activity.compose.BackHandler(enabled = selecting) { selection = emptyList() }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
@@ -246,7 +273,16 @@ fun NotesListContent(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            LargeTopAppBar(
+            if (selecting) SelectionBar(
+                count = selection.size,
+                allPinned = notes.itemSnapshotList.items.filter { it.id in selection }.let { s -> s.isNotEmpty() && s.all { it.pinned } },
+                folders = state.folders,
+                onClose = { selection = emptyList() },
+                onPin = { pin -> actions.onPinMany(selection, pin); selection = emptyList() },
+                onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
+                onTag = { taggingMany = true },
+                onTrash = { actions.onTrashMany(selection); selection = emptyList() },
+            ) else LargeTopAppBar(
                 title = {
                     Text(
                         state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name ?: "Rhylotic",
@@ -296,7 +332,8 @@ fun NotesListContent(
             )
         },
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
+            // Choosing notes isn't the moment to make new ones.
+            if (!selecting) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
             SmallFloatingActionButton(
                 onClick = actions.onQuickCapture,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -385,11 +422,14 @@ fun NotesListContent(
                     onRenameFolder = actions.onRenameFolder,
                     onDeleteFolder = actions.onDeleteFolder,
                     onRememberSearch = actions.onRememberSearch,
+                    selection = selection,
+                    onToggleSelect = toggle,
                 )
             }
         }
     }
 
+    if (taggingMany && selecting) TagManyDialog(selection.size, onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() }, onDismiss = { taggingMany = false })
     if (tagSheet) {
         TagSheet(
             tags = state.tags,
@@ -482,6 +522,8 @@ private fun NoteList(
     onDeleteFolder: (String) -> Unit,
     onRememberSearch: () -> Unit = {},
     onOpenSearchResult: ((String, String) -> Unit)? = null,
+    selection: List<String> = emptyList(),
+    onToggleSelect: (String) -> Unit = {},
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
@@ -568,6 +610,9 @@ private fun NoteList(
                 onDuplicate = { onDuplicate(note) },
                 onTrash = { onTrash(note) },
                 onMove = { onMove(note, it) },
+                selecting = selection.isNotEmpty(),
+                selected = note.id in selection,
+                onSelect = { onToggleSelect(note.id) },
                 modifier = Modifier.animateItem(),
             )
         }
@@ -646,6 +691,9 @@ private fun NoteRow(
     onDuplicate: () -> Unit,
     onTrash: () -> Unit,
     onMove: (String?) -> Unit,
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onSelect: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val s = Rhy.spacing
@@ -678,15 +726,24 @@ private fun NoteRow(
     }
     androidx.compose.material3.SwipeToDismissBox(
         state = swipe, modifier = modifier,
+        // In selection mode taps choose notes; swipes would act on one note, so they're off.
+        enableDismissFromStartToEnd = !selecting, enableDismissFromEndToStart = !selecting,
         backgroundContent = { SwipeBackground(swipe.dismissDirection, swipe.targetValue != androidx.compose.material3.SwipeToDismissBoxValue.Settled, note.pinned) },
     ) {
-    Box(Modifier.background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Note options")
+                .combinedClickable(
+                    onClick = if (selecting) onSelect else onOpen,
+                    onLongClick = if (selecting) onSelect else ({ menu = true }),
+                    onClickLabel = if (selecting) (if (selected) "Unselect" else "Select") else null,
+                    onLongClickLabel = if (selecting) null else "Note options",
+                )
                 .semantics {
+                    if (selecting) stateDescription = if (selected) "Selected" else "Not selected"
                     customActions = listOf(
+                        CustomAccessibilityAction(if (selected) "Unselect" else "Select") { onSelect(); true },
                         CustomAccessibilityAction(if (note.pinned) "Unpin" else "Pin") { onPin(); true },
                         CustomAccessibilityAction("Duplicate") { onDuplicate(); true },
                         CustomAccessibilityAction("Move to trash") { onTrash(); true },
@@ -696,6 +753,13 @@ private fun NoteRow(
             verticalArrangement = Arrangement.spacedBy(s.xs),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selecting) {
+                    Icon(
+                        if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(s.sm))
+                }
                 if (note.pinned) {
                     Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(s.xs))
@@ -737,6 +801,7 @@ private fun NoteRow(
             modifier = Modifier.padding(horizontal = s.gutter).align(Alignment.BottomCenter),
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Select") }, onClick = { menu = false; onSelect() })
             DropdownMenuItem(text = { Text(if (note.pinned) "Unpin" else "Pin to top") }, onClick = { menu = false; onPin() })
             DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menu = false; onDuplicate() })
             DropdownMenuItem(text = { Text("Move to folder…") }, onClick = { menu = false; moveMenu = true })
@@ -850,4 +915,46 @@ fun SwipeBackground(direction: androidx.compose.material3.SwipeToDismissBoxValue
         if (pin) { Icon(Icons.Outlined.PushPin, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(if (pinned) "Unpin" else "Pin", color = fg, style = MaterialTheme.typography.labelLarge) }
         if (trash) { Text("Trash", color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(Icons.Outlined.Delete, null, tint = fg) }
     }
+}
+
+/** The top bar while notes are selected: how many, and what to do with them all. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, onClose: () -> Unit, onPin: (Boolean) -> Unit, onMove: (String?) -> Unit, onTag: () -> Unit, onTrash: () -> Unit) {
+    var moveMenu by remember { mutableStateOf(false) }
+    androidx.compose.material3.TopAppBar(
+        expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Leave selection") } },
+        title = {
+            // At large text the four actions leave room only for the number; TalkBack still hears "3 selected".
+            Text(if (com.daffyderp.rhylotic.core.designsystem.largeText()) "$count" else "$count selected", maxLines = 1,
+                modifier = Modifier.semantics { contentDescription = "$count selected"; liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+        },
+        actions = {
+            IconButton(onClick = { onPin(!allPinned) }) { Icon(Icons.Outlined.PushPin, contentDescription = if (allPinned) "Unpin selected" else "Pin selected") }
+            Box {
+                IconButton(onClick = { moveMenu = true }) { Icon(Icons.Outlined.DriveFileMove, contentDescription = "Move selected to a folder") }
+                DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                    DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
+                    for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
+                }
+            }
+            IconButton(onClick = onTag) { Icon(Icons.Outlined.Tag, contentDescription = "Tag selected") }
+            IconButton(onClick = onTrash) { Icon(Icons.Outlined.Delete, contentDescription = "Move selected to trash") }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    )
+}
+
+/** Adding one tag to every selected note. Shown at screen level: a dialog inside the top-bar slot loops its layout. */
+@Composable
+private fun TagManyDialog(count: Int, onTag: (String) -> Unit, onDismiss: () -> Unit) {
+    var tag by remember { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (count == 1) "Tag 1 note" else "Tag $count notes") },
+        text = { androidx.compose.material3.OutlinedTextField(tag, { tag = it.replace(" ", "-") }, singleLine = true, label = { Text("Tag") }, prefix = { Text("#") }, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { androidx.compose.material3.TextButton(enabled = tag.isNotBlank(), onClick = { onTag(tag) }) { Text("Add tag") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

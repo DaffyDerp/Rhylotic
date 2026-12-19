@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** Polish 16c: multi-select in the notes list. Long-press… is taken by the note menu, so add "Select" to that menu (and to TalkBack actions); in selection mode tapping toggles notes, the top bar shows the count with Pin, Move to folder, Add tag and Trash (one Undo for the lot); Back leaves selection. Then quality pass 9.
+- **Next task:** quality pass 9 (after 16a–c): full screenshot review incl. LargeText and Tablet; check selection mode with TalkBack labels (Select/Unselect, Selected state), the paste-link bar at large text, and trash on a tablet. Then 16d (rename and merge tags).
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.
   - Collections follow-ups worth doing in that pass: editing fields/views themselves (add, rename, reorder a field; add a view), filters (Libraries 2 `filters`/`match` are kept in the JSON but not applied yet), board drag-and-drop (moving works from the card menu today), totals row in tables.
@@ -90,6 +90,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Quality pass 8 (after 15e–h): every screenshot set reviewed (three themes × two phones, large text, tablet). In two-pane mode each opened note's editor state now has its own store that survives rotation and is released when its pane closes or shows another note, instead of piling up for the session (PaneStoresTest). Narrowing the window with a note open in the pane (rotating, folding) carries the note to the full-screen editor.
 - 2026-12-18 Polish 16a: pasting a bare web address into a note offers "Link to example.com/seeds · Make it a link", which turns it into `[example.com/seeds](https://…)` with the name selected to type over; any other edit dismisses the offer, and addresses pasted inside link syntax aren't offered. Pasting images from the clipboard isn't possible with this editor field yet (needs Compose's newer text field API); attach pictures with the toolbar or capture. (MarkdownEditingTest.aPastedAddressCanBecomeALink, PasteLinkUiTest.)
 - 2026-12-18 Polish 16b, trash: a count line ("3 notes, newest first…"), each note says when it was trashed and which folder it came from, Restore shows a snackbar with Open, ⋮ → Restore all (with a count), Empty trash asks with the right plural; locked notes show as locked; at large text Empty trash moves into the menu and each row stacks its date over its buttons. (TrashRestoreTest, TrashUiTest; trash and trash-empty screenshots incl. LargeText.)
+- 2026-12-18 Polish 16c, select several notes: "Select" in a note's long-press menu and in TalkBack's actions starts selection; taps then choose notes (a check shows, the row tints, TalkBack says Selected or Not selected), swipes and the new-note buttons are off, and the top bar shows the count with Pin (or Unpin when all are pinned), Move to a folder, Add a tag (to every chosen note that lacks it; locked notes skipped) and Trash with one Undo for the lot; Back or × leaves selection. (SelectionUiTest, TrashRestoreTest.aTagGoesOnSeveralNotesOnce; notes-selecting screenshots incl. LargeText.)
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
@@ -119,11 +120,12 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 16. Polish, second audit (2026-12-18, as a demanding user and designer), in order:
     a. Paste a link: done (image paste deferred, see Done).
     b. Trash: done (see Done).
-    c. Notes list: multi-select (long-press then tap) to move, tag, pin or trash several notes at once, with Undo.
+    c. Select several notes: done (see Done).
     d. Tags: rename and merge a tag everywhere it's used (front matter and inline #tags), with a count first.
     e. Settings: a "Storage" line showing notes, attachments and their size, and a way to find unused attachments and delete them.
     f. Widgets: a second home-screen widget listing pinned or recent notes, opening one with a tap.
     g. Accessibility: a TalkBack pass on the Garden beds and the board drag announcing where a card was moved.
 
 ## Known issues / ideas
+- Robolectric: an AlertDialog holding a text field never lets Compose go idle (even with the clock paused), so UI tests don't open such dialogs (New folder, Tag selected); their logic is tested below the UI. Plain confirm dialogs are fine.
 - Robolectric doesn't route touches into sheet/dialog windows, so UI tests use semantics actions there; and a live dialog with stacked text fields never settles under the paused clock when screenshotted, so the questions dialog is shot as its card (TemplateQuestionsCard) over a scrim.

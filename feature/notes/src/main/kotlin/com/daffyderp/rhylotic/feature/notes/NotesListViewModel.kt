@@ -110,6 +110,14 @@ class NotesListViewModel(
     fun trash(note: NoteSummary) = viewModelScope.launch { notes.trash(note.id) }
     fun restore(note: NoteSummary) = viewModelScope.launch { notes.restore(note.id) }
     fun move(note: NoteSummary, folder: String?) = viewModelScope.launch { notes.moveToFolder(note.id, folder) }
+
+    // Several at once (selection mode).
+    fun pinMany(ids: List<String>, pin: Boolean) = viewModelScope.launch { ids.forEach { notes.setPinned(it, pin) } }
+    fun moveMany(ids: List<String>, folder: String?) = viewModelScope.launch { ids.forEach { notes.moveToFolder(it, folder) } }
+    fun trashMany(ids: List<String>) = viewModelScope.launch { ids.forEach { notes.trash(it) } }
+    fun restoreMany(ids: List<String>) = viewModelScope.launch { ids.forEach { notes.restore(it) } }
+    /** Adds an explicit tag to each note that doesn't have it yet (through the normal save, so search and tag counts follow). */
+    fun tagMany(ids: List<String>, tag: String) = viewModelScope.launch { notes.addTag(ids, tag) }
     fun createFolder(name: String) = viewModelScope.launch { notes.createFolder(name, folderId.value) }
     fun renameFolder(id: String, name: String) = viewModelScope.launch { notes.renameFolder(id, name) }
     fun deleteFolder(id: String) = viewModelScope.launch {

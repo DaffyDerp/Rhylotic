@@ -234,6 +234,21 @@ class NotesRepository(private val db: RhyloticDatabase) {
         notes.setTrashed(id, null)
         activity.record(ActivityKind.RESTORED, notes.get(id)?.note?.title.orEmpty(), id)
     }
+    /**
+     * Adds an explicit tag to each note that doesn't have it yet (locked notes are skipped: their
+     * tags would show). Goes through the normal save, so search and tag counts follow. Returns how many changed.
+     */
+    suspend fun addTag(ids: List<String>, tag: String): Int {
+        val t = tag.trim().removePrefix("#").replace(Regex("\\s+"), "-").ifEmpty { return 0 }
+        var n = 0
+        for (id in ids) {
+            val note = getNote(id) ?: continue
+            if (note.locked || note.allTags.any { it.equals(t, true) }) continue
+            saveEdit(note.copy(tags = note.tags + t)); n++
+        }
+        return n
+    }
+
     /** Puts every trashed note back; returns how many. */
     suspend fun restoreAll(): Int = db.withTransaction {
         val ids = notes.observeTrash().first().map { it.note.id }

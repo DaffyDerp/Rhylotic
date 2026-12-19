@@ -18,4 +18,15 @@ class TrashRestoreTest : RepoTestBase() {
         assertEquals(3, repo.activeNotes.first().size)
         assertEquals(0, repo.restoreAll())
     }
+
+    @Test fun aTagGoesOnSeveralNotesOnce() = runBlocking {
+        val a = repo.createNote(title = "A", body = "text")
+        val b = repo.createNote(title = "B", body = "has #autumn inline")
+        val c = repo.createNote(title = "C", body = "text")
+        assertEquals(2, repo.addTag(listOf(a, b, c), "#Autumn"))
+        assertEquals(listOf("Autumn"), repo.getNote(a)!!.tags)
+        assertEquals(emptyList<String>(), repo.getNote(b)!!.tags) // already tagged inline
+        assertEquals(3, repo.tagCounts.first().first { it.tag.equals("autumn", true) }.count)
+        assertEquals(0, repo.addTag(listOf(a), "  "))
+    }
 }
