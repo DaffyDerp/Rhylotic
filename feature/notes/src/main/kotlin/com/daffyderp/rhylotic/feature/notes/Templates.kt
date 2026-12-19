@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.daffyderp.rhylotic.feature.notes
 
 import androidx.compose.foundation.clickable
@@ -70,8 +72,9 @@ fun TemplatePickerContent(
     val mine = remember(yours, query) { yours.filter { it.matches(query) } }
     val groups = remember(starters, query) { starters.filter { it.matches(query) }.groupBy { it.category } }
     Column(Modifier.padding(horizontal = s.gutter)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Start from a template", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+        // The heading and its button share a line, wrapping at large text sizes.
+        androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            Text("Start from a template", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, fill = true).align(Alignment.CenterVertically).semantics { heading() })
             OutlinedButton(onClick = onNewTemplate, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(s.xs)); Text("Template")

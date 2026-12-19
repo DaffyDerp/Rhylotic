@@ -325,6 +325,7 @@ fun EditorContent(
         topBar = {
           Column {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") }

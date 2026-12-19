@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.daffyderp.rhylotic.feature.notes
 
 import kotlinx.coroutines.launch
@@ -75,7 +77,7 @@ private fun PasswordGate(title: String, message: String, error: String?, fingerp
             supportingText = { error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
             modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
             if (fingerprint) OutlinedButton(onClick = onFingerprint, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Outlined.Fingerprint, null, Modifier.size(18.dp)); Spacer(Modifier.size(Rhy.spacing.xs)); Text("Fingerprint")
             }

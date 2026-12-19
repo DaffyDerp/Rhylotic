@@ -80,6 +80,7 @@ fun ActivityContent(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Activity") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                 actions = { if (!entries.isNullOrEmpty()) TextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") } },

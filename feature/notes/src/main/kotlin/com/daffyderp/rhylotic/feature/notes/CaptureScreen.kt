@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.daffyderp.rhylotic.feature.notes
 
 import android.Manifest
@@ -215,6 +217,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Capture") },
                 navigationIcon = { IconButton(onClick = actions.onCancel) { Icon(Icons.Outlined.Close, contentDescription = "Discard and close") } },
                 actions = { Button(onClick = actions.onSave, enabled = canSave, modifier = Modifier.padding(end = s.sm).heightIn(min = 48.dp)) { Text(if (asTask) "Add task" else "Save") } },
@@ -249,7 +252,8 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                         "Recording. Stop keeps it; Save also keeps it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                } else Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                } else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                    // A flow row: equal widths when they fit, wrapping at large text sizes instead of clipping.
                     for ((icon, label, action) in listOf(
                         Triple(Icons.Outlined.PhotoCamera, "Camera", actions.onTakePhoto),
                         Triple(Icons.Outlined.Image, "Photos", actions.onPickPhoto),
@@ -258,7 +262,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
                 }
-                if (recordingMs == null) Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                if (recordingMs == null) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     for ((icon, label, action) in listOf(
                         Triple(Icons.Outlined.DocumentScanner, "Scan text", actions.onScanText),
                         Triple(Icons.Outlined.QrCodeScanner, "Scan code", actions.onScanCode),

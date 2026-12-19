@@ -186,6 +186,7 @@ fun GardenContent(ui: GardenUi, sky: GardenSky, cat: Boolean, southern: Boolean,
             contentColor = GardenColors.ink,
             topBar = {
                 TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                     title = { Text("Garden") },
                     navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                     actions = {

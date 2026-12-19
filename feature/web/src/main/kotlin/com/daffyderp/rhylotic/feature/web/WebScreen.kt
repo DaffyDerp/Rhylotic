@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.daffyderp.rhylotic.feature.web
 
 import androidx.compose.foundation.Canvas
@@ -128,6 +130,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text(if (aroundOnly && focusTitle != null) "Around $focusTitle" else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                 actions = {
@@ -162,7 +165,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     )
                     Column(Modifier.align(Alignment.TopStart).padding(horizontal = s.gutter, vertical = s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                         if (focusId != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                                 if (focusInGraph) FilterChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
                                 FilterChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
                             }
@@ -208,7 +211,7 @@ private fun SelectionCard(title: String, links: Int, onOpen: () -> Unit, onCentr
         Column(Modifier.padding(s.lg), verticalArrangement = Arrangement.spacedBy(s.sm)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (links == 1) "Linked with 1 note" else "Linked with $links notes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                 Button(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open note") }
                 OutlinedButton(onClick = onCentre, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(18.dp))

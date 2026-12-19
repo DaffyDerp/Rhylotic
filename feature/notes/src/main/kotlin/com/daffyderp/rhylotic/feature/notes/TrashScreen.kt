@@ -57,6 +57,7 @@ fun TrashScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Trash") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                 actions = {

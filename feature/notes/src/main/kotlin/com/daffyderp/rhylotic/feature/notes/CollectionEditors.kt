@@ -103,6 +103,7 @@ internal fun EditorScaffold(title: String, onBack: () -> Unit, action: (@Composa
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                 actions = { action?.invoke() },

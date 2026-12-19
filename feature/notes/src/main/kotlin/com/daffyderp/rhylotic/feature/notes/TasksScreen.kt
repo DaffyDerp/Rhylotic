@@ -158,6 +158,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = { Text("Tasks") },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -220,11 +221,13 @@ private fun QuickAdd(today: LocalDate, onAdd: (String, TaskLine.When?) -> Unit) 
 @Composable
 private fun PlanMyDay(overdue: Int, onMove: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs)) {
-        Row(Modifier.padding(start = Rhy.spacing.lg, end = Rhy.spacing.sm, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (overdue == 1) "1 task is overdue" else "$overdue tasks are overdue",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f),
-            )
+        val label = if (overdue == 1) "1 task is overdue" else "$overdue tasks are overdue"
+        // At very large text the message and the button stack rather than squeeze each other.
+        if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column(Modifier.padding(start = Rhy.spacing.lg, end = Rhy.spacing.sm, top = Rhy.spacing.sm, bottom = 4.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            TextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Move to today") }
+        } else Row(Modifier.padding(start = Rhy.spacing.lg, end = Rhy.spacing.sm, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f))
             TextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Move to today") }
         }
     }

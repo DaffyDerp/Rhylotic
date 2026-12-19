@@ -96,9 +96,17 @@ fun BackupNudgeContent(message: String?, action: String?, onAction: () -> Unit, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
-            Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm))
-            if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+            if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
+                // At very large text the message gets the width and the button sits under it.
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm)) {
+                    Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+                }
+            } else {
+                Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm))
+                if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+            }
             IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Dismiss backup reminder", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
         }
     }

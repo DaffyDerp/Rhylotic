@@ -220,11 +220,17 @@ class ScreenshotTest {
 
     @Test fun smallPhone() = shootAll(Size.SmallPhone)
 
-    private fun shootAll(size: Size) {
+    /** The largest system text size (font scale 2.0): layout faults show here first. One theme is enough. */
+    @Test fun largeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        try { shootAll(Size.SmallPhone, listOf(ThemeChoice.LIGHT), dir = "LargeText") } finally { RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    private fun shootAll(size: Size, themes: List<ThemeChoice> = this.themes, dir: String = size.name) {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         for (theme in themes) {
             for ((name, content) in screens.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
-                captureRoboImage("build/outputs/roborazzi/${size.name}/${theme.name.lowercase()}/$name.png") {
+                captureRoboImage("build/outputs/roborazzi/$dir/${theme.name.lowercase()}/$name.png") {
                     CompositionLocalProvider(LocalInspectionMode provides true) {
                         RhyloticTheme(theme = theme) {
                             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }

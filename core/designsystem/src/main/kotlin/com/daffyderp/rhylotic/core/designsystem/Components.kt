@@ -79,3 +79,17 @@ fun rhyFilterChipColors() = androidx.compose.material3.FilterChipDefaults.filter
     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
 )
+
+/**
+ * Top app bar height that grows with the system text size, so large titles (and a subtitle under
+ * them) aren't clipped. 64dp at normal sizes, about 102dp at the largest (font scale 2.0).
+ */
+@androidx.compose.runtime.Composable
+fun rhyBarHeight(): androidx.compose.ui.unit.Dp {
+    val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    return if (fs <= 1.15f) 64.dp else (64f * (0.4f + 0.6f * fs)).dp
+}
+
+/** True at very large text sizes, where rows of text and buttons should stack instead of squeezing. */
+@androidx.compose.runtime.Composable
+fun largeText(): Boolean = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f

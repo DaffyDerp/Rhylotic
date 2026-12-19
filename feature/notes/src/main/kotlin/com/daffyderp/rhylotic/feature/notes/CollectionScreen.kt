@@ -209,6 +209,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
                 title = {
                     Column {
                         Text(ready?.state?.folder?.name ?: "Collection", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -429,10 +430,10 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(168.dp).padding(horizontal = Rhy.spacing.gutter, vertical = 10.dp),
+                    modifier = Modifier.width((168 * tableScale()).dp).padding(horizontal = Rhy.spacing.gutter, vertical = 10.dp),
                 )
                 Row(Modifier.horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
-                    for (f in cols) Box(Modifier.width(widthFor(f).dp).padding(horizontal = 10.dp, vertical = 10.dp)) { FieldValue(item, f, s, today) }
+                    for (f in cols) Box(Modifier.width((widthFor(f) * tableScale()).dp).padding(horizontal = 10.dp, vertical = 10.dp)) { FieldValue(item, f, s, today) }
                 }
             }
             HorizontalDivider(color = line.copy(alpha = 0.5f))
@@ -447,13 +448,13 @@ private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<Collect
     val c = s.collection
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer), verticalAlignment = Alignment.CenterVertically) {
         Text("${items.size} ${if (items.size == 1) c.item else c.items}", style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.width(168.dp).padding(horizontal = Rhy.spacing.gutter, vertical = 12.dp))
+            modifier = Modifier.width((168 * tableScale()).dp).padding(horizontal = Rhy.spacing.gutter, vertical = 12.dp))
         Row(Modifier.horizontalScroll(scroll)) {
             for (f in cols) {
                 val kind = CollectionTotals.kind(v, f)
                 val value = remember(items, f, kind) { CollectionTotals.value(items, { it.props }, f, kind, c, today) }
                 var menu by remember { mutableStateOf(false) }
-                Box(Modifier.width(widthFor(f).dp)) {
+                Box(Modifier.width((widthFor(f) * tableScale()).dp)) {
                     Column(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Choose the total for ${f.name}") { menu = true }.padding(horizontal = 10.dp, vertical = 6.dp)
                             .semantics(mergeDescendants = true) { contentDescription = "${f.name}: " + if (kind == "none") "no total" else "${CollectionTotals.labels[kind]} $value" },
@@ -476,6 +477,10 @@ private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<Collect
     }
 }
 
+/** Table columns widen with the text size (up to half again), so long words don't break mid-word. */
+@Composable
+private fun tableScale(): Float = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
 private fun widthFor(f: CollectionField): Int = when (f.type) {
     FieldType.YESNO, FieldType.RATING, FieldType.NUMBER, FieldType.PERCENT -> 104
     FieldType.TEXT, FieldType.NOTE, FieldType.URL, FieldType.CHOICES -> 176
@@ -486,7 +491,7 @@ private fun widthFor(f: CollectionField): Int = when (f.type) {
 private fun HeaderCell(text: String, width: Int) {
     Text(
         text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width(width.dp).padding(horizontal = if (width == 168) Rhy.spacing.gutter else 10.dp, vertical = 12.dp).semantics { heading() },
+        modifier = Modifier.width((width * tableScale()).dp).padding(horizontal = if (width == 168) Rhy.spacing.gutter else 10.dp, vertical = 12.dp).semantics { heading() },
     )
 }
 
