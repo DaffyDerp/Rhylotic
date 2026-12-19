@@ -71,4 +71,31 @@ class PlacesNavigationTest {
         compose.onAllNodes(hasContentDescription("New note") or hasText("New note"))[0].performClick()
         settle("a new note opened") { has(hasContentDescription("Note text")) }
     }
+
+    /** The New note button offers the same four ways everywhere (TalkBack's custom actions list them). */
+    @Test fun newNoteOffersTheSameFourWaysOnEveryPlace() {
+        runBlocking { (compose.activity.application as RhyloticApplication).data.settings.setOnboarded(true) }
+        settle("the dock on Notes") { has(hasTestTag("places-dock")) && current("Notes") }
+        fun ways() = compose.onAllNodes(hasContentDescription("New note"))[0].fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].map { it.label }
+        val onNotes = ways()
+        org.junit.Assert.assertEquals(listOf("Voice note", "Photo", "From template", "Quick capture"), onNotes.filter { it != "More ways to start a note" })
+        for (place in listOf("Tasks", "Web", "Settings")) {
+            go(place); settle(place) { current(place) }
+            org.junit.Assert.assertEquals("ways on $place", onNotes, ways())
+        }
+    }
+
+    /** On a tablet the dock runs under both panes on Notes too, so the tabs sit where they do on every other place. */
+    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp")
+    fun placesStayPutOnATablet() {
+        runBlocking { (compose.activity.application as RhyloticApplication).data.settings.setOnboarded(true) }
+        settle("the dock on Notes") { has(hasTestTag("places-dock")) && current("Notes") }
+        assertTrue("one dock only", compose.onAllNodes(hasTestTag("places-dock"), useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+        val onNotes = tabLefts()
+        for (place in listOf("Tasks", "Web", "Settings")) {
+            go(place); settle(place) { current(place) }
+            org.junit.Assert.assertEquals("tabs don't shift on $place", onNotes, tabLefts())
+        }
+    }
 }

@@ -19,13 +19,14 @@ import androidx.compose.ui.unit.dp
  * this, so what is reviewed is what ships.
  */
 @Composable
-fun PlaceLayout(place: Place, onPlace: (Place) -> Unit, primary: DockPrimary?, content: @Composable () -> Unit) {
+fun PlaceLayout(place: Place, onPlace: (Place) -> Unit, primary: DockPrimary?, initialFanOpen: Boolean = false, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars), contentAlignment = Alignment.TopCenter) {
-            // Lists and forms keep a readable measure on wide screens; the Web is a sky and fills it.
-            Box(if (place == Place.Web) Modifier.fillMaxSize() else Modifier.widthIn(max = MAX_PLACE_WIDTH).fillMaxSize()) { content() }
+            // Tasks and Settings keep a readable measure on wide screens; the Web (a sky) and the
+            // Notes two-pane fill the window.
+            Box(if (place == Place.Tasks || place == Place.Settings) Modifier.widthIn(max = MAX_PLACE_WIDTH).fillMaxSize() else Modifier.fillMaxSize()) { content() }
         }
-        PlacesDock(current = place, onPlace = onPlace, primary = primary)
+        PlacesDock(current = place, onPlace = onPlace, primary = primary, initialFanOpen = initialFanOpen)
     }
 }
 

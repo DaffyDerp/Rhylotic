@@ -196,15 +196,15 @@ class ScreenshotTest {
                 }
             }
         },
-        "tablet-two-pane" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) },
-        "tablet-no-note" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = null) },
+        "tablet-two-pane" to { asPlace(Place.Notes) { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), showDock = false) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) } },
+        "tablet-no-note" to { asPlace(Place.Notes) { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), showDock = false) }, detail = null) } },
         "trash" to { com.daffyderp.rhylotic.feature.notes.TrashContent(SampleData.trashed, SampleData.folders) },
         "trash-empty" to { com.daffyderp.rhylotic.feature.notes.TrashContent(emptyList(), emptyList()) },
-        "settings-storage" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, listOf(com.daffyderp.rhylotic.core.data.Attachment("a", "a.jpg", "image/jpeg", 2_100_000, 0), com.daffyderp.rhylotic.core.data.Attachment("b", "b.jpg", "image/jpeg", 2_000_000, 0)), 0), checked = true, message = null) }) },
-        "settings-locks-new" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = false, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = false, message = null) }) },
+        "settings-storage" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, listOf(com.daffyderp.rhylotic.core.data.Attachment("a", "a.jpg", "image/jpeg", 2_100_000, 0), com.daffyderp.rhylotic.core.data.Attachment("b", "b.jpg", "image/jpeg", 2_000_000, 0)), 0), checked = true, message = null) }) } },
+        "settings-locks-new" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = false, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = false, message = null) }) } },
         "app-lock" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = null, fingerprint = true, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
         "app-lock-wrong" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = "That isn't the lock password.", fingerprint = false, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
-        "settings-locked-notes" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = true, appLockOn = true, fingerprintOn = true, fingerprintAvailable = true, hasRecoveryKey = true, message = null); com.daffyderp.rhylotic.feature.notes.ActivityLink {} }) },
+        "settings-locked-notes" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = true, appLockOn = true, fingerprintOn = true, fingerprintAvailable = true, hasRecoveryKey = true, message = null); com.daffyderp.rhylotic.feature.notes.ActivityLink {} }) } },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
@@ -214,15 +214,21 @@ class ScreenshotTest {
         "tablet-web" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null) } },
         "tablet-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null) } },
         "welcome-first-run" to { WelcomeContent(onImport = {}, onStartFresh = {}) },
-        "settings-import" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { ImportSectionContent(onImport = {}) }) },
+        "settings-import" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { ImportSectionContent(onImport = {}) }) } },
         "settings-backups" to {
-            SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = {
-                BackupSectionContent(
-                    BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = System.currentTimeMillis() - 3_600_000),
-                    status = "Saved “Rhylotic backup 2026-12-18.sealed”.", busy = false, actions = BackupActions(),
-                )
-            })
+            asPlace(Place.Settings) {
+                SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = {
+                    BackupSectionContent(
+                        BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = System.currentTimeMillis() - 3_600_000),
+                        status = "Saved “Rhylotic backup 2026-12-18.sealed”.", busy = false, actions = BackupActions(),
+                    )
+                })
+            }
         },
+        // Settings as it ships: every section in the one scroll, in the app's order.
+        "settings-all" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
+        "settings-updates" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.feature.update.UpdateSectionContent(com.daffyderp.rhylotic.feature.update.UpdateUi.Idle) }) } },
+        "settings-update-ready" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.feature.update.UpdateSectionContent(com.daffyderp.rhylotic.feature.update.UpdateUi.Available(com.daffyderp.rhylotic.feature.update.ReleaseInfo(140, "0.1.140", "Margin comments, an outline you can drag, and version history that shows what changed.", "", 4_000_000))) }) } },
     )
 
     @Test fun phone() = shootAll(Size.Phone)
@@ -284,11 +290,34 @@ object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolv
 @Composable
 private fun Modifier.androidxBackground(): Modifier = this.then(androidx.compose.ui.Modifier.background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)))
 
-/** A place as the app draws it: the screen with the dock (and its New note) under it. */
+/** A place as the app draws it: the screen with the dock (and its New note, four ways) under it. */
 @Composable
-private fun asPlace(place: Place, content: @Composable () -> Unit) =
+private fun asPlace(place: Place, fanOpen: Boolean = false, content: @Composable () -> Unit) =
     com.daffyderp.rhylotic.feature.notes.PlaceLayout(
-        place, onPlace = {},
-        primary = com.daffyderp.rhylotic.feature.notes.DockPrimary("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, onClick = {}, ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}))),
+        place, onPlace = {}, initialFanOpen = fanOpen,
+        primary = com.daffyderp.rhylotic.feature.notes.DockPrimary(
+            "New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, onClick = {},
+            ways = listOf(
+                com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}),
+                com.daffyderp.rhylotic.feature.notes.DockWay("Photo", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Camera, start = {}),
+                com.daffyderp.rhylotic.feature.notes.DockWay("From template", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Copy, start = {}),
+                com.daffyderp.rhylotic.feature.notes.DockWay("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = {}),
+            ),
+            waysLabel = "More ways to start a note",
+        ),
         content = content,
     )
+
+/** Every Settings section below the theme and font, in the order MainActivity adds them. */
+@Composable
+private fun allSections() {
+    BackupSectionContent(
+        BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = 1_766_100_000_000),
+        status = null, busy = false, actions = BackupActions(),
+    )
+    ImportSectionContent(onImport = {})
+    com.daffyderp.rhylotic.feature.update.UpdateSectionContent(com.daffyderp.rhylotic.feature.update.UpdateUi.Idle)
+    com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = true, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = true, message = null)
+    com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, emptyList(), 0), checked = true, message = null)
+    com.daffyderp.rhylotic.feature.notes.ActivityLink {}
+}

@@ -169,6 +169,10 @@ fun NotesListScreen(
     onOpenCollection: (String) -> Unit = {},
     onOpenSearchResult: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
     banner: @Composable (notes: Int) -> Unit = {},
+    /** False on wide screens, where the window's own dock runs under both panes. */
+    showDock: Boolean = true,
+    /** Bumped from another place's From template: open the template picker here. */
+    templateRequest: Int = 0,
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -239,7 +243,8 @@ fun NotesListScreen(
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount)
+    androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, showDock = showDock)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -270,6 +275,8 @@ fun NotesListContent(
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     /** How many notes are in the trash, when known: shown beside Trash, and as a link when the list is empty. */
     trashCount: Int? = null,
+    /** False when the window draws the dock itself (wide screens). */
+    showDock: Boolean = true,
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -333,7 +340,7 @@ fun NotesListContent(
                 onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
                 onTag = { taggingMany = true },
                 onTrash = { actions.onTrashMany(selection); selection = emptyList() },
-            ) else PlacesDock(
+            ) else if (showDock) PlacesDock(
                 current = Place.Notes,
                 onPlace = { place ->
                     when (place) {
