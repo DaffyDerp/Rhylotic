@@ -52,6 +52,17 @@ class WebStyleTest {
         }
     }
 
+    @Test fun namesReadOnTheirPlates() {
+        for ((name, st, plate) in listOf(Triple("Ink", ink, InkPalette.canvas), Triple("Lamplight", lamp, LamplightPalette.canvas), Triple("Paper", paper, PaperPalette.page))) {
+            val full = com.daffyderp.rhylotic.core.designsystem.Contrast.ratio(st.labelInk, plate)
+            assertTrue("$name: a name at rest is ${"%.2f".format(full)}:1", full >= 4.5)
+            val dimmed = com.daffyderp.rhylotic.core.designsystem.Contrast.over(st.labelInk, plate, st.labelDimAlpha)
+            val r = com.daffyderp.rhylotic.core.designsystem.Contrast.ratio(dimmed, plate)
+            assertTrue("$name: a dimmed name is ${"%.2f".format(r)}:1 at alpha ${st.labelDimAlpha}", r >= 3.0)
+            assertTrue("$name: the plate hides the stars beneath", st.labelBack.alpha >= 0.85f)
+        }
+    }
+
     @Test fun paperKeepsItsInkOnPaperChart() {
         assertEquals(PaperPalette.accent, paper.stars[0])
         assertEquals(PaperPalette.forest, paper.stars[1])
