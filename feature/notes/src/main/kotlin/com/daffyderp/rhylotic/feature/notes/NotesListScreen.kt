@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -245,7 +247,9 @@ fun NotesListContent(
             ExtendedFloatingActionButton(
                 onClick = actions.onCreateNote,
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text("New note") },
+                text = { Text("New note", Modifier.clearAndSetSemantics { }) },
+                // Said once, whether the label is showing or the button has shrunk to its icon.
+                modifier = Modifier.semantics { contentDescription = "New note" },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )

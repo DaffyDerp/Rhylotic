@@ -48,7 +48,7 @@ class ScreenshotTest {
 
     private val themes = listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)
 
-    private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
+    val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
         "notes-tag-filter" to { NotesListContent(SampleData.tagFiltered, SampleData.paged(SampleData.summaries.filter { "garden" in it.tags }), NotesListActions()) },
         "tag-sheet" to { TagSheetContent(SampleData.tags, selected = "garden", onPick = {}) },

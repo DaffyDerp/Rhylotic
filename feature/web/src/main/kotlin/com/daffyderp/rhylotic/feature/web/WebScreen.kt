@@ -48,6 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -109,7 +111,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
     val s = Rhy.spacing
     var aroundOnly by rememberSaveable { mutableStateOf(focusId != null) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
-    var centreRequest by remember { mutableStateOf<String?>(focusId) }
+    var centreRequest by remember { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf(focusId) }
 
     val loaded = load as? WebLoad.Loaded
@@ -153,6 +155,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     val (graph, layout) = shown
                     GraphCanvas(
                         graph = graph, layout = layout,
+                        initialFocus = focusId,
                         selectedId = selectedId, onSelect = { selectedId = it },
                         centreRequest = centreRequest, onCentred = { centreRequest = null },
                         onOpen = onOpenNote,
@@ -160,8 +163,8 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     Column(Modifier.align(Alignment.TopStart).padding(horizontal = s.gutter, vertical = s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                         if (focusId != null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                                if (focusInGraph) FilterChip(selected = aroundOnly, onClick = { aroundOnly = true; centreRequest = focusId }, label = { Text("Around this note") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-                                FilterChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false; centreRequest = focusId }, label = { Text("Whole Web") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                                if (focusInGraph) FilterChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                                FilterChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
                             }
                             if (!focusInGraph) Text("This note has no links yet, so it isn't in the Web.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -170,12 +173,18 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                         }
                     }
                     val sel = selectedId?.let { id -> graph.nodes.firstOrNull { it.id == id } }
-                    if (sel != null) {
-                        SelectionCard(
-                            title = sel.title, links = sel.degree,
-                            onOpen = { onOpenNote(sel.id) }, onCentre = { centreRequest = sel.id },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
+                    // Keeps showing the last selection while it slides away.
+                    var lastSel by remember { mutableStateOf(sel) }
+                    if (sel != null) lastSel = sel
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = sel != null,
+                        enter = androidx.compose.animation.slideInVertically(tween(220)) { it / 2 } + androidx.compose.animation.fadeIn(tween(220)),
+                        exit = androidx.compose.animation.slideOutVertically(tween(160)) { it / 2 } + androidx.compose.animation.fadeOut(tween(160)),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        lastSel?.let { n ->
+                            SelectionCard(title = n.title, links = n.degree, onOpen = { onOpenNote(n.id) }, onCentre = { centreRequest = n.id })
+                        }
                     }
                 }
             }
@@ -240,6 +249,12 @@ private fun NodeListSheet(graph: WebGraph, onPick: (String) -> Unit, onDismiss: 
     }
 }
 
+/** Webs up to this size open fitted to the screen, even when started from a note. */
+private const val SHOW_WHOLE_UP_TO = 80
+
+/** Long enough to follow by eye, short enough not to feel like waiting. */
+private const val CENTRE_MS = 420
+
 /** Most labels drawn at once: beyond this, names overlap and the map turns to noise. */
 private const val MAX_LABELS = 60
 
@@ -247,6 +262,7 @@ private const val MAX_LABELS = 60
 private fun GraphCanvas(
     graph: WebGraph,
     layout: ForceLayout,
+    initialFocus: String?,
     selectedId: String?,
     onSelect: (String?) -> Unit,
     centreRequest: String?,
@@ -266,7 +282,10 @@ private fun GraphCanvas(
     // The first frame is already fitted (or centred on the requested note): no jump, no off-screen start.
     val initial = remember(graph, size) {
         if (inspection) layout.settle()
-        centreRequest?.let(graph::indexOf)?.takeIf { it >= 0 }?.let { centredOn(layout, it, size, 1.4f) } ?: fitAll(layout, size, labelRoom = 64 * px, topRoom = 64 * px)
+        // A small web (a note's neighbourhood) is shown whole; in a big one, start at the note.
+        initialFocus?.takeIf { graph.nodes.size > SHOW_WHOLE_UP_TO }?.let(graph::indexOf)?.takeIf { it >= 0 }?.let { centredOn(layout, it, size, 1.4f) }
+            // With a note selected, the card covers the bottom: fit above it.
+            ?: fitAll(layout, size, labelRoom = 64 * px, topRoom = 64 * px, bottomRoom = (if (selectedId != null) 190 else 40) * px)
     }
     var scale by remember(initial) { mutableFloatStateOf(initial.first) }
     var offset by remember(initial) { mutableStateOf(initial.second) }
@@ -288,8 +307,14 @@ private fun GraphCanvas(
 
     LaunchedEffect(centreRequest, graph) {
         val target = centreRequest?.let(graph::indexOf)?.takeIf { it >= 0 } ?: return@LaunchedEffect
-        centredOn(layout, target, size, maxOf(scale, 1.4f)).let { (sc, off) -> scale = sc; offset = off }
+        val (toScale, toOffset) = centredOn(layout, target, size, maxOf(scale, 1.4f))
         onCentred()
+        // Glide rather than jump, so it's clear where the note sits relative to where you were.
+        val fromScale = scale; val fromOffset = offset
+        androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(CENTRE_MS, easing = FastOutSlowInEasing)) { t, _ ->
+            scale = fromScale + (toScale - fromScale) * t
+            offset = androidx.compose.ui.geometry.lerp(fromOffset, toOffset, t)
+        }
     }
 
     Canvas(
@@ -359,14 +384,14 @@ private fun GraphCanvas(
 }
 
 /** Scale and offset that show the whole layout with a margin. */
-internal fun fitAll(layout: ForceLayout, size: IntSize, labelRoom: Float = 0f, topRoom: Float = 0f): Pair<Float, Offset> {
+internal fun fitAll(layout: ForceLayout, size: IntSize, labelRoom: Float = 0f, topRoom: Float = 0f, bottomRoom: Float = labelRoom): Pair<Float, Offset> {
     if (layout.size == 0 || size.width == 0) return 1f to Offset(size.width / 2f, size.height / 2f)
     var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
     for (i in 0 until layout.size) { minX = minOf(minX, layout.x[i]); maxX = maxOf(maxX, layout.x[i]); minY = minOf(minY, layout.y[i]); maxY = maxOf(maxY, layout.y[i]) }
     val w = (maxX - minX).coerceAtLeast(1f); val h = (maxY - minY).coerceAtLeast(1f)
     // Labels are centred under their dots, so the edges need room for half a name.
     val availW = (size.width - 2 * labelRoom).coerceAtLeast(size.width * 0.5f)
-    val availH = (size.height - topRoom - labelRoom).coerceAtLeast(size.height * 0.5f)
+    val availH = (size.height - topRoom - bottomRoom).coerceAtLeast(size.height * 0.35f)
     val scale = minOf(availW / w, availH / h).coerceIn(0.15f, 2.5f)
     return scale to Offset(size.width / 2f - (minX + w / 2) * scale, topRoom + availH / 2f - (minY + h / 2) * scale)
 }

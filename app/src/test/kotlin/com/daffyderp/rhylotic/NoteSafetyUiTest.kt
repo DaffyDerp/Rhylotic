@@ -49,10 +49,10 @@ class NoteSafetyUiTest {
 
     /** On a fresh install the welcome screen comes first; choose "Start with a blank page". */
     private fun pastWelcome() {
-        settle { compose.onAllNodesWithTextSafe("Start with a blank page") || compose.onAllNodesWithTextSafe("New note") }
+        settle { compose.onAllNodesWithTextSafe("Start with a blank page") || compose.onAllNodesWithDescriptionSafe("New note") }
         if (compose.onAllNodesWithTextSafe("Start with a blank page")) {
             compose.onNodeWithText("Start with a blank page", useUnmergedTree = true).performClick()
-            settle { compose.onAllNodesWithTextSafe("New note") }
+            settle { compose.onAllNodesWithDescriptionSafe("New note") }
         }
     }
 
@@ -66,7 +66,7 @@ class NoteSafetyUiTest {
 
     @Test fun createTypeBackOutAndTheNoteStillExists() {
         pastWelcome()
-        compose.onNodeWithText("New note", useUnmergedTree = true).performClick()
+        compose.onNodeWithContentDescription("New note").performClick()
         settle { compose.onAllNodesWithDescriptionSafe("Note text") }
         compose.onNodeWithContentDescription("Note text").performTextInput("Remember the cat food")
         back()
@@ -92,7 +92,7 @@ class NoteSafetyUiTest {
     @Test fun typingDoubleBracketSuggestsNotesAndCompletesTheLink() {
         pastWelcome()
         runBlocking { data.notes.createNote(title = "Groceries", body = "eggs") }
-        compose.onNodeWithText("New note", useUnmergedTree = true).performClick()
+        compose.onNodeWithContentDescription("New note").performClick()
         settle { compose.onAllNodesWithDescriptionSafe("Note text") }
         compose.onNodeWithContentDescription("Note text").performTextInput("Buy [[Gro")
         settle { compose.onAllNodes(androidx.compose.ui.test.hasText("Groceries") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }

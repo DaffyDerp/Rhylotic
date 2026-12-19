@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -243,9 +244,12 @@ internal fun MarkdownView(
                     Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = if (b.checked != null) Alignment.CenterVertically else Alignment.Top) {
                         if (b.checked != null) {
                             // Default Checkbox keeps its 48dp touch target; it is not shrunk.
+                            // TalkBack says the task itself, not just "checkbox, checked".
+                            val spoken = remember(b.text) { spokenText(b.text) }
                             androidx.compose.material3.Checkbox(
                                 checked = b.checked,
                                 onCheckedChange = { onToggleTask(b.line) },
+                                modifier = Modifier.semantics { contentDescription = spoken },
                             )
                         } else {
                             Text(
@@ -467,3 +471,11 @@ internal fun CoverImage(target: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
     )
 }
+
+/** Markdown inline marks removed, for reading aloud: `**Buy** [[Seeds|seeds]]` → "Buy seeds". */
+internal fun spokenText(md: String): String = md
+    .replace(Regex("""\[\[([^\]|]+)\|([^\]]+)]]"""), "$2")
+    .replace(Regex("""\[\[([^\]]+)]]"""), "$1")
+    .replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1")
+    .replace(Regex("""[*_~`]+"""), "")
+    .trim()
