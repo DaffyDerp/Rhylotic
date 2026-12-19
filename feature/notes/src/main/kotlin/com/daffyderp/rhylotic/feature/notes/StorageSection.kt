@@ -69,7 +69,7 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs),
         )
         if (report != null && report.attachments > 0) {
-            RhySecondaryButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Find unused attachments") }
+            com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Find unused attachments", onCheck, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, supporting = "Pictures and files no note uses any more.")
             val result = when {
                 message != null -> message
                 !checked -> null
@@ -79,7 +79,7 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
             }
             result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
             if (checked && message == null && report.lockedUnchecked == 0 && report.unused.isNotEmpty()) {
-                RhyTextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete them", color = MaterialTheme.colorScheme.error) }
+                com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Delete them", { confirm = true }, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Delete, danger = true)
             }
         }
     }

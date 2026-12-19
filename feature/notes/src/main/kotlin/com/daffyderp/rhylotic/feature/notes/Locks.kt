@@ -226,15 +226,12 @@ fun LockedNotesSectionContent(
         Text("Locked notes lock again 30 seconds after you leave Rhylotic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Lock Rhylotic", "Ask for the lock password whenever you come back after 30 seconds. Also hides your notes from the recent-apps view.", appLockOn, onAppLock)
         if (fingerprintAvailable) SwitchRow("Unlock with fingerprint", "The password always works too.", fingerprintOn, onFingerprint)
-        Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-            RhySecondaryButton(onClick = onChangePassword, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("New password", maxLines = 1) }
-            RhySecondaryButton(onClick = onLockNow, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(RhyIcons.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text("Lock now", maxLines = 1) }
-        }
-        Row(Modifier.padding(top = s.xs), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-            RhySecondaryButton(onClick = onRecoveryKey, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (hasRecoveryKey) "New recovery key" else "Make a recovery key", maxLines = 1) }
-            RhyTextButton(onClick = onForgot, enabled = hasRecoveryKey, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Forgot password?", maxLines = 1) }
-        }
-        if (!hasRecoveryKey) Text("No recovery key yet: if you forget the password, locked notes can't be opened.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.size(2.dp))
+        com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Lock now", onLockNow, icon = RhyIcons.Lock, supporting = "Locked notes close until the password is given again.")
+        com.daffyderp.rhylotic.core.designsystem.RhyCardAction("New password", onChangePassword, icon = RhyIcons.Quill)
+        com.daffyderp.rhylotic.core.designsystem.RhyCardAction(if (hasRecoveryKey) "New recovery key" else "Make a recovery key", onRecoveryKey, icon = RhyIcons.Restore)
+        if (hasRecoveryKey) com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Forgot password?", onForgot, supporting = "Set a new one with the recovery key.")
+        if (!hasRecoveryKey) com.daffyderp.rhylotic.core.designsystem.RhyNotice("No recovery key yet: if you forget the password, locked notes can't be opened.", icon = RhyIcons.Warning, tone = com.daffyderp.rhylotic.core.designsystem.NoticeTone.Gilt)
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
     }
 }

@@ -216,3 +216,41 @@ fun SettingsCard(title: String, modifier: Modifier = Modifier, content: @Composa
         )
     }
 }
+
+/**
+ * An action inside a [SettingsCard]: a hairline above, an inked icon, the label, a chevron.
+ * Every card's secondary actions use this one shape, so no card mixes pills, outlines and
+ * bare text links. [danger] inks it in the warning colour (deleting, wiping).
+ */
+@Composable
+fun RhyCardAction(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    supporting: String? = null,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+) {
+    val p = Rhy.palette
+    val ink = if (danger) p.danger else p.ink
+    Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f)) {
+        RhyRule()
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = if (danger) p.danger else p.accent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium), color = ink)
+                if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall, color = p.inkSoft)
+            }
+            Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint, modifier = Modifier.size(18.dp))
+        }
+    }
+}
