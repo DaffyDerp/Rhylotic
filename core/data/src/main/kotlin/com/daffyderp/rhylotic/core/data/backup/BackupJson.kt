@@ -22,6 +22,7 @@ object BackupJson {
                 put("createdAt", n.createdAt); put("updatedAt", n.updatedAt)
                 put("trashedAt", n.trashedAt ?: JSONObject.NULL)
                 put("sourceId", n.sourceId ?: JSONObject.NULL)
+                n.lockPayload?.let { put("lockPayload", it) }
             }
         }))
         put("folders", JSONArray(s.folders.map { f ->
@@ -39,6 +40,7 @@ object BackupJson {
                 put("createdAt", a.createdAt); put("sourceId", a.sourceId ?: JSONObject.NULL)
             }
         }))
+        s.vault?.let { put("vault", JSONObject(it)) }
         put("versions", JSONArray(s.versions.map { v ->
             JSONObject().apply { put("noteId", v.noteId); put("title", v.title); put("body", v.body); put("savedAt", v.savedAt) }
         }))
@@ -58,6 +60,7 @@ object BackupJson {
                     pinned = n.optBoolean("pinned"), favorite = n.optBoolean("favorite"),
                     createdAt = n.optLong("createdAt"), updatedAt = n.optLong("updatedAt"),
                     trashedAt = n.optLongOrNull("trashedAt"), sourceId = n.optStringOrNull("sourceId"),
+                    lockPayload = if (n.has("lockPayload")) n.optStringOrNull("lockPayload") else null,
                 )
             },
             folders = o.optJSONArray("folders").objects().map { f ->
@@ -75,6 +78,7 @@ object BackupJson {
             },
             createdAt = o.optLong("created"),
             appVersion = o.optString("app"),
+            vault = o.optJSONObject("vault")?.toString(),
         )
     }
 

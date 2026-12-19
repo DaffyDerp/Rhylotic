@@ -21,6 +21,8 @@ class BackupRepository(
     private val db: RhyloticDatabase,
     private val notes: NotesRepository,
     private val attachments: AttachmentRepository? = null,
+    /** The locked-notes vault, carried in backups so locked notes can be opened after a restore. */
+    private val vaultStore: VaultStore? = null,
 ) {
     /** Bytes of one attachment, for BackupArchive.write. */
     suspend fun attachmentBytes(id: String): ByteArray? = attachments?.bytes(id)
@@ -37,7 +39,7 @@ class BackupRepository(
                         id = n.id, title = n.title, body = n.body, folderId = n.folderId,
                         tags = r.tags.filter { !it.isInline }.map { it.tag },
                         pinned = n.pinned, favorite = n.favorite, createdAt = n.createdAt, updatedAt = n.updatedAt,
-                        trashedAt = n.trashedAt, sourceId = n.sourceId,
+                        trashedAt = n.trashedAt, sourceId = n.sourceId, lockPayload = n.lockPayload,
                     )
                 },
                 folders = db.folders().all().map { BackupFolder(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection) },
@@ -45,6 +47,7 @@ class BackupRepository(
                 attachments = db.attachments().all().map { BackupAttachment(it.id, it.name, it.mime, it.size, it.createdAt, it.sourceId) },
                 createdAt = now,
                 appVersion = appVersion,
+                vault = vaultStore?.read()?.let { it.copy(byBiometric = null).toJson() },
             )
         }
 
@@ -62,7 +65,7 @@ class BackupRepository(
             db.folders().insertAll(snapshot.folders.map { FolderEntity(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection) })
             for (n in snapshot.notes) {
                 notes.save(
-                    Note(n.id, n.title, n.body, n.folderId, n.tags, n.pinned, n.favorite, n.createdAt, n.updatedAt, n.trashedAt),
+                    Note(n.id, n.title, n.body, n.folderId, n.tags, n.pinned, n.favorite, n.createdAt, n.updatedAt, n.trashedAt, lockPayload = n.lockPayload),
                     sourceId = n.sourceId,
                 )
             }
@@ -72,6 +75,8 @@ class BackupRepository(
                 db.notes().insertVersions(versions.map { NoteVersionEntity(noteId = it.noteId, title = it.title, body = it.body, savedAt = it.savedAt) })
             }
         }
+        // The backup's vault goes with its locked notes; a biometric wrap belongs to the old phone and is dropped.
+        if (snapshot.vault != null) vaultStore?.write(NoteVault.Vault.fromJson(snapshot.vault))
         // Files are not transactional: write them after the notes are safely restored.
         attachments?.let { store ->
             store.deleteAll()

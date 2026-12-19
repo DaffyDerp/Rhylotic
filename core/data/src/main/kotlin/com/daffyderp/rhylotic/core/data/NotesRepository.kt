@@ -294,11 +294,16 @@ internal fun NoteWithTags.toModel() = Note(
     createdAt = note.createdAt,
     updatedAt = note.updatedAt,
     trashedAt = note.trashedAt,
+    lockPayload = note.lockPayload,
 )
 
 private fun Note.toEntity(sourceId: String?, preview: String) = NoteEntity(
-    id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview,
+    id, title, if (lockPayload != null) "" else body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId,
+    if (lockPayload != null) LOCKED_PREVIEW else preview, lockPayload,
 )
+
+/** What the list shows for a locked note: never any of its text. */
+const val LOCKED_PREVIEW = "🔒 Locked"
 
 private fun NoteListRow.toSummary() = NoteSummary(
     id = id, title = title, preview = preview, folderId = folderId, pinned = pinned,

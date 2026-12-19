@@ -90,7 +90,8 @@ object BackupArchive {
             return parts.joinToString("/")
         }
         val used = HashSet<String>()
-        return s.notes.filter { it.trashedAt == null }.map { n ->
+        // Locked notes stay out of the readable copy: their text is only in the sealed payload.
+        return s.notes.filter { it.trashedAt == null && it.lockPayload == null }.map { n ->
             val dir = folderPath(n.folderId).let { if (it.isEmpty()) "notes/" else "notes/$it/" }
             val base = safeName(n.title.ifBlank { "Untitled" })
             var path = "$dir$base.md"

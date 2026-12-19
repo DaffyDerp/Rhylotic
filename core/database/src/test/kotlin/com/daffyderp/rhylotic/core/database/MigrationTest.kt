@@ -113,3 +113,18 @@ class Migration6to7Test {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration7to8Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v7ToV8AddsLockPayload() {
+        helper.createDatabase("m78", 7).use { db ->
+            db.execSQL("INSERT INTO notes (id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview) VALUES ('n1', 'Kept', 'body', NULL, 0, 0, 1, 1, NULL, NULL, 'body')")
+        }
+        helper.runMigrationsAndValidate("m78", 8, true, *Migrations.ALL).use { db ->
+            db.query("SELECT body, lockPayload FROM notes").use { c -> c.moveToFirst(); assertEquals("body", c.getString(0)); assertEquals(true, c.isNull(1)) }
+        }
+    }
+}

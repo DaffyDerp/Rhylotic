@@ -12,6 +12,8 @@ data class BackupSnapshot(
     val attachments: List<BackupAttachment> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val appVersion: String = "",
+    /** The locked-notes vault: the key wrapped by the lock password (never the key itself). */
+    val vault: String? = null,
 ) {
     val activeNoteCount: Int get() = notes.count { it.trashedAt == null }
 }
@@ -29,6 +31,8 @@ data class BackupNote(
     val updatedAt: Long,
     val trashedAt: Long?,
     val sourceId: String?,
+    /** Sealed contents of a locked note (opens only with the vault in [BackupSnapshot.vault]). */
+    val lockPayload: String? = null,
 )
 
 data class BackupFolder(

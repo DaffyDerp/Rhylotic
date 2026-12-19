@@ -1,0 +1,91 @@
+package com.daffyderp.rhylotic.core.data
+
+import com.daffyderp.rhylotic.core.database.RhyloticDatabase
+import java.io.File
+import javax.crypto.SecretKey
+
+/** The vault file (wrapped key and salt only). */
+class VaultStore(private val file: File) {
+    fun read(): NoteVault.Vault? = if (file.isFile) NoteVault.Vault.fromJson(file.readText()) else null
+    fun write(v: NoteVault.Vault?) {
+        if (v == null) { file.delete(); return }
+        file.parentFile?.mkdirs()
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(v.toJson())
+        if (!tmp.renameTo(file)) { file.writeText(v.toJson()); tmp.delete() }
+    }
+}
+
+/**
+ * Locking and unlocking notes. The vault key stays in memory only while the vault is open
+ * (until [close], which the app calls when it goes to the background).
+ */
+class LockRepository(private val db: RhyloticDatabase, private val notes: NotesRepository, private val store: VaultStore, private val iterations: Int = NoteVault.ITERATIONS) {
+    companion object { const val HIDDEN_TITLE = "Locked note" }
+
+    @Volatile private var key: SecretKey? = null
+    val isSetUp: Boolean get() = store.read() != null
+    val isOpen: Boolean get() = key != null
+    val vault: NoteVault.Vault? get() = store.read()
+
+    /** First time: choose the lock password. */
+    fun setUp(password: CharArray) {
+        check(!isSetUp) { "The vault already exists" }
+        val (v, k) = NoteVault.create(password, iterations)
+        store.write(v); key = k
+    }
+
+    /** Opens with the password; false when it's wrong. */
+    fun open(password: CharArray): Boolean = store.read()?.let { NoteVault.unlock(it, password) }?.also { key = it } != null
+
+    /** Opens with a key the biometric prompt released. */
+    fun openWith(k: SecretKey) { key = k }
+
+    fun close() { key = null }
+
+    fun changePassword(newPassword: CharArray): Boolean {
+        val k = key ?: return false
+        store.write(NoteVault.changePassword(store.read() ?: return false, k, newPassword))
+        return true
+    }
+
+    /** Stores the biometric-wrapped key (or clears it with null). */
+    fun saveVault(v: NoteVault.Vault) = store.write(v)
+    fun openKey(): SecretKey? = key
+
+    /**
+     * Locks a note: its text is sealed, the stored body emptied, and its version history
+     * deleted (old versions would otherwise keep the plain text).
+     */
+    suspend fun lock(noteId: String, hideTitle: Boolean): Boolean {
+        val k = key ?: return false
+        val n = notes.getNote(noteId)?.takeIf { !it.locked } ?: return false
+        val payload = NoteVault.seal(k, NoteVault.Locked(n.title, n.body, hideTitle))
+        notes.save(n.copy(title = if (hideTitle) HIDDEN_TITLE else n.title, body = "", lockPayload = payload))
+        db.notes().deleteVersions(noteId)
+        db.pendingRenames().clear(noteId)
+        return true
+    }
+
+    suspend fun read(noteId: String): NoteVault.Locked? {
+        val k = key ?: return null
+        return notes.getNote(noteId)?.lockPayload?.let { NoteVault.open(k, it) }
+    }
+
+    /** Saves new text into a locked note, sealed again. */
+    suspend fun save(noteId: String, title: String, body: String, now: Long = System.currentTimeMillis()): Boolean {
+        val k = key ?: return false
+        val n = notes.getNote(noteId)?.takeIf { it.locked } ?: return false
+        val hide = NoteVault.open(k, n.lockPayload!!)?.hideTitle ?: return false
+        notes.save(n.copy(title = if (hide) HIDDEN_TITLE else title, body = "", lockPayload = NoteVault.seal(k, NoteVault.Locked(title, body, hide)), updatedAt = now))
+        return true
+    }
+
+    /** Takes the lock off: the text becomes an ordinary note again. */
+    suspend fun unlock(noteId: String): Boolean {
+        val n = notes.getNote(noteId)?.takeIf { it.locked } ?: return false
+        val c = read(noteId) ?: return false
+        notes.save(n.copy(title = c.title, body = c.body, lockPayload = null))
+        return true
+    }
+}

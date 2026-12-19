@@ -24,6 +24,8 @@ data class NoteEntity(
     val sourceId: String?,
     /** Plain-text preview (NoteSummary.PREVIEW_CHARS), written on every save so the list never reads bodies. */
     @androidx.room.ColumnInfo(defaultValue = "") val preview: String = "",
+    /** A locked note's sealed contents (NoteVault); its body is then stored empty. */
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val lockPayload: String? = null,
 )
 
 /**

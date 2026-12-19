@@ -28,6 +28,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND body LIKE '%::%'")
     fun observeWithFields(): Flow<List<NoteWithTags>>
 
+    @Query("DELETE FROM note_versions WHERE noteId = :noteId")
+    suspend fun deleteVersions(noteId: String)
+
     @Query("SELECT title FROM notes WHERE trashedAt IS NULL AND folderId = :folderId")
     suspend fun titlesInFolder(folderId: String): List<String>
 

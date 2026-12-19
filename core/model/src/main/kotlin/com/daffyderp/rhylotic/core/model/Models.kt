@@ -17,8 +17,11 @@ data class Note(
     val updatedAt: Long,
     val trashedAt: Long? = null,
     val inlineTags: List<String> = emptyList(),
+    /** Set when the note is locked: its sealed contents. The body is then empty. */
+    val lockPayload: String? = null,
 ) {
     val displayTitle: String get() = title.ifBlank { "Untitled" }
+    val locked: Boolean get() = lockPayload != null
 
     /** Explicit tags first, then inline ones, case-insensitively de-duplicated. */
     val allTags: List<String> get() = (tags + inlineTags).distinctBy { it.lowercase() }

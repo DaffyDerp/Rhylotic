@@ -17,7 +17,7 @@ import androidx.room.RoomDatabase
         PendingRenameEntity::class,
         ActivityEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class RhyloticDatabase : RoomDatabase() {
