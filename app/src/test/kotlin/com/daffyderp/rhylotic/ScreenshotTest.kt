@@ -191,6 +191,8 @@ class ScreenshotTest {
         },
         "tablet-two-pane" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) },
         "tablet-no-note" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = null) },
+        "trash" to { com.daffyderp.rhylotic.feature.notes.TrashContent(SampleData.trashed, SampleData.folders) },
+        "trash-empty" to { com.daffyderp.rhylotic.feature.notes.TrashContent(emptyList(), emptyList()) },
         "garden" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
         "garden-winter-night" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.winterNight, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
         "garden-autumn-rain" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.autumnEvening, cat = false, southern = true, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },

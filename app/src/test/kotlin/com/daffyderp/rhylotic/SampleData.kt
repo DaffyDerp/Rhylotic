@@ -158,6 +158,14 @@ object SampleData {
         val c = com.daffyderp.rhylotic.core.model.CollectionEdits.updateView(books.copy(view = v0.id), v0.copy(filters = filters))
         return com.daffyderp.rhylotic.feature.notes.CollectionUi.Ready(com.daffyderp.rhylotic.core.data.CollectionState(com.daffyderp.rhylotic.core.model.Folder("fb", "Books", null, 0, 0), c, bookItems))
     }
+    val trashed: List<com.daffyderp.rhylotic.core.model.Note> by lazy {
+        val now = notes[0].updatedAt
+        listOf(
+            notes[3].copy(id = "x1", trashedAt = now - 3_600_000L),
+            notes[4].copy(id = "x2", trashedAt = now - 2 * 86_400_000L),
+            notes[1].copy(id = "x3", title = "Old shopping list", body = "- [x] eggs\n- [x] bread", folderId = null, trashedAt = now - 9 * 86_400_000L),
+        )
+    }
     val editorItem: EditorState by lazy {
         val b = bookItems[1].note
         EditorState(loading = false, note = b, title = b.title, body = b.body, formatted = true)

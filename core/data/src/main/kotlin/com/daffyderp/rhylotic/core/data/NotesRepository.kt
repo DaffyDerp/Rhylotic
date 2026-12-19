@@ -234,6 +234,12 @@ class NotesRepository(private val db: RhyloticDatabase) {
         notes.setTrashed(id, null)
         activity.record(ActivityKind.RESTORED, notes.get(id)?.note?.title.orEmpty(), id)
     }
+    /** Puts every trashed note back; returns how many. */
+    suspend fun restoreAll(): Int = db.withTransaction {
+        val ids = notes.observeTrash().first().map { it.note.id }
+        ids.forEach { restore(it) }
+        ids.size
+    }
     suspend fun deleteForever(id: String) {
         val title = notes.get(id)?.note?.title.orEmpty()
         notes.delete(id)

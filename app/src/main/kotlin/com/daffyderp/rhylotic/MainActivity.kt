@@ -277,7 +277,7 @@ private fun RhyloticNavHost() {
                 }
             })
         }
-        composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }) }
         composable(Routes.CAPTURE, arguments = listOf(navArgument("start") { type = NavType.StringType; defaultValue = "TYPE" })) { entry ->
             com.daffyderp.rhylotic.feature.notes.CaptureScreen(
                 start = runCatching { com.daffyderp.rhylotic.feature.notes.CaptureStart.valueOf(entry.arguments?.getString("start") ?: "TYPE") }.getOrDefault(com.daffyderp.rhylotic.feature.notes.CaptureStart.TYPE),

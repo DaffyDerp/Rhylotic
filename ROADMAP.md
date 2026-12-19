@@ -7,7 +7,7 @@ Updated after every change. Priority order: broken build/crash → bugs/stubs �
 missing features → UX states → visual polish → performance/accessibility → new ideas.
 
 ## Resume here (for the next session)
-- **Next task:** Polish 16b: trash. Sort by when deleted (newest first), show when each was deleted, "Restore all" and "Empty trash" (with the count, asking first). Then 16c, then quality pass 9.
+- **Next task:** Polish 16c: multi-select in the notes list. Long-press… is taken by the note menu, so add "Select" to that menu (and to TalkBack actions); in selection mode tapping toggles notes, the top bar shows the count with Pin, Move to folder, Add tag and Trash (one Undo for the lot); Back leaves selection. Then quality pass 9.
   - Libraries 2 lock format notes are kept in docs/libraries2-format.md (add them there from the Done entry below if missing).
   - Tasks so far (done): see the Done log. Tasks are lines in notes; tools/l2_tasks.js runs Libraries 2's own task code to produce expected outputs.
   - Collections follow-ups worth doing in that pass: editing fields/views themselves (add, rename, reorder a field; add a view), filters (Libraries 2 `filters`/`match` are kept in the JSON but not applied yet), board drag-and-drop (moving works from the card menu today), totals row in tables.
@@ -89,6 +89,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 - 2026-12-18 Polish 15h, wide screens: from 600dp wide (tablets, landscape phones, unfolded foldables) the notes list (340dp, 400dp from 900dp) and the open note sit side by side; tapping a note, a new note, a template or a search result opens it on the right; Back or the editor's back arrow closes the note pane first; with nothing open the right side says "No note open". Phones are unchanged. (tablet-two-pane and tablet-no-note screenshots at 1024×768dp in three themes.)
 - 2026-12-18 Quality pass 8 (after 15e–h): every screenshot set reviewed (three themes × two phones, large text, tablet). In two-pane mode each opened note's editor state now has its own store that survives rotation and is released when its pane closes or shows another note, instead of piling up for the session (PaneStoresTest). Narrowing the window with a note open in the pane (rotating, folding) carries the note to the full-screen editor.
 - 2026-12-18 Polish 16a: pasting a bare web address into a note offers "Link to example.com/seeds · Make it a link", which turns it into `[example.com/seeds](https://…)` with the name selected to type over; any other edit dismisses the offer, and addresses pasted inside link syntax aren't offered. Pasting images from the clipboard isn't possible with this editor field yet (needs Compose's newer text field API); attach pictures with the toolbar or capture. (MarkdownEditingTest.aPastedAddressCanBecomeALink, PasteLinkUiTest.)
+- 2026-12-18 Polish 16b, trash: a count line ("3 notes, newest first…"), each note says when it was trashed and which folder it came from, Restore shows a snackbar with Open, ⋮ → Restore all (with a count), Empty trash asks with the right plural; locked notes show as locked; at large text Empty trash moves into the menu and each row stacks its date over its buttons. (TrashRestoreTest, TrashUiTest; trash and trash-empty screenshots incl. LargeText.)
 
 ## Next (in build order, after the safety work)
 1. **Backup and export**: done (see Done), including attachments.
@@ -117,7 +118,7 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
 
 16. Polish, second audit (2026-12-18, as a demanding user and designer), in order:
     a. Paste a link: done (image paste deferred, see Done).
-    b. Trash: show how long until each note is gone for good (if auto-empty exists) or offer "Empty trash" with a count; sort by deleted date; restore all.
+    b. Trash: done (see Done).
     c. Notes list: multi-select (long-press then tap) to move, tag, pin or trash several notes at once, with Undo.
     d. Tags: rename and merge a tag everywhere it's used (front matter and inline #tags), with a count first.
     e. Settings: a "Storage" line showing notes, attachments and their size, and a way to find unused attachments and delete them.
