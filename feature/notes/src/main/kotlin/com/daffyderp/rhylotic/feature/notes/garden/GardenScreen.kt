@@ -88,10 +88,14 @@ import com.daffyderp.rhylotic.core.data.garden.GardenData
 import com.daffyderp.rhylotic.core.data.garden.GardenPlant
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
-import com.daffyderp.rhylotic.core.model.ThemeChoice
 import com.daffyderp.rhylotic.core.model.garden.Garden
 import com.daffyderp.rhylotic.feature.notes.dataContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.sp
+import com.daffyderp.rhylotic.core.designsystem.paperGrain
 import kotlinx.coroutines.delay
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 sealed interface GardenUi {
@@ -123,7 +127,6 @@ fun GardenScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
     val now by produceState(java.time.LocalDateTime.now()) { while (true) { delay(60_000); value = java.time.LocalDateTime.now() } }
     val context = LocalContext.current
     val motion = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
-    LightBars()
     GardenContent(
         ui = ui, sky = GardenSky.at(now, southern), cat = settings?.gardenCat != false, southern = southern, animate = motion,
         actions = GardenActions(
@@ -132,21 +135,6 @@ fun GardenScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
             onSouthern = { scope.launch { data.settings.setGarden(southern = it) } },
         ),
     )
-}
-
-/** Dark status-bar icons over the Garden's daylight, put back on the way out. */
-@Composable
-private fun LightBars() {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as? android.app.Activity)?.window
-        val ctl = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-        val status = ctl?.isAppearanceLightStatusBars
-        val nav = ctl?.isAppearanceLightNavigationBars
-        ctl?.isAppearanceLightStatusBars = true
-        ctl?.isAppearanceLightNavigationBars = true
-        onDispose { status?.let { ctl.isAppearanceLightStatusBars = it }; nav?.let { ctl.isAppearanceLightNavigationBars = it } }
-    }
 }
 
 /**
@@ -164,8 +152,8 @@ private fun rememberClock(animate: Boolean): androidx.compose.runtime.State<Floa
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GardenContent(ui: GardenUi, sky: GardenSky, cat: Boolean, southern: Boolean, animate: Boolean, actions: GardenActions, initialSelected: String? = null) {
-    // Daylight in every theme.
-    RhyloticTheme(theme = ThemeChoice.LIGHT) {
+    // The plate and the herbarium sheets keep their daylight paper; the room around them follows the theme.
+    run {
         var selected by remember { mutableStateOf<GardenPlant?>(null) }
         val data = (ui as? GardenUi.Ready)?.data
         LaunchedEffect(data, initialSelected) { if (initialSelected != null) selected = data?.plants?.firstOrNull { it.id == initialSelected } }
@@ -220,19 +208,26 @@ private fun Corner(
     val pet = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val petCat: () -> Unit = { scope.launch { pet.animateTo(1f, tween(300)); delay(1600); pet.animateTo(0f, tween(900)) } }
+    // Plants grow in when the Garden opens, and a breeze moves them now and then.
+    val grow = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(animate) { if (animate) grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 40f)) }
+    GardenPlate {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val height = minOf(maxWidth * 0.98f, 440.dp)
+        val height = minOf(maxWidth * 0.98f, 420.dp)
         val density = LocalDensity.current
         val size = with(density) { Size(maxWidth.toPx(), height.toPx()) }
         val shown = if (loading) GardenData.EMPTY else data ?: GardenData.EMPTY
         val layout = remember(size, shown, loading) { SceneLayout(size, shown, emptyPot = !loading) }
         val pen = with(density) { Pen(1.05.dp.toPx(), sky.season) }
         val featured = shown.featured.joinToString(", ") { it.title.ifBlank { "Untitled" } }
+        val light = remember(sky.time) { EngraveLight.at(sky.time) }
+        // A light breeze: each plant nods on its own phase, never in step, a degree or so.
+        val breeze: (String) -> Float = { id -> if (!animate) 0f else (sin(t.value * 0.9f + (id.hashCode() % 628) / 100f) * 0.9f + sin(t.value * 0.37f + (id.hashCode() % 314) / 50f) * 0.6f) }
         Box(
             Modifier.fillMaxWidth().height(height)
                 .semantics {
                     contentDescription = buildString {
-                        append("A corner of the garden. Through the window: ${sky.words.lowercase()}. ")
+                        append("A corner of the garden, engraved like a botanical plate. Through the window: ${sky.words.lowercase()}. ")
                         if (cat) append(if (sky.time == Garden.TimeOfDay.NIGHT) "The cat is asleep on the sill. " else "The cat sits on the sill watching the sky. ")
                         if (featured.isNotEmpty()) append("The biggest plants: $featured. ")
                         if (shown.shelf.isNotEmpty()) append("On the shelf: ${shown.shelf.joinToString(", ") { it.title.ifBlank { "Untitled" } }}.")
@@ -249,10 +244,19 @@ private fun Corner(
                     detectDragGestures { change, drag -> layout.brushed(change.position - drag, change.position).forEach(onTouch) }
                 },
         ) {
-            Canvas(Modifier.fillMaxSize()) { drawSky(layout, sky, if (sky.weather == Garden.Weather.CLEAR) 0f else t.value, pen) }
-            Canvas(Modifier.fillMaxSize()) { drawRoom(layout, sky, pen, sway) }
+            EngravedScene(
+                size = size, light = light, stillKey = listOf(layout, sky, cat),
+                drawStill = {
+                    drawSky(layout, sky, 0f, pen)
+                    drawRoom(layout, sky, pen, sway, 1f)
+                    if (cat) drawCat(layout, sky, 0f, 0f, pen)
+                },
+            ) {
+                Canvas(Modifier.fillMaxSize()) { drawSky(layout, sky, if (sky.weather == Garden.Weather.CLEAR) 0f else t.value, pen) }
+                Canvas(Modifier.fillMaxSize()) { drawRoom(layout, sky, pen, { id -> sway(id) + breeze(id) }, grow.value) }
+                if (cat) Canvas(Modifier.fillMaxSize()) { drawCat(layout, sky, t.value, pet.value, pen) }
+            }
             if (cat) {
-                Canvas(Modifier.fillMaxSize()) { drawCat(layout, sky, t.value, pet.value, pen) }
                 // A target TalkBack can find, sitting over the cat.
                 with(density) {
                     Box(
@@ -263,30 +267,32 @@ private fun Corner(
             }
         }
     }
+    }
 }
 
 @Composable
 private fun Summary(ui: GardenUi, sky: GardenSky, actions: GardenActions) {
     val s = Rhy.spacing
-    Column(Modifier.fillMaxWidth().padding(horizontal = s.lg, vertical = s.md)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.lg)) {
         when (ui) {
             GardenUi.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                 // A still arc in previews and screenshots, which wait for motion to stop.
                 RhyInkDots(color = GardenColors.sapDeep)
-                Text("  Planting your notes…", style = MaterialTheme.typography.bodyLarge, color = GardenColors.ink)
+                Text("  Planting your notes…", style = Rhy.type.caption, color = Rhy.palette.inkSoft)
             }
             is GardenUi.Failed -> {
-                Text(ui.message, style = MaterialTheme.typography.bodyLarge, color = GardenColors.ink)
+                Text(ui.message, style = MaterialTheme.typography.bodyLarge, color = Rhy.palette.ink)
                 RhySecondaryButton(onClick = actions.onRetry, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Try again") }
             }
             is GardenUi.Ready -> {
                 val d = ui.data
                 if (d.isEmpty) {
-                    Text("Your first note will grow here.", style = MaterialTheme.typography.titleMedium, color = GardenColors.ink)
-                    Text("Every note becomes a plant. Longer notes grow taller, linked notes grow sturdier, and anything edited this week blooms.", style = MaterialTheme.typography.bodyMedium, color = GardenColors.ink.copy(alpha = 0.72f))
+                    Text("Your first note will grow here.", style = MaterialTheme.typography.headlineSmall, color = Rhy.palette.ink)
+                    Text("Every note becomes a plant. Longer notes grow taller, linked notes grow sturdier, and anything edited this week blooms.", style = Rhy.type.caption.copy(fontSize = 15.sp, lineHeight = 22.sp), color = Rhy.palette.inkSoft)
                 } else {
-                    Text("${plural(d.plants.size, "plant")} · ${d.blooming} blooming · ${sky.words}", style = MaterialTheme.typography.titleMedium, color = GardenColors.ink)
-                    Text("Longer notes grow taller, linked notes sturdier; open tasks are buds and done ones seed pods. Tap a plant to see which note it is.", style = MaterialTheme.typography.bodySmall, color = GardenColors.ink.copy(alpha = 0.72f))
+                    Text("${plural(d.plants.size, "plant")} · ${d.blooming} blooming · ${sky.words}", style = Rhy.type.meta, color = Rhy.palette.inkSoft)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Longer notes grow taller, linked notes sturdier; open tasks are buds and done ones seed pods. Tap a plant to see which note it is.", style = Rhy.type.caption.copy(fontSize = 15.sp, lineHeight = 22.sp), color = Rhy.palette.inkSoft)
                 }
             }
         }
@@ -302,7 +308,14 @@ private val GROUND_H = 26.dp
 @Composable
 private fun Bed(bed: GardenBed, sky: GardenSky, sway: (String) -> Float, onSelect: (GardenPlant) -> Unit) {
     val s = Rhy.spacing
-    Column(Modifier.fillMaxWidth().padding(top = s.md)) {
+    // A herbarium sheet: the bed's plants mounted on rag paper with a museum label.
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
+            .shadow(if (Rhy.palette.dark) 10.dp else 4.dp, RoundedCornerShape(6.dp), ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = if (Rhy.palette.dark) 0.6f else 0.2f))
+            .background(EngravePaper, RoundedCornerShape(6.dp))
+            .paperGrain(com.daffyderp.rhylotic.core.designsystem.PaperPalette, vignette = false)
+            .padding(top = s.md),
+    ) {
         val kind = when (bed.type) { GardenBed.Type.ORCHARD -> "Orchard"; GardenBed.Type.MEADOW -> "Meadow of daily pages"; GardenBed.Type.POTS -> "Pots"; GardenBed.Type.FIELD -> "Open field"; GardenBed.Type.BED -> "Bed" }
         val noun = if (bed.type == GardenBed.Type.ORCHARD) "tree" else "plant"
         // Read as one heading: "Bed: Garden, 12 plants".
@@ -315,8 +328,8 @@ private fun Bed(bed: GardenBed, sky: GardenSky, sway: (String) -> Float, onSelec
         ) {
             BedSign(bed)
             Text(
-                "  ${plural(bed.plants.size, if (bed.type == GardenBed.Type.ORCHARD) "tree" else "plant")}",
-                style = MaterialTheme.typography.bodySmall, color = GardenColors.ink.copy(alpha = 0.7f),
+                "   ${plural(bed.plants.size, if (bed.type == GardenBed.Type.ORCHARD) "tree" else "plant")}",
+                style = Rhy.type.caption, color = GardenColors.ink.copy(alpha = 0.62f),
             )
         }
         LazyRow(contentPadding = PaddingValues(horizontal = s.md), modifier = Modifier.padding(top = s.xs)) {
@@ -327,14 +340,13 @@ private fun Bed(bed: GardenBed, sky: GardenSky, sway: (String) -> Float, onSelec
 
 @Composable
 private fun BedSign(bed: GardenBed) {
-    val name = bed.label
-    Surface(
-        color = mix(GardenColors.wood, GardenColors.cream, 0.55f), shape = MaterialTheme.shapes.small,
-        border = androidx.compose.foundation.BorderStroke(1.dp, GardenColors.ink.copy(alpha = 0.6f)),
-        modifier = Modifier.semantics { heading() },
-    ) {
-        Text(name, style = MaterialTheme.typography.titleSmall, color = GardenColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).widthIn(max = IntrinsicSizeCap))
+    // A museum label: the bed's name in small capitals over a short gilt rule.
+    Column(Modifier.semantics { heading() }) {
+        Text(
+            bed.label, style = Rhy.type.meta.copy(fontSize = 13.sp), color = GardenColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = IntrinsicSizeCap),
+        )
+        Box(Modifier.padding(top = 3.dp).size(width = 28.dp, height = 1.5.dp).background(Color(0xFFA27A32)))
     }
 }
 
@@ -385,24 +397,28 @@ private fun PlantCell(p: GardenPlant, type: GardenBed.Type, sky: GardenSky, sway
 @Composable
 private fun PlantCard(p: GardenPlant, onOpen: () -> Unit, onClose: () -> Unit) {
     val s = Rhy.spacing
-    Surface(
-        color = mix(GardenColors.wall, Color.White, 0.55f), contentColor = GardenColors.ink, shape = MaterialTheme.shapes.large, shadowElevation = 6.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, GardenColors.ink.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth().padding(s.md).navigationBarsPadding(),
+    val pal = Rhy.palette
+    com.daffyderp.rhylotic.core.designsystem.RhyCard(
+        Modifier.fillMaxWidth().padding(s.md).navigationBarsPadding(), lifted = true,
+        contentPadding = PaddingValues(start = s.md, top = s.md, bottom = s.md, end = s.xs),
     ) {
-        Row(Modifier.padding(start = s.md, top = s.md, bottom = s.md, end = s.xs), verticalAlignment = Alignment.Top) {
+        Row(verticalAlignment = Alignment.Top) {
             val density = LocalDensity.current
-            Canvas(Modifier.size(72.dp, 88.dp).clearAndSetSemantics {}) {
-                val pen = with(density) { Pen(0.9.dp.toPx(), Garden.Season.SUMMER) }
-                drawPlant(p.plant, Offset(size.width / 2, size.height - 2.dp.toPx()), size.height * 0.98f, pen)
+            // The plant on its own scrap of rag paper, as it appears in the plate.
+            Box(Modifier.size(80.dp, 96.dp).background(EngravePaper, RoundedCornerShape(8.dp)).padding(4.dp)) {
+                Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                    val pen = with(density) { Pen(0.9.dp.toPx(), Garden.Season.SUMMER) }
+                    drawPlant(p.plant, Offset(size.width / 2, size.height - 2.dp.toPx()), size.height * 0.96f, pen)
+                }
             }
             Column(Modifier.weight(1f).padding(start = s.md)) {
-                Text(p.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, color = GardenColors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${p.plant.species.name}, ${p.plant.state.label}: ${p.plant.looks}.", style = MaterialTheme.typography.bodyMedium, color = GardenColors.ink.copy(alpha = 0.8f))
-                Text(details(p.plant), style = MaterialTheme.typography.bodySmall, color = GardenColors.ink.copy(alpha = 0.65f), modifier = Modifier.padding(top = 2.dp))
-                RhyButton(onClick = onOpen, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Open note") }
+                Text("${p.plant.species.name} · ${p.plant.state.label}", style = Rhy.type.meta, color = pal.inkSoft)
+                Text(p.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleLarge, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                Text("${p.plant.looks.replaceFirstChar { it.uppercase() }}.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(top = 2.dp))
+                Text(details(p.plant), style = Rhy.type.meta, color = pal.inkFaint, modifier = Modifier.padding(top = 6.dp))
+                RhyButton(onClick = onOpen, modifier = Modifier.padding(top = s.md)) { Text("Open note") }
             }
-            IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Close") }
+            IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Close", tint = pal.inkSoft) }
         }
     }
 }

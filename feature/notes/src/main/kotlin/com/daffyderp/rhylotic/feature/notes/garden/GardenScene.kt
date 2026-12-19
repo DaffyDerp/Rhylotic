@@ -189,7 +189,8 @@ internal fun DrawScope.drawSky(l: SceneLayout, sky: GardenSky, t: Float, pen: Pe
 
 // --- The room.
 
-internal fun DrawScope.drawRoom(l: SceneLayout, sky: GardenSky, pen: Pen, sway: (String) -> Float) {
+/** [grow] 0..1 brings the plants up from their pots when the Garden opens; staggered by depth. */
+internal fun DrawScope.drawRoom(l: SceneLayout, sky: GardenSky, pen: Pen, sway: (String) -> Float, grow: Float = 1f) {
     val (w, h) = l.w to l.h
     // Wall, with the window cut out so the sky shows through.
     clipPath(l.windowPath, clipOp = ClipOp.Difference) {
@@ -232,9 +233,10 @@ internal fun DrawScope.drawRoom(l: SceneLayout, sky: GardenSky, pen: Pen, sway: 
     drawLine(GardenColors.ink.copy(alpha = 0.7f), Offset(0f, h - pen.line / 2), Offset(w, h - pen.line / 2), pen.line)
     windowFrame(l, sky, pen)
     shelf(l, pen)
-    for (p in l.placed) {
+    for ((k, p) in l.placed.withIndex()) {
         val soil = pot(p.base, p.potWidth, pen, p.potColor)
-        p.plant?.let { gp -> drawPlant(gp.plant, soil, p.height, pen, sway(gp.id)) }
+        val g = if (grow >= 1f) 1f else ((grow * 1.4f - k * 0.02f).coerceIn(0f, 1f))
+        p.plant?.let { gp -> if (g > 0.02f) drawPlant(gp.plant, soil, p.height * (0.35f + 0.65f * g), pen, sway(gp.id)) }
         if (p.plant == null) {
             // The empty garden: a seed-tray label stuck in the soil.
             inkLine(soil, Offset(soil.x + p.potWidth * 0.1f, soil.y - p.potWidth * 0.45f), pen.line, 0.7f)
@@ -366,7 +368,9 @@ internal fun DrawScope.drawCat(l: SceneLayout, sky: GardenSky, t: Float, pet: Fl
         val muzzle = Path().apply { addOval(Rect(hc.x - hr * 1.15f, hc.y - hr * 0.05f, hc.x - hr * 0.45f, hc.y + hr * 0.55f)) }
         drawPath(muzzle, belly); ink(muzzle, pen.fine, 0.5f)
         drawCircle(GardenColors.rose, hr * 0.1f, Offset(hc.x - hr * 1.05f, hc.y + hr * 0.12f))
-        if (pet > 0.3f) inkLine(Offset(hc.x - hr * 0.55f, hc.y - hr * 0.2f), Offset(hc.x - hr * 0.25f, hc.y - hr * 0.25f), pen.line)
+        // Closed while being petted, and a slow blink every few seconds.
+        val blink = t > 0f && (t % 4.7f) < 0.16f
+        if (pet > 0.3f || blink) inkLine(Offset(hc.x - hr * 0.55f, hc.y - hr * 0.2f), Offset(hc.x - hr * 0.25f, hc.y - hr * 0.25f), pen.line)
         else { drawCircle(GardenColors.ink, hr * 0.11f, Offset(hc.x - hr * 0.4f, hc.y - hr * 0.22f)); drawCircle(GardenColors.olive, hr * 0.05f, Offset(hc.x - hr * 0.43f, hc.y - hr * 0.25f)) }
         for (k in 0..2) inkLine(Offset(hc.x - hr * 0.9f, hc.y + hr * 0.3f), Offset(hc.x - hr * 1.6f, hc.y + hr * (0.15f + k * 0.15f)), pen.fine * 0.8f, 0.55f)
     }
