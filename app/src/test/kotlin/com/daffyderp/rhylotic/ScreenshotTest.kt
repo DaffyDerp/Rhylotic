@@ -50,6 +50,7 @@ class ScreenshotTest {
     private enum class Size(val qualifiers: String) {
         Phone("w411dp-h891dp-normal-long-notround-port-hdpi"),
         SmallPhone("w360dp-h640dp-normal-notlong-notround-port-hdpi"),
+        Tablet("w1024dp-h768dp-large-notlong-notround-land-mdpi"),
     }
 
     private val themes = listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)
@@ -188,6 +189,8 @@ class ScreenshotTest {
                 }
             }
         },
+        "tablet-two-pane" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) },
+        "tablet-no-note" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = null) },
         "garden" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
         "garden-winter-night" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.winterNight, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
         "garden-autumn-rain" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.autumnEvening, cat = false, southern = true, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
@@ -220,16 +223,20 @@ class ScreenshotTest {
 
     @Test fun smallPhone() = shootAll(Size.SmallPhone)
 
+    /** Wide screens: the list and the open note side by side. */
+    @Test fun tablet() = shootAll(Size.Tablet, only = "tablet-")
+
     /** The largest system text size (font scale 2.0): layout faults show here first. One theme is enough. */
     @Test fun largeText() {
         RuntimeEnvironment.setFontScale(2f)
         try { shootAll(Size.SmallPhone, listOf(ThemeChoice.LIGHT), dir = "LargeText") } finally { RuntimeEnvironment.setFontScale(1f) }
     }
 
-    private fun shootAll(size: Size, themes: List<ThemeChoice> = this.themes, dir: String = size.name) {
+    private fun shootAll(size: Size, themes: List<ThemeChoice> = this.themes, dir: String = size.name, only: String? = null) {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         for (theme in themes) {
-            for ((name, content) in screens.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
+            val wanted = screens.filter { (n, _) -> if (only != null) n.startsWith(only) else !n.startsWith("tablet-") }
+            for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
                 captureRoboImage("build/outputs/roborazzi/$dir/${theme.name.lowercase()}/$name.png") {
                     CompositionLocalProvider(LocalInspectionMode provides true) {
                         RhyloticTheme(theme = theme) {

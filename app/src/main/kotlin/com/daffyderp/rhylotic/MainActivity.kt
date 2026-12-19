@@ -222,23 +222,50 @@ private fun RhyloticNavHost() {
         popExitTransition = { fadeOut(tween(NAV_MS)) + slideOutHorizontally(tween(NAV_MS)) { it / 12 } },
     ) {
         composable(Routes.NOTES) {
-            NotesListScreen(
-                onOpenNote = { nav.navigate(Routes.editor(it)) },
-                onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
-                onOpenSettings = { nav.navigate(Routes.SETTINGS) },
-                onOpenTrash = { nav.navigate(Routes.TRASH) },
-                onOpenWeb = { nav.navigate(Routes.web()) },
-                onOpenNewNoteAt = { id, cursor -> nav.navigate(Routes.editor(id, isNew = true, cursor = cursor)) },
-                onOpenCollection = { nav.navigate(Routes.collection(it)) },
-                onOpenTasks = { nav.navigate(Routes.TASKS) },
-                onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
-                onOpenGarden = { nav.navigate(Routes.GARDEN) },
-                onOpenSearchResult = { id, word -> nav.navigate(Routes.editor(id, find = word)) },
-                banner = { n ->
-                    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
-                    com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.navigate(Routes.SETTINGS) })
-                },
-            )
+            // On wide screens the note opens beside the list instead of over it.
+            val wide = twoPane()
+            var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            var openNew by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var openCursor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+            var openFind by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            fun show(id: String, isNew: Boolean = false, cursor: Int? = null, find: String? = null) {
+                if (wide) { open = id; openNew = isNew; openCursor = cursor; openFind = find }
+                else nav.navigate(Routes.editor(id, isNew = isNew, cursor = cursor, find = find))
+            }
+            androidx.activity.compose.BackHandler(enabled = wide && open != null) { open = null }
+            val list: @Composable () -> Unit = {
+                NotesListScreen(
+                    onOpenNote = { show(it) },
+                    onCreateNote = { show(it, isNew = true) },
+                    onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                    onOpenTrash = { nav.navigate(Routes.TRASH) },
+                    onOpenWeb = { nav.navigate(Routes.web()) },
+                    onOpenNewNoteAt = { id, cursor -> show(id, isNew = true, cursor = cursor) },
+                    onOpenCollection = { nav.navigate(Routes.collection(it)) },
+                    onOpenTasks = { nav.navigate(Routes.TASKS) },
+                    onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
+                    onOpenGarden = { nav.navigate(Routes.GARDEN) },
+                    onOpenSearchResult = { id, word -> show(id, find = word) },
+                    banner = { n ->
+                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
+                        com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.navigate(Routes.SETTINGS) })
+                    },
+                )
+            }
+            if (!wide) list()
+            else NotesTwoPane(list = list, detail = open?.let { id ->
+                {
+                    // Keyed by note, so each note gets its own editor state.
+                    androidx.compose.runtime.key(id) {
+                        EditorScreen(
+                            noteId = id, isNew = openNew, startCursor = openCursor, find = openFind,
+                            onBack = { open = null },
+                            onOpenNote = { show(it) },
+                            onShowInWeb = { nav.navigate(Routes.web(id)) },
+                        )
+                    }
+                }
+            })
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.CAPTURE, arguments = listOf(navArgument("start") { type = NavType.StringType; defaultValue = "TYPE" })) { entry ->
