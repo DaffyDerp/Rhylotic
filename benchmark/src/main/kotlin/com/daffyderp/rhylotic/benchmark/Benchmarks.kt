@@ -90,12 +90,12 @@ class NotesScrollBenchmark {
     @OptIn(ExperimentalMetricApi::class)
     @Test fun scroll5000Notes() = rule.measureRepeated(
         packageName = PACKAGE,
-        // Frame timing includes software rendering on CI; measure (where the list composes and
-        // places the cards coming into view) and recomposition are the app's own work per frame.
+        // Frame timing includes software rendering on CI; composing and placing the cards coming
+        // into view, recording their drawing, and recomposition are the app's own work per frame.
         metrics = listOf(
             FrameTimingMetric(),
-            TraceSectionMetric("measure", TraceSectionMetric.Mode.Average, label = "notes.measure"),
-            TraceSectionMetric("measure", TraceSectionMetric.Mode.Max, label = "notes.measure"),
+            TraceSectionMetric("AndroidOwner:measureAndLayout", TraceSectionMetric.Mode.Average, label = "notes.measureAndLayout"),
+            TraceSectionMetric("Record View#draw()", TraceSectionMetric.Mode.Average, label = "notes.record"),
             TraceSectionMetric("Recomposer:recompose", TraceSectionMetric.Mode.Average, label = "notes.recompose"),
         ),
         iterations = 5,
