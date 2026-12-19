@@ -1,6 +1,7 @@
 package com.daffyderp.rhylotic.core.data
 
 import androidx.test.core.app.ApplicationProvider
+import androidx.room.withTransaction
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -40,5 +41,21 @@ class StorageRepositoryTest : RepoTestBase() {
         assertEquals(1, storage.deleteUnused(listOf("a1", "a3")))
         assertNull(atts.get("a3")); assertNull(atts.file("a3"))
         assertTrue(atts.file("a1") != null)
+    }
+
+    @Test fun fiveThousandNotesAndTwoThousandAttachmentsCheckQuickly() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val atts = AttachmentRepository(ctx, db)
+        repeat(2_000) { atts.put("p$it", "p$it.jpg", "image/jpeg", 0, ByteArray(8)) }
+        db.withTransaction {
+            repeat(5_000) { i -> repo.save(com.daffyderp.rhylotic.core.model.Note("n$i", "Note $i", "Some text. ".repeat(20) + "![p](att:p${i % 1_900})", null, emptyList(), false, false, i.toLong(), i.toLong())) }
+        }
+        val storage = StorageRepository(ctx, db, atts, LockRepository(db, repo, VaultStore(tmp.newFile("v2.json").also { it.delete() }), iterations = 1_000))
+        val t0 = System.nanoTime()
+        val r = storage.report()
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        println("StorageRepositoryTest: ${r.notes} notes, ${r.attachments} attachments, ${r.unused.size} unused in $ms ms")
+        assertEquals(100, r.unused.size)
+        assertTrue("took $ms ms", ms < 3_000)
     }
 }
