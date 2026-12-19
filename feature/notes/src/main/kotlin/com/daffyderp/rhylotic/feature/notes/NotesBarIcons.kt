@@ -16,7 +16,7 @@ internal object NotesBarIcons {
      */
     val Constellation: ImageVector by lazy {
         val b = ImageVector.Builder(name = "Rhy.Constellation", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
-        fun line(d: String, w: Float = 1.15f) = b.addPath(addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+        fun line(d: String, w: Float = 1.35f) = b.addPath(addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
         fun star(x: Float, y: Float, r: Float) = b.addPath(addPathNodes("M${x - r} ${y}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"), fill = SolidColor(Color.Black))
         // The figure: a long arm up to the left, a short spur down, and a triangle to the right.
         line("M4.6 17.2L9.4 10.2")

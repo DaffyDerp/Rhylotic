@@ -86,7 +86,6 @@ import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.designsystem.staggered
 import com.daffyderp.rhylotic.core.designsystem.pressScale
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
-import com.daffyderp.rhylotic.core.designsystem.DockFade
 import com.daffyderp.rhylotic.core.designsystem.RhyMotion
 import com.daffyderp.rhylotic.core.designsystem.RhyShapes
 import com.daffyderp.rhylotic.core.model.Folder
@@ -420,11 +419,12 @@ fun NotesListContent(
                 )
             }
         }
-        if (!selecting) DockFade(Modifier.align(Alignment.BottomCenter), height = 40.dp)
         }
     }
     // Choosing notes isn't the moment to make new ones.
-    if (!selecting) NewNoteLayer(ways = ways, onCreateNote = actions.onCreateNote, expanded = fabExpanded, bottom = barHeight, initiallyOpen = initialFanOpen)
+    if (!selecting) NewNoteLayer(ways = ways, onCreateNote = actions.onCreateNote,
+        // At the largest text the label would make the button a wide slab over the list: the quill alone says it (TalkBack still hears "New note").
+        expanded = fabExpanded && !com.daffyderp.rhylotic.core.designsystem.largeText(), bottom = barHeight, initiallyOpen = initialFanOpen)
     }
 
     if (taggingMany && selecting) TagManyDialog(selection.size, onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() }, onDismiss = { taggingMany = false })

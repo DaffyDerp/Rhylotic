@@ -118,7 +118,7 @@ internal fun NewNoteLayer(
     Box(modifier.fillMaxSize()) {
         if (fan.open || shown > 0.01f) {
             // The scrim: warm and soft in Paper, deeper in the dark themes. A tap on it closes the fan.
-            val scrim = (if (p.dark) Color.Black else p.shadow).copy(alpha = if (p.dark) 0.5f else 0.22f)
+            val scrim = (if (p.dark) Color.Black else p.shadow).copy(alpha = if (p.dark) 0.52f else 0.28f)
             Box(
                 Modifier
                     .fillMaxSize()

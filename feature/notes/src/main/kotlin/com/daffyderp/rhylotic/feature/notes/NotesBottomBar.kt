@@ -68,18 +68,22 @@ fun NotesBottomBar(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .testTag("notes-bottom-bar"),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            for (place in NotesPlace.entries) {
-                BarItem(
-                    label = place.label,
-                    icon = place.icon(),
-                    selected = place == current,
-                    onClick = { onSelect(place) },
-                    modifier = Modifier.weight(1f),
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            // Every label at one size: the largest that lets the longest fit its share of the width.
+            val places = NotesPlace.entries
+            val labelWidth = with(LocalDensity.current) { ((maxWidth - ItemGap * (places.size - 1)) / places.size - ItemPad * 2).roundToPx() }
+            val style = rememberFittedStyle(places.map { it.label }, Rhy.type.meta, labelWidth)
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
+                for (place in places) {
+                    BarItem(
+                        label = place.label,
+                        icon = place.icon(),
+                        selected = place == current,
+                        style = style,
+                        onClick = { onSelect(place) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -92,13 +96,16 @@ private fun NotesPlace.icon(): ImageVector = when (this) {
     NotesPlace.Settings -> RhyIcons.Settings
 }
 
+private val ItemGap = 4.dp
+private val ItemPad = 2.dp
+
 @Composable
-private fun BarItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun BarItem(label: String, icon: ImageVector, selected: Boolean, style: TextStyle, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val p = Rhy.palette
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val ink by animateColorAsState(if (selected) p.accent else p.inkSoft, RhyMotion.snappy(), label = "barInk")
-    val wash by animateColorAsState(if (selected) p.accentWash.copy(alpha = if (p.dark) 0.7f else 0.6f) else Color.Transparent, RhyMotion.snappy(), label = "barWash")
+    val wash by animateColorAsState(if (selected) p.accentWash.copy(alpha = if (p.dark) 0.5f else 0.55f) else Color.Transparent, RhyMotion.snappy(), label = "barWash")
     Column(
         modifier
             .heightIn(min = 56.dp)
@@ -106,34 +113,31 @@ private fun BarItem(label: String, icon: ImageVector, selected: Boolean, onClick
             .clip(RhyShapes.control)
             .background(wash)
             .selectable(selected, interaction, indication = null, role = Role.Tab) { if (!selected) haptics.tick(); onClick() }
-            .padding(horizontal = 2.dp, vertical = 6.dp),
+            .padding(horizontal = ItemPad, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
-        FitLabel(label, Rhy.type.meta, ink)
+        Text(label, style = style, color = ink, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
     }
 }
 
 /**
- * One line of label that never clips or breaks inside a word: at very large text it steps its
- * size down until it fits the space it has (and never grows past the style's own size).
+ * Labels that never clip or break inside a word: at very large text the style steps down until
+ * the longest of [texts] fits [maxWidthPx] on one line (it never grows past the style's own size).
  */
 @Composable
-internal fun FitLabel(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val measurer = rememberTextMeasurer()
-        val density = LocalDensity.current
-        val max = constraints.maxWidth
-        val fitted = remember(text, style, max, density) {
-            var s = style
-            var steps = 0
-            while (steps < 14 && max > 0 && measurer.measure(text, s, maxLines = 1, softWrap = false).size.width > max) {
-                s = s.copy(fontSize = s.fontSize * 0.92f, lineHeight = s.lineHeight * 0.92f)
-                steps++
-            }
-            s
+internal fun rememberFittedStyle(texts: List<String>, style: TextStyle, maxWidthPx: Int): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(texts, style, maxWidthPx, density) {
+        var s = style
+        var steps = 0
+        fun widest() = texts.maxOf { measurer.measure(it, s, maxLines = 1, softWrap = false).size.width }
+        while (steps < 14 && maxWidthPx > 0 && widest() > maxWidthPx) {
+            s = s.copy(fontSize = s.fontSize * 0.93f, lineHeight = s.lineHeight * 0.93f)
+            steps++
         }
-        Text(text, style = fitted, color = color, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+        s
     }
 }
