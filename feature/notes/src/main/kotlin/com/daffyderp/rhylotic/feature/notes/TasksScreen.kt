@@ -15,7 +15,6 @@ import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
@@ -56,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -162,7 +161,8 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
         },
 ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Row(Modifier.padding(horizontal = Rhy.spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+            // Chip rows wrap rather than scroll or clip: at large text every chip stays whole on screen.
+            FlowRow(Modifier.padding(horizontal = Rhy.spacing.gutter).testTag("tasks-view-chips"), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
                 RhyChip(!calendar, { calendar = false }, label = { Text("List") }, modifier = Modifier.heightIn(min = 48.dp))
                 RhyChip(calendar, { calendar = true }, label = { Text("Calendar") }, modifier = Modifier.heightIn(min = 48.dp))
             }
@@ -206,7 +206,7 @@ private fun QuickAdd(today: LocalDate, onAdd: (String, TaskLine.When?) -> Unit) 
             keyboardActions = KeyboardActions(onDone = { submit() }),
             trailingIcon = { IconButton(onClick = submit, enabled = text.isNotBlank()) { Icon(RhyIcons.Add, contentDescription = "Add task") } },
 )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+        FlowRow(Modifier.testTag("tasks-due-chips"), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
             for ((v, label) in listOf(0 to "Today", 1 to "Tomorrow", -1 to "No date")) {
                 RhyChip(due == v, { due = v }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
             }
@@ -255,15 +255,19 @@ private fun priorityRank(p: String?) = when (p) { "high" -> 0; "medium" -> 1; "l
 private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit, onOpen: (TaskItem) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val overdue = t.bucket(today, LocalNow.current) == TaskBucket.OVERDUE
+    val titleStyle = MaterialTheme.typography.bodyLarge
+    // The checkbox and flag sit on the title's first line, centred halfway up its capitals (the
+    // line's optical centre), not on the middle of the row: a two-line title keeps its box by line 1.
+    val opticalRise = with(androidx.compose.ui.platform.LocalDensity.current) { (titleStyle.fontSize * OPTICAL_CENTRE_EM).roundToPx() }
     Column(modifier) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit task") { onOpen(t) }.padding(start = 8.dp, end = Rhy.spacing.gutter),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        RhyCheckbox(t.done, { onToggle(t) }, modifier = Modifier.semantics { contentDescription = spokenText(t.text) })
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        val onLineOne = Modifier.alignBy { it.measuredHeight / 2 + opticalRise }
+        RhyCheckbox(t.done, { onToggle(t) }, modifier = onLineOne.semantics { contentDescription = spokenText(t.text) })
+        Column(Modifier.weight(1f).alignBy(androidx.compose.ui.layout.FirstBaseline).padding(vertical = 8.dp)) {
             Text(
-                t.text.ifBlank { "Untitled task" }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                t.text.ifBlank { "Untitled task" }, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = if (t.done) colors.onSurfaceVariant else colors.onSurface, textDecoration = if (t.done) TextDecoration.LineThrough else null,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -274,11 +278,16 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
             }
         }
         t.priority?.let { p ->
-            Icon(RhyIcons.Flag, contentDescription = "$p priority", tint = priorityColor(p), modifier = Modifier.size(18.dp))
+            Box(onLineOne.size(24.dp), contentAlignment = Alignment.Center) {
+                Icon(RhyIcons.Flag, contentDescription = "$p priority", tint = priorityColor(p), modifier = Modifier.size(18.dp))
+            }
         }
     }
     }
 }
+
+/** Halfway up a capital, in ems above the baseline: where a mark beside a line looks centred on it. */
+private const val OPTICAL_CENTRE_EM = 0.35f
 
 @Composable
 private fun priorityColor(p: String): Color = when (p) {
