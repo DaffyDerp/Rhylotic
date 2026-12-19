@@ -365,6 +365,9 @@ fun EditorContent(
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
     var outlineOpen by remember { mutableStateOf(false) }
+    /** The table being edited as a grid, and where it is in the text (null range: a new one). */
+    var tableEditing by remember { mutableStateOf<Pair<com.daffyderp.rhylotic.core.model.MarkdownTable, IntRange?>?>(null) }
+    val tableHere = remember(field.text, field.selection.start) { com.daffyderp.rhylotic.core.model.MarkdownTable.at(field.text, field.selection.start) }
     var commentsOpen by remember { mutableStateOf(initialCommentsOpen) }
     var commentFocus by remember { mutableStateOf<Long?>(null) }
     /** Writing a new comment on (quote, start), or editing one. */
@@ -477,6 +480,10 @@ fun EditorContent(
                                 )
                             }
                             if (writing) DropdownMenuItem(text = { Text("Outline") }, onClick = { menu = false; outlineOpen = true })
+                            if (writing) DropdownMenuItem(
+                                text = { Text(if (tableHere != null) "Edit table" else "Insert table") },
+                                onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
+                            )
                             if (writing && canComment) DropdownMenuItem(text = { Text("Comment on selection") }, onClick = { menu = false; requestComment() })
                             if (canComment) DropdownMenuItem(
                                 text = { Text(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments") },
@@ -650,40 +657,68 @@ fun EditorContent(
                         // Writing: the native live-preview editor; the header scrolls with the text in the
                         // same native scroll container, so the two move together frame for frame.
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                        com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
-                            value = field,
-                            onValueChange = {
-                                pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
-                                field = it; if (it.text != state.body) actions.onBody(it.text)
-                            },
-                            modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
-                            hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
-                            focusMode = reading.focus,
-                            typewriter = reading.typewriter,
-                            matches = matches,
-                            currentMatch = current,
-                            historyKey = state.note?.takeIf { !state.isLocked }?.id,
-                            loadHistory = undoStore::load,
-                            saveHistory = undoStore::save,
-                            onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
-                            padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
-                            header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
-                            onView = { liveView.value = it },
-                            comments = anchors.map { (c, r) -> c.id to r },
-                            onCommentTap = { id -> commentFocus = id; commentsOpen = true },
-                            onCommentRequest = if (canComment) ({ requestComment() }) else null,
-                            onShortcut = { key, shift ->
-                                when (key) {
-                                    android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
-                                    android.view.KeyEvent.KEYCODE_F -> { if (shift) actions.onSearchAll() else findOpen = true; true }
-                                    android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
-                                    android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
-                                    android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
-                                    android.view.KeyEvent.KEYCODE_M -> { if (canComment) requestComment(); canComment }
-                                    else -> false
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                            com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
+                                value = field,
+                                onValueChange = {
+                                    pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
+                                    field = it; if (it.text != state.body) actions.onBody(it.text)
+                                },
+                                modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
+                                hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
+                                focusMode = reading.focus,
+                                typewriter = reading.typewriter,
+                                matches = matches,
+                                currentMatch = current,
+                                historyKey = state.note?.takeIf { !state.isLocked }?.id,
+                                loadHistory = undoStore::load,
+                                saveHistory = undoStore::save,
+                                onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
+                                padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
+                                header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
+                                onView = { liveView.value = it },
+                                comments = anchors.map { (c, r) -> c.id to r },
+                                onCommentTap = { id -> commentFocus = id; commentsOpen = true },
+                                onCommentRequest = if (canComment) ({ requestComment() }) else null,
+                                onShortcut = { key, shift ->
+                                    when (key) {
+                                        android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
+                                        android.view.KeyEvent.KEYCODE_F -> { if (shift) actions.onSearchAll() else findOpen = true; true }
+                                        android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
+                                        android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
+                                        android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
+                                        android.view.KeyEvent.KEYCODE_M -> { if (canComment) requestComment(); canComment }
+                                        else -> false
+                                    }
+                                },
+                            )
+                            // The table editor lies over the page in the same window; the note's editor
+                            // stays alive under it, so writing the table back is one step Undo can take.
+                            tableEditing?.let { (t, at) ->
+                                androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(Rhy.palette.page)) {
+                                    TableEditor(
+                                        initial = t, isNew = at == null,
+                                        onCancel = { tableEditing = null },
+                                        onDone = { done ->
+                                            val text = field.text
+                                            val md = done.render()
+                                            val edit = if (at != null) Edit(text.replaceRange(at.first, at.last, md), at.first + md.length, at.first + md.length)
+                                            else {
+                                                // A new table goes on its own lines at the cursor.
+                                                val c = field.selection.start.coerceIn(0, text.length)
+                                                val head = text.substring(0, c); val tail = text.substring(c)
+                                                val before = when { c == 0 || head.endsWith("\n\n") -> ""; head.endsWith("\n") -> "\n"; else -> "\n\n" }
+                                                val after = when { tail.isEmpty() || tail.startsWith("\n\n") -> ""; tail.startsWith("\n") -> "\n"; else -> "\n\n" }
+                                                val ins = before + md + after
+                                                Edit(text.substring(0, c) + ins + text.substring(c), c + before.length + md.length, c + before.length + md.length)
+                                            }
+                                            applyEdit(edit)
+                                            tableEditing = null
+                                        },
+                                    )
                                 }
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
