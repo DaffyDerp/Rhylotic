@@ -172,7 +172,8 @@ fun EditorScreen(
         }
     }
     val lookup = remember(data) {
-        NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, it.body) } }
+        // A locked note embeds as a locked card: its text stays sealed even when shown inside another note.
+        NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, if (it.locked) "🔒 This note is locked." else it.body) } }
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalAttachments provides resolver, LocalNoteLookup provides lookup) {
     EditorContent(
@@ -318,7 +319,8 @@ fun EditorContent(
                             DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
                             if (state.isLocked) DropdownMenuItem(text = { Text("Remove lock") }, onClick = { menu = false; actions.onRemoveLock() })
                             else if (!state.lockedClosed) DropdownMenuItem(text = { Text("Lock note…") }, onClick = { menu = false; lockDialog = true })
-                            if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
+                            // Not for locked notes: a template is an ordinary note, so it would expose the text.
+                            if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
                                 DropdownMenuItem(text = { Text("Save as template") }, onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
                             DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })

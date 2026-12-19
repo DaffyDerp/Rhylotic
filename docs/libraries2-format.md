@@ -76,3 +76,11 @@ Plain `.md` files under `notes/[<notebook>/]<folder path>/`, with front matter a
 above, and attachment links rewritten to relative paths into `attachments/`.
 Folder structure comes from the file path. This zip has no
 `backup/libraries2-backup.json`.
+
+## Locked notes and the PIN vault (checked against app.js: eb, iJ, O_, Qx, Xx, ob, Bl, lL, rJ)
+
+- `meta.vault` (in every backup): `{v: 2, kdf: {algorithm: "argon2id", params: {memory: 65536, iterations: 3, parallelism: 1}, salt} | {algorithm: "pbkdf2-sha256", params: {iterations: 600000}, salt}, iv, wrapped, recovery: {iv, wrapped}, pinLength, created, bio}`. `params` may be flat on `kdf`. Version 1 vaults have no `kdf`: PBKDF2-SHA256(PIN, salt, `iter` or 150000).
+- Vault key (32 bytes) = AES-256-GCM-decrypt(KDF(UTF-8 PIN, base64 salt) → 32 bytes, `iv`, `wrapped`).
+- Recovery key: the printed text is base32 over `0123456789ABCDEFGHJKMNPQRSTVWXYZ` (O→0, I/L→1, other characters ignored) → 32 raw bytes; AES-GCM-decrypt(`recovery.iv`, `recovery.wrapped`) → vault key.
+- A locked note's `lock.payload` = `{v: 1, iv, data}` (standard base64): AES-GCM(vault key, iv) → JSON `{title, body, props, noteTags}`. `lock.atts` lists attachments encrypted with the vault.
+- Rhylotic: Libraries2Vault opens these; Libraries2Importer.importLocked re-locks them under Rhylotic's vault. Vectors: tools/l2_vault_vectors.js (hash-wasm + WebCrypto).

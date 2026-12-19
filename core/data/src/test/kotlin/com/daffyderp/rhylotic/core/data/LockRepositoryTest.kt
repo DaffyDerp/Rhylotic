@@ -35,6 +35,11 @@ class LockRepositoryTest : RepoTestBase() {
         assertTrue(repo.tagCounts.first().none { it.tag == "private" })
         assertEquals(emptyList<String>(), repo.backlinks("Seed list").first().map { it.id })
         assertEquals("sapphire, older version kept in history", locks.read(id)!!.body)
+        // A duplicate stays locked: same sealed text, still nothing searchable.
+        val copy = repo.duplicate(id)!!
+        assertTrue(repo.getNote(copy)!!.locked)
+        assertEquals("", repo.getNote(copy)!!.body)
+        assertEquals("sapphire, older version kept in history", locks.read(copy)!!.body)
     }
 
     @Test fun closingNeedsThePasswordAgainAndEditsStaySealed() = runBlocking {
