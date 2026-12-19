@@ -145,20 +145,18 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                         if (preview.isNotEmpty()) {
                             Text(preview, style = MaterialTheme.typography.bodyMedium, color = Rhy.palette.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        val meta = listOfNotNull(note.trashedAt?.let { "Trashed ${relativeTime(it)}" }, note.folderId?.let(folderName::get)?.let { "from $it" }).joinToString(" · ")
+                        val meta = listOfNotNull(note.trashedAt?.let { "Trashed ${trashedWhen(it)}" }, note.folderId?.let(folderName::get)?.let { "from $it" }).joinToString(" · ")
                         val buttons: @Composable () -> Unit = {
                             RhyTextButton(onClick = { actions.onRestore(note) }, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.ink) { Text("Restore") }
                             RhyTextButton(onClick = { confirmDelete = note }, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.danger) {
                                 Text("Delete")
                             }
                         }
-                        if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
-                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkSoft)
-                            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) { buttons() }
-                        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.weight(1f))
-                            buttons()
-                        }
+                        MetaAndActions(
+                            meta = { Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkSoft) },
+                            actions = { Row(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalAlignment = Alignment.CenterVertically) { buttons() } },
+                            gap = s.sm,
+                        )
                     }
                 }
             }
@@ -192,4 +190,53 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
             dismissButton = { RhyTextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
 )
     }
+}
+
+/**
+ * The date line and the card's actions on one row when the line fits beside them whole; otherwise
+ * the line gets the card's width and the actions go under it, at the right. So "Trashed Dec 10"
+ * never breaks across two lines to make room for buttons.
+ */
+@Composable
+internal fun MetaAndActions(meta: @Composable () -> Unit, actions: @Composable () -> Unit, gap: androidx.compose.ui.unit.Dp) {
+    androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val width = constraints.maxWidth
+        val gapPx = gap.roundToPx()
+        val act = subcompose("actions", actions).single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val metaM = subcompose("meta", meta).single()
+        val oneRow = metaM.maxIntrinsicWidth(Int.MAX_VALUE) + gapPx + act.width <= width
+        if (oneRow) {
+            val m = metaM.measure(androidx.compose.ui.unit.Constraints(maxWidth = width - gapPx - act.width))
+            val h = maxOf(m.height, act.height)
+            layout(width, h) {
+                m.place(0, (h - m.height) / 2)
+                act.place(width - act.width, (h - act.height) / 2)
+            }
+        } else {
+            val m = metaM.measure(androidx.compose.ui.unit.Constraints(maxWidth = width))
+            layout(width, m.height + act.height) {
+                m.place(0, 0)
+                act.place(width - act.width, m.height)
+            }
+        }
+    }
+}
+
+/**
+ * When a note was trashed, for its card: "3h" and "2d" for the last week, then the date, with the
+ * year only when it isn't this year ("Dec 10", but "Dec 10, 2025").
+ */
+fun trashedWhen(
+    at: Long,
+    now: Long = System.currentTimeMillis(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    locale: java.util.Locale = java.util.Locale.getDefault(),
+): String {
+    if (now - at < java.util.concurrent.TimeUnit.DAYS.toMillis(7)) return relativeTime(at, now)
+    val day = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+    val thisYear = java.time.Instant.ofEpochMilli(now).atZone(zone).year == day.year
+    val skeleton = if (thisYear) "MMMd" else "yMMMd"
+    val pattern = runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton) }.getOrNull()
+        ?: if (thisYear) "MMM d" else "MMM d, y"
+    return java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(day)
 }
