@@ -11,13 +11,13 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: benchmark-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   bench:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[bench]') || contains(github.event.head_commit.message, '[release]')
+    # At job level, so an ordinary push (whose job is skipped) never cancels a running benchmark.
+    concurrency:
+      group: benchmark-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
