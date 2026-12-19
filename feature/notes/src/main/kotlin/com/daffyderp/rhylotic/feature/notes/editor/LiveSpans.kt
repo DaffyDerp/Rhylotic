@@ -104,7 +104,7 @@ internal class QuoteBarSpan(private val color: Int, private val width: Float, pr
     override fun drawLeadingMargin(c: Canvas, p: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout) {
         val old = p.color; val style = p.style
         p.color = color; p.style = Paint.Style.FILL
-        val (t, b) = withoutEdgeInsets(p, top, baseline, bottom, text, start, end)
+        val t = top.toFloat(); val b = bottom.toFloat()
         c.drawRect(x.toFloat(), t, x + dir * width, b, p)
         p.color = old; p.style = style
     }
@@ -115,7 +115,7 @@ internal class BlockSpan(private val color: Int, private val radius: Float, priv
     override fun drawBackground(c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
         val old = p.color
         p.color = color
-        val (t, b) = withoutEdgeInsets(p, top, baseline, bottom, text, start, end)
+        val t = top.toFloat(); val b = bottom.toFloat()
         val r = RectF(left.toFloat(), t, right.toFloat(), b)
         if (first || last) {
             c.save(); c.clipRect(r)
@@ -165,29 +165,6 @@ internal class ShortLineSpan(private val factor: Float) : android.text.style.Lin
     }
 }
 
-/**
- * Room above the first line and below the last, as line height rather than view padding: a text
- * view clips scrolling text at its padding, which would leave dead bands under a header drawn over
- * the top and above the toolbar. Covering the whole text, it survives every edit.
- */
-internal class EdgeInsetSpan(val top: Int, val bottom: Int) : android.text.style.LineHeightSpan {
-    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
-        if (start == 0) { fm.ascent -= top; fm.top -= top }
-        if (end >= text.length) { fm.descent += bottom; fm.bottom += bottom }
-    }
-}
-
-/**
- * The first and last lines carry the editor's edge insets in their height; backgrounds and margin
- * rules drawn on those lines stop at the text, not at the inset.
- */
-internal fun withoutEdgeInsets(p: Paint, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int): Pair<Float, Float> {
-    val fm = p.fontMetrics
-    val pad = p.textSize * 0.35f
-    val t = if (start == 0) maxOf(top.toFloat(), baseline + fm.ascent - pad) else top.toFloat()
-    val b = if (end >= text.length) minOf(bottom.toFloat(), baseline + fm.descent + pad) else bottom.toFloat()
-    return t to b
-}
 
 /** Space above a heading (on its first line), so sections breathe as they do in the reading view. */
 internal class SpaceAboveSpan(private val px: Int) : android.text.style.LineHeightSpan, LiveMark {

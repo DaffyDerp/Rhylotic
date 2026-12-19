@@ -440,12 +440,13 @@ fun EditorContent(
                         IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.undo()) actions.onUndo() }, enabled = state.canUndo || !state.formatted) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
                         IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.redo()) actions.onRedo() }, enabled = state.canRedo || !state.formatted) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
-                    IconButton(onClick = { actions.onFormatted(!state.formatted) }) {
-                        Icon(
-                            if (state.formatted) RhyIcons.Quill else RhyIcons.Visible,
-                            contentDescription = if (state.formatted) "Edit Markdown" else "Show formatted",
-                        )
-                    }
+                    // Said in words, not a quill or an eye: which view you are in, and the other one beside it.
+                    com.daffyderp.rhylotic.core.designsystem.RhySegmented(
+                        options = listOf(false, true), selected = state.formatted, onSelect = { actions.onFormatted(it) },
+                        label = { if (it) "Read" else "Write" },
+                        // As wide as its two words, segments equal: it must leave room for the menu.
+                        modifier = Modifier.padding(end = 4.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("view-switch"),
+                    )
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

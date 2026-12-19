@@ -163,7 +163,7 @@ class LongNoteTypingBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
         setupBlock = {
             startActivityAndWait { intent: Intent -> intent.putExtra("benchRoute", "longnote"); intent.putExtra("longNoteWords", 100_000) }
-            device.wait(Until.findObject(By.desc("Edit Markdown")), 30_000)?.click()
+            device.wait(Until.findObject(By.text("Write")), 30_000)?.click()
         },
     ) {
         val editor = need("editor")

@@ -154,8 +154,8 @@ class NoteSafetyUiTest {
         val id = runBlocking { data.notes.createNote(title = "Groceries", body = "eggs and milk") }
         settle { compose.onAllNodesWithTextSafe("Groceries") }
         compose.onNodeWithText("Groceries", useUnmergedTree = true).performClick()
-        settle { compose.onAllNodesWithDescriptionSafe("Edit Markdown") }
-        compose.onNodeWithContentDescription("Edit Markdown").performClick()
+        settle { compose.onAllNodesWithTextSafe("Write") }
+        compose.onNodeWithText("Write").performClick()
         compose.onNodeWithContentDescription("Title").performTextClearance()
         compose.clearNote()
         back()
