@@ -39,6 +39,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -230,7 +237,8 @@ fun NotesListScreen(
         )
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner)
+    val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -259,6 +267,8 @@ fun NotesListContent(
     /** For previews and tests: start with the New note fan open. */
     initialFanOpen: Boolean = false,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    /** How many notes are in the trash, when known: shown beside Trash, and as a link when the list is empty. */
+    trashCount: Int? = null,
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -270,55 +280,73 @@ fun NotesListContent(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
-    val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex < 2 } }
     val scope = rememberCoroutineScope()
-    // The bar's measured height (with the gesture-bar inset): the New note button floats just above it.
-    var barHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val barHeight = with(androidx.compose.ui.platform.LocalDensity.current) { barHeightPx.toDp() }
-    val ways = remember(actions) {
-        listOf(
-            NewNoteWay("Voice note", RhyIcons.Mic, actions.onVoiceNote ?: actions.onQuickCapture),
-            NewNoteWay("Photo", RhyIcons.Camera, actions.onPhotoNote ?: actions.onQuickCapture),
-            NewNoteWay("From template", RhyIcons.Copy, actions.onNewFromTemplate),
-            NewNoteWay("Quick capture", RhyIcons.Lightbulb, actions.onQuickCapture),
+    // The large title follows the list even when it moves without a finger (restored position, a
+    // jump to the end): past the first row it is collapsed, so a scrolled list never sits under a
+    // half-open title.
+    androidx.compose.runtime.LaunchedEffect(listState, scroll) {
+        androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex > 0 }.collect { past ->
+            val limit = scroll.state.heightOffsetLimit
+            if (past && limit > -100_000f && scroll.state.heightOffset > limit) scroll.state.heightOffset = limit
+        }
+    }
+    // At the largest text sizes the screen starts with the title settled into the small bar: the
+    // list (or the first-run page) gets the room, and pulling down still opens the large title.
+    val large = com.daffyderp.rhylotic.core.designsystem.largeText()
+    androidx.compose.runtime.LaunchedEffect(large, scroll) {
+        if (!large) return@LaunchedEffect
+        val limit = androidx.compose.runtime.snapshotFlow { scroll.state.heightOffsetLimit }.first { it > -100_000f && it < 0f }
+        scroll.state.heightOffset = limit
+    }
+    val newNote = remember(actions) {
+        DockPrimary(
+            label = "New note",
+            icon = RhyIcons.Quill,
+            onClick = actions.onCreateNote,
+            ways = listOf(
+                DockWay("Voice note", RhyIcons.Mic, start = actions.onVoiceNote ?: actions.onQuickCapture),
+                DockWay("Photo", RhyIcons.Camera, start = actions.onPhotoNote ?: actions.onQuickCapture),
+                DockWay("From template", RhyIcons.Copy, start = actions.onNewFromTemplate),
+                // Not a duplicate of Voice and Photo: Capture also reads text or a code from the camera and jots tasks for today.
+                DockWay("Quick capture", RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = actions.onQuickCapture),
+            ),
+            waysLabel = "More ways to start a note",
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
     RhyScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        // Snackbars rise above the New note button rather than slide under it.
-        snackbarHost = { RhySnackbarHost(snackbar, Modifier.padding(bottom = if (selecting) 0.dp else NewNoteButtonHeight + NewNoteButtonMargin)) },
+        snackbarHost = { RhySnackbarHost(snackbar) },
         bottomBar = {
-            NotesBottomBar(
-                current = NotesPlace.Notes,
-                onSelect = { place ->
-                    when (place) {
-                        // Notes is here already: it brings the list back to all notes, then to the top.
-                        NotesPlace.Notes -> when {
-                            state.tagFilter != null -> actions.onFilterTag(null)
-                            state.folderId != null -> actions.onOpenFolder(null)
-                            else -> scope.launch { listState.animateScrollToItem(0) }
-                        }
-                        NotesPlace.Tasks -> actions.onOpenTasks()
-                        NotesPlace.Web -> actions.onOpenWeb()
-                        NotesPlace.Settings -> actions.onOpenSettings()
-                    }
-                },
-                modifier = Modifier.onSizeChanged { barHeightPx = it.height },
-            )
-        },
-        topBar = {
-            if (selecting) SelectionBar(
-                count = selection.size,
+            if (selecting) NotesSelectionDock(
                 allPinned = notes.itemSnapshotList.items.filter { it.id in selection }.let { s -> s.isNotEmpty() && s.all { it.pinned } },
                 folders = state.folders,
-                onClose = { selection = emptyList() },
                 onPin = { pin -> actions.onPinMany(selection, pin); selection = emptyList() },
                 onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
                 onTag = { taggingMany = true },
                 onTrash = { actions.onTrashMany(selection); selection = emptyList() },
-            ) else RhyLargeTopBar(
+            ) else PlacesDock(
+                current = Place.Notes,
+                onPlace = { place ->
+                    when (place) {
+                        // Notes is here already: it brings the list back to all notes, then to the top.
+                        Place.Notes -> when {
+                            state.tagFilter != null -> actions.onFilterTag(null)
+                            state.folderId != null -> actions.onOpenFolder(null)
+                            else -> scope.launch { listState.animateScrollToItem(0); scroll.state.heightOffset = 0f }
+                        }
+                        Place.Tasks -> actions.onOpenTasks()
+                        Place.Web -> actions.onOpenWeb()
+                        Place.Settings -> actions.onOpenSettings()
+                    }
+                },
+                primary = newNote,
+                initialFanOpen = initialFanOpen,
+            )
+        },
+        topBar = {
+            if (selecting) SelectionTopBar(count = selection.size, onClose = { selection = emptyList() })
+            else RhyLargeTopBar(
                 title = {
                     val heading = state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name
                     if (heading == null) com.daffyderp.rhylotic.core.designsystem.RhyWordmark()
@@ -335,18 +363,23 @@ fun NotesListContent(
                         }
                     }
                 },
-                // Only search up here; the places are labelled in the bar below, sorting sits above the list.
+                // Search, and More: tags and the trash, reachable from every state of the list.
                 actions = {
                     IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) actions.onQuery("") }) {
                         Icon(if (searchOpen) RhyIcons.Close else RhyIcons.Search, contentDescription = if (searchOpen) "Close search" else "Search notes")
                     }
+                    NotesMoreMenu(
+                        showTags = state.tags.isNotEmpty(),
+                        trashCount = trashCount,
+                        onTags = { tagSheet = true },
+                        onTrash = actions.onOpenTrash,
+                    )
                 },
                 scrollBehavior = scroll,
-)
+            )
         },
-) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
             AnimatedVisibility(searchOpen) {
                 Column {
                     SearchField(state.query, actions.onQuery, onSubmit = actions.onRememberSearch)
@@ -371,60 +404,55 @@ fun NotesListContent(
                     RhyIcons.SearchOff, "Nothing found",
                     "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
                 )
-                state.totalNotes == 0 && state.folders.isEmpty() -> MessageState(
-                    RhyIcons.Book, "A blank page",
-                    "Your notes will gather here. Start with a thought, a list or a line you want to keep.",
-                    actionLabel = "Write the first note",
-                    onAction = actions.onCreateNote,
-                )
-                else -> NoteList(
-                    listState = listState,
-                    state = state,
-                    notes = notes,
-                    onOpenNote = actions.onOpenNote,
-                    onOpenSearchResult = actions.onOpenSearchResult,
-                    onOpenFolder = actions.onOpenFolder,
-                    onNewFolder = { newFolderDialog = true },
-                    onOpenTags = { tagSheet = true },
-                    onSort = actions.onSort,
-                    onOpenTrash = actions.onOpenTrash,
-                    folderExtra = {
-                        val fid = state.folderId ?: return@NoteList
-                        if (folderCollection != null) {
-                            RhyActionChip(
-                                onClick = { actions.onOpenCollection(fid) },
-                                label = { Text("Open as ${folderCollection.items}") },
-                                leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-)
-                        } else {
-                            RhyActionChip(
-                                onClick = { actions.onMakeCollection(fid) },
-                                label = { Text("Make a collection") },
-                                leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-)
-                        }
-                    },
-                    onClearTag = { actions.onFilterTag(null) },
-                    onPin = actions.onPin,
-                    onDuplicate = actions.onDuplicate,
-                    onTrash = actions.onTrash,
-                    onMove = actions.onMove,
-                    onRenameFolder = actions.onRenameFolder,
-                    onDeleteFolder = actions.onDeleteFolder,
-                    onRememberSearch = actions.onRememberSearch,
-                    selection = selection,
-                    onToggleSelect = toggle,
-                )
+                state.totalNotes == 0 && state.folders.isEmpty() -> BlankPage(trashCount = trashCount, onOpenTrash = actions.onOpenTrash)
+                else -> Box(Modifier.fillMaxSize()) {
+                    NoteList(
+                        listState = listState,
+                        state = state,
+                        notes = notes,
+                        onOpenNote = actions.onOpenNote,
+                        onOpenSearchResult = actions.onOpenSearchResult,
+                        onOpenFolder = actions.onOpenFolder,
+                        onNewFolder = { newFolderDialog = true },
+                        onSort = actions.onSort,
+                        folderExtra = {
+                            val fid = state.folderId ?: return@NoteList
+                            if (folderCollection != null) {
+                                RhyActionChip(
+                                    onClick = { actions.onOpenCollection(fid) },
+                                    label = { Text("Open as ${folderCollection.items}") },
+                                    leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                )
+                            } else {
+                                RhyActionChip(
+                                    onClick = { actions.onMakeCollection(fid) },
+                                    label = { Text("Make a collection") },
+                                    leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                )
+                            }
+                        },
+                        onClearTag = { actions.onFilterTag(null) },
+                        onPin = actions.onPin,
+                        onDuplicate = actions.onDuplicate,
+                        onTrash = actions.onTrash,
+                        onMove = actions.onMove,
+                        onRenameFolder = actions.onRenameFolder,
+                        onDeleteFolder = actions.onDeleteFolder,
+                        onRememberSearch = actions.onRememberSearch,
+                        selection = selection,
+                        onToggleSelect = toggle,
+                    )
+                    // Cards scrolled up under the title soften into the canvas instead of being sliced.
+                    val p = Rhy.palette
+                    if (listState.canScrollBackward) Box(
+                        Modifier.fillMaxWidth().height(14.dp).align(Alignment.TopCenter)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.canvas, p.canvas.copy(alpha = 0f)))),
+                    )
+                }
             }
         }
-        }
-    }
-    // Choosing notes isn't the moment to make new ones.
-    if (!selecting) NewNoteLayer(ways = ways, onCreateNote = actions.onCreateNote,
-        // At the largest text the label would make the button a wide slab over the list: the quill alone says it (TalkBack still hears "New note").
-        expanded = fabExpanded && !com.daffyderp.rhylotic.core.designsystem.largeText(), bottom = barHeight, initiallyOpen = initialFanOpen)
     }
 
     if (taggingMany && selecting) TagManyDialog(selection.size, onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() }, onDismiss = { taggingMany = false })
@@ -453,6 +481,75 @@ fun NotesListContent(
             onDismiss = { newFolderDialog = false },
             onConfirm = { actions.onCreateFolder(it); newFolderDialog = false },
         )
+    }
+}
+
+/**
+ * The top bar's More: the list's quieter destinations, by name. Tags (filtering by one) and the
+ * Trash, with how many notes it holds when that's known. It is in the top bar, so it is there in
+ * every state: empty, in a folder, filtered by a tag, while searching.
+ */
+@Composable
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit) {
+    val p = Rhy.palette
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(RhyIcons.More, contentDescription = "More") }
+        RhyDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (showTags) DropdownMenuItem(
+                text = { Text("Filter by tag…") },
+                leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+                onClick = { open = false; onTags() },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            DropdownMenuItem(
+                text = { Text("Trash") },
+                leadingIcon = { Icon(RhyIcons.Delete, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+                trailingIcon = trashCount?.takeIf { it > 0 }?.let { n -> { Text("$n", style = Rhy.type.meta, color = p.inkSoft) } },
+                onClick = { open = false; onTrash() },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The first run, or a library emptied into the trash: an engraved open book, a line, and one
+ * sentence that points at the dock's New note (the screen's one primary action) instead of
+ * offering a second button. It scrolls, so it fits at any text size.
+ */
+@Composable
+private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    val large = com.daffyderp.rhylotic.core.designsystem.largeText()
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("blank-page"), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(s.md),
+            modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = s.xl, vertical = s.lg),
+        ) {
+            com.daffyderp.rhylotic.core.designsystem.EngravingArt(com.daffyderp.rhylotic.core.designsystem.Engraving.OpenBook, Modifier.size(if (large) 72.dp else 160.dp))
+            Text(
+                "A blank page",
+                style = MaterialTheme.typography.headlineSmall,
+                color = p.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                "Tap New note below to write the first. Hold it to begin with your voice, a photo or a template.",
+                style = Rhy.type.caption.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                color = p.inkSoft,
+                textAlign = TextAlign.Center,
+            )
+            if (trashCount != null && trashCount > 0) {
+                RhyTextButton(onClick = onOpenTrash, contentColor = p.inkSoft) {
+                    Icon(RhyIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(if (trashCount == 1) "1 note in the trash" else "$trashCount notes in the trash")
+                }
+            }
+        }
     }
 }
 
@@ -517,9 +614,7 @@ private fun NoteList(
     onOpenNote: (String) -> Unit,
     onOpenFolder: (String?) -> Unit,
     onNewFolder: () -> Unit,
-    onOpenTags: () -> Unit,
     onSort: (NoteSort) -> Unit = {},
-    onOpenTrash: () -> Unit = {},
     folderExtra: @Composable () -> Unit = {},
     onClearTag: () -> Unit,
     onPin: (NoteSummary) -> Unit,
@@ -538,9 +633,8 @@ private fun NoteList(
     val stagger = com.daffyderp.rhylotic.core.designsystem.rememberStagger()
     LazyColumn(
         state = listState,
-        // The list ends at the bar; below the last card it keeps the New note button's height and its
-        // margins, so the last card always scrolls clear of the button.
-        contentPadding = PaddingValues(top = s.xs, bottom = NewNoteButtonHeight + NewNoteButtonMargin * 2),
+        // The list ends at the dock (the Scaffold's padding); nothing floats over it, so the end needs only breathing room.
+        contentPadding = PaddingValues(top = s.xs, bottom = s.lg),
         modifier = Modifier.fillMaxSize().testTag("notes"),
     ) {
         if (state.tagFilter != null && !state.searching) {
@@ -565,16 +659,6 @@ private fun NoteList(
                     contentPadding = PaddingValues(horizontal = s.gutter, vertical = s.sm),
                     horizontalArrangement = Arrangement.spacedBy(s.sm),
                 ) {
-                    if (state.tags.isNotEmpty() && state.folderId == null) {
-                        item(key = "tags-chip") {
-                            RhyActionChip(
-                                onClick = onOpenTags,
-                                label = { Text("Tags") },
-                                leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-)
-                        }
-                    }
                     if (state.folderId != null) item(key = "collection-chip") { folderExtra() }
                     items(state.childFolders, key = { it.id }) { folder ->
                         FolderChip(
@@ -592,15 +676,6 @@ private fun NoteList(
                             modifier = Modifier.heightIn(min = 48.dp),
 )
                     }
-                    // Trash at the end of the shelf, like the last folder.
-                    if (state.folderId == null) item(key = "trash-chip") {
-                        RhyActionChip(
-                            onClick = onOpenTrash,
-                            label = { Text("Trash") },
-                            leadingIcon = { Icon(RhyIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-)
-                    }
                 }
             }
             if (notes.itemCount == 0) {
@@ -615,7 +690,7 @@ private fun NoteList(
             }
         }
         if (!state.searching && notes.itemCount > 0) {
-            item(key = "sort") { SortControl(state.sort, onSort, onOpenTags = onOpenTags, showTags = state.tags.isNotEmpty() && state.tagFilter == null) }
+            item(key = "sort") { SortControl(state.sort, onSort) }
         }
         items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
             val note = notes[index] ?: return@items
@@ -653,21 +728,21 @@ private fun NoteList(
 }
 
 /**
- * How the list is ordered, said in words above it: "Sort  Last edited ⌄". Tapping offers the
- * orders, and filtering by a tag.
+ * How the list is ordered, said in words above it: "Sort  Last edited ⌄", in ink rather than the
+ * accent (the accent is for the primary action and the current place). Tapping offers the orders.
  */
 @Composable
-private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit, onOpenTags: () -> Unit, showTags: Boolean) {
+private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit) {
     val s = Rhy.spacing
     val p = Rhy.palette
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(start = s.gutter - 14.dp, end = s.gutter, top = s.xxs)) {
         Box {
-            RhyTextButton(onClick = { menu = true }) {
+            RhyTextButton(onClick = { menu = true }, contentColor = p.inkSoft) {
                 Icon(RhyIcons.Sort, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
                 Text("Sort", color = p.inkSoft)
-                Text(sort.label, color = p.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Icon(RhyIcons.ChevronDown, contentDescription = null, tint = p.accent, modifier = Modifier.size(16.dp))
+                Text(sort.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(RhyIcons.ChevronDown, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(16.dp))
             }
             RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 NoteSort.entries.forEach { o ->
@@ -675,14 +750,6 @@ private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit, onOpenTags: 
                         text = { Text(o.label, color = if (o == sort) p.accent else p.ink) },
                         trailingIcon = if (o == sort) ({ Icon(RhyIcons.CheckCircle, contentDescription = "Current", tint = p.accent, modifier = Modifier.size(18.dp)) }) else null,
                         onClick = { onSort(o); menu = false },
-                    )
-                }
-                if (showTags) {
-                    RhyRule()
-                    DropdownMenuItem(
-                        text = { Text("Filter by tag…") },
-                        leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        onClick = { menu = false; onOpenTags() },
                     )
                 }
             }
@@ -722,7 +789,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                 }
                 .padding(start = s.md, end = s.lg, top = s.md, bottom = s.md),
         ) {
-            Icon(RhyIcons.Folder, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp))
+            Icon(RhyIcons.Folder, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
             Text(
                 folder.name,
                 style = MaterialTheme.typography.labelLarge,
@@ -824,7 +891,7 @@ private fun NoteRow(
                 if (selecting) {
                     Icon(
                         if (selected) RhyIcons.CheckCircle else RhyIcons.Circle, contentDescription = null,
-                        tint = if (selected) p.accent else p.inkFaint, modifier = Modifier.padding(top = 1.dp, end = s.sm).size(22.dp),
+                        tint = if (selected) p.accent else p.inkSoft, modifier = Modifier.padding(top = 1.dp, end = s.sm).size(22.dp),
                     )
                 }
                 Text(
@@ -851,13 +918,14 @@ private fun NoteRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.padding(top = 2.dp),
             ) {
-                Text(relativeTime(note.updatedAt).let { if (it == "now" || it.first().isLetter()) it else if (it.last().isLetter() && it.length <= 4) "$it ago" else it }, style = Rhy.type.meta, color = p.inkFaint)
-                if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+                Text(relativeTime(note.updatedAt).let { if (it == "now" || it.first().isLetter()) it else if (it.last().isLetter() && it.length <= 4) "$it ago" else it }, style = Rhy.type.meta, color = p.inkSoft)
+                if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
                 if (note.tags.isNotEmpty()) {
+                    // Tags in the same quiet small capitals as the date: the accent stays for the one thing that matters.
                     Text(
                         note.tags.take(4).joinToString("  ") { "#$it" },
-                        style = Rhy.type.meta.copy(fontFeatureSettings = "kern", letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified),
-                        color = p.accent,
+                        style = Rhy.type.meta,
+                        color = p.inkSoft,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -998,34 +1066,6 @@ internal fun PinRibbon(modifier: Modifier = Modifier) {
         drawPath(path, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(p.gilt, Color.Black, 0.15f), p.gilt, androidx.compose.ui.graphics.lerp(p.gilt, Color.White, 0.2f), p.gilt)))
         drawLine(Color.Black.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(0f, 1f), androidx.compose.ui.geometry.Offset(w, 1f), strokeWidth = 2f)
     }
-}
-
-/** The top bar while notes are selected: how many, and what to do with them all. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, onClose: () -> Unit, onPin: (Boolean) -> Unit, onMove: (String?) -> Unit, onTag: () -> Unit, onTrash: () -> Unit) {
-    var moveMenu by remember { mutableStateOf(false) }
-    RhyTopBar(
-        navigationIcon = { IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Leave selection") } },
-        title = {
-            // At large text the four actions leave room only for the number; TalkBack still hears "3 selected".
-            Text(if (com.daffyderp.rhylotic.core.designsystem.largeText()) "$count" else "$count selected", maxLines = 1,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "lnum"), color = Rhy.palette.accent,
-                modifier = Modifier.semantics { contentDescription = "$count selected"; liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-        },
-        actions = {
-            IconButton(onClick = { onPin(!allPinned) }) { Icon(RhyIcons.Pin, contentDescription = if (allPinned) "Unpin selected" else "Pin selected") }
-            Box {
-                IconButton(onClick = { moveMenu = true }) { Icon(RhyIcons.Move, contentDescription = "Move selected to a folder") }
-                RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-                    DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
-                    for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
-                }
-            }
-            IconButton(onClick = onTag) { Icon(RhyIcons.Tag, contentDescription = "Tag selected") }
-            IconButton(onClick = onTrash) { Icon(RhyIcons.Delete, contentDescription = "Move selected to trash") }
-        },
-)
 }
 
 /** Adding one tag to every selected note. Shown at screen level: a dialog inside the top-bar slot loops its layout. */
