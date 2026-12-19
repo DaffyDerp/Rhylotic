@@ -80,10 +80,10 @@ internal object LiveStyler {
                 Kind.Task -> {
                     val done = sp.extra == "x"
                     put(CheckboxSpan(done, t.inkSoft, t.accent, t.onAccent), a, b)
-                    if (done) { put(InkSpan(t.inkFaint), b, len); put(StrikeSpan(), b, len) }
+                    if (done) { put(InkSpan(t.inkSoft), b, len); put(StrikeSpan(), b, len) }
                 }
-                Kind.Rule -> { para(RuleSpan(t.inkFaint)); if (!editing) put(HiddenSpan(), 0, len) else put(InkSpan(t.inkFaint), 0, len) }
-                Kind.Fence -> { mono = true; para(BlockSpan(t.codeWell, t.textSize * 0.4f, prevBlock != Kind.FenceBody, nextBlock != Kind.FenceBody)); put(InkSpan(t.inkFaint), 0, len); put(SizeSpan(0.8f), 0, len) }
+                Kind.Rule -> { para(RuleSpan(t.inkFaint)); if (!editing) put(HiddenSpan(), 0, len) else put(InkSpan(t.inkFaint), 0, len) } // faint-ok: Markdown syntax ghost
+                Kind.Fence -> { mono = true; para(BlockSpan(t.codeWell, t.textSize * 0.4f, prevBlock != Kind.FenceBody, nextBlock != Kind.FenceBody)); put(InkSpan(t.inkFaint), 0, len); put(SizeSpan(0.8f), 0, len) } // faint-ok: Markdown syntax ghost
                 Kind.FenceBody -> { mono = true; para(BlockSpan(t.codeWell, t.textSize * 0.4f, prevBlock != Kind.Fence && prevBlock != Kind.FenceBody, nextBlock != Kind.Fence && nextBlock != Kind.FenceBody)); put(SizeSpan(0.88f), 0, len) }
                 Kind.TableRow -> mono = true
             }
@@ -105,7 +105,7 @@ internal object LiveStyler {
             val a = r.first.coerceIn(0, len); val b = (r.last + 1).coerceIn(0, len)
             if (b <= a) continue
             if (line.spans.any { it.kind == Kind.Rule }) continue
-            if (editing) put(InkSpan(t.inkFaint), a, b) else put(HiddenSpan(), a, b)
+            if (editing) put(InkSpan(t.inkFaint), a, b) else put(HiddenSpan(), a, b) // faint-ok: Markdown syntax ghost
         }
     }
 }

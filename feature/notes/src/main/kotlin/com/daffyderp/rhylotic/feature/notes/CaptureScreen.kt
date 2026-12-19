@@ -272,7 +272,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                     for ((icon, label, action) in listOf(
                         Triple(RhyIcons.Scan, "Scan text", actions.onScanText),
                         Triple(RhyIcons.QrScan, "Scan code", actions.onScanCode),
-                    )) RhyTextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    )) RhyTextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentColor = Rhy.palette.ink) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
                 }
@@ -375,7 +375,7 @@ private fun RuledSheet(text: String, onText: (String) -> Unit, placeholder: Stri
                     }
                     .padding(start = 48.dp, end = 18.dp, top = 18.dp + 4.dp, bottom = 14.dp),
             ) {
-                if (text.isEmpty()) Text(placeholder, style = Rhy.type.caption.copy(fontSize = style.fontSize, lineHeight = style.lineHeight), color = p.inkFaint)
+                if (text.isEmpty()) Text(placeholder, style = Rhy.type.caption.copy(fontSize = style.fontSize, lineHeight = style.lineHeight), color = p.inkFaint) // faint-ok: placeholder
                 inner()
             }
         },

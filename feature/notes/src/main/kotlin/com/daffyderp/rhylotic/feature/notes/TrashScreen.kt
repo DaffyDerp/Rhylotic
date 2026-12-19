@@ -102,7 +102,7 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                     if (!trashed.isNullOrEmpty()) {
                         val large = com.daffyderp.rhylotic.core.designsystem.largeText()
                         // At large text the title needs the room, so Empty trash joins the menu.
-                        if (!large) RhyTextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
+                        if (!large) RhyTextButton(onClick = { confirmEmpty = true }, contentColor = Rhy.palette.ink) { Text("Empty trash") }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Trash options") }
                             RhyDropdownMenu(menu, { menu = false }) {
@@ -140,23 +140,23 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                             .padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(s.xs),
                     ) {
-                        Text(note.displayTitle, style = MaterialTheme.typography.titleMedium, color = Rhy.palette.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(note.displayTitle, style = MaterialTheme.typography.titleMedium, color = Rhy.palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val preview = if (note.locked) "Locked" else Markdown.preview(note.body)
                         if (preview.isNotEmpty()) {
-                            Text(preview, style = MaterialTheme.typography.bodyMedium, color = Rhy.palette.inkFaint, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(preview, style = MaterialTheme.typography.bodyMedium, color = Rhy.palette.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         val meta = listOfNotNull(note.trashedAt?.let { "Trashed ${relativeTime(it)}" }, note.folderId?.let(folderName::get)?.let { "from $it" }).joinToString(" · ")
                         val buttons: @Composable () -> Unit = {
-                            RhyTextButton(onClick = { actions.onRestore(note) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore") }
-                            RhyTextButton(onClick = { confirmDelete = note }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Delete", color = Rhy.palette.danger)
+                            RhyTextButton(onClick = { actions.onRestore(note) }, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.ink) { Text("Restore") }
+                            RhyTextButton(onClick = { confirmDelete = note }, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.danger) {
+                                Text("Delete")
                             }
                         }
                         if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
-                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkFaint)
+                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkSoft)
                             Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) { buttons() }
                         } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkFaint, modifier = Modifier.weight(1f))
+                            Text(meta, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.weight(1f))
                             buttons()
                         }
                     }

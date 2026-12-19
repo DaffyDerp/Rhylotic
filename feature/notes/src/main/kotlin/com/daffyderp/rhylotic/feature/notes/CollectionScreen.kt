@@ -363,12 +363,12 @@ private fun FieldValue(item: CollectionItem, f: CollectionField, s: CollectionSt
             val frac = (v / (f.max ?: 100)).toFloat().coerceIn(0f, 1f)
             Row(modifier, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(64.dp).height(6.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(MaterialTheme.colorScheme.primary))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Rhy.palette.forest))
                 }
                 Text(" ${Math.round(frac * 100)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        FieldType.YESNO -> Text(if (FieldValues.yes(item.props, f)) "✓ ${f.name}" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = modifier)
+        FieldType.YESNO -> Text(if (FieldValues.yes(item.props, f)) "✓ ${f.name}" else "", style = MaterialTheme.typography.labelMedium, color = Rhy.palette.ink, modifier = modifier)
         else -> {
             val t = FieldValues.display(item.props, f, s.collection, today)
             if (t.isNotEmpty()) Text(t, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
@@ -478,9 +478,9 @@ private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<Collect
                         verticalArrangement = Arrangement.Center,
                     ) {
                         if (kind != "none") {
-                            Text(CollectionTotals.labels.getValue(kind), style = Rhy.type.meta.copy(fontSize = 10.5.sp), color = Rhy.palette.inkFaint)
+                            Text(CollectionTotals.labels.getValue(kind), style = Rhy.type.meta.copy(fontSize = 10.5.sp), color = Rhy.palette.inkSoft)
                             Text(value, style = Rhy.type.figures.copy(color = Rhy.palette.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        } else Text("–", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                        } else Text("–", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline) // faint-ok: a dash mark for no total
                     }
                     RhyDropdownMenu(menu, { menu = false }) {
                         for (k in CollectionTotals.kindsFor(f)) DropdownMenuItem(
@@ -758,7 +758,7 @@ private fun CalendarView(s: CollectionState, v: CollectionView, items: List<Coll
         val first = month.atDay(1)
         val lead = (first.dayOfWeek.value % 7) // weeks start on Sunday
         Row(Modifier.padding(horizontal = Rhy.spacing.gutter)) {
-            for (w in listOf("S", "M", "T", "W", "T", "F", "S")) Text(w, style = Rhy.type.meta, color = Rhy.palette.inkFaint, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+            for (w in listOf("S", "M", "T", "W", "T", "F", "S")) Text(w, style = Rhy.type.meta, color = Rhy.palette.inkSoft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
         }
         val cells = lead + month.lengthOfMonth()
         for (week in 0 until (cells + 6) / 7) {

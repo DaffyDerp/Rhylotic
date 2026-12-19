@@ -430,7 +430,7 @@ private fun FieldPicker(label: String, fields: List<CollectionField>, selected: 
 fun FiltersPage(c: NoteCollection, view: CollectionView, shown: Int, total: Int, onBack: () -> Unit, onOpen: (CollectionPage) -> Unit, onEdit: ((NoteCollection) -> NoteCollection) -> Unit, today: LocalDate = LocalDate.now()) {
     val update: (CollectionView) -> Unit = { v -> onEdit { CollectionEdits.updateView(it, v) } }
     EditorScaffold("Filter", onBack, action = {
-        if (view.filters.isNotEmpty()) RhyTextButton(onClick = { update(view.copy(filters = emptyList())) }) { Text("Clear") }
+        if (view.filters.isNotEmpty()) RhyTextButton(onClick = { update(view.copy(filters = emptyList())) }, contentColor = Rhy.palette.ink) { Text("Clear") }
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(bottom = Rhy.spacing.xl)) {
             item {
