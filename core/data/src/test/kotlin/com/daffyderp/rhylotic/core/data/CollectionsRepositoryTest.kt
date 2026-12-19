@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.core.data
 
+import com.daffyderp.rhylotic.core.model.FilterSpec
+import com.daffyderp.rhylotic.core.model.CollectionEdits
 import com.daffyderp.rhylotic.core.model.CollectionStarters
 import com.daffyderp.rhylotic.core.model.FieldType
 import com.daffyderp.rhylotic.core.model.PropValue
@@ -58,6 +60,34 @@ class CollectionsRepositoryTest : RepoTestBase() {
         assertEquals(listOf("New book"), collections.state(books).first()!!.items.map { it.note.title })
         collections.removeCollection(books)
         assertNull(collections.state(books).first())
+    }
+
+    @Test fun fieldsAndChoicesEditAcrossEveryItem() = runBlocking {
+        val books = repo.createFolder("Books", null)
+        val sub = repo.createFolder("Lent out", books)
+        collections.makeCollection(books, "books")
+        val c = collections.collectionOf(books).first()!!
+        val status = c.field("status")!!
+        val dune = repo.createNote(folderId = books, title = "Dune", body = "---\nstatus: Reading\nrating: 5\n---\nSand")
+        val hob = repo.createNote(folderId = sub, title = "The Hobbit", body = "---\nstatus: reading\n---\n")
+        repo.createNote(folderId = books, title = "Piranesi", body = "---\nstatus: Finished\n---\n")
+        // A filter that picks the choice follows the rename.
+        collections.edit(books) { CollectionEdits.updateView(it, it.views.first().copy(filters = listOf(FilterSpec(status.id, "is", "Reading")), matchAny = true, totals = mapOf("f4" to "max"))) }
+        assertEquals(2, collections.renameChoice(books, status.id, "Reading", "In progress"))
+        assertEquals("---\nstatus: In progress\nrating: 5\n---\nSand", repo.getNote(dune)!!.body)
+        assertEquals("---\nstatus: In progress\n---\n", repo.getNote(hob)!!.body)
+        val after = collections.collectionOf(books).first()!!
+        assertTrue(after.field(status.id)!!.options.any { it.name == "In progress" })
+        assertEquals(FilterSpec(status.id, "is", "In progress"), after.views.first().filters.single())
+        assertTrue(after.views.first().matchAny); assertEquals(mapOf("f4" to "max"), after.views.first().totals)
+        // Removing a field takes its values out of every note, and the board view loses its column field.
+        assertEquals(1, collections.valueCount(books, after.field("rating")!!))
+        assertEquals(3, collections.removeField(books, status.id))
+        assertEquals("---\nrating: 5\n---\nSand", repo.getNote(dune)!!.body)
+        val gone = collections.collectionOf(books).first()!!
+        assertNull(gone.field(status.id))
+        assertTrue(gone.views.none { it.board == status.id })
+        assertTrue(gone.views.first().filters.isEmpty())
     }
 
     @Test fun everyStarterRoundTripsThroughJson() {

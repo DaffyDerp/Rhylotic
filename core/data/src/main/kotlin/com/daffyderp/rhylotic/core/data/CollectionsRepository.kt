@@ -9,7 +9,11 @@ import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteCollection
 import com.daffyderp.rhylotic.core.model.PropValue
 import com.daffyderp.rhylotic.core.model.Props
+import androidx.room.withTransaction
+import com.daffyderp.rhylotic.core.model.CollectionEdits
+import com.daffyderp.rhylotic.core.model.FieldValues
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -72,6 +76,71 @@ class CollectionsRepository(private val db: RhyloticDatabase, private val notes:
     suspend fun save(folderId: String, c: NoteCollection) {
         val old = db.folders().get(folderId)?.collection
         db.folders().setCollection(folderId, CollectionJson.write(c, old))
+    }
+
+    /** Applies [change] to the stored collection and saves it. */
+    suspend fun edit(folderId: String, change: (NoteCollection) -> NoteCollection) {
+        val f = db.folders().get(folderId) ?: return
+        val c = CollectionJson.parse(f.collection) ?: return
+        db.folders().setCollection(folderId, CollectionJson.write(change(c), f.collection))
+    }
+
+    /** The collection's notes (subfolders too when it's deep). */
+    private suspend fun itemNotes(folderId: String, c: NoteCollection): List<Note> {
+        val folders = db.folders().allActive()
+        val ids = if (c.deep) descendants(folderId, folders.map { it.id to it.parentId }) else setOf(folderId)
+        return ids.flatMap { db.notes().observeInFolder(it).first() }.map { it.toModel() }
+    }
+
+    /**
+     * Removes a field: from the collection, every view, and every item's front matter (calculated
+     * fields store nothing). Returns how many items lost a value.
+     */
+    suspend fun removeField(folderId: String, fieldId: String): Int {
+        val f = db.folders().get(folderId) ?: return 0
+        val c = CollectionJson.parse(f.collection) ?: return 0
+        val field = c.field(fieldId) ?: return 0
+        var touched = 0
+        db.withTransaction {
+            if (field.type != FieldType.CALC) for (n in itemNotes(folderId, c)) {
+                if (Props.read(n.body)[field.key] == null) continue
+                notes.saveEdit(n.copy(body = Props.write(n.body, field.key, null))); touched++
+            }
+            db.folders().setCollection(folderId, CollectionJson.write(CollectionEdits.removeField(c, fieldId), f.collection))
+        }
+        return touched
+    }
+
+    /** How many items hold a value for [field]. */
+    suspend fun valueCount(folderId: String, field: CollectionField): Int {
+        val c = db.folders().get(folderId)?.collection?.let(CollectionJson::parse) ?: return 0
+        return itemNotes(folderId, c).count { Props.read(it.body)[field.key] != null }
+    }
+
+    /**
+     * Renames a choice: the option list, every item holding it (case doesn't matter), and any
+     * filter that picks it. Returns how many items changed.
+     */
+    suspend fun renameChoice(folderId: String, fieldId: String, old: String, new: String): Int {
+        val f = db.folders().get(folderId) ?: return 0
+        val c = CollectionJson.parse(f.collection) ?: return 0
+        val field = c.field(fieldId) ?: return 0
+        val name = new.trim().ifEmpty { return 0 }
+        var touched = 0
+        db.withTransaction {
+            for (n in itemNotes(folderId, c)) {
+                val props = Props.read(n.body)
+                val vals = FieldValues.choices(props, field)
+                if (vals.none { it.equals(old, true) }) continue
+                val renamed = vals.map { if (it.equals(old, true)) name else it }
+                val v = if (field.type == FieldType.CHOICES || props[field.key] is PropValue.Many) PropValue.Many(renamed) else PropValue.One(renamed.first())
+                notes.saveEdit(n.copy(body = Props.write(n.body, field.key, v))); touched++
+            }
+            val updated = CollectionEdits.setOptions(c, fieldId, field.options.map { if (it.name.equals(old, true)) it.copy(name = name) else it })
+            val withFilters = updated.copy(views = updated.views.map { v -> v.copy(filters = v.filters.map { fs -> if (fs.field == fieldId && fs.value.equals(old, true)) fs.copy(value = name) else fs }) })
+            db.folders().setCollection(folderId, CollectionJson.write(withFilters, f.collection))
+        }
+        return touched
     }
 
     /** Turns the folder back into a plain folder. Notes keep their properties. */

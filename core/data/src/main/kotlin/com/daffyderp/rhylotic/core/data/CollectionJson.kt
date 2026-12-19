@@ -5,6 +5,7 @@ import com.daffyderp.rhylotic.core.model.ChoiceOption
 import com.daffyderp.rhylotic.core.model.CollectionField
 import com.daffyderp.rhylotic.core.model.CollectionView
 import com.daffyderp.rhylotic.core.model.FieldType
+import com.daffyderp.rhylotic.core.model.FilterSpec
 import com.daffyderp.rhylotic.core.model.NoteCollection
 import com.daffyderp.rhylotic.core.model.SortSpec
 import com.daffyderp.rhylotic.core.model.ViewType
@@ -13,7 +14,8 @@ import org.json.JSONObject
 
 /**
  * Collections are stored in Libraries 2's JSON shape, so imported ones are read as they are
- * and anything Rhylotic doesn't use (filters, totals, groups) survives a save untouched.
+ * (filters, match and totals included) and anything Rhylotic doesn't use (groups, shapes)
+ * survives a save untouched.
  */
 object CollectionJson {
     fun parse(json: String?): NoteCollection? {
@@ -41,6 +43,12 @@ object CollectionJson {
                 sort = v.optJSONArray("sort").objs().map { SortSpec(it.optString("field"), descending = it.optInt("dir", 1) < 0) },
                 visible = if (v.isNull("visible") || !v.has("visible")) null else v.optJSONArray("visible").strings(),
                 board = v.optStringOrNull("board"), date = v.optStringOrNull("date"), cover = v.optStringOrNull("cover"),
+                filters = v.optJSONArray("filters").objs().mapNotNull { fo ->
+                    val field = fo.optString("field").ifEmpty { return@mapNotNull null }
+                    FilterSpec(field, fo.optString("op"), if (fo.isNull("value") || !fo.has("value")) null else fo.opt("value").toString())
+                },
+                matchAny = v.optString("match") == "any",
+                totals = v.optJSONObject("totals")?.let { t -> t.keys().asSequence().associateWith { t.optString(it) } }.orEmpty(),
             )
         }
         return NoteCollection(
@@ -77,7 +85,11 @@ object CollectionJson {
                 put("id", v.id); put("name", v.name); put("type", v.type.wire)
                 put("sort", JSONArray(v.sort.map { JSONObject().put("field", it.field).put("dir", if (it.descending) -1 else 1) }))
                 put("visible", v.visible?.let { JSONArray(it) } ?: JSONObject.NULL)
-                putOpt("board", v.board); putOpt("date", v.date); putOpt("cover", v.cover)
+                // Explicit nulls, so a removed field's board, date or cover doesn't linger from the old JSON.
+                put("board", v.board ?: JSONObject.NULL); put("date", v.date ?: JSONObject.NULL); put("cover", v.cover ?: JSONObject.NULL)
+                put("filters", JSONArray(v.filters.map { f -> JSONObject().put("field", f.field).put("op", f.op).put("value", f.value ?: JSONObject.NULL) }))
+                put("match", if (v.matchAny) "any" else "all")
+                put("totals", JSONObject().apply { v.totals.forEach { (k, kind) -> put(k, kind) } })
             }
         }))
         return o.toString()

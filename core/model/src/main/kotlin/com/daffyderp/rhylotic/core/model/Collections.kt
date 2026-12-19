@@ -66,7 +66,15 @@ data class CollectionView(
     val board: String? = null,
     val date: String? = null,
     val cover: String? = null,
+    /** Libraries 2's view filters: all must match, or any with [matchAny]. */
+    val filters: List<FilterSpec> = emptyList(),
+    val matchAny: Boolean = false,
+    /** Table footer per field: sum, avg, min, max, filled or none (absent means the field's default). */
+    val totals: Map<String, String> = emptyMap(),
 )
+
+/** One filter, as Libraries 2 stored it: a field id (or "title"), an operator, and a value when the operator needs one. */
+data class FilterSpec(val field: String, val op: String, val value: String? = null)
 
 /** A value as front matter holds it: one string, or a list. */
 sealed interface PropValue {
