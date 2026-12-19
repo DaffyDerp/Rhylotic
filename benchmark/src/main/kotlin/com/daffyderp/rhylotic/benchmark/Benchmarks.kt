@@ -1,0 +1,132 @@
+package com.daffyderp.rhylotic.benchmark
+
+import android.content.Intent
+import android.os.SystemClock
+import androidx.benchmark.macro.BaselineProfileMode
+import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.ExperimentalMetricApi
+import androidx.benchmark.macro.FrameTimingMetric
+import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.benchmark.macro.StartupMode
+import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.junit4.BaselineProfileRule
+import androidx.benchmark.macro.junit4.MacrobenchmarkRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.Until
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private const val PACKAGE = "com.daffyderp.rhylotic"
+
+/** The targets (Rhylotic-design-overhaul.md, Phase 4). */
+private const val NOTES = 5_000
+private const val LINKED = 2_000
+
+/** Opens the app on a database of [NOTES] notes (seeded once), optionally straight to [route]. */
+private fun MacrobenchmarkScope.open(route: String? = null) {
+    startActivityAndWait { intent: Intent ->
+        intent.putExtra("seedNotes", NOTES)
+        intent.putExtra("seedLinked", LINKED)
+        if (route != null) intent.putExtra("benchRoute", route)
+    }
+}
+
+/** Cold start: target under 400 ms to first frame. */
+@RunWith(AndroidJUnit4::class)
+class StartupBenchmark {
+    @get:Rule val rule = MacrobenchmarkRule()
+
+    @Test fun coldStartWithBaselineProfile() = rule.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(StartupTimingMetric()),
+        iterations = 10,
+        startupMode = StartupMode.COLD,
+        compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
+        setupBlock = { pressHome() },
+    ) { open() }
+}
+
+/** Scrolling 5,000 notes: target zero janky frames. */
+@RunWith(AndroidJUnit4::class)
+class NotesScrollBenchmark {
+    @get:Rule val rule = MacrobenchmarkRule()
+
+    @Test fun scroll5000Notes() = rule.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
+        setupBlock = { open() },
+    ) {
+        val list = device.wait(Until.findObject(By.res("notes")), 10_000) ?: error("notes list not found")
+        list.setGestureMargin(device.displayWidth / 5)
+        repeat(4) { list.fling(Direction.DOWN) }
+        repeat(2) { list.fling(Direction.UP) }
+        device.waitForIdle()
+    }
+}
+
+/** The Web at 2,000 notes: target 120 fps (8.3 ms frames) while panning and drifting. */
+@RunWith(AndroidJUnit4::class)
+class WebBenchmark {
+    @get:Rule val rule = MacrobenchmarkRule()
+
+    @Test fun web2000Nodes() = rule.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
+        setupBlock = { open("web") },
+    ) {
+        val web = device.wait(Until.findObject(By.res("web")), 15_000) ?: error("web not found")
+        web.setGestureMargin(device.displayWidth / 6)
+        web.swipe(Direction.LEFT, 0.6f, 1200)
+        web.swipe(Direction.UP, 0.5f, 1200)
+        web.pinchOpen(0.5f, 800)
+        SystemClock.sleep(2_500) // settling physics and ambient drift
+    }
+}
+
+/** The Garden's living plate: target under 4 ms of frame work. */
+@OptIn(ExperimentalMetricApi::class)
+@RunWith(AndroidJUnit4::class)
+class GardenBenchmark {
+    @get:Rule val rule = MacrobenchmarkRule()
+
+    @Test fun gardenAnimation() = rule.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
+        setupBlock = { open("garden") },
+    ) {
+        device.wait(Until.findObject(By.res("garden")), 15_000) ?: error("garden not found")
+        SystemClock.sleep(4_000) // breeze, cat and sky
+    }
+}
+
+/** Writes app/src/main/generated/baselineProfiles/baseline-prof.txt from the paths people take most. */
+@RunWith(AndroidJUnit4::class)
+class BaselineProfileGenerator {
+    @get:Rule val rule = BaselineProfileRule()
+
+    @Test fun generate() = rule.collect(packageName = PACKAGE, includeInStartupProfile = true) {
+        pressHome()
+        open()
+        device.wait(Until.findObject(By.res("notes")), 10_000)?.let { list ->
+            list.setGestureMargin(device.displayWidth / 5)
+            list.fling(Direction.DOWN)
+            list.fling(Direction.UP)
+        }
+        device.findObject(By.text("Note 0"))?.click()
+        device.waitForIdle()
+        device.pressBack()
+        device.waitForIdle()
+    }
+}

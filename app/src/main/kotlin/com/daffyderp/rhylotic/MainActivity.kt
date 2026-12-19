@@ -24,6 +24,8 @@ import android.graphics.Color as AndroidColor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.semantics
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -75,6 +77,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val data = (application as RhyloticApplication).data
+        // Benchmark builds only: seed sample notes so the list, Web and Garden can be measured at size.
+        if (BuildConfig.BENCHMARK) intent.getIntExtra("seedNotes", 0).takeIf { it > 0 }?.let { count ->
+            kotlinx.coroutines.runBlocking {
+                data.notes.seedForBenchmark(count, intent.getIntExtra("seedLinked", 0))
+                data.settings.setOnboarded(true)
+                data.settings.setGarden(shown = true)
+            }
+        }
         setContent {
             // Null until settings are read, so the first-run screen never flashes for existing users.
             val loaded by data.settings.settings.collectAsStateWithLifecycle(initialValue = null)
@@ -91,7 +101,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 onDispose {}
             }
             RhyloticTheme(theme = settings.theme, font = settings.font) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                // Test tags double as resource ids, so UI Automator (benchmarks) can find the list, Web and Garden.
+                @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
                     AppLock(loaded) {
                         FirstRunGate(loaded) {
                             RhyloticNavHost()
@@ -208,6 +220,11 @@ private fun RhyloticNavHost() {
             CaptureWidget.OPEN_CAPTURE_PHOTO -> nav.navigate(Routes.capture("PHOTO"))
         }
         intent.removeExtra(key)
+        // Benchmark builds only: open a screen directly for measuring.
+        if (BuildConfig.BENCHMARK) when (intent.getStringExtra("benchRoute")) {
+            "web" -> nav.navigate(Routes.web())
+            "garden" -> nav.navigate(Routes.GARDEN)
+        }
         // A note tapped in the Notes widget.
         intent.getStringExtra(NotesWidget.EXTRA_OPEN_NOTE)?.let { id -> intent.removeExtra(NotesWidget.EXTRA_OPEN_NOTE); nav.navigate(Routes.editor(id)) }
         sharedContent(intent)?.let { shared ->

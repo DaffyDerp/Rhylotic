@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.TopAppBarDefaults
 import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
@@ -516,7 +517,7 @@ private fun NoteList(
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(top = s.xs, bottom = s.listEnd),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("notes"),
     ) {
         if (state.tagFilter != null && !state.searching) {
             item(key = "tag-filter") {

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.daffyderp.rhylotic.feature.notes
 
 import com.daffyderp.rhylotic.core.designsystem.RhySlider
@@ -29,6 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.size
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -74,14 +80,16 @@ fun PropertiesPanel(
     var editing by remember { mutableStateOf<CollectionField?>(null) }
     val fields = collection.fields.filter { !it.hidden }
     fun set(f: CollectionField, v: PropValue?) = onBody(Props.write(body, f.key, v))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 4.dp)) {
+    // A catalogue card: small-caps labels, values in Literata, on a sheet of paper.
+    val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    Box(modifier.fillMaxWidth().raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.card).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.card)) {
+        Column(Modifier.padding(vertical = 6.dp)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (open) "Hide details" else "Show details") { open = !open }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(collection.item.replaceFirstChar { it.uppercase() } + " details", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Icon(if (open) RhyIcons.ChevronUp else RhyIcons.ChevronDown, contentDescription = null)
+                Text(collection.item.uppercase() + " DETAILS", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.weight(1f))
+                Icon(if (open) RhyIcons.ChevronUp else RhyIcons.ChevronDown, contentDescription = null, tint = pal.inkFaint, modifier = Modifier.size(18.dp))
             }
             if (open) for (f in fields) {
                 Row(
@@ -92,21 +100,21 @@ fun PropertiesPanel(
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(f.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(120.dp))
+                    Text(f.name, style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.meta, color = pal.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(112.dp))
                     when (f.type) {
                         FieldType.YESNO -> {
                             val on = FieldValues.yes(props, f)
                             Row(Modifier.weight(1f)) {}
                             RhySwitch(checked = on, onCheckedChange = { set(f, if (it) PropValue.One("true") else null) }, modifier = Modifier.semantics { contentDescription = f.name })
                         }
-                        FieldType.CHOICE, FieldType.CHOICES -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FieldType.CHOICE, FieldType.CHOICES -> androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val vs = FieldValues.choices(props, f)
                             if (vs.isEmpty()) Placeholder() else vs.take(3).forEach { v -> ChoicePill(v, f.options.firstOrNull { it.name.equals(v, true) }?.color ?: 0) }
                         }
                         else -> {
                             val shown = FieldValues.display(props, f, collection, today)
                             if (shown.isEmpty()) Row(Modifier.weight(1f)) { Placeholder(if (f.type == FieldType.CALC) "—" else "Empty") }
-                            else Text(shown, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            else Text(shown, style = MaterialTheme.typography.bodyLarge.copy(color = pal.ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -118,7 +126,7 @@ fun PropertiesPanel(
 
 @Composable
 private fun Placeholder(text: String = "Empty") {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+    Text(text, style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkFaint)
 }
 
 /** Edits one field in the way its type asks for. Save with null clears the field. */

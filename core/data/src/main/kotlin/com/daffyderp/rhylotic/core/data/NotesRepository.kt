@@ -161,6 +161,31 @@ class NotesRepository(private val db: RhyloticDatabase) {
         changed
     }
 
+    /**
+     * Benchmark builds only: fills an empty database with [count] notes in 12 folders, the first
+     * [linked] of them linked to each other (two links each), so the list, the Web and the Garden
+     * can be measured at size. Does nothing if any note exists.
+     */
+    suspend fun seedForBenchmark(count: Int, linked: Int) {
+        if (notes.observeActiveCount().first() > 0) return
+        val folders = (0 until 12).map { createFolder("Folder ${it + 1}", null) }
+        val rnd = java.util.Random(7)
+        val words = listOf("garden", "letters", "seed", "frost", "library", "margin", "compost", "lantern", "harbour", "quill", "almanac", "meadow")
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            for (i in 0 until count) {
+                val links = if (i < linked) (0 until 2).joinToString(" ") { "[[Note ${rnd.nextInt(linked)}]]" } else ""
+                val body = buildString {
+                    append("A note about the ${words[i % words.size]} and the ${words[(i * 7) % words.size]}. ")
+                    append("Written for measuring how Rhylotic holds up with thousands of notes. ")
+                    append(links)
+                    if (i % 5 == 0) append("\n\n- [ ] Follow up on ${words[(i * 3) % words.size]}")
+                }
+                save(Note(newId(), "Note $i", body, folders[i % folders.size], emptyList(), pinned = i < 3, favorite = false, createdAt = now - i * 60_000L, updatedAt = now - i * 60_000L))
+            }
+        }
+    }
+
     suspend fun createNote(
         folderId: String? = null,
         title: String = "",

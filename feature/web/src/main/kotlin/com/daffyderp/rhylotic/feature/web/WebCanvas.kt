@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.web
 
+import androidx.compose.ui.platform.testTag
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
@@ -202,7 +203,7 @@ internal fun WebChart(
         val taken = remember { ArrayList<Rect>(64) }
 
         Canvas(
-            Modifier.fillMaxSize()
+            Modifier.fillMaxSize().testTag("web")
                 .semantics { contentDescription = "Web of ${graph.nodes.size} notes and ${graph.edges.size} links. Use Find a note to browse them as a list." }
                 .pointerInput(graph) {
                     // Pan and pinch with fling: the chart glides on after a quick swipe.

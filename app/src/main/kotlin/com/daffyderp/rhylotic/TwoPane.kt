@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import com.daffyderp.rhylotic.core.designsystem.paperGrain
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -27,12 +31,19 @@ fun twoPane(): Boolean = LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
 @Composable
 fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?) {
     val listWidth = if (LocalConfiguration.current.screenWidthDp >= 900) 400.dp else 340.dp
-    Row(Modifier.fillMaxSize()) {
+    // The list stays on the desk; the open note is a sheet of paper lying beside it.
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    Row(Modifier.fillMaxSize().background(p.canvas).paperGrain(p)) {
         Box(Modifier.width(listWidth).fillMaxHeight()) { list() }
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            if (detail != null) detail()
-            else MessageState(RhyIcons.Book, "No note open", "Pick a note on the left, or start a new one.")
+        Box(
+            Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 12.dp, bottom = 12.dp)
+                .raisedSurface(p, androidx.compose.foundation.shape.RoundedCornerShape(22.dp), color = p.page, lifted = true)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)),
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalRhyPalette provides p.copy(canvas = p.page)) {
+                if (detail != null) detail()
+                else MessageState(RhyIcons.Book, "No note open", "Pick a note on the left, or start a new one.")
+            }
         }
     }
 }

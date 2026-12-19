@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes.garden
 
+import androidx.compose.ui.platform.testTag
 import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
@@ -184,7 +185,7 @@ fun GardenContent(ui: GardenUi, sky: GardenSky, cat: Boolean, southern: Boolean,
             },
 ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
-                LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.testTag("garden")) {
                     item("scene") { Corner(data, loading = ui is GardenUi.Loading, sky = sky, cat = cat, animate = animate, sway = sway, onTouch = touch, onSelect = { selected = it }) }
                     item("summary") { Summary(ui, sky, actions) }
                     if (data != null) items(data.beds, key = { it.key }) { bed -> Bed(bed, sky, sway, onSelect = { touch(it); selected = it }) }
