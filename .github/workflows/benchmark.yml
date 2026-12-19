@@ -78,5 +78,5 @@ jobs:
             git config user.email "rhylotic-ci@users.noreply.github.com"
             git add app/src/*/generated
             git commit -m "Baseline Profile from the benchmark job [skip ci]"
-            git push || echo "::warning::Couldn't push the Baseline Profile."
+            for n in 1 2 3; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push && break; sleep 5; done || echo "::warning::Couldn't push the Baseline Profile."
           fi
