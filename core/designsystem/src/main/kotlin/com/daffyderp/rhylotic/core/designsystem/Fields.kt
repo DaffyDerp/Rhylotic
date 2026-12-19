@@ -63,24 +63,30 @@ fun RhyTextField(
     minLines: Int = 1,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    FieldFrame(modifier, enabled, label, supportingText, isError, interaction) { style ->
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            readOnly = readOnly,
-            textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            minLines = minLines,
-            visualTransformation = visualTransformation,
-            interactionSource = interaction,
-            cursorBrush = SolidColor(Rhy.palette.accent),
-            decorationBox = { inner -> FieldInner(value.isEmpty(), placeholder, leadingIcon, trailingIcon, prefix, suffix, inner) },
-        )
-    }
+    val p = Rhy.palette
+    val style = MaterialTheme.typography.bodyLarge.copy(color = p.ink)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.alpha(if (enabled) 1f else 0.5f),
+        enabled = enabled,
+        readOnly = readOnly,
+        textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
+        visualTransformation = visualTransformation,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(p.accent),
+        // Label and help line sit inside the field's own node, so TalkBack reads them with it.
+        decorationBox = { inner ->
+            FieldFrame(label, supportingText, isError, interaction) {
+                FieldInner(value.isEmpty(), placeholder, leadingIcon, trailingIcon, prefix, suffix, inner)
+            }
+        },
+    )
 }
 
 /** The same field for a TextFieldValue (keeps selection and composition). */
@@ -108,24 +114,30 @@ fun RhyTextField(
     minLines: Int = 1,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    FieldFrame(modifier, enabled, label, supportingText, isError, interaction) { style ->
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            readOnly = readOnly,
-            textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            minLines = minLines,
-            visualTransformation = visualTransformation,
-            interactionSource = interaction,
-            cursorBrush = SolidColor(Rhy.palette.accent),
-            decorationBox = { inner -> FieldInner(value.text.isEmpty(), placeholder, leadingIcon, trailingIcon, prefix, suffix, inner) },
-        )
-    }
+    val p = Rhy.palette
+    val style = MaterialTheme.typography.bodyLarge.copy(color = p.ink)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.alpha(if (enabled) 1f else 0.5f),
+        enabled = enabled,
+        readOnly = readOnly,
+        textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
+        visualTransformation = visualTransformation,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(p.accent),
+        // Label and help line sit inside the field's own node, so TalkBack reads them with it.
+        decorationBox = { inner ->
+            FieldFrame(label, supportingText, isError, interaction) {
+                FieldInner(value.text.isEmpty(), placeholder, leadingIcon, trailingIcon, prefix, suffix, inner)
+            }
+        },
+    )
 }
 
 private fun androidx.compose.ui.graphics.Color.takeOrElse(style: TextStyle) =
@@ -133,13 +145,11 @@ private fun androidx.compose.ui.graphics.Color.takeOrElse(style: TextStyle) =
 
 @Composable
 private fun FieldFrame(
-    modifier: Modifier,
-    enabled: Boolean,
     label: (@Composable () -> Unit)?,
     supportingText: (@Composable () -> Unit)?,
     isError: Boolean,
     interaction: MutableInteractionSource,
-    field: @Composable (TextStyle) -> Unit,
+    field: @Composable () -> Unit,
 ) {
     val p = Rhy.palette
     val focused by interaction.collectIsFocusedAsState()
@@ -149,7 +159,7 @@ private fun FieldFrame(
         RhyMotion.snappy(), label = "well",
     )
     val ruleColor = if (isError) p.danger else p.accent
-    Column(modifier.alpha(if (enabled) 1f else 0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label != null) {
             CompositionLocalProvider(
                 LocalContentColor provides if (isError) p.danger else if (focused) p.accent else p.inkSoft,
@@ -171,9 +181,7 @@ private fun FieldFrame(
                 }
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             contentAlignment = Alignment.CenterStart,
-        ) {
-            field(MaterialTheme.typography.bodyLarge.copy(color = p.ink))
-        }
+        ) { field() }
         if (supportingText != null) {
             CompositionLocalProvider(
                 LocalContentColor provides if (isError) p.danger else p.inkSoft,

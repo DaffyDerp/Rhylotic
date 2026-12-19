@@ -2,6 +2,7 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import com.daffyderp.rhylotic.core.designsystem.RhyChip
 import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
@@ -259,7 +260,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                     }
                 }
                 busy?.let { Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.size(s.sm))
+                    RhyInkDots(); Spacer(Modifier.size(s.sm))
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } }
                 if (items.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {

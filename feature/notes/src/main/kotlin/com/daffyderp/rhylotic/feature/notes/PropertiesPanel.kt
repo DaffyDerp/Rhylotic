@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhySlider
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
 import com.daffyderp.rhylotic.core.designsystem.RhyRadio
@@ -23,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
@@ -181,7 +181,7 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
                             FieldType.PROGRESS -> {
                                 val max = (f.max ?: 100).toFloat()
                                 Text("${Math.round(number / max * 100)}%", style = MaterialTheme.typography.headlineSmall)
-                                Slider(number.coerceIn(0f, max), { number = Math.round(it).toFloat() }, valueRange = 0f..max, modifier = Modifier.semantics { contentDescription = f.name })
+                                RhySlider(number.coerceIn(0f, max), { number = Math.round(it).toFloat() }, valueRange = 0f..max, modifier = Modifier.semantics { contentDescription = f.name })
                             }
                             FieldType.CHOICE -> for (o in f.options) Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.RadioButton) { picked.clear(); picked += o.name },

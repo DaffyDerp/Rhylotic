@@ -192,6 +192,7 @@ private object Routes {
 /** 220 ms with a short slide: gentle motion that never makes the user wait. */
 private const val NAV_MS = 220
 
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RhyloticNavHost() {
     val nav = rememberNavController()
@@ -215,15 +216,19 @@ private fun RhyloticNavHost() {
             nav.navigate(Routes.capture("TYPE"))
         }
     }
+    // Shared elements (a note card growing into its page) and predictive back (the screen shrinks
+    // and rounds as the back gesture is drawn) both ride on these transitions. DESIGN.md §7.
+    androidx.compose.animation.SharedTransitionLayout {
+    androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalSharedTransitionScope provides this) {
     NavHost(
         navController = nav,
         startDestination = Routes.NOTES,
-        enterTransition = { fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS)) { it / 12 } },
-        exitTransition = { fadeOut(tween(NAV_MS)) },
-        popEnterTransition = { fadeIn(tween(NAV_MS)) },
-        popExitTransition = { fadeOut(tween(NAV_MS)) + slideOutHorizontally(tween(NAV_MS)) { it / 12 } },
+        enterTransition = { fadeIn(tween(NAV_MS)) + slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f)) { it / 14 } },
+        exitTransition = { fadeOut(tween(NAV_MS)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f), targetScale = 0.97f) },
+        popEnterTransition = { fadeIn(tween(NAV_MS)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f), initialScale = 0.97f) },
+        popExitTransition = { fadeOut(tween(NAV_MS)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f), targetScale = 0.92f) },
     ) {
-        composable(Routes.NOTES) {
+        rhyComposable(Routes.NOTES) {
             // On wide screens the note opens beside the list instead of over it.
             val wide = twoPane()
             var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -279,8 +284,8 @@ private fun RhyloticNavHost() {
                 }
             })
         }
-        composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }) }
-        composable(Routes.CAPTURE, arguments = listOf(navArgument("start") { type = NavType.StringType; defaultValue = "TYPE" })) { entry ->
+        rhyComposable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }) }
+        rhyComposable(Routes.CAPTURE, arguments = listOf(navArgument("start") { type = NavType.StringType; defaultValue = "TYPE" })) { entry ->
             com.daffyderp.rhylotic.feature.notes.CaptureScreen(
                 start = runCatching { com.daffyderp.rhylotic.feature.notes.CaptureStart.valueOf(entry.arguments?.getString("start") ?: "TYPE") }.getOrDefault(com.daffyderp.rhylotic.feature.notes.CaptureStart.TYPE),
                 onDone = { id ->
@@ -290,16 +295,16 @@ private fun RhyloticNavHost() {
                 onCancel = { nav.popBackStack() },
             )
         }
-        composable(Routes.GARDEN) {
+        rhyComposable(Routes.GARDEN) {
             com.daffyderp.rhylotic.feature.notes.garden.GardenScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
-        composable(Routes.ACTIVITY) {
+        rhyComposable(Routes.ACTIVITY) {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
-        composable(Routes.TASKS) {
+        rhyComposable(Routes.TASKS) {
             com.daffyderp.rhylotic.feature.notes.TasksScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
-        composable(Routes.COLLECTION, arguments = listOf(navArgument("folder") { type = NavType.StringType })) { entry ->
+        rhyComposable(Routes.COLLECTION, arguments = listOf(navArgument("folder") { type = NavType.StringType })) { entry ->
             com.daffyderp.rhylotic.feature.notes.CollectionScreen(
                 folderId = entry.arguments?.getString("folder").orEmpty(),
                 onBack = { nav.popBackStack() },
@@ -307,14 +312,14 @@ private fun RhyloticNavHost() {
                 onOpenNewNote = { nav.navigate(Routes.editor(it, isNew = true)) },
             )
         }
-        composable(Routes.WEB, arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+        rhyComposable(Routes.WEB, arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
             WebScreen(
                 focusId = entry.arguments?.getString("focus"),
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onBack = { nav.popBackStack() },
             )
         }
-        composable(Routes.EDITOR, arguments = listOf(
+        rhyComposable(Routes.EDITOR, arguments = listOf(
                 navArgument("id") { type = NavType.StringType },
                 navArgument("new") { type = NavType.BoolType; defaultValue = false },
                 navArgument("cursor") { type = NavType.IntType; defaultValue = -1 },
@@ -332,7 +337,7 @@ private fun RhyloticNavHost() {
                 onShowInWeb = { nav.navigate(Routes.web(id)) },
             )
         }
-        composable(Routes.SETTINGS) {
+        rhyComposable(Routes.SETTINGS) {
             val context = androidx.compose.ui.platform.LocalContext.current
             val updater = remember {
                 Updater(context.applicationContext, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE)
@@ -352,6 +357,8 @@ private fun RhyloticNavHost() {
             )
         }
     }
+    }
+    }
 }
 
 /** What another app shared with us, if this is a share. */
@@ -365,4 +372,14 @@ private fun sharedContent(intent: android.content.Intent): com.daffyderp.rhyloti
     else listOfNotNull(intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM))
     if (text.isBlank() && uris.isEmpty()) return null
     return com.daffyderp.rhylotic.feature.notes.SharedContent(text, subject, uris)
+}
+
+
+/** A destination that hands its animation scope to shared elements inside it. */
+private fun androidx.navigation.NavGraphBuilder.rhyComposable(
+    route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
+    content: @Composable androidx.compose.animation.AnimatedContentScope.(androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { entry ->
+    androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalNavAnimatedScope provides this) { content(entry) }
 }

@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
 import com.daffyderp.rhylotic.core.designsystem.RhyTextField
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,7 +149,7 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
         is ImportStep.UnlockLocked -> UnlockLockedDialog(step, actions)
         ImportStep.Unlocking -> RhyAlertDialog(
             onDismissRequest = {}, confirmButton = {},
-            text = { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("  Opening the Libraries 2 vault…") } },
+            text = { Row(verticalAlignment = Alignment.CenterVertically) { RhyInkDots(); Text("   Opening the Libraries 2 vault…") } },
 )
         is ImportStep.UnlockedDone -> RhyAlertDialog(
             onDismissRequest = actions.onDismiss,
@@ -178,8 +178,7 @@ private fun Busy(text: String) {
         onDismissRequest = {}, confirmButton = {},
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (LocalInspectionMode.current) CircularProgressIndicator(progress = { 0.7f }, modifier = Modifier.size(24.dp))
-                else CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                RhyInkDots()
                 Text(text)
             }
         },

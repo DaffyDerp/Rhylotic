@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyFab
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyChip
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
@@ -52,7 +53,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -237,12 +237,8 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
 )
         },
         floatingActionButton = {
-            if (c != null) ExtendedFloatingActionButton(
-                onClick = actions.onNewItem,
-                icon = { Icon(RhyIcons.Add, contentDescription = null) },
-                text = { Text("New ${c.item}", Modifier.clearAndSetSemantics { }) },
-                modifier = Modifier.semantics { contentDescription = "New ${c.item}" },
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            if (c != null) RhyFab(
+                onClick = actions.onNewItem, icon = RhyIcons.Add, text = "New ${c.item}",
             )
         },
 ) { padding ->

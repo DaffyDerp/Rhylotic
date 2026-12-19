@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes.garden
 
+import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
@@ -42,7 +43,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -272,8 +272,7 @@ private fun Summary(ui: GardenUi, sky: GardenSky, actions: GardenActions) {
         when (ui) {
             GardenUi.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                 // A still arc in previews and screenshots, which wait for motion to stop.
-                if (androidx.compose.ui.platform.LocalInspectionMode.current) CircularProgressIndicator(progress = { 0.3f }, modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = GardenColors.sapDeep)
-                else CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = GardenColors.sapDeep)
+                RhyInkDots(color = GardenColors.sapDeep)
                 Text("  Planting your notes…", style = MaterialTheme.typography.bodyLarge, color = GardenColors.ink)
             }
             is GardenUi.Failed -> {

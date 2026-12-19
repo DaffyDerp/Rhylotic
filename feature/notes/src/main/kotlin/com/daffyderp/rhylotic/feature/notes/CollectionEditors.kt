@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhySegmented
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyChip
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
@@ -37,9 +38,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -209,11 +207,12 @@ fun FieldPage(
             }
             if (field.type == FieldType.RATING) item {
                 SectionLabel("Out of")
-                SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = Rhy.spacing.gutter)) {
-                    listOf(3, 5, 10).forEachIndexed { i, n ->
-                        SegmentedButton(selected = (field.max ?: 5) == n, onClick = { onEdit { CollectionEdits.updateField(it, field.copy(max = n)) } }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n stars") }
-                    }
-                }
+                RhySegmented(
+                    options = listOf(3, 5, 10), selected = field.max ?: 5,
+                    onSelect = { n -> onEdit { CollectionEdits.updateField(it, field.copy(max = n)) } },
+                    label = { "$it stars" },
+                    modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).fillMaxWidth(),
+                )
             }
             if (field.type == FieldType.MONEY) item {
                 var cur by remember(field.id) { mutableStateOf(field.currency) }
@@ -396,10 +395,12 @@ fun FiltersPage(c: NoteCollection, view: CollectionView, shown: Int, total: Int,
                 )
             }
             if (view.filters.size > 1) item {
-                SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs)) {
-                    SegmentedButton(selected = !view.matchAny, onClick = { update(view.copy(matchAny = false)) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Match all") }
-                    SegmentedButton(selected = view.matchAny, onClick = { update(view.copy(matchAny = true)) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Match any") }
-                }
+                RhySegmented(
+                    options = listOf(false, true), selected = view.matchAny,
+                    onSelect = { any -> update(view.copy(matchAny = any)) },
+                    label = { if (it) "Match any" else "Match all" },
+                    modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs).fillMaxWidth(),
+                )
             }
             itemsIndexedCompat(view.filters) { i, fs ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit filter") { onOpen(CollectionPage.Filter(i)) }.padding(start = Rhy.spacing.gutter), verticalAlignment = Alignment.CenterVertically) {

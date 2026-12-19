@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -361,4 +365,90 @@ fun <T> RhySegmented(
             }
         }
     }
+}
+
+// ------------------------------------------------------------------ Progress and sliders
+
+/**
+ * Progress as an ink line drawn along a faint rule. With [progress] null it is a short stroke that
+ * travels the rule (a still stroke in previews and tests).
+ */
+@Composable
+fun RhyProgressBar(progress: Float?, modifier: Modifier = Modifier) {
+    val p = Rhy.palette
+    val still = androidx.compose.ui.platform.LocalInspectionMode.current || reducedMotion()
+    val travel = if (progress == null && !still) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "progress")
+        t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing)), label = "travel").value
+    } else 0.3f
+    val shown by animateFloatAsState(progress ?: 0f, RhyMotion.settle(), label = "progressValue")
+    Canvas(modifier.fillMaxWidthCompat().size(height = 4.dp, width = 0.dp).semantics {
+        if (progress != null) progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress, 0f..1f)
+    }) {
+        val y = size.height / 2
+        drawLine(p.inkFaint.copy(alpha = 0.3f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+        if (progress != null) {
+            drawLine(p.accent, Offset(0f, y), Offset(size.width * shown, y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        } else {
+            val w = size.width * 0.28f
+            val x = -w + (size.width + w) * travel
+            drawLine(p.accent, Offset(x.coerceAtLeast(0f), y), Offset((x + w).coerceAtMost(size.width), y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        }
+    }
+}
+
+private fun Modifier.fillMaxWidthCompat() = this.fillMaxWidth()
+
+/** A small waiting mark: three ink dots breathing in turn. For buttons, dialogs and rows. */
+@Composable
+fun RhyInkDots(modifier: Modifier = Modifier, color: Color = Rhy.palette.ink) {
+    val still = androidx.compose.ui.platform.LocalInspectionMode.current || reducedMotion()
+    val phase = if (still) 0.33f else {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "dots")
+        t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "phase").value
+    }
+    Row(modifier.semantics { contentDescription = "Working" }, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        for (i in 0..2) {
+            val local = ((phase - i * 0.18f) % 1f + 1f) % 1f
+            val a = 0.25f + 0.75f * kotlin.math.max(0f, 1f - kotlin.math.abs(local - 0.25f) * 4f)
+            Box(Modifier.size(6.dp).background(color.copy(alpha = a), RhyShapes.pill))
+        }
+    }
+}
+
+/** A slider with a brass bead on an engraved rule; the accent fills the travelled part. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun RhySlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val p = Rhy.palette
+    val interaction = remember { MutableInteractionSource() }
+    androidx.compose.material3.Slider(
+        value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled,
+        valueRange = valueRange, steps = steps, onValueChangeFinished = onValueChangeFinished,
+        interactionSource = interaction,
+        thumb = {
+            Box(
+                Modifier.size(22.dp).drawBehind {
+                    drawCircle(Color.Black.copy(alpha = if (p.dark) 0.4f else 0.16f), radius = size.minDimension / 2, center = Offset(size.width / 2, size.height / 2 + 1.dp.toPx()))
+                    drawCircle(Brush.radialGradient(listOf(lerp(p.gilt, Color.White, 0.35f), p.gilt, lerp(p.gilt, Color.Black, 0.25f)), center = Offset(size.width * 0.38f, size.height * 0.35f), radius = size.minDimension * 0.7f), radius = size.minDimension / 2)
+                },
+            )
+        },
+        track = { state ->
+            Canvas(Modifier.fillMaxWidthCompat().size(height = 6.dp, width = 0.dp)) {
+                val y = size.height / 2
+                val f = ((state.value - state.valueRange.start) / (state.valueRange.endInclusive - state.valueRange.start)).coerceIn(0f, 1f)
+                drawLine(p.inkFaint.copy(alpha = 0.35f), Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(p.accent, Offset(0f, y), Offset(size.width * f, y), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+            }
+        },
+    )
 }

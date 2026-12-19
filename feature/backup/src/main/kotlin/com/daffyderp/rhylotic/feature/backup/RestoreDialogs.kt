@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
 import com.daffyderp.rhylotic.core.designsystem.RhyTextField
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,8 +133,7 @@ private fun Working(text: String) {
         confirmButton = {},
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (LocalInspectionMode.current) CircularProgressIndicator(progress = { 0.7f }, modifier = Modifier.size(24.dp))
-                else CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                RhyInkDots()
                 Text(text)
             }
         },

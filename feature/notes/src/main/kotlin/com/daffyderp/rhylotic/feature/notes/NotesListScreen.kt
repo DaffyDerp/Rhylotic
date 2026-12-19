@@ -81,6 +81,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.sharedElement
+import com.daffyderp.rhylotic.core.designsystem.staggered
 import com.daffyderp.rhylotic.core.designsystem.pressScale
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.DockFade
@@ -284,11 +286,9 @@ fun NotesListContent(
                 onTrash = { actions.onTrashMany(selection); selection = emptyList() },
             ) else RhyLargeTopBar(
                 title = {
-                    Text(
-                        state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name ?: "Rhylotic",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val heading = state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name
+                    if (heading == null) com.daffyderp.rhylotic.core.designsystem.RhyWordmark()
+                    else Text(heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
                     if (state.tagFilter != null) {
@@ -333,7 +333,7 @@ fun NotesListContent(
                 RhySmallFab(actions.onQuickCapture, RhyIcons.Mic, "Quick capture: photo, voice or text")
                 RhySmallFab(actions.onNewFromTemplate, RhyIcons.Note, "New from a template")
                 // Said once, whether the label is showing or the button has shrunk to its quill.
-                RhyFab(onClick = actions.onCreateNote, icon = RhyIcons.Quill, text = "New note", expanded = fabExpanded, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "New note" })
+                RhyFab(onClick = actions.onCreateNote, icon = RhyIcons.Quill, text = "New note", expanded = fabExpanded)
             }
         },
 ) { padding ->
@@ -512,6 +512,7 @@ private fun NoteList(
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
+    val stagger = com.daffyderp.rhylotic.core.designsystem.rememberStagger()
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(top = s.xs, bottom = s.listEnd),
@@ -599,7 +600,7 @@ private fun NoteList(
                 selecting = selection.isNotEmpty(),
                 selected = note.id in selection,
                 onSelect = { onToggleSelect(note.id) },
-                modifier = Modifier.animateItem(),
+                modifier = Modifier.animateItem(placementSpec = RhyMotion.placement).staggered(stagger, index),
             )
         }
     }
@@ -720,6 +721,7 @@ private fun NoteRow(
         Column(
             Modifier
                 .fillMaxWidth()
+                .sharedElement(com.daffyderp.rhylotic.core.designsystem.SharedKeys.note(note.id))
                 .pressScale(press, 0.985f)
                 .raisedSurface(p, RhyShapes.card, color = if (selected) p.accentWash else p.raised)
                 .clip(RhyShapes.card)

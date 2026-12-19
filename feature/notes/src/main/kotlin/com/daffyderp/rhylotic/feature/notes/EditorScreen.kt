@@ -70,6 +70,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteVersion
@@ -179,57 +180,60 @@ fun EditorScreen(
         NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, if (it.locked) "🔒 This note is locked." else it.body) } }
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalAttachments provides resolver, LocalNoteLookup provides lookup) {
-    EditorContent(
-        state = state,
-        backlinks = backlinks,
-        versions = versions,
-        knownTags = knownTags.map { it.tag },
-        initialCursor = startCursor,
-        collection = collection,
-        initialFind = find,
-        actions = EditorActions(
-            onPickFieldPicture = { f -> pictureFor = f; pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onBack = leave,
-            onTitle = vm::setTitle,
-            onBody = vm::setBody,
-            onFormatted = vm::setFormatted,
-            onUndo = vm::undo,
-            onRedo = vm::redo,
-            onTogglePin = { scope.launch { vm.togglePin() } },
-            onTrash = { scope.launch { vm.trash(); onBack() } },
-            onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
-            onOpenNote = onOpenNote,
-            onRestoreVersion = vm::restoreVersion,
-            onAddTag = vm::addTag,
-            onRemoveTag = vm::removeTag,
-            suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
-            onShowInWeb = onShowInWeb,
-            onUnlock = vm::unlockWith,
-            onLock = vm::lock,
-            onRemoveLock = vm::removeLock,
-            vault = { Triple(data.locks.isSetUp, data.locks.isOpen, BiometricLock.enabled(data.locks) && BiometricLock.available(context)) },
-            onFingerprint = {
-                (context as? androidx.fragment.app.FragmentActivity)?.let { act ->
-                    BiometricLock.unlock(act, data.locks) { err -> if (err == null) vm.reloadLocked() else vm.showLockError(err) }
-                }
-            },
-            onPrint = {
-                val s = vm.state.value
-                (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }
-            },
-            onSaveAsTemplate = {
-                scope.launch {
-                    vm.saveNow()
-                    // The text on screen, not the last save: what you see is what becomes the template.
+    // The page the tapped note card grows into (DESIGN.md §7).
+    androidx.compose.foundation.layout.Box(Modifier.sharedElement(com.daffyderp.rhylotic.core.designsystem.SharedKeys.note(noteId))) {
+        EditorContent(
+            state = state,
+            backlinks = backlinks,
+            versions = versions,
+            knownTags = knownTags.map { it.tag },
+            initialCursor = startCursor,
+            collection = collection,
+            initialFind = find,
+            actions = EditorActions(
+                onPickFieldPicture = { f -> pictureFor = f; pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onBack = leave,
+                onTitle = vm::setTitle,
+                onBody = vm::setBody,
+                onFormatted = vm::setFormatted,
+                onUndo = vm::undo,
+                onRedo = vm::redo,
+                onTogglePin = { scope.launch { vm.togglePin() } },
+                onTrash = { scope.launch { vm.trash(); onBack() } },
+                onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
+                onOpenNote = onOpenNote,
+                onRestoreVersion = vm::restoreVersion,
+                onAddTag = vm::addTag,
+                onRemoveTag = vm::removeTag,
+                suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
+                onShowInWeb = onShowInWeb,
+                onUnlock = vm::unlockWith,
+                onLock = vm::lock,
+                onRemoveLock = vm::removeLock,
+                vault = { Triple(data.locks.isSetUp, data.locks.isOpen, BiometricLock.enabled(data.locks) && BiometricLock.available(context)) },
+                onFingerprint = {
+                    (context as? androidx.fragment.app.FragmentActivity)?.let { act ->
+                        BiometricLock.unlock(act, data.locks) { err -> if (err == null) vm.reloadLocked() else vm.showLockError(err) }
+                    }
+                },
+                onPrint = {
                     val s = vm.state.value
-                    val n = s.note?.copy(title = s.title, body = s.body) ?: return@launch
-                    onOpenNote(data.templates.saveAsTemplate(n))
-                }
-            },
-            onPickCover = { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onRemoveCover = { vm.setBody(Markdown.setCover(state.body, null)) },
-        ),
-    )
+                    (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }
+                },
+                onSaveAsTemplate = {
+                    scope.launch {
+                        vm.saveNow()
+                        // The text on screen, not the last save: what you see is what becomes the template.
+                        val s = vm.state.value
+                        val n = s.note?.copy(title = s.title, body = s.body) ?: return@launch
+                        onOpenNote(data.templates.saveAsTemplate(n))
+                    }
+                },
+                onPickCover = { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onRemoveCover = { vm.setBody(Markdown.setCover(state.body, null)) },
+            ),
+        )
+    }
     }
 
     renamePrompt?.let { p ->
@@ -678,10 +682,7 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
     val color = if (p.reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
     val shown by androidx.compose.animation.core.animateFloatAsState(p.fraction, label = "goal")
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Change word goal", onClick = onEdit).padding(bottom = Rhy.spacing.sm).semantics(mergeDescendants = true) {}) {
-        androidx.compose.material3.LinearProgressIndicator(
-            progress = { shown }, color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            drawStopIndicator = {}, modifier = Modifier.fillMaxWidth().height(3.dp),
-        )
+        com.daffyderp.rhylotic.core.designsystem.RhyProgressBar(shown, Modifier.fillMaxWidth())
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (p.reached) { androidx.compose.material3.Icon(RhyIcons.Tasks, null, tint = color, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
             Text(p.text, style = MaterialTheme.typography.labelMedium, color = if (p.reached) color else MaterialTheme.colorScheme.onSurfaceVariant)

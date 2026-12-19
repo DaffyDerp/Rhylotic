@@ -65,6 +65,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
@@ -188,10 +191,12 @@ fun RhyFab(
                 drawRect(Brush.verticalGradient(listOf(lerp(p.accent, Color.White, 0.10f), p.accent, lerp(p.accent, Color.Black, 0.10f))))
             }
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            // Said once, whether the label is showing or the button has narrowed to its icon.
+            .clearAndSetSemantics { contentDescription = text; role = Role.Button }
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = if (expanded) null else text, tint = p.onAccent, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = p.onAccent, modifier = Modifier.size(24.dp))
         AnimatedVisibility(expanded, enter = expandHorizontally(RhyMotion.settle()) + fadeIn(), exit = shrinkHorizontally(RhyMotion.settle()) + fadeOut()) {
             Row {
                 Spacer(Modifier.width(10.dp))

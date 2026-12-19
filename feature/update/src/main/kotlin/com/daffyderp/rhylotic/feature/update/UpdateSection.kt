@@ -1,12 +1,12 @@
 package com.daffyderp.rhylotic.feature.update
 
+import com.daffyderp.rhylotic.core.designsystem.RhyProgressBar
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +54,7 @@ fun UpdateSection(updater: Updater) {
         Text("Updates", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         when (val u = ui) {
             UpdateUi.Idle -> Text("New versions come from GitHub Releases.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            UpdateUi.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            UpdateUi.Checking -> RhyProgressBar(null, Modifier.fillMaxWidth())
             UpdateUi.UpToDate -> Text("You have the latest version.", style = MaterialTheme.typography.bodyMedium)
             is UpdateUi.Available -> {
                 Text("Version ${u.info.versionName} is ready.", style = MaterialTheme.typography.bodyLarge)
@@ -65,7 +65,7 @@ fun UpdateSection(updater: Updater) {
             }
             is UpdateUi.Downloading -> {
                 Text("Downloading…", style = MaterialTheme.typography.bodyMedium)
-                LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
+                RhyProgressBar(u.progress, Modifier.fillMaxWidth())
             }
             is UpdateUi.Failed -> Text(u.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
