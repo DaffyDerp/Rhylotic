@@ -27,6 +27,9 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
         // Fonts and the grain shader load on a background thread while the activity is created.
         com.daffyderp.rhylotic.core.designsystem.RhyWarmup.start(this)
         appScope.launch {
+            // Reading every note for its tasks competes with the first screen for the database and
+            // the CPU, so it waits until launch is over. Reminders already set stay set meanwhile.
+            kotlinx.coroutines.delay(STARTUP_QUIET_MS)
             data.tasks.tasks
                 // Typing autosaves often; wait for a pause before working out reminders.
                 .debounce(2_000)
@@ -35,6 +38,7 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
                 .collect { runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) } }
         }
         appScope.launch {
+            kotlinx.coroutines.delay(STARTUP_QUIET_MS)
             // The Notes widget follows edits (after a pause in typing) and the Lock Rhylotic setting.
             kotlinx.coroutines.flow.combine(data.notes.widgetStamp, data.settings.settings.map { it.appLock }) { a, b -> a to b }
                 .debounce(2_000)
@@ -47,3 +51,6 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
         BackupManager(this, data.backups, BackupPrefs(this), KeystoreSecretBox(), BuildConfig.VERSION_NAME)
     }
 }
+
+/** How long background upkeep (reminders, the widget) waits after launch before reading notes. */
+private const val STARTUP_QUIET_MS = 5_000L
