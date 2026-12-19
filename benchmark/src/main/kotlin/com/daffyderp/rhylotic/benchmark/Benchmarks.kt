@@ -45,6 +45,12 @@ private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): and
         runCatching { device.dumpWindowHierarchy(out) }
         val screen = out.toString().lines().filter { "text=\"\"" !in it || "resource-id=\"\"" !in it }.joinToString("\n").take(8_000)
         android.util.Log.e("RhyBench", "$res not found; screen:\n$screen")
+        // A picture of the screen beside the test results, for failures the hierarchy can't explain.
+        runCatching {
+            val dir = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+            if (dir != null) device.takeScreenshot(java.io.File(dir, "missing-$res-${System.currentTimeMillis()}.png"))
+            android.util.Log.e("RhyBench", device.executeShellCommand("dumpsys activity top").take(4_000))
+        }
         error("$res not found. On screen:\n$screen")
     }
 
