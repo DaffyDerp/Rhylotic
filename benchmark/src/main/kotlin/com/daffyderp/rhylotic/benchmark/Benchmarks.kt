@@ -59,9 +59,17 @@ private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): and
 class StartupBenchmark {
     @get:Rule val rule = MacrobenchmarkRule()
 
+    @OptIn(ExperimentalMetricApi::class)
     @Test fun coldStartWithBaselineProfile() = rule.measureRepeated(
         packageName = PACKAGE,
-        metrics = listOf(StartupTimingMetric()),
+        // Where the time goes: the process and Application (bindApplication), the activity's
+        // onCreate (activityStart), and the first frame (whose draw, on CI, waits on software GL).
+        metrics = listOf(
+            StartupTimingMetric(),
+            TraceSectionMetric("bindApplication", TraceSectionMetric.Mode.First),
+            TraceSectionMetric("activityStart", TraceSectionMetric.Mode.First),
+            TraceSectionMetric("Choreographer#doFrame%", TraceSectionMetric.Mode.First, label = "firstFrame"),
+        ),
         iterations = 10,
         startupMode = StartupMode.COLD,
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
