@@ -1,5 +1,9 @@
 package com.daffyderp.rhylotic
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.debounce
 import android.app.Application
 import com.daffyderp.rhylotic.core.data.DataContainer
 import com.daffyderp.rhylotic.core.data.DataContainerOwner
@@ -8,12 +12,27 @@ import com.daffyderp.rhylotic.feature.backup.BackupManagerOwner
 import com.daffyderp.rhylotic.feature.backup.BackupPrefs
 import com.daffyderp.rhylotic.feature.backup.KeystoreSecretBox
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwner {
     /** Pending renames are checked once per process start, not on every activity recreation. */
     private var pendingRenamesChecked = false
     fun claimPendingRenameCheck(): Boolean = !pendingRenamesChecked.also { pendingRenamesChecked = true }
 
     override val data: DataContainer by lazy { DataContainer(this) }
+    /** Keeps reminder jobs in step with tasks while the app runs (WorkManager carries them otherwise). */
+    private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        appScope.launch {
+            data.tasks.tasks
+                .map { list -> com.daffyderp.rhylotic.core.model.Reminders.upcoming(list, java.time.LocalDateTime.now()).map { it.key to it.at } }
+                .distinctUntilChanged()
+                .debounce(1_500)
+                .collect { runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) } }
+        }
+    }
+
     override val backupManager: BackupManager by lazy {
         BackupManager(this, data.backups, BackupPrefs(this), KeystoreSecretBox(), BuildConfig.VERSION_NAME)
     }

@@ -85,6 +85,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.work.runtime.ktx)
+    testImplementation(libs.work.testing)
     implementation(libs.coroutines.android)
 
     testImplementation(libs.junit)

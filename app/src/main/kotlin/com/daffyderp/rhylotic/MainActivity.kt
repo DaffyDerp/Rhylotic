@@ -43,6 +43,13 @@ import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.feature.update.Updater
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Recreate the content's view of the intent so a reminder tap while open still navigates.
+        setIntent(intent)
+        recreate()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val data = (application as RhyloticApplication).data
@@ -114,6 +121,15 @@ private const val NAV_MS = 220
 @Composable
 private fun RhyloticNavHost() {
     val nav = rememberNavController()
+    // A tapped task reminder opens the Tasks screen.
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    androidx.compose.runtime.LaunchedEffect(activity?.intent) {
+        val intent = activity?.intent ?: return@LaunchedEffect
+        if (intent.getStringExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN) == com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_TASKS) {
+            intent.removeExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN)
+            nav.navigate(Routes.TASKS)
+        }
+    }
     NavHost(
         navController = nav,
         startDestination = Routes.NOTES,

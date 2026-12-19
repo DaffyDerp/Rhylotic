@@ -76,6 +76,8 @@ import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors
 import com.daffyderp.rhylotic.core.model.Repeat
+import com.daffyderp.rhylotic.core.model.Reminder
+import com.daffyderp.rhylotic.core.model.Reminders
 import com.daffyderp.rhylotic.core.model.TaskBucket
 import com.daffyderp.rhylotic.core.model.TaskItem
 import com.daffyderp.rhylotic.core.model.TaskLine
@@ -102,6 +104,8 @@ class TasksActions(
     val onUpdate: (TaskItem, Map<String, String?>, String?) -> Unit = { _, _, _ -> },
     val onMoveOverdue: () -> Unit = {},
     val onOpenNote: (String) -> Unit = {},
+    /** A reminder was just turned on: ask for notification permission if it's needed. */
+    val onWantsNotifications: () -> Unit = {},
 )
 
 @Composable
@@ -109,6 +113,8 @@ fun TasksScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
     val data = dataContainer()
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val ui by produceState<TasksUi>(TasksUi.Loading) { data.tasks.tasks.collect { value = TasksUi.Ready(it) } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     TasksContent(
         ui,
         TasksActions(
@@ -119,6 +125,11 @@ fun TasksScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
             onUpdate = { t, ch, text -> scope.launch { data.tasks.update(t, ch, text) } },
             onMoveOverdue = { scope.launch { data.tasks.moveOverdueToToday() } },
             onOpenNote = onOpenNote,
+            onWantsNotifications = {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && !com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.canNotify(context)) {
+                    askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
         ),
     )
 }
@@ -289,6 +300,7 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
     var text by rememberSaveable(t.key) { mutableStateOf(t.text) }
     var repeatText by rememberSaveable(t.key) { mutableStateOf(t.repeatRaw) }
     var picking by remember { mutableStateOf(false) }
+    var pickingTime by remember { mutableStateOf(false) }
     val parsedRepeat = Repeat.parse(repeatText)
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.md)) {
         OutlinedTextField(text, { text = it }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth())
@@ -297,8 +309,34 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
             for ((label, d) in listOf("Today" to today, "Tomorrow" to today.plusDays(1), "Next week" to today.plusDays(7))) {
                 FilterChip(t.due?.date == d, { actions.onReschedule(t, TaskLine.When(d, t.due?.time)) }, label = { Text(label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
             }
-            FilterChip(false, { picking = true }, label = { Text(t.due?.let { Tasks.dueLabel(it, today) }?.let { "$it…" } ?: "Pick a date…") }, modifier = Modifier.heightIn(min = 48.dp))
+            // When the date isn't one of the chips, this chip shows it; otherwise it offers another.
+            val other = t.due?.date?.takeIf { it != today && it != today.plusDays(1) && it != today.plusDays(7) }
+            FilterChip(other != null, { picking = true }, label = { Text(other?.let { Tasks.dueLabel(TaskLine.When(it, null), today) + "…" } ?: "Other date…") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
             if (t.due != null) FilterChip(false, { actions.onReschedule(t, null) }, label = { Text("No date") }, modifier = Modifier.heightIn(min = 48.dp))
+        }
+        val due = t.due
+        if (due != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                FilterChip(due.time != null, { pickingTime = true }, label = { Text(due.time?.let { "At " + Tasks.dueLabel(TaskLine.When(today, it), today).removePrefix("Today ") } ?: "Add a time…") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                if (due.time != null) FilterChip(false, { actions.onReschedule(t, TaskLine.When(due.date, null)) }, label = { Text("All day") }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+            Label("Remind me")
+            val current = Reminders.parse(t.remind)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                FilterChip(current.isEmpty(), { actions.onUpdate(t, mapOf("remind" to null), null) }, label = { Text("No reminder") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                for (r in listOf(Reminder.AtDue, Reminder.Before(60), Reminder.Before(1440))) {
+                    val on = r in current
+                    FilterChip(on, {
+                        val next = if (on) current - r else current + r
+                        if (!on) actions.onWantsNotifications()
+                        actions.onUpdate(t, mapOf("remind" to Reminders.text(next).ifEmpty { null }), null)
+                    }, label = { Text(r.label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                }
+            }
+            if (current.isNotEmpty() && due.time == null) Text(
+                "This task has no time, so reminders count from 9:00 AM on its day.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Label("Repeat")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
@@ -346,6 +384,16 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text("Done") }
         }
+    }
+    val dueNow = t.due
+    if (pickingTime && dueNow != null) {
+        val st = androidx.compose.material3.rememberTimePickerState(dueNow.time?.hour ?: 9, dueNow.time?.minute ?: 0)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pickingTime = false },
+            confirmButton = { TextButton(onClick = { actions.onReschedule(t, TaskLine.When(dueNow.date, java.time.LocalTime.of(st.hour, st.minute))); pickingTime = false }) { Text("Set") } },
+            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text("Cancel") } },
+            text = { androidx.compose.material3.TimePicker(st) },
+        )
     }
     if (picking) {
         val st = rememberDatePickerState(initialSelectedDateMillis = (t.due?.date ?: today).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())

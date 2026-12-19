@@ -158,7 +158,7 @@ object SampleData {
     val tasks: List<com.daffyderp.rhylotic.core.model.TaskItem> by lazy {
         val bills = "- [ ] Pay rent [due:: 2027-01-01] [repeat:: every month] [id:: rent02]\n  - [ ] Check balance\n  - [x] Transfer\n- [x] Pay rent [due:: 2026-12-01] [repeat:: every month] [done:: 2026-12-16] [next:: rent02] [id:: rent01]"
         val shop = "- [ ] Sharpen the paring knife for Mrs. Ortiz [due:: 2026-12-16] [priority:: high] [id:: knife1]\n- [ ] Order whetstone 1000/6000 [due:: 2026-12-18 14:00] [id:: stone1]\n- [ ] Post the holiday hours [due:: 2026-12-19] [priority:: medium] [id:: hours1]\n- [ ] Update the price list [id:: price1]"
-        val garden = "- [ ] Water the ferns [due:: 2026-12-18] [repeat:: every 3 days] [id:: fern01]\n- [ ] Order seed catalogue [due:: 2026-12-22] [id:: seed01]\n- [ ] Plan the north bed [due:: 2027-01-09] [priority:: low] [id:: bed001]"
+        val garden = "- [ ] Water the ferns [due:: 2026-12-18 08:30] [repeat:: every 3 days] [remind:: at due] [id:: fern01]\n- [ ] Order seed catalogue [due:: 2026-12-22] [id:: seed01]\n- [ ] Plan the north bed [due:: 2027-01-09] [priority:: low] [id:: bed001]"
         com.daffyderp.rhylotic.core.model.Tasks.extract("t1", "Bills", null, bills) +
             com.daffyderp.rhylotic.core.model.Tasks.extract("t2", "Sotera Works", null, shop) +
             com.daffyderp.rhylotic.core.model.Tasks.extract("t3", "The north bed", null, garden)
