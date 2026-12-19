@@ -55,4 +55,20 @@ class PlacesNavigationTest {
         go("Tasks"); settle("Tasks") { current("Tasks") }
         go("Notes"); settle("Notes again") { current("Notes") }
     }
+
+    private fun tabLefts() = listOf("Notes", "Tasks", "Web", "Settings").map { compose.onAllNodes(tab(it))[0].fetchSemanticsNode().boundsInRoot.left }
+
+    @Test fun placesStayPutAndNewNoteWorksEverywhere() {
+        runBlocking { (compose.activity.application as RhyloticApplication).data.settings.setOnboarded(true) }
+        settle("the dock on Notes") { has(hasTestTag("places-dock")) && current("Notes") }
+        val onNotes = tabLefts()
+        for (place in listOf("Tasks", "Web", "Settings")) {
+            go(place); settle(place) { current(place) }
+            org.junit.Assert.assertEquals("tabs don't shift on $place", onNotes, tabLefts())
+            assertTrue("New note on $place", has(hasContentDescription("New note") or hasText("New note")))
+        }
+        go("Tasks"); settle("Tasks") { current("Tasks") }
+        compose.onAllNodes(hasContentDescription("New note") or hasText("New note"))[0].performClick()
+        settle("a new note opened") { has(hasContentDescription("Note text")) }
+    }
 }
