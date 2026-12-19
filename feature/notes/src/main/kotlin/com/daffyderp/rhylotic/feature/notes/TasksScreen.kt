@@ -1,5 +1,16 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhySheet
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,25 +32,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
-import com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors
 import com.daffyderp.rhylotic.core.model.Repeat
 import com.daffyderp.rhylotic.core.model.Reminder
 import com.daffyderp.rhylotic.core.model.Reminders
@@ -148,20 +147,18 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
     var openKey by rememberSaveable { mutableStateOf(initialOpen) }
     val tasks = (ui as? TasksUi.Ready)?.tasks.orEmpty()
     val overdue = tasks.count { it.bucket(today, LocalNow.current) == TaskBucket.OVERDUE }
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text("Tasks") },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
         },
-    ) { padding ->
+) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Row(Modifier.padding(horizontal = Rhy.spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-                FilterChip(!calendar, { calendar = false }, label = { Text("List") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-                FilterChip(calendar, { calendar = true }, label = { Text("Calendar") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(!calendar, { calendar = false }, label = { Text("List") }, modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(calendar, { calendar = true }, label = { Text("Calendar") }, modifier = Modifier.heightIn(min = 48.dp))
             }
             when {
                 ui is TasksUi.Loading -> LoadingState()
@@ -180,7 +177,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
         }
     }
     tasks.firstOrNull { it.key == openKey }?.let { t ->
-        ModalBottomSheet(onDismissRequest = { openKey = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        RhySheet(onDismissRequest = { openKey = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             TaskSheetContent(t, today, actions, onDone = { openKey = null })
         }
     }
@@ -197,15 +194,15 @@ private fun QuickAdd(today: LocalDate, onAdd: (String, TaskLine.When?) -> Unit) 
         }
     }
     Column(Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm)) {
-        OutlinedTextField(
+        RhyTextField(
             text, { text = it }, singleLine = true, placeholder = { Text("Add a task") }, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             trailingIcon = { IconButton(onClick = submit, enabled = text.isNotBlank()) { Icon(RhyIcons.Add, contentDescription = "Add task") } },
-        )
+)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
             for ((v, label) in listOf(0 to "Today", 1 to "Tomorrow", -1 to "No date")) {
-                FilterChip(due == v, { due = v }, label = { Text(label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(due == v, { due = v }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
             }
         }
     }
@@ -218,10 +215,10 @@ private fun PlanMyDay(overdue: Int, onMove: () -> Unit) {
         // At very large text the message and the button stack rather than squeeze each other.
         if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column(Modifier.padding(start = Rhy.spacing.lg, end = Rhy.spacing.sm, top = Rhy.spacing.sm, bottom = 4.dp)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-            TextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Move to today") }
+            RhyTextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Move to today") }
         } else Row(Modifier.padding(start = Rhy.spacing.lg, end = Rhy.spacing.sm, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f))
-            TextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Move to today") }
+            RhyTextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) { Text("Move to today") }
         }
     }
 }
@@ -263,7 +260,7 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Edit task") { onOpen(t) }.padding(start = 8.dp, end = Rhy.spacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(t.done, { onToggle(t) }, modifier = Modifier.semantics { contentDescription = spokenText(t.text) })
+        RhyCheckbox(t.done, { onToggle(t) }, modifier = Modifier.semantics { contentDescription = spokenText(t.text) })
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
                 t.text.ifBlank { "Untitled task" }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -280,7 +277,7 @@ private fun TaskRow(t: TaskItem, today: LocalDate, onToggle: (TaskItem) -> Unit,
             Icon(RhyIcons.Flag, contentDescription = "$p priority", tint = priorityColor(p), modifier = Modifier.size(18.dp))
         }
     }
-    HorizontalDivider(Modifier.padding(start = 56.dp), color = colors.outlineVariant.copy(alpha = 0.5f))
+    RhyRule(Modifier.padding(start = 56.dp))
     }
 }
 
@@ -302,34 +299,34 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
     var pickingTime by remember { mutableStateOf(false) }
     val parsedRepeat = Repeat.parse(repeatText)
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.md)) {
-        OutlinedTextField(text, { text = it }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth())
+        RhyTextField(text, { text = it }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth())
         Label("Due")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             for ((label, d) in listOf("Today" to today, "Tomorrow" to today.plusDays(1), "Next week" to today.plusDays(7))) {
-                FilterChip(t.due?.date == d, { actions.onReschedule(t, TaskLine.When(d, t.due?.time)) }, label = { Text(label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(t.due?.date == d, { actions.onReschedule(t, TaskLine.When(d, t.due?.time)) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
             }
             // When the date isn't one of the chips, this chip shows it; otherwise it offers another.
             val other = t.due?.date?.takeIf { it != today && it != today.plusDays(1) && it != today.plusDays(7) }
-            FilterChip(other != null, { picking = true }, label = { Text(other?.let { Tasks.dueLabel(TaskLine.When(it, null), today) + "…" } ?: "Other date…") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-            if (t.due != null) FilterChip(false, { actions.onReschedule(t, null) }, label = { Text("No date") }, modifier = Modifier.heightIn(min = 48.dp))
+            RhyChip(other != null, { picking = true }, label = { Text(other?.let { Tasks.dueLabel(TaskLine.When(it, null), today) + "…" } ?: "Other date…") }, modifier = Modifier.heightIn(min = 48.dp))
+            if (t.due != null) RhyChip(false, { actions.onReschedule(t, null) }, label = { Text("No date") }, modifier = Modifier.heightIn(min = 48.dp))
         }
         val due = t.due
         if (due != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                FilterChip(due.time != null, { pickingTime = true }, label = { Text(due.time?.let { "At " + Tasks.dueLabel(TaskLine.When(today, it), today).removePrefix("Today ") } ?: "Add a time…") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-                if (due.time != null) FilterChip(false, { actions.onReschedule(t, TaskLine.When(due.date, null)) }, label = { Text("All day") }, modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(due.time != null, { pickingTime = true }, label = { Text(due.time?.let { "At " + Tasks.dueLabel(TaskLine.When(today, it), today).removePrefix("Today ") } ?: "Add a time…") }, modifier = Modifier.heightIn(min = 48.dp))
+                if (due.time != null) RhyChip(false, { actions.onReschedule(t, TaskLine.When(due.date, null)) }, label = { Text("All day") }, modifier = Modifier.heightIn(min = 48.dp))
             }
             Label("Remind me")
             val current = Reminders.parse(t.remind)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                FilterChip(current.isEmpty(), { actions.onUpdate(t, mapOf("remind" to null), null) }, label = { Text("No reminder") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(current.isEmpty(), { actions.onUpdate(t, mapOf("remind" to null), null) }, label = { Text("No reminder") }, modifier = Modifier.heightIn(min = 48.dp))
                 for (r in listOf(Reminder.AtDue, Reminder.Before(60), Reminder.Before(1440))) {
                     val on = r in current
-                    FilterChip(on, {
+                    RhyChip(on, {
                         val next = if (on) current - r else current + r
                         if (!on) actions.onWantsNotifications()
                         actions.onUpdate(t, mapOf("remind" to Reminders.text(next).ifEmpty { null }), null)
-                    }, label = { Text(r.label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                    }, label = { Text(r.label) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
             }
             if (current.isNotEmpty() && due.time == null) Text(
@@ -340,14 +337,13 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
         Label("Repeat")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             for (preset in listOf("", "every day", "every weekday", "every week", "every month")) {
-                FilterChip(
+                RhyChip(
                     (parsedRepeat?.describe() ?: "") == (Repeat.parse(preset)?.describe() ?: ""), { repeatText = preset },
-                    label = { Text(if (preset.isEmpty()) "Never" else preset.removePrefix("every ").replaceFirstChar { it.uppercase() }) },
-                    colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp),
-                )
+                    label = { Text(if (preset.isEmpty()) "Never" else preset.removePrefix("every ").replaceFirstChar { it.uppercase() }) }, modifier = Modifier.heightIn(min = 48.dp),
+)
             }
         }
-        OutlinedTextField(
+        RhyTextField(
             repeatText, { repeatText = it }, singleLine = true, label = { Text("Or write it out") },
             placeholder = { Text("every 2 weeks on Monday") },
             isError = repeatText.isNotBlank() && parsedRepeat == null,
@@ -361,19 +357,19 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
                 )
             },
             modifier = Modifier.fillMaxWidth(),
-        )
+)
         Label("Priority")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             for (p in listOf(null, "low", "medium", "high")) {
-                FilterChip(t.priority == p, { actions.onUpdate(t, mapOf("priority" to p), null) }, label = { Text(p?.replaceFirstChar { it.uppercase() } ?: "None") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(t.priority == p, { actions.onUpdate(t, mapOf("priority" to p), null) }, label = { Text(p?.replaceFirstChar { it.uppercase() } ?: "None") }, modifier = Modifier.heightIn(min = 48.dp))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { onDone(); actions.onOpenNote(t.noteId) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            RhySecondaryButton(onClick = { onDone(); actions.onOpenNote(t.noteId) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Open “${t.noteTitle.ifBlank { "Untitled" }}”", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.weight(1f))
-            Button(
+            RhyButton(
                 onClick = {
                     val repeatValue = if (repeatText.isBlank()) null else parsedRepeat?.describe() ?: t.repeatRaw.ifBlank { null }
                     actions.onUpdate(t, mapOf("repeat" to repeatValue), text.takeIf { it.trim() != t.text && it.isNotBlank() })
@@ -381,30 +377,30 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
                 },
                 enabled = repeatText.isBlank() || parsedRepeat != null,
                 modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Done") }
+) { Text("Done") }
         }
     }
     val dueNow = t.due
     if (pickingTime && dueNow != null) {
         val st = androidx.compose.material3.rememberTimePickerState(dueNow.time?.hour ?: 9, dueNow.time?.minute ?: 0)
-        androidx.compose.material3.AlertDialog(
+        RhyAlertDialog(
             onDismissRequest = { pickingTime = false },
-            confirmButton = { TextButton(onClick = { actions.onReschedule(t, TaskLine.When(dueNow.date, java.time.LocalTime.of(st.hour, st.minute))); pickingTime = false }) { Text("Set") } },
-            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text("Cancel") } },
+            confirmButton = { RhyTextButton(onClick = { actions.onReschedule(t, TaskLine.When(dueNow.date, java.time.LocalTime.of(st.hour, st.minute))); pickingTime = false }) { Text("Set") } },
+            dismissButton = { RhyTextButton(onClick = { pickingTime = false }) { Text("Cancel") } },
             text = { androidx.compose.material3.TimePicker(st) },
-        )
+)
     }
     if (picking) {
         val st = rememberDatePickerState(initialSelectedDateMillis = (t.due?.date ?: today).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
         DatePickerDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
-                TextButton(onClick = {
+                RhyTextButton(onClick = {
                     st.selectedDateMillis?.let { actions.onReschedule(t, TaskLine.When(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate(), t.due?.time)) }
                     picking = false
                 }) { Text("Set") }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+            dismissButton = { RhyTextButton(onClick = { picking = false }) { Text("Cancel") } },
         ) { DatePicker(st) }
     }
 }
@@ -427,7 +423,7 @@ private fun TaskCalendar(tasks: List<TaskItem>, today: LocalDate, actions: Tasks
                 IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) { Icon(RhyIcons.ChevronLeft, contentDescription = "Previous month") }
                 Text(month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) { Icon(RhyIcons.ChevronRight, contentDescription = "Next month") }
-                if (month != YearMonth.from(today) || day != today) TextButton(onClick = { monthKey = YearMonth.from(today).toString(); selected = today.toString() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Today") }
+                if (month != YearMonth.from(today) || day != today) RhyTextButton(onClick = { monthKey = YearMonth.from(today).toString(); selected = today.toString() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Today") }
             }
         }
         item(key = "grid") {
@@ -458,7 +454,7 @@ private fun TaskCalendar(tasks: List<TaskItem>, today: LocalDate, actions: Tasks
             }
         }
         item(key = "day") {
-            HorizontalDivider(Modifier.padding(vertical = Rhy.spacing.sm), color = MaterialTheme.colorScheme.outlineVariant)
+            RhyRule(Modifier.padding(vertical = Rhy.spacing.sm))
             Text(Tasks.dueLabel(TaskLine.When(day, null), today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).semantics { heading() })
             if (byDay[day].isNullOrEmpty()) Text("Nothing due.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm))
         }

@@ -1,5 +1,8 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import androidx.compose.runtime.remember
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,25 +46,25 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
         ImportStep.Importing -> Busy("Bringing your notes across…")
         is ImportStep.NeedsPassword -> {
             var pw by rememberSaveable(step.error) { mutableStateOf("") }
-            AlertDialog(
+            RhyAlertDialog(
                 onDismissRequest = actions.onDismiss,
                 title = { Text("This Libraries 2 backup has a password") },
                 text = {
-                    OutlinedTextField(
+                    RhyTextField(
                         value = pw, onValueChange = { pw = it }, label = { Text("Password") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         isError = step.error != null, supportingText = { step.error?.let { Text(it) } },
                         modifier = Modifier.fillMaxWidth(),
-                    )
+)
                 },
-                confirmButton = { TextButton(onClick = { actions.onPassword(step.uri, pw.toCharArray()) }, enabled = pw.isNotEmpty()) { Text("Open") } },
-                dismissButton = { TextButton(onClick = actions.onDismiss) { Text("Cancel") } },
-            )
+                confirmButton = { RhyTextButton(onClick = { actions.onPassword(step.uri, pw.toCharArray()) }, enabled = pw.isNotEmpty()) { Text("Open") } },
+                dismissButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Cancel") } },
+)
         }
         is ImportStep.Preview -> {
             val p = step.preview
-            AlertDialog(
+            RhyAlertDialog(
                 onDismissRequest = actions.onDismiss,
                 title = { Text("Import from Libraries 2?") },
                 text = {
@@ -103,13 +103,13 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                         Text("Your existing Rhylotic notes stay as they are.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
-                confirmButton = { TextButton(onClick = actions.onConfirm) { Text("Import") } },
-                dismissButton = { TextButton(onClick = actions.onDismiss) { Text("Cancel") } },
-            )
+                confirmButton = { RhyTextButton(onClick = actions.onConfirm) { Text("Import") } },
+                dismissButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Cancel") } },
+)
         }
         is ImportStep.Done -> {
             val r = step.report
-            AlertDialog(
+            RhyAlertDialog(
                 onDismissRequest = actions.onDismiss,
                 title = { Text("Imported") },
                 text = {
@@ -142,16 +142,16 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = actions.onDismiss) { Text("Done") } },
-                dismissButton = if (step.lockedToOpen > 0) ({ TextButton(onClick = actions.onStartUnlock) { Text("Unlock with PIN") } }) else null,
-            )
+                confirmButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Done") } },
+                dismissButton = if (step.lockedToOpen > 0) ({ RhyTextButton(onClick = actions.onStartUnlock) { Text("Unlock with PIN") } }) else null,
+)
         }
         is ImportStep.UnlockLocked -> UnlockLockedDialog(step, actions)
-        ImportStep.Unlocking -> AlertDialog(
+        ImportStep.Unlocking -> RhyAlertDialog(
             onDismissRequest = {}, confirmButton = {},
             text = { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("  Opening the Libraries 2 vault…") } },
-        )
-        is ImportStep.UnlockedDone -> AlertDialog(
+)
+        is ImportStep.UnlockedDone -> RhyAlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text(if (step.count > 0) "Locked notes brought across" else "Nothing could be opened") },
             text = {
@@ -161,20 +161,20 @@ fun ImportDialogs(step: ImportStep, actions: ImportActions) {
                     else "The PIN opened the vault, but none of the locked notes could be read.",
                 )
             },
-            confirmButton = { TextButton(onClick = actions.onDismiss) { Text("Done") } },
-        )
-        is ImportStep.Failed -> AlertDialog(
+            confirmButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Done") } },
+)
+        is ImportStep.Failed -> RhyAlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text("Couldn't import") },
             text = { Text(step.message) },
-            confirmButton = { TextButton(onClick = actions.onDismiss) { Text("OK") } },
-        )
+            confirmButton = { RhyTextButton(onClick = actions.onDismiss) { Text("OK") } },
+)
     }
 }
 
 @Composable
 private fun Busy(text: String) {
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = {}, confirmButton = {},
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -183,7 +183,7 @@ private fun Busy(text: String) {
                 Text(text)
             }
         },
-    )
+)
 }
 
 private fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
@@ -196,19 +196,19 @@ private fun UnlockLockedDialog(step: ImportStep.UnlockLocked, actions: ImportAct
     var again by remember { mutableStateOf("") }
     val needsPw = !step.rhyloticSetUp || !step.rhyloticOpen
     val pwOk = when { !step.rhyloticSetUp -> pw.length >= 4 && pw == again; !step.rhyloticOpen -> pw.isNotEmpty(); else -> true }
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = actions.onDismiss,
         title = { Text("Unlock ${plural(step.count, "locked note")}") },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                RhyTextField(
                     secret, { secret = it }, singleLine = true,
                     label = { Text(if (recovery) "Libraries 2 recovery key" else "Libraries 2 PIN") },
                     visualTransformation = if (recovery) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(onClick = { recovery = !recovery; secret = "" }, modifier = Modifier.heightIn(min = 48.dp)) {
+)
+                RhyTextButton(onClick = { recovery = !recovery; secret = "" }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(if (recovery) "Use the PIN instead" else "Forgot the PIN? Use the recovery key")
                 }
                 if (needsPw) {
@@ -217,17 +217,17 @@ private fun UnlockLockedDialog(step: ImportStep.UnlockLocked, actions: ImportAct
                         else "Enter your Rhylotic lock password to lock them again.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text("Rhylotic lock password") }, visualTransformation = PasswordVisualTransformation(),
+                    RhyTextField(pw, { pw = it }, singleLine = true, label = { Text("Rhylotic lock password") }, visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-                    if (!step.rhyloticSetUp) OutlinedTextField(again, { again = it }, singleLine = true, label = { Text("The same again") }, isError = again.isNotEmpty() && again != pw,
+                    if (!step.rhyloticSetUp) RhyTextField(again, { again = it }, singleLine = true, label = { Text("The same again") }, isError = again.isNotEmpty() && again != pw,
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
                 }
                 step.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            TextButton(enabled = secret.isNotBlank() && pwOk, onClick = { actions.onUnlock(secret, recovery, if (needsPw) pw.toCharArray() else null) }) { Text("Unlock") }
+            RhyTextButton(enabled = secret.isNotBlank() && pwOk, onClick = { actions.onUnlock(secret, recovery, if (needsPw) pw.toCharArray() else null) }) { Text("Unlock") }
         },
-        dismissButton = { TextButton(onClick = actions.onDismiss) { Text("Not now") } },
-    )
+        dismissButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Not now") } },
+)
 }

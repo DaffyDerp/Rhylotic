@@ -54,7 +54,7 @@ fun MessageState(
             verticalArrangement = Arrangement.spacedBy(s.md),
             modifier = Modifier.widthIn(max = 340.dp).verticalScroll(rememberScrollState()),
         ) {
-            EngravingArt(art ?: engravingFor(icon), Modifier.size(if (largeText()) 112.dp else 148.dp))
+            EngravingArt(art ?: engravingFor(icon), Modifier.size(if (largeText()) 120.dp else 168.dp))
             Text(
                 title,
                 style = MaterialTheme.typography.headlineSmall,

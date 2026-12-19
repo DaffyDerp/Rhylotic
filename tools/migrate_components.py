@@ -36,6 +36,12 @@ def call_end(s, i):
     depth, j, n = 1, i, len(s)
     while j < n:
         c = s[j]
+        if s.startswith("//", j):
+            j = s.index("\n", j)
+            continue
+        if s.startswith("/*", j):
+            j = s.index("*/", j) + 2
+            continue
         if c == '"':
             if s.startswith('"""', j):
                 j = s.index('"""', j + 3) + 3
@@ -52,7 +58,7 @@ def call_end(s, i):
                     j = k - 1
                 j += 1
         elif c == "'":
-            j = s.index("'", j + 2 if s[j + 1] == '\\' else j + 1)
+            j = s.index("'", j + 3 if s[j + 1] == '\\' else j + 2)
         elif c in '([{':
             depth += 1
         elif c in ')]}':
@@ -69,6 +75,13 @@ def split_args(body):
     n = len(body)
     while j < n:
         c = body[j]
+        if body.startswith("//", j):
+            j = body.find("\n", j)
+            if j < 0: j = n
+            continue
+        if c == "'":
+            j = body.index("'", j + 3 if body[j + 1] == '\\' else j + 2) + 1
+            continue
         if c == '"':
             k = call_end(body + ')', j) if False else None
             # skip string
@@ -155,7 +168,11 @@ if __name__ == "__main__":
     changed = 0
     for f in files:
         src = open(f).read()
-        out, used = migrate(src)
+        try:
+            out, used = migrate(src)
+        except Exception as e:
+            print("FAILED", f, e, file=sys.stderr)
+            continue
         out = re.sub(r',?\s*colors\s*=\s*rhyFilterChipColors\(\)', '', out)
         if out != src:
             out = fix_imports(out, used)

@@ -2,6 +2,13 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import android.Manifest
 import android.content.Context
@@ -26,19 +33,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +63,6 @@ import androidx.core.content.FileProvider
 import com.daffyderp.rhylotic.core.data.CaptureRepository
 import com.daffyderp.rhylotic.core.data.Captured
 import com.daffyderp.rhylotic.core.designsystem.Rhy
-import com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors
 import com.daffyderp.rhylotic.core.model.TaskLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -206,37 +204,35 @@ fun CaptureScreen(start: CaptureStart, onDone: (noteId: String?) -> Unit, onCanc
 fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, recordingMs: Long?, message: String?, actions: CaptureActions, busy: String? = null) {
     val s = Rhy.spacing
     val canSave = text.isNotBlank() || (!asTask && (items.isNotEmpty() || recordingMs != null))
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text("Capture") },
                 navigationIcon = { IconButton(onClick = actions.onCancel) { Icon(RhyIcons.Close, contentDescription = "Discard and close") } },
-                actions = { Button(onClick = actions.onSave, enabled = canSave, modifier = Modifier.padding(end = s.sm).heightIn(min = 48.dp)) { Text(if (asTask) "Add task" else "Save") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+                actions = { RhyButton(onClick = actions.onSave, enabled = canSave, modifier = Modifier.padding(end = s.sm).heightIn(min = 48.dp)) { Text(if (asTask) "Add task" else "Save") } },
+)
         },
-    ) { padding ->
+) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().padding(horizontal = s.gutter), verticalArrangement = Arrangement.spacedBy(s.md)) {
             Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                FilterChip(!asTask, { actions.onAsTask(false) }, label = { Text("New note") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-                FilterChip(asTask, { actions.onAsTask(true) }, label = { Text("Task for today") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(!asTask, { actions.onAsTask(false) }, label = { Text("New note") }, modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(asTask, { actions.onAsTask(true) }, label = { Text("Task for today") }, modifier = Modifier.heightIn(min = 48.dp))
             }
-            OutlinedTextField(
+            RhyTextField(
                 text, actions.onText,
                 placeholder = { Text(if (asTask) "What needs doing?" else "First line is the title") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 minLines = if (asTask) 1 else 6,
                 modifier = Modifier.fillMaxWidth(),
-            )
+)
             if (!asTask) {
                 if (recordingMs != null) {
                     // While recording, one big obvious way to stop.
-                    Button(
+                    RhyButton(
                         onClick = actions.onRecord,
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                        color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) {
+) {
                         Icon(RhyIcons.Stop, null, Modifier.size(20.dp)); Spacer(Modifier.size(s.sm))
                         Text("Stop recording  ${CaptureRepository.duration(recordingMs)}")
                     }
@@ -250,7 +246,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                         Triple(RhyIcons.Camera, "Camera", actions.onTakePhoto),
                         Triple(RhyIcons.Image, "Photos", actions.onPickPhoto),
                         Triple(RhyIcons.Mic, "Voice", actions.onRecord),
-                    )) OutlinedButton(onClick = action, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    )) RhySecondaryButton(onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
                 }
@@ -258,7 +254,7 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                     for ((icon, label, action) in listOf(
                         Triple(RhyIcons.Scan, "Scan text", actions.onScanText),
                         Triple(RhyIcons.QrScan, "Scan code", actions.onScanCode),
-                    )) androidx.compose.material3.TextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    )) RhyTextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
                 }
@@ -272,13 +268,13 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                             it.mime.startsWith("audio/") -> "Voice note " + (it.durationMs?.let(CaptureRepository::duration) ?: "")
                             else -> it.name
                         }
-                        InputChip(
+                        RhyChip(
                             selected = false, onClick = { actions.onRemove(i) },
                             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Icon(when { it.mime.startsWith("image/") -> RhyIcons.Image; it.mime.startsWith("audio/") -> RhyIcons.Mic; else -> RhyIcons.Attach }, null, Modifier.size(18.dp)) },
                             trailingIcon = { Icon(RhyIcons.Close, contentDescription = "Remove $label", modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                        )
+)
                     }
                 }
             } else if (items.isNotEmpty()) {

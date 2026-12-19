@@ -1,8 +1,8 @@
 package com.daffyderp.rhylotic.feature.notes
 
-import androidx.compose.material3.AlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 /** Asked at launch for a rename whose links weren't updated (the app was stopped or killed mid-edit). */
 @Composable
 fun PendingRenameDialog(p: PendingRename, onUpdate: () -> Unit, onKeep: () -> Unit) {
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = {},
         title = { Text("Update links?") },
         text = {
@@ -26,9 +26,9 @@ fun PendingRenameDialog(p: PendingRename, onUpdate: () -> Unit, onKeep: () -> Un
                     (if (p.count == 1) "1 note still links" else "${p.count} notes still link") + " to the old name.",
             )
         },
-        confirmButton = { TextButton(onClick = onUpdate) { Text("Update links") } },
-        dismissButton = { TextButton(onClick = onKeep) { Text("Keep old links") } },
-    )
+        confirmButton = { RhyTextButton(onClick = onUpdate) { Text("Update links") } },
+        dismissButton = { RhyTextButton(onClick = onKeep) { Text("Keep old links") } },
+)
 }
 
 /**

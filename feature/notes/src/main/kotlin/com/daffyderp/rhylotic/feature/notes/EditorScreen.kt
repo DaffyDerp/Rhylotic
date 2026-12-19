@@ -1,5 +1,12 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySheet
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -35,20 +42,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -234,7 +233,7 @@ fun EditorScreen(
     }
 
     renamePrompt?.let { p ->
-        AlertDialog(
+        RhyAlertDialog(
             onDismissRequest = { renamePrompt = null },
             title = { Text("Update links?") },
             text = {
@@ -244,12 +243,12 @@ fun EditorScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { scope.launch { vm.applyRename(p); renamePrompt = null; onBack() } }) { Text("Update links") }
+                RhyTextButton(onClick = { scope.launch { vm.applyRename(p); renamePrompt = null; onBack() } }) { Text("Update links") }
             },
             dismissButton = {
-                TextButton(onClick = { vm.keepOldLinks(); renamePrompt = null; onBack() }) { Text("Keep old links") }
+                RhyTextButton(onClick = { vm.keepOldLinks(); renamePrompt = null; onBack() }) { Text("Keep old links") }
             },
-        )
+)
     }
 }
 
@@ -314,20 +313,19 @@ fun EditorContent(
     var historyOpen by remember { mutableStateOf(false) }
     val s = Rhy.spacing
 
-    Scaffold(
+    RhyScaffold(
         topBar = {
           Column {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back to notes") }
                 },
                 actions = {
                     // No note yet (loading) or no note at all (missing): nothing to edit, so no edit controls.
-                    if (state.note == null) return@TopAppBar
+                    if (state.note == null) return@RhyTopBar
                     // A closed locked note has nothing to edit or act on until it's unlocked.
-                    if (state.lockedClosed) return@TopAppBar
+                    if (state.lockedClosed) return@RhyTopBar
                     if (!state.formatted) {
                         IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
                         IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
@@ -340,7 +338,7 @@ fun EditorContent(
                     }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
                                 onClick = { menu = false; actions.onTogglePin() },
@@ -363,8 +361,7 @@ fun EditorContent(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
                 query = query, matches = matches.size, current = current,
                 onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
@@ -395,7 +392,7 @@ fun EditorContent(
                 }
             }
         },
-    ) { padding ->
+) { padding ->
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
             state.missing -> MessageState(
@@ -458,7 +455,7 @@ fun EditorContent(
                         }
                         if (backlinks.isNotEmpty()) {
                             Spacer(Modifier.height(s.xxl))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            RhyRule()
                             Text(
                                 "Linked from",
                                 style = MaterialTheme.typography.labelLarge,
@@ -507,7 +504,7 @@ fun EditorContent(
         LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })
     }
     if (historyOpen) {
-        ModalBottomSheet(onDismissRequest = { historyOpen = false }) {
+        RhySheet(onDismissRequest = { historyOpen = false }) {
             Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.sm)) {
                 Text("Version history", style = MaterialTheme.typography.headlineSmall)
                 if (versions.isEmpty()) {
@@ -522,9 +519,9 @@ fun EditorContent(
                             Column(Modifier.fillMaxWidth().padding(vertical = s.sm)) {
                                 Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(v.savedAt)), style = MaterialTheme.typography.titleSmall)
                                 Text(Markdown.preview(v.body, 120).ifEmpty { "(empty)" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                TextButton(onClick = { actions.onRestoreVersion(v); historyOpen = false }) { Text("Restore this version") }
+                                RhyTextButton(onClick = { actions.onRestoreVersion(v); historyOpen = false }) { Text("Restore this version") }
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            RhyRule()
                         }
                     }
                 }
@@ -665,11 +662,11 @@ fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
             // At large text the address gets its own line, with the button under it.
             Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
+            RhyTextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
         } else {
             Text("Link to $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
+            RhyTextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
         }
         IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Keep as plain address") }
     }

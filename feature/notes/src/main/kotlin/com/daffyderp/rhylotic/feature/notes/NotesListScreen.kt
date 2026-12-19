@@ -1,5 +1,18 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material3.TopAppBarDefaults
+import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyLargeTopBar
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySheet
+import com.daffyderp.rhylotic.core.designsystem.RhySnackbarHost
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
@@ -30,35 +43,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.text.SpanStyle
 import com.daffyderp.rhylotic.core.database.TagCount
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +81,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.pressScale
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import com.daffyderp.rhylotic.core.designsystem.DockFade
+import com.daffyderp.rhylotic.core.designsystem.RhySmallFab
+import com.daffyderp.rhylotic.core.designsystem.RhyFab
+import com.daffyderp.rhylotic.core.designsystem.RhyMotion
+import com.daffyderp.rhylotic.core.designsystem.RhyShapes
 import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.NoteSummary
@@ -224,7 +230,7 @@ fun NotesListScreen(
     val shown = if (gardenShown?.gardenShown == true) actions else actions.copy(onOpenGarden = null)
     NotesListContent(state, notes, shown, snackbar, folderCollection = folderCollection, banner = banner)
     makingCollection?.let { fid ->
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
                 makingCollection = null
                 scope.launch { data.collections.makeCollection(fid, starter); onOpenCollection(fid) }
@@ -260,10 +266,12 @@ fun NotesListContent(
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex < 2 } }
 
-    Scaffold(
+    RhyScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { RhySnackbarHost(snackbar) },
         topBar = {
             if (selecting) SelectionBar(
                 count = selection.size,
@@ -274,7 +282,7 @@ fun NotesListContent(
                 onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
                 onTag = { taggingMany = true },
                 onTrash = { actions.onTrashMany(selection); selection = emptyList() },
-            ) else LargeTopAppBar(
+            ) else RhyLargeTopBar(
                 title = {
                     Text(
                         state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name ?: "Rhylotic",
@@ -299,14 +307,14 @@ fun NotesListContent(
                     }
                     Box {
                         IconButton(onClick = { sortMenu = true }) { Icon(RhyIcons.Sort, contentDescription = "Sort, tags and more") }
-                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        RhyDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                             NoteSort.entries.forEach { sort ->
                                 DropdownMenuItem(
                                     text = { Text(sort.label + if (sort == state.sort) "  ✓" else "") },
                                     onClick = { actions.onSort(sort); sortMenu = false },
                                 )
                             }
-                            HorizontalDivider()
+                            RhyRule()
                             DropdownMenuItem(text = { Text("Tags") }, onClick = { sortMenu = false; tagSheet = true })
                             DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
                             actions.onOpenGarden?.let { open -> DropdownMenuItem(text = { Text("Garden") }, onClick = { sortMenu = false; open() }) }
@@ -317,38 +325,20 @@ fun NotesListContent(
                     IconButton(onClick = actions.onOpenSettings) { Icon(RhyIcons.Settings, contentDescription = "Settings") }
                 },
                 scrollBehavior = scroll,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-            )
+)
         },
         floatingActionButton = {
             // Choosing notes isn't the moment to make new ones.
-            if (!selecting) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Rhy.spacing.md)) {
-            SmallFloatingActionButton(
-                onClick = actions.onQuickCapture,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) { Icon(RhyIcons.Mic, contentDescription = "Quick capture: photo, voice or text") }
-            SmallFloatingActionButton(
-                onClick = actions.onNewFromTemplate,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) { Icon(RhyIcons.Note, contentDescription = "New from a template") }
-            ExtendedFloatingActionButton(
-                onClick = actions.onCreateNote,
-                icon = { Icon(RhyIcons.Add, contentDescription = null) },
-                text = { Text("New note", Modifier.clearAndSetSemantics { }) },
-                // Said once, whether the label is showing or the button has shrunk to its icon.
-                modifier = Modifier.semantics { contentDescription = "New note" },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
+            if (!selecting) Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                RhySmallFab(actions.onQuickCapture, RhyIcons.Mic, "Quick capture: photo, voice or text")
+                RhySmallFab(actions.onNewFromTemplate, RhyIcons.Note, "New from a template")
+                // Said once, whether the label is showing or the button has shrunk to its quill.
+                RhyFab(onClick = actions.onCreateNote, icon = RhyIcons.Quill, text = "New note", expanded = fabExpanded, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "New note" })
             }
         },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(searchOpen) {
                 Column {
                     SearchField(state.query, actions.onQuery, onSubmit = actions.onRememberSearch)
@@ -380,6 +370,7 @@ fun NotesListContent(
                     onAction = actions.onCreateNote,
                 )
                 else -> NoteList(
+                    listState = listState,
                     state = state,
                     notes = notes,
                     onOpenNote = actions.onOpenNote,
@@ -390,20 +381,19 @@ fun NotesListContent(
                     folderExtra = {
                         val fid = state.folderId ?: return@NoteList
                         if (folderCollection != null) {
-                            AssistChip(
+                            RhyActionChip(
                                 onClick = { actions.onOpenCollection(fid) },
                                 label = { Text("Open as ${folderCollection.items}") },
                                 leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                                 modifier = Modifier.heightIn(min = 48.dp),
-                            )
+)
                         } else {
-                            AssistChip(
+                            RhyActionChip(
                                 onClick = { actions.onMakeCollection(fid) },
                                 label = { Text("Make a collection") },
                                 leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 modifier = Modifier.heightIn(min = 48.dp),
-                            )
+)
                         }
                     },
                     onClearTag = { actions.onFilterTag(null) },
@@ -418,6 +408,8 @@ fun NotesListContent(
                     onToggleSelect = toggle,
                 )
             }
+        }
+        if (!selecting) DockFade(Modifier.align(Alignment.BottomCenter))
         }
     }
 
@@ -459,11 +451,11 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
         state.query.isBlank() && state.recentSearches.isNotEmpty() -> Column(Modifier.padding(horizontal = s.gutter)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Recent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                TextButton(onClick = actions.onClearRecentSearches, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+                RhyTextButton(onClick = actions.onClearRecentSearches, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                 state.recentSearches.forEach { q ->
-                    SuggestionChip(onClick = { actions.onQuery(q) }, label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.heightIn(min = 48.dp))
+                    RhyActionChip(onClick = { actions.onQuery(q) }, label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
             }
         }
@@ -471,13 +463,12 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
             horizontalArrangement = Arrangement.spacedBy(s.sm),
             modifier = Modifier.padding(horizontal = s.gutter),
         ) {
-            FilterChip(selected = !state.searchHere, onClick = { actions.onSearchHere(false) }, label = { Text("Everywhere") }, colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-            FilterChip(
+            RhyChip(selected = !state.searchHere, onClick = { actions.onSearchHere(false) }, label = { Text("Everywhere") }, modifier = Modifier.heightIn(min = 48.dp))
+            RhyChip(
                 selected = state.searchHere, onClick = { actions.onSearchHere(true) },
                 label = { Text(if (state.tagFilter != null) "Only ${state.scopeLabel}" else "In ${state.scopeLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(),
                 modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp),
-            )
+)
         }
     }
 }
@@ -485,7 +476,7 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () -> Unit = {}) {
     val s = Rhy.spacing
-    TextField(
+    RhyTextField(
         value = query,
         onValueChange = onChange,
         placeholder = { Text("Search every note") },
@@ -493,19 +484,13 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () 
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit() }),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.sm),
-    )
+)
 }
 
 @Composable
 private fun NoteList(
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     state: NotesListState,
     notes: LazyPagingItems<NoteSummary>,
     onOpenNote: (String) -> Unit,
@@ -528,7 +513,8 @@ private fun NoteList(
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 96.dp),
+        state = listState,
+        contentPadding = PaddingValues(top = s.xs, bottom = s.listEnd),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (state.tagFilter != null && !state.searching) {
@@ -543,7 +529,7 @@ private fun NoteList(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onClearTag, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+                    RhyTextButton(onClick = onClearTag, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
                 }
             }
         }
@@ -555,12 +541,12 @@ private fun NoteList(
                 ) {
                     if (state.tags.isNotEmpty() && state.folderId == null) {
                         item(key = "tags-chip") {
-                            AssistChip(
+                            RhyActionChip(
                                 onClick = onOpenTags,
                                 label = { Text("Tags") },
                                 leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 modifier = Modifier.heightIn(min = 48.dp),
-                            )
+)
                         }
                     }
                     if (state.folderId != null) item(key = "collection-chip") { folderExtra() }
@@ -573,12 +559,12 @@ private fun NoteList(
                         )
                     }
                     item(key = "new-folder") {
-                        AssistChip(
+                        RhyActionChip(
                             onClick = onNewFolder,
                             label = { Text("New folder") },
                             leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                        )
+)
                     }
                 }
             }
@@ -638,13 +624,14 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
     var menu by remember { mutableStateOf(false) }
     val s = Rhy.spacing
     Box {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        val p = Rhy.palette
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(s.sm),
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .clip(MaterialTheme.shapes.small)
+                .raisedSurface(p, RhyShapes.control, color = p.page)
+                .clip(RhyShapes.control)
                 .combinedClickable(
                     onClick = onOpen,
                     onClickLabel = "Open folder",
@@ -656,31 +643,27 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                         CustomAccessibilityAction("Rename folder") { onRename(); true },
                         CustomAccessibilityAction("Delete folder") { onDelete(); true },
                     )
-                },
+                }
+                .padding(start = s.md, end = s.lg, top = s.md, bottom = s.md),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(s.sm),
-                modifier = Modifier.padding(horizontal = s.md, vertical = s.md),
-            ) {
-                Icon(RhyIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Text(
-                    folder.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 180.dp),
-                )
-            }
+            Icon(RhyIcons.Folder, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp))
+            Text(
+                folder.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = p.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp),
+            )
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
             DropdownMenuItem(text = { Text("Delete folder (keeps its notes)") }, onClick = { menu = false; onDelete() })
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NoteRow(
     note: NoteSummary,
@@ -730,11 +713,19 @@ private fun NoteRow(
         enableDismissFromStartToEnd = !selecting, enableDismissFromEndToStart = !selecting,
         backgroundContent = { SwipeBackground(swipe.dismissDirection, swipe.targetValue != androidx.compose.material3.SwipeToDismissBoxValue.Settled, note.pinned) },
     ) {
-    Box(Modifier.background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)) {
+    val p = Rhy.palette
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val folderName = remember(note.folderId, folders) { note.folderId?.let { id -> folders.firstOrNull { it.id == id }?.name } }
+    Box(Modifier.padding(horizontal = s.gutter, vertical = s.cardGap / 2)) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .pressScale(press, 0.985f)
+                .raisedSurface(p, RhyShapes.card, color = if (selected) p.accentWash else p.raised)
+                .clip(RhyShapes.card)
                 .combinedClickable(
+                    interactionSource = press,
+                    indication = null,
                     onClick = if (selecting) onSelect else onOpen,
                     onLongClick = if (selecting) onSelect else ({ menu = true }),
                     onClickLabel = if (selecting) (if (selected) "Unselect" else "Select") else null,
@@ -749,65 +740,62 @@ private fun NoteRow(
                         CustomAccessibilityAction("Move to trash") { onTrash(); true },
                     )
                 }
-                .padding(horizontal = s.gutter, vertical = s.md),
-            verticalArrangement = Arrangement.spacedBy(s.xs),
+                .padding(start = 20.dp, end = if (note.pinned) 34.dp else 20.dp, top = 16.dp, bottom = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 if (selecting) {
                     Icon(
                         if (selected) RhyIcons.CheckCircle else RhyIcons.Circle, contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp),
+                        tint = if (selected) p.accent else p.inkFaint, modifier = Modifier.padding(top = 1.dp, end = s.sm).size(22.dp),
                     )
-                    Spacer(Modifier.width(s.sm))
-                }
-                if (note.pinned) {
-                    Icon(RhyIcons.Pin, contentDescription = "Pinned", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(s.xs))
                 }
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.ink,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
-                )
-                Text(
-                    relativeTime(note.updatedAt),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (preview.isNotEmpty()) {
                 Text(
                     preview,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = p.inkSoft,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (note.tags.isNotEmpty()) {
-                Text(
-                    note.tags.take(4).joinToString("  ") { "#$it" },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            // The colophon: when, where, and its tags, in small capitals.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(s.sm),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Text(relativeTime(note.updatedAt).let { if (it == "now" || it.first().isLetter()) it else if (it.last().isLetter() && it.length <= 4) "$it ago" else it }, style = Rhy.type.meta, color = p.inkFaint)
+                if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+                if (note.tags.isNotEmpty()) {
+                    Text(
+                        note.tags.take(4).joinToString("  ") { "#$it" },
+                        style = Rhy.type.meta.copy(fontFeatureSettings = "kern", letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified),
+                        color = p.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            modifier = Modifier.padding(horizontal = s.gutter).align(Alignment.BottomCenter),
-        )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        if (note.pinned) PinRibbon(Modifier.align(Alignment.TopEnd).padding(end = 16.dp))
+        RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Select") }, onClick = { menu = false; onSelect() })
             DropdownMenuItem(text = { Text(if (note.pinned) "Unpin" else "Pin to top") }, onClick = { menu = false; onPin() })
             DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menu = false; onDuplicate() })
             DropdownMenuItem(text = { Text("Move to folder…") }, onClick = { menu = false; moveMenu = true })
             DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; onTrash() })
         }
-        DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+        RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
             DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
             folders.forEach { f ->
                 DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
@@ -832,15 +820,15 @@ internal fun folderPath(folder: Folder, all: List<Folder>): String {
 @Composable
 internal fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, label = { Text("Name") })
+            RhyTextField(value = text, onValueChange = { text = it }, singleLine = true, label = { Text("Name") })
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text) }, enabled = text.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+        confirmButton = { RhyTextButton(onClick = { onConfirm(text) }, enabled = text.isNotBlank()) { Text(confirm) } },
+        dismissButton = { RhyTextButton(onClick = onDismiss) { Text("Cancel") } },
+)
 }
 
 internal fun relativeTime(at: Long, now: Long = System.currentTimeMillis()): String {
@@ -860,7 +848,7 @@ internal fun relativeTime(at: Long, now: Long = System.currentTimeMillis()): Str
 @Composable
 internal fun TagSheet(tags: List<TagCount>, selected: String?, onPick: (String) -> Unit, onDismiss: () -> Unit, onRename: ((String) -> Unit)? = null) {
     val s = Rhy.spacing
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    RhySheet(onDismissRequest = onDismiss) {
         TagSheetContent(tags, selected, onPick, onRename)
         Spacer(Modifier.size(s.xl))
     }
@@ -904,17 +892,31 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
 fun SwipeBackground(direction: androidx.compose.material3.SwipeToDismissBoxValue, armed: Boolean, pinned: Boolean) {
     val pin = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
     val trash = direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
-    val scheme = MaterialTheme.colorScheme
+    val p = Rhy.palette
     val bg by androidx.compose.animation.animateColorAsState(
-        when { pin && armed -> scheme.primaryContainer; trash && armed -> scheme.errorContainer; else -> scheme.surfaceContainerHigh }, label = "swipe",
+        when { pin && armed -> p.giltWash; trash && armed -> p.dangerWash; else -> p.sunken }, RhyMotion.snappy(), label = "swipe",
     )
-    val fg = when { pin -> scheme.onPrimaryContainer; trash -> scheme.onErrorContainer; else -> scheme.onSurfaceVariant }
+    val fg = when { pin -> if (p.dark) p.gilt else Color(0xFF6B4E14); trash -> p.danger; else -> p.inkSoft }
     Row(
-        Modifier.fillMaxSize().background(bg).padding(horizontal = Rhy.spacing.gutter),
+        Modifier.fillMaxSize().padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.cardGap / 2).background(bg, RhyShapes.card).padding(horizontal = Rhy.spacing.xl),
         horizontalArrangement = if (trash) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (pin) { Icon(RhyIcons.Pin, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(if (pinned) "Unpin" else "Pin", color = fg, style = MaterialTheme.typography.labelLarge) }
         if (trash) { Text("Trash", color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(RhyIcons.Delete, null, tint = fg) }
+    }
+}
+
+/** A gilt silk ribbon hanging from a pinned note's top edge, like a bookmark. */
+@Composable
+internal fun PinRibbon(modifier: Modifier = Modifier) {
+    val p = Rhy.palette
+    androidx.compose.foundation.Canvas(modifier.size(width = 12.dp, height = 22.dp).semantics { contentDescription = "Pinned" }) {
+        val w = size.width; val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, 0f); lineTo(w, 0f); lineTo(w, h); lineTo(w / 2, h - w * 0.45f); lineTo(0f, h); close()
+        }
+        drawPath(path, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(p.gilt, Color.Black, 0.15f), p.gilt, androidx.compose.ui.graphics.lerp(p.gilt, Color.White, 0.2f), p.gilt)))
+        drawLine(Color.Black.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(0f, 1f), androidx.compose.ui.geometry.Offset(w, 1f), strokeWidth = 2f)
     }
 }
 
@@ -923,8 +925,7 @@ fun SwipeBackground(direction: androidx.compose.material3.SwipeToDismissBoxValue
 @Composable
 private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, onClose: () -> Unit, onPin: (Boolean) -> Unit, onMove: (String?) -> Unit, onTag: () -> Unit, onTrash: () -> Unit) {
     var moveMenu by remember { mutableStateOf(false) }
-    androidx.compose.material3.TopAppBar(
-        expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+    RhyTopBar(
         navigationIcon = { IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Leave selection") } },
         title = {
             // At large text the four actions leave room only for the number; TalkBack still hears "3 selected".
@@ -935,7 +936,7 @@ private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, 
             IconButton(onClick = { onPin(!allPinned) }) { Icon(RhyIcons.Pin, contentDescription = if (allPinned) "Unpin selected" else "Pin selected") }
             Box {
                 IconButton(onClick = { moveMenu = true }) { Icon(RhyIcons.Move, contentDescription = "Move selected to a folder") }
-                DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
                     DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
                     for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
                 }
@@ -943,19 +944,18 @@ private fun SelectionBar(count: Int, allPinned: Boolean, folders: List<Folder>, 
             IconButton(onClick = onTag) { Icon(RhyIcons.Tag, contentDescription = "Tag selected") }
             IconButton(onClick = onTrash) { Icon(RhyIcons.Delete, contentDescription = "Move selected to trash") }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    )
+)
 }
 
 /** Adding one tag to every selected note. Shown at screen level: a dialog inside the top-bar slot loops its layout. */
 @Composable
 private fun TagManyDialog(count: Int, onTag: (String) -> Unit, onDismiss: () -> Unit) {
     var tag by remember { mutableStateOf("") }
-    androidx.compose.material3.AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (count == 1) "Tag 1 note" else "Tag $count notes") },
-        text = { androidx.compose.material3.OutlinedTextField(tag, { tag = it.replace(" ", "-") }, singleLine = true, label = { Text("Tag") }, prefix = { Text("#") }, modifier = Modifier.fillMaxWidth()) },
-        confirmButton = { androidx.compose.material3.TextButton(enabled = tag.isNotBlank(), onClick = { onTag(tag) }) { Text("Add tag") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+        text = { RhyTextField(tag, { tag = it.replace(" ", "-") }, singleLine = true, label = { Text("Tag") }, prefix = { Text("#") }, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { RhyTextButton(enabled = tag.isNotBlank(), onClick = { onTag(tag) }) { Text("Add tag") } },
+        dismissButton = { RhyTextButton(onClick = onDismiss) { Text("Cancel") } },
+)
 }

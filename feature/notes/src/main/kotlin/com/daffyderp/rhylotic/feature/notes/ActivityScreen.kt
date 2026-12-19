@@ -1,5 +1,9 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -13,16 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,17 +66,15 @@ fun ActivityContent(
     onClear: () -> Unit = {},
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text("Activity") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
-                actions = { if (!entries.isNullOrEmpty()) TextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+                actions = { if (!entries.isNullOrEmpty()) RhyTextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") } },
+)
         },
-    ) { padding ->
+) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             when {
                 entries == null -> LoadingState()
@@ -104,13 +101,13 @@ fun ActivityContent(
             }
         }
     }
-    if (confirm) AlertDialog(
+    if (confirm) RhyAlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Clear the activity list?") },
         text = { Text("Only this list is cleared. Your notes, trash and backups aren't touched.") },
-        confirmButton = { TextButton(onClick = { confirm = false; onClear() }) { Text("Clear list") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-    )
+        confirmButton = { RhyTextButton(onClick = { confirm = false; onClear() }) { Text("Clear list") } },
+        dismissButton = { RhyTextButton(onClick = { confirm = false }) { Text("Cancel") } },
+)
 }
 
 private fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {

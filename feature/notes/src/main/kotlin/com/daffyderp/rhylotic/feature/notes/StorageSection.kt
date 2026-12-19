@@ -1,13 +1,13 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +70,7 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs),
         )
         if (report != null && report.attachments > 0) {
-            OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Find unused attachments") }
+            RhySecondaryButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text("Find unused attachments") }
             val result = when {
                 message != null -> message
                 !checked -> null
@@ -80,17 +80,17 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
             }
             result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
             if (checked && message == null && report.lockedUnchecked == 0 && report.unused.isNotEmpty()) {
-                TextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete them", color = MaterialTheme.colorScheme.error) }
+                RhyTextButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete them", color = MaterialTheme.colorScheme.error) }
             }
         }
     }
-    if (confirm && report != null) AlertDialog(
+    if (confirm && report != null) RhyAlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Delete ${plural(report.unused.size, "unused attachment")}?") },
         text = { Text("${sizeText(report.unusedBytes)} freed. No note, trashed note or saved version uses them. Backups made before now still hold them.") },
-        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep them") } },
-    )
+        confirmButton = { RhyTextButton(onClick = { confirm = false; onDelete() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { RhyTextButton(onClick = { confirm = false }) { Text("Keep them") } },
+)
 }
 
 private fun plural(n: Int, word: String) = "%,d %s".format(n, if (n == 1) word else word + "s")

@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic
 
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,8 +54,8 @@ fun WelcomeContent(onImport: () -> Unit, onStartFresh: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onImport, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Import from Libraries 2") }
-            OutlinedButton(onClick = onStartFresh, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start with a blank page") }
+            RhyButton(onClick = onImport, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Import from Libraries 2") }
+            RhySecondaryButton(onClick = onStartFresh, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start with a blank page") }
         }
     }
 }

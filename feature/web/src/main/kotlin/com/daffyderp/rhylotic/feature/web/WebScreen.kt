@@ -2,6 +2,13 @@
 
 package com.daffyderp.rhylotic.feature.web
 
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhySheet
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -21,19 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Button
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +69,6 @@ import com.daffyderp.rhylotic.core.data.WebGraph
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
-import com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.hypot
@@ -122,10 +120,9 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
     }
     val focusTitle = loaded?.graph?.nodes?.firstOrNull { it.id == focusId }?.title
 
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text(if (aroundOnly && focusTitle != null) "Around $focusTitle" else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = {
@@ -133,10 +130,9 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                         IconButton(onClick = { listOpen = true }) { Icon(RhyIcons.Search, contentDescription = "Find a note in the Web (as a list)") }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
         },
-    ) { padding ->
+) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
                 load is WebLoad.Loading -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -161,8 +157,8 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     Column(Modifier.align(Alignment.TopStart).padding(horizontal = s.gutter, vertical = s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                         if (focusId != null) {
                             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                                if (focusInGraph) FilterChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
-                                FilterChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                                if (focusInGraph) RhyChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") }, modifier = Modifier.heightIn(min = 48.dp))
+                                RhyChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") }, modifier = Modifier.heightIn(min = 48.dp))
                             }
                             if (!focusInGraph) Text("This note has no links yet, so it isn't in the Web.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -207,8 +203,8 @@ private fun SelectionCard(title: String, links: Int, onOpen: () -> Unit, onCentr
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (links == 1) "Linked with 1 note" else "Linked with $links notes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-                Button(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open note") }
-                OutlinedButton(onClick = onCentre, modifier = Modifier.heightIn(min = 48.dp)) {
+                RhyButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open note") }
+                RhySecondaryButton(onClick = onCentre, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(RhyIcons.Focus, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(s.xs)); Text("Centre")
                 }
@@ -227,10 +223,10 @@ private fun NodeListSheet(graph: WebGraph, onPick: (String) -> Unit, onDismiss: 
         graph.nodes.filter { filter.isBlank() || it.title.contains(filter.trim(), ignoreCase = true) }.sortedByDescending { it.degree }
     }
     // Fully open straight away: the keyboard and the list need the room.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RhySheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = s.gutter)) {
             Text("Notes in the Web", style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(filter, { filter = it }, singleLine = true, label = { Text("Find a note") }, modifier = Modifier.fillMaxWidth().padding(vertical = s.sm))
+            RhyTextField(filter, { filter = it }, singleLine = true, label = { Text("Find a note") }, modifier = Modifier.fillMaxWidth().padding(vertical = s.sm))
             LazyColumn(Modifier.heightIn(max = 480.dp)) {
                 items(rows, key = { it.id }) { n ->
                     Row(

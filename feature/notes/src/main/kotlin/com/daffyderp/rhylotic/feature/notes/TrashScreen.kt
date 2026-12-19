@@ -1,5 +1,12 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySnackbarHost
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import androidx.compose.foundation.layout.Box
@@ -13,17 +20,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -87,31 +88,29 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
     val s = Rhy.spacing
     val folderName = remember(folders) { folders.associate { it.id to it.name } }
 
-    Scaffold(
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+    RhyScaffold(
+        snackbarHost = { RhySnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text("Trash") },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = {
                     if (!trashed.isNullOrEmpty()) {
                         val large = com.daffyderp.rhylotic.core.designsystem.largeText()
                         // At large text the title needs the room, so Empty trash joins the menu.
-                        if (!large) TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
+                        if (!large) RhyTextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Trash options") }
-                            androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                            RhyDropdownMenu(menu, { menu = false }) {
                                 androidx.compose.material3.DropdownMenuItem(text = { Text("Restore all") }, onClick = { menu = false; actions.onRestoreAll() })
                                 if (large) androidx.compose.material3.DropdownMenuItem(text = { Text("Empty trash") }, onClick = { menu = false; confirmEmpty = true })
                             }
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
         },
-    ) { padding ->
+) { padding ->
         val list = trashed
         when {
             list == null -> LoadingState(Modifier.padding(padding))
@@ -137,8 +136,8 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                         }
                         val meta = listOfNotNull(note.trashedAt?.let { "Trashed ${relativeTime(it)}" }, note.folderId?.let(folderName::get)?.let { "from $it" }).joinToString(" · ")
                         val buttons: @Composable () -> Unit = {
-                            TextButton(onClick = { actions.onRestore(note) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore") }
-                            TextButton(onClick = { confirmDelete = note }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            RhyTextButton(onClick = { actions.onRestore(note) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore") }
+                            RhyTextButton(onClick = { confirmDelete = note }, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text("Delete", color = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -150,7 +149,7 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                             buttons()
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = s.gutter))
+                    RhyRule( modifier = Modifier.padding(horizontal = s.gutter))
                 }
             }
         }
@@ -158,29 +157,29 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
 
     if (confirmEmpty) {
         val n = trashed?.size ?: 0
-        AlertDialog(
+        RhyAlertDialog(
             onDismissRequest = { confirmEmpty = false },
             title = { Text("Empty the trash?") },
             text = { Text((if (n == 1) "1 note" else "$n notes") + " will be deleted for good, with ${if (n == 1) "its" else "their"} version history. This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = { actions.onEmpty(); confirmEmpty = false }) {
+                RhyTextButton(onClick = { actions.onEmpty(); confirmEmpty = false }) {
                     Text("Delete for good", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
-        )
+            dismissButton = { RhyTextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
+)
     }
     confirmDelete?.let { note ->
-        AlertDialog(
+        RhyAlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("Delete “${note.displayTitle}”?") },
             text = { Text("It will be deleted for good, with its version history. This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = { actions.onDelete(note); confirmDelete = null }) {
+                RhyTextButton(onClick = { actions.onDelete(note); confirmDelete = null }) {
                     Text("Delete for good", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
-        )
+            dismissButton = { RhyTextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+)
     }
 }

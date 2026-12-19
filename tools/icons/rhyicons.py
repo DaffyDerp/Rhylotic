@@ -185,19 +185,13 @@ def _(): return [s(rrect(3.5, 5, 17, 14, 2.2)), s("M3.9 16.6l5-5 4.2 4.2 2.4-2.4
 
 @icon("Web")
 def _():
-    nodes = {"a": (5.2, 7.2, 1.5), "b": (12, 4.4, 1.25), "c": (18.7, 8.4, 1.6), "d": (15.3, 16, 1.4),
-             "e": (7.4, 17.8, 1.2), "m": (11.6, 11.4, 2.1)}
-    edges = [("a", "m", -1), ("b", "m", 1), ("c", "m", -1), ("d", "m", 1), ("e", "m", -1), ("a", "b", 1), ("b", "c", 1), ("c", "d", -1), ("e", "a", 1)]
-    out = []
-    for p, q, bend in edges:
-        x1, y1, _ = nodes[p]; x2, y2, _ = nodes[q]
-        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        nx, ny = -(y2 - y1), (x2 - x1)
-        L = math.hypot(nx, ny) or 1
-        cx, cy = mx + nx / L * .9 * bend, my + ny / L * .9 * bend
-        out.append(s(f"M{x1} {y1}Q{cx:.2f} {cy:.2f} {x2} {y2}", .95))
-    for x, y, r in nodes.values():
-        out.append(dot(x, y, r))
+    hub = (12, 12.4)
+    nodes = [(5.2, 6.4, 1.7), (18.9, 5.8, 1.5), (19.3, 17.6, 1.8), (5.4, 18.3, 1.4)]
+    out = [s(f"M{x} {y}Q{(x + hub[0]) / 2 + (0.8 if i % 2 else -0.8):.2f} {(y + hub[1]) / 2:.2f} {hub[0]} {hub[1]}", 1.1) for i, (x, y, _) in enumerate(nodes)]
+    out.append(s("M5.2 6.4Q12 2.6 18.9 5.8", 1.0))
+    out += [dot(x, y, r) for x, y, r in nodes]
+    out.append(dot(hub[0], hub[1], 2.5))
+    out.append(s("M5.4 18.3Q12.4 21.4 19.3 17.6", 1.0))
     return out
 
 @icon("History")

@@ -2,6 +2,11 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhySheet
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,17 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -71,17 +70,17 @@ fun TemplatePickerContent(
         // The heading and its button share a line, wrapping at large text sizes.
         androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             Text("Start from a template", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, fill = true).align(Alignment.CenterVertically).semantics { heading() })
-            OutlinedButton(onClick = onNewTemplate, modifier = Modifier.heightIn(min = 48.dp)) {
+            RhySecondaryButton(onClick = onNewTemplate, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(RhyIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(s.xs)); Text("Template")
             }
         }
-        OutlinedTextField(
+        RhyTextField(
             query, { query = it }, singleLine = true,
             placeholder = { Text("Find a template") },
             leadingIcon = { Icon(RhyIcons.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth().padding(vertical = s.sm),
-        )
+)
         LazyColumn(Modifier.heightIn(max = 560.dp)) {
             if (mine.isNotEmpty()) {
                 item(key = "h-yours") { SectionLabel("Your templates") }
@@ -136,7 +135,7 @@ private fun TemplateRow(t: NoteTemplate, onUse: (NoteTemplate) -> Unit, trailing
             }
             trailing()
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        RhyRule()
     }
 }
 
@@ -160,17 +159,17 @@ fun TemplateQuestionsCard(name: String, questions: List<String>, answers: Mutabl
             Text(name, style = MaterialTheme.typography.headlineSmall)
             Text("Fill these in, or leave any blank.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             questions.forEachIndexed { i, q ->
-                OutlinedTextField(
+                RhyTextField(
                     value = answers[q].orEmpty(), onValueChange = { answers[q] = it },
                     label = { Text(q) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (i == questions.lastIndex) ImeAction.Done else ImeAction.Next),
                     keyboardActions = KeyboardActions(onDone = { onCreate() }),
                     modifier = Modifier.fillMaxWidth(),
-                )
+)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
-                TextButton(onClick = onCreate, modifier = Modifier.heightIn(min = 48.dp)) { Text("Create note") }
+                RhyTextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                RhyTextButton(onClick = onCreate, modifier = Modifier.heightIn(min = 48.dp)) { Text("Create note") }
             }
         }
     }
@@ -196,7 +195,7 @@ fun rememberTemplateFlow(folderId: () -> String?, onOpenNote: (id: String, curso
     }
     if (sheet) {
         val yours by data.templates.yours.collectAsState(initial = emptyList())
-        ModalBottomSheet(onDismissRequest = { sheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        RhySheet(onDismissRequest = { sheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             TemplatePickerContent(
                 yours = yours, starters = BuiltInTemplates.all,
                 onUse = { t -> sheet = false; if (t.questions.isEmpty()) create(t, emptyMap()) else asking = t },

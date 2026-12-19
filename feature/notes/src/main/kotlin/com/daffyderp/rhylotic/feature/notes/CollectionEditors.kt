@@ -1,5 +1,15 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhySwitch
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -23,24 +33,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +60,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.Rhy
-import com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors
 import com.daffyderp.rhylotic.core.model.ChoiceOption
 import com.daffyderp.rhylotic.core.model.CollectionEdits
 import com.daffyderp.rhylotic.core.model.CollectionField
@@ -92,18 +91,16 @@ internal val newFieldTypes = FieldType.entries.filter { it != FieldType.CALC && 
 @Composable
 internal fun EditorScaffold(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null, content: @Composable (PaddingValues) -> Unit) {
     BackHandler(onBack = onBack)
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                 actions = { action?.invoke() },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
         },
         content = content,
-    )
+)
 }
 
 @Composable
@@ -140,10 +137,10 @@ fun FieldsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) -
                     }
                     MoveButtons(f.name, i > 0, i < c.fields.size - 1) { by -> onEdit { CollectionEdits.moveField(it, f.id, by) } }
                 }
-                HorizontalDivider(Modifier.padding(start = Rhy.spacing.gutter), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
             }
             item {
-                OutlinedButton(onClick = { onOpen(CollectionPage.NewField) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
+                RhySecondaryButton(onClick = { onOpen(CollectionPage.NewField) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
                     Icon(RhyIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a field")
                 }
             }
@@ -164,14 +161,14 @@ private fun fieldSummary(f: CollectionField): String = when (f.type) {
 fun NewFieldPage(c: NoteCollection, onBack: () -> Unit, onAdd: (String, FieldType) -> Unit) {
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(FieldType.TEXT) }
-    EditorScaffold("New field", onBack, action = { TextButton(onClick = { onAdd(name, type) }, enabled = name.isNotBlank()) { Text("Add") } }) { pad ->
+    EditorScaffold("New field", onBack, action = { RhyTextButton(onClick = { onAdd(name, type) }, enabled = name.isNotBlank()) { Text("Add") } }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = Rhy.spacing.gutter)) {
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, placeholder = { Text("Like Author or Price") },
+            RhyTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, placeholder = { Text("Like Author or Price") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onAdd(name, type) }),
                 modifier = Modifier.fillMaxWidth().padding(top = Rhy.spacing.sm))
             Text("Kind of value", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.lg, bottom = Rhy.spacing.xs))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
-                for (t in newFieldTypes) FilterChip(selected = t == type, onClick = { type = t }, label = { Text(t.label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                for (t in newFieldTypes) RhyChip(selected = t == type, onClick = { type = t }, label = { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp))
             }
             Text(typeHint(type, c), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.md))
         }
@@ -205,7 +202,7 @@ fun FieldPage(
     EditorScaffold(field.name, { commitName(); onBack() }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(bottom = Rhy.spacing.xl)) {
             item {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true,
+                RhyTextField(name, { name = it }, label = { Text("Name") }, singleLine = true,
                     supportingText = { Text("${field.type.label}. Renaming keeps every ${c.item}'s value.") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { commitName() }),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm).onFocusChanged { if (!it.isFocused) commitName() })
@@ -220,7 +217,7 @@ fun FieldPage(
             }
             if (field.type == FieldType.MONEY) item {
                 var cur by remember(field.id) { mutableStateOf(field.currency) }
-                OutlinedTextField(cur, { cur = it.take(3) }, label = { Text("Currency sign") }, singleLine = true,
+                RhyTextField(cur, { cur = it.take(3) }, label = { Text("Currency sign") }, singleLine = true,
                     modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).width(160.dp).onFocusChanged { if (!it.isFocused && cur.isNotBlank() && cur != field.currency) onEdit { c2 -> CollectionEdits.updateField(c2, field.copy(currency = cur)) } })
             }
             item {
@@ -232,7 +229,7 @@ fun FieldPage(
                         Text("Hide on cards", style = MaterialTheme.typography.bodyLarge)
                         Text("Still in the note and in tables.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.compose.material3.Switch(checked = field.hidden, onCheckedChange = null)
+                    RhySwitch(checked = field.hidden, onCheckedChange = null)
                 }
             }
             if (field.type == FieldType.CHOICE || field.type == FieldType.CHOICES) {
@@ -254,7 +251,7 @@ fun FieldPage(
                         adding = ""
                     }
                     Row(Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(adding, { adding = it }, label = { Text("New choice") }, singleLine = true, modifier = Modifier.weight(1f),
+                        RhyTextField(adding, { adding = it }, label = { Text("New choice") }, singleLine = true, modifier = Modifier.weight(1f),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
                         IconButton(onClick = add, enabled = adding.isNotBlank()) { Icon(RhyIcons.Add, contentDescription = "Add choice") }
                     }
@@ -262,22 +259,21 @@ fun FieldPage(
                 }
             }
             item {
-                OutlinedButton(
+                RhySecondaryButton(
                     onClick = { countValues(field) { confirm = it } },
-                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.padding(Rhy.spacing.gutter).padding(top = Rhy.spacing.lg).heightIn(min = 48.dp),
-                ) { Icon(RhyIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Remove field") }
+) { Icon(RhyIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Remove field") }
             }
         }
     }
     confirm?.let { n ->
-        AlertDialog(
+        RhyAlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text("Remove “${field.name}”?") },
             text = { Text(if (n == 0 || field.type == FieldType.CALC) "No ${c.item} has a value for it yet." else "Its value comes out of ${n} ${if (n == 1) c.item else c.items}. The notes stay; the rest of their text doesn't change.") },
-            confirmButton = { TextButton(onClick = { confirm = null; onRemove() }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Keep it") } },
-        )
+            confirmButton = { RhyTextButton(onClick = { confirm = null; onRemove() }) { Text("Remove") } },
+            dismissButton = { RhyTextButton(onClick = { confirm = null }) { Text("Keep it") } },
+)
     }
 }
 
@@ -289,13 +285,13 @@ private fun ChoiceRow(o: ChoiceOption, canUp: Boolean, canDown: Boolean, onColor
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Change colour of ${o.name}", onClick = onColor), contentAlignment = Alignment.Center) {
             ChoicePill("", o.color, Modifier.size(22.dp))
         }
-        OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.weight(1f).onFocusChanged { if (!it.isFocused) onRename(text) }.semantics { contentDescription = "Choice ${o.name}" },
+        RhyTextField(text, { text = it }, singleLine = true, modifier = Modifier.weight(1f).onFocusChanged { if (!it.isFocused) onRename(text) }.semantics { contentDescription = "Choice ${o.name}" },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onRename(text) }))
         // Reorder and remove live in a menu, so the name gets the room on small phones.
         var menu by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Options for ${o.name}") }
-            androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+            RhyDropdownMenu(menu, { menu = false }) {
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Move up") }, enabled = canUp, onClick = { menu = false; onMove(-1) })
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Move down") }, enabled = canDown, onClick = { menu = false; onMove(1) })
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; onRemove() })
@@ -322,10 +318,10 @@ fun ViewsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) ->
                     MoveButtons(v.name, i > 0, i < c.views.size - 1) { by -> onEdit { CollectionEdits.moveView(it, v.id, by) } }
                     IconButton(onClick = { onEdit { CollectionEdits.removeView(it, v.id) } }, enabled = c.views.size > 1) { Icon(RhyIcons.Delete, contentDescription = "Remove ${v.name}") }
                 }
-                HorizontalDivider(Modifier.padding(start = Rhy.spacing.gutter), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
             }
             item {
-                OutlinedButton(onClick = { onOpen(CollectionPage.NewView) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
+                RhySecondaryButton(onClick = { onOpen(CollectionPage.NewView) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
                     Icon(RhyIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a view")
                 }
             }
@@ -333,13 +329,13 @@ fun ViewsPage(c: NoteCollection, onBack: () -> Unit, onOpen: (CollectionPage) ->
     }
     renaming?.let { v ->
         var name by remember(v.id) { mutableStateOf(v.name) }
-        AlertDialog(
+        RhyAlertDialog(
             onDismissRequest = { renaming = null },
             title = { Text("Rename view") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onEdit { CollectionEdits.renameView(it, v.id, name) }; renaming = null }) { Text("Rename") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
-        )
+            text = { RhyTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = { RhyTextButton(enabled = name.isNotBlank(), onClick = { onEdit { CollectionEdits.renameView(it, v.id, name) }; renaming = null }) { Text("Rename") } },
+            dismissButton = { RhyTextButton(onClick = { renaming = null }) { Text("Cancel") } },
+)
     }
 }
 
@@ -360,15 +356,15 @@ fun NewViewPage(c: NoteCollection, onBack: () -> Unit, onAdd: (ViewType, String,
     var date by remember { mutableStateOf(dateFields.firstOrNull()?.id) }
     val possible = when (type) { ViewType.BOARD -> board != null; ViewType.CALENDAR -> date != null; else -> true }
     val shownName = name.ifBlank { when (type) { ViewType.BOARD -> "By " + (choiceFields.firstOrNull { it.id == board }?.name?.lowercase() ?: "status"); else -> type.label } }
-    EditorScaffold("New view", onBack, action = { TextButton(onClick = { onAdd(type, shownName, board, date) }, enabled = possible) { Text("Add") } }) { pad ->
+    EditorScaffold("New view", onBack, action = { RhyTextButton(onClick = { onAdd(type, shownName, board, date) }, enabled = possible) { Text("Add") } }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = Rhy.spacing.gutter)) {
             Text("Show ${c.items} as", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.sm, bottom = Rhy.spacing.xs))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
-                for (t in ViewType.entries) FilterChip(selected = t == type, onClick = { type = t }, label = { Text(t.label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                for (t in ViewType.entries) RhyChip(selected = t == type, onClick = { type = t }, label = { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp))
             }
             if (type == ViewType.BOARD) FieldPicker("Columns from", choiceFields, board, "A board needs a Choice field for its columns. Add one under Fields first.") { board = it }
             if (type == ViewType.CALENDAR) FieldPicker("Days from", dateFields, date, "A calendar needs a Date field. Add one under Fields first.") { date = it }
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text(shownName) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = Rhy.spacing.lg))
+            RhyTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text(shownName) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = Rhy.spacing.lg))
         }
     }
 }
@@ -379,7 +375,7 @@ private fun FieldPicker(label: String, fields: List<CollectionField>, selected: 
     Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.lg, bottom = Rhy.spacing.xs))
     if (fields.isEmpty()) Text(none, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     else FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-        for (f in fields) FilterChip(selected = f.id == selected, onClick = { onPick(f.id) }, label = { Text(f.name) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+        for (f in fields) RhyChip(selected = f.id == selected, onClick = { onPick(f.id) }, label = { Text(f.name) }, modifier = Modifier.heightIn(min = 48.dp))
     }
 }
 
@@ -389,7 +385,7 @@ private fun FieldPicker(label: String, fields: List<CollectionField>, selected: 
 fun FiltersPage(c: NoteCollection, view: CollectionView, shown: Int, total: Int, onBack: () -> Unit, onOpen: (CollectionPage) -> Unit, onEdit: ((NoteCollection) -> NoteCollection) -> Unit, today: LocalDate = LocalDate.now()) {
     val update: (CollectionView) -> Unit = { v -> onEdit { CollectionEdits.updateView(it, v) } }
     EditorScaffold("Filter", onBack, action = {
-        if (view.filters.isNotEmpty()) TextButton(onClick = { update(view.copy(filters = emptyList())) }) { Text("Clear") }
+        if (view.filters.isNotEmpty()) RhyTextButton(onClick = { update(view.copy(filters = emptyList())) }) { Text("Clear") }
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(bottom = Rhy.spacing.xl)) {
             item {
@@ -410,10 +406,10 @@ fun FiltersPage(c: NoteCollection, view: CollectionView, shown: Int, total: Int,
                     Text(CollectionFilters.describe(c, fs, today), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     IconButton(onClick = { update(view.copy(filters = view.filters.filterIndexed { j, _ -> j != i })) }) { Icon(RhyIcons.Close, contentDescription = "Remove filter ${CollectionFilters.describe(c, fs, today)}") }
                 }
-                HorizontalDivider(Modifier.padding(start = Rhy.spacing.gutter), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
             }
             item {
-                OutlinedButton(onClick = { onOpen(CollectionPage.Filter(null)) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
+                RhySecondaryButton(onClick = { onOpen(CollectionPage.Filter(null)) }, modifier = Modifier.padding(Rhy.spacing.gutter).heightIn(min = 48.dp)) {
                     Icon(RhyIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(Rhy.spacing.xs)); Text("Add a filter")
                 }
             }
@@ -440,17 +436,17 @@ fun FilterPage(c: NoteCollection, initial: FilterSpec?, onBack: () -> Unit, onSa
     var value by remember(fieldId) { mutableStateOf(initial?.takeIf { it.field == fieldId }?.value.orEmpty()) }
     val ready = !op.needsValue || value.isNotBlank()
     EditorScaffold(if (initial == null) "New filter" else "Edit filter", onBack, action = {
-        TextButton(enabled = ready, onClick = { onSave(FilterSpec(field.id, op.id, value.takeIf { op.needsValue }?.trim())) }) { Text("Done") }
+        RhyTextButton(enabled = ready, onClick = { onSave(FilterSpec(field.id, op.id, value.takeIf { op.needsValue }?.trim())) }) { Text("Done") }
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = Rhy.spacing.gutter), contentPadding = PaddingValues(bottom = Rhy.spacing.xl)) {
             item {
                 Text("Field", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.sm, bottom = Rhy.spacing.xs))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
-                    for (f in fields) FilterChip(selected = f.id == field.id, onClick = { fieldId = f.id }, label = { Text(f.name) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                    for (f in fields) RhyChip(selected = f.id == field.id, onClick = { fieldId = f.id }, label = { Text(f.name) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
                 Text("Condition", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.lg, bottom = Rhy.spacing.xs))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
-                    for (o in ops) FilterChip(selected = o.id == op.id, onClick = { opId = o.id }, label = { Text(o.label) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+                    for (o in ops) RhyChip(selected = o.id == op.id, onClick = { opId = o.id }, label = { Text(o.label) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
                 if (op.needsValue) {
                     Text("Value", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Rhy.spacing.lg, bottom = Rhy.spacing.xs))
@@ -471,17 +467,17 @@ fun FilterPage(c: NoteCollection, initial: FilterSpec?, onBack: () -> Unit, onSa
 private fun FilterValue(f: CollectionField, op: String, value: String, onValue: (String) -> Unit) {
     when {
         f.type == FieldType.CHOICE || f.type == FieldType.CHOICES -> FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xs)) {
-            for (o in f.options) FilterChip(selected = o.name.equals(value, true), onClick = { onValue(o.name) }, label = { Text(o.name) }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+            for (o in f.options) RhyChip(selected = o.name.equals(value, true), onClick = { onValue(o.name) }, label = { Text(o.name) }, modifier = Modifier.heightIn(min = 48.dp))
         }
         (f.type == FieldType.DATE || f.type == FieldType.DATERANGE) && op in setOf("past", "next") ->
-            OutlinedTextField(value, { onValue(it.filter(Char::isDigit).take(4)) }, label = { Text("Days") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(160.dp))
+            RhyTextField(value, { onValue(it.filter(Char::isDigit).take(4)) }, label = { Text("Days") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(160.dp))
         f.type == FieldType.DATE || f.type == FieldType.DATERANGE -> DateValue(value, onValue)
         f.type == FieldType.RATING -> FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-            for (n in 1..(f.max ?: 5)) FilterChip(selected = value == "$n", onClick = { onValue("$n") }, label = { Text("$n ★") }, colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp))
+            for (n in 1..(f.max ?: 5)) RhyChip(selected = value == "$n", onClick = { onValue("$n") }, label = { Text("$n ★") }, modifier = Modifier.heightIn(min = 48.dp))
         }
-        f.type.numeric -> OutlinedTextField(value, { onValue(it.filter { ch -> ch.isDigit() || ch == '.' || ch == '-' }) }, label = { Text("Number") }, singleLine = true,
+        f.type.numeric -> RhyTextField(value, { onValue(it.filter { ch -> ch.isDigit() || ch == '.' || ch == '-' }) }, label = { Text("Number") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(200.dp))
-        else -> OutlinedTextField(value, onValue, label = { Text("Text") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        else -> RhyTextField(value, onValue, label = { Text("Text") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -490,15 +486,15 @@ private fun FilterValue(f: CollectionField, op: String, value: String, onValue: 
 private fun DateValue(value: String, onValue: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     val shown = FieldValues.parseDate(value)?.let { FieldValues.formatDate(it, LocalDate.of(0, 1, 1)) }
-    OutlinedButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(shown ?: "Choose a date") }
+    RhySecondaryButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(shown ?: "Choose a date") }
     if (picking) {
         val state = androidx.compose.material3.rememberDatePickerState(
             initialSelectedDateMillis = FieldValues.parseDate(value)?.atStartOfDay(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
         )
         androidx.compose.material3.DatePickerDialog(
             onDismissRequest = { picking = false },
-            confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { onValue(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()) }; picking = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+            confirmButton = { RhyTextButton(onClick = { state.selectedDateMillis?.let { onValue(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()) }; picking = false }) { Text("OK") } },
+            dismissButton = { RhyTextButton(onClick = { picking = false }) { Text("Cancel") } },
         ) { androidx.compose.material3.DatePicker(state) }
     }
 }

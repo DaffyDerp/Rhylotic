@@ -82,7 +82,7 @@ val NightGardenPalette = RhyPalette(
     gilt = Color(0xFFD9B160), giltWash = Color(0xFF382D16),
     danger = Color(0xFFF0A090), dangerWash = Color(0xFF4A2019),
     shadow = Color(0xFF000000), edgeLight = Color(0x10FFF3D6),
-    grain = 0.045f, vignette = 0.35f,
+    grain = 0.034f, vignette = 0.32f,
 )
 
 val LocalRhyPalette = staticCompositionLocalOf { PaperPalette }

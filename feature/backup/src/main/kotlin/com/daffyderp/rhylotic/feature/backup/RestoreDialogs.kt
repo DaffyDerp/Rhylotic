@@ -1,17 +1,17 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +43,7 @@ fun RestoreDialogs(step: RestoreStep, actions: RestoreActions) {
         RestoreStep.Restoring -> Working("Restoring…")
         is RestoreStep.NeedsPassword -> PasswordPrompt(step, actions)
         is RestoreStep.Summary -> SummaryDialog(step, actions)
-        is RestoreStep.Restored -> AlertDialog(
+        is RestoreStep.Restored -> RhyAlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text("Restored") },
             text = {
@@ -52,21 +52,21 @@ fun RestoreDialogs(step: RestoreStep, actions: RestoreActions) {
                         if (step.canUndo) " Your previous notes were saved first; Undo brings them back." else "",
                 )
             },
-            confirmButton = { TextButton(onClick = actions.onDismiss) { Text("Done") } },
-            dismissButton = { if (step.canUndo) TextButton(onClick = actions.onUndo) { Text("Undo restore") } },
-        )
-        RestoreStep.Undone -> AlertDialog(
+            confirmButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Done") } },
+            dismissButton = { if (step.canUndo) RhyTextButton(onClick = actions.onUndo) { Text("Undo restore") } },
+)
+        RestoreStep.Undone -> RhyAlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text("Restore undone") },
             text = { Text("Your notes are back exactly as they were before the restore.") },
-            confirmButton = { TextButton(onClick = actions.onDismiss) { Text("Done") } },
-        )
-        is RestoreStep.Failed -> AlertDialog(
+            confirmButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Done") } },
+)
+        is RestoreStep.Failed -> RhyAlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text("Couldn't restore") },
             text = { Text(step.message) },
-            confirmButton = { TextButton(onClick = actions.onDismiss) { Text("OK") } },
-        )
+            confirmButton = { RhyTextButton(onClick = actions.onDismiss) { Text("OK") } },
+)
     }
 }
 
@@ -74,7 +74,7 @@ fun RestoreDialogs(step: RestoreStep, actions: RestoreActions) {
 private fun SummaryDialog(step: RestoreStep.Summary, actions: RestoreActions) {
     val b = step.snapshot
     val trashed = b.notes.size - b.activeNoteCount
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = actions.onDismiss,
         title = { Text("Restore this backup?") },
         text = {
@@ -100,35 +100,35 @@ private fun SummaryDialog(step: RestoreStep.Summary, actions: RestoreActions) {
                 )
             }
         },
-        confirmButton = { TextButton(onClick = actions.onConfirm) { Text("Replace and restore") } },
-        dismissButton = { TextButton(onClick = actions.onDismiss) { Text("Cancel") } },
-    )
+        confirmButton = { RhyTextButton(onClick = actions.onConfirm) { Text("Replace and restore") } },
+        dismissButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Cancel") } },
+)
 }
 
 @Composable
 private fun PasswordPrompt(step: RestoreStep.NeedsPassword, actions: RestoreActions) {
     var pw by rememberSaveable(step.error) { mutableStateOf("") }
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = actions.onDismiss,
         title = { Text("This backup has a password") },
         text = {
-            OutlinedTextField(
+            RhyTextField(
                 value = pw, onValueChange = { pw = it }, label = { Text("Password") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 isError = step.error != null,
                 supportingText = { step.error?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth(),
-            )
+)
         },
-        confirmButton = { TextButton(onClick = { actions.onPassword(step.uri, pw.toCharArray()) }, enabled = pw.isNotEmpty()) { Text("Open") } },
-        dismissButton = { TextButton(onClick = actions.onDismiss) { Text("Cancel") } },
-    )
+        confirmButton = { RhyTextButton(onClick = { actions.onPassword(step.uri, pw.toCharArray()) }, enabled = pw.isNotEmpty()) { Text("Open") } },
+        dismissButton = { RhyTextButton(onClick = actions.onDismiss) { Text("Cancel") } },
+)
 }
 
 @Composable
 private fun Working(text: String) {
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = {},
         confirmButton = {},
         text = {
@@ -138,7 +138,7 @@ private fun Working(text: String) {
                 Text(text)
             }
         },
-    )
+)
 }
 
 private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"

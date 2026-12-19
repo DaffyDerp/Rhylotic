@@ -1,5 +1,12 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.offset
@@ -16,8 +23,6 @@ import com.daffyderp.rhylotic.core.model.CollectionTotals
 import com.daffyderp.rhylotic.core.model.NoteCollection
 import com.daffyderp.rhylotic.core.model.CollectionFilters
 import com.daffyderp.rhylotic.core.model.CollectionEdits
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,20 +50,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -89,7 +88,6 @@ import com.daffyderp.rhylotic.core.data.CollectionState
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
-import com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors
 import com.daffyderp.rhylotic.core.model.CollectionField
 import com.daffyderp.rhylotic.core.model.CollectionView
 import com.daffyderp.rhylotic.core.model.FieldType
@@ -197,10 +195,9 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
         }
         return
     }
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = {
                     Column {
                         Text(ready?.state?.folder?.name ?: "Collection", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -215,7 +212,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                 actions = {
                     if (view != null) Box {
                         IconButton(onClick = { sortMenu = true }) { Icon(RhyIcons.Sort, contentDescription = "Sort ${view.name}") }
-                        DropdownMenu(sortMenu, { sortMenu = false }) {
+                        RhyDropdownMenu(sortMenu, { sortMenu = false }) {
                             DropdownMenuItem(text = { Text("By title") }, onClick = { sortMenu = false; actions.onSort(view, null) })
                             for (f in c.fields.filter { it.type !in setOf(FieldType.PICTURE, FieldType.FILE) }) {
                                 val current = view.sort.firstOrNull()?.takeIf { it.field == f.id }
@@ -228,17 +225,16 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     }
                     if (view != null) Box {
                         IconButton(onClick = { moreMenu = true }) { Icon(RhyIcons.More, contentDescription = "Collection options") }
-                        DropdownMenu(moreMenu, { moreMenu = false }) {
+                        RhyDropdownMenu(moreMenu, { moreMenu = false }) {
                             DropdownMenuItem(text = { Text("Filter…" + if (view.filters.isNotEmpty()) "  (${view.filters.size})" else "") }, onClick = { moreMenu = false; page = CollectionPage.Filters })
                             DropdownMenuItem(text = { Text("Fields…") }, onClick = { moreMenu = false; page = CollectionPage.Fields })
                             DropdownMenuItem(text = { Text("Views…") }, onClick = { moreMenu = false; page = CollectionPage.Views })
-                            HorizontalDivider()
+                            RhyRule()
                             DropdownMenuItem(text = { Text("Turn back into a folder") }, onClick = { moreMenu = false; unmaking = true })
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
         },
         floatingActionButton = {
             if (c != null) ExtendedFloatingActionButton(
@@ -249,7 +245,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         },
-    ) { padding ->
+) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (ui) {
                 CollectionUi.Loading -> LoadingState()
@@ -258,10 +254,9 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     val s = ui.state
                     if (c!!.views.size > 1) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-                            for (v in c.views) FilterChip(
-                                selected = v.id == view!!.id, onClick = { actions.onChooseView(v.id) }, label = { Text(v.name.ifBlank { v.type.label }) },
-                                colors = rhyFilterChipColors(), modifier = Modifier.heightIn(min = 48.dp),
-                            )
+                            for (v in c.views) RhyChip(
+                                selected = v.id == view!!.id, onClick = { actions.onChooseView(v.id) }, label = { Text(v.name.ifBlank { v.type.label }) }, modifier = Modifier.heightIn(min = 48.dp),
+)
                         }
                     }
                     val activeFilters = remember(c, view) { CollectionFilters.active(c, view!!) }
@@ -270,7 +265,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             for (fs in activeFilters) {
                                 val i = view!!.filters.indexOf(fs)
-                                androidx.compose.material3.InputChip(
+                                RhyChip(
                                     selected = true, onClick = { page = CollectionPage.Filter(i) },
                                     label = { Text(CollectionFilters.describe(c, fs, today), maxLines = 1) },
                                     trailingIcon = {
@@ -279,7 +274,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                                         })
                                     },
                                     modifier = Modifier.heightIn(min = 48.dp),
-                                )
+)
                             }
                             if (activeFilters.size > 1) Text(if (view!!.matchAny) "any" else "all", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -313,13 +308,13 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
             }
         }
     }
-    if (unmaking && c != null) AlertDialog(
+    if (unmaking && c != null) RhyAlertDialog(
         onDismissRequest = { unmaking = false },
         title = { Text("Turn back into a folder?") },
         text = { Text("The ${c.items} stay as notes, and each keeps its fields as front matter, so you can make it a collection again later.") },
-        confirmButton = { TextButton(onClick = { unmaking = false; actions.onUnmake() }) { Text("Turn back") } },
-        dismissButton = { TextButton(onClick = { unmaking = false }) { Text("Cancel") } },
-    )
+        confirmButton = { RhyTextButton(onClick = { unmaking = false; actions.onUnmake() }) { Text("Turn back") } },
+        dismissButton = { RhyTextButton(onClick = { unmaking = false }) { Text("Cancel") } },
+)
 }
 
 // ---- Shared pieces ----
@@ -415,7 +410,7 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
                 HeaderCell("Title", 168)
                 Row(Modifier.horizontalScroll(scroll)) { for (f in cols) HeaderCell(f.name, widthFor(f)) }
             }
-            HorizontalDivider(color = line)
+            RhyRule()
         }
         items(items, key = { it.note.id }) { item ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }, verticalAlignment = Alignment.CenterVertically) {
@@ -427,7 +422,7 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
                     for (f in cols) Box(Modifier.width((widthFor(f) * tableScale()).dp).padding(horizontal = 10.dp, vertical = 10.dp)) { FieldValue(item, f, s, today) }
                 }
             }
-            HorizontalDivider(color = line.copy(alpha = 0.5f))
+            RhyRule()
         }
         item(key = "totals") { TotalsRow(s, v, items, cols, scroll, actions, today) }
     }
@@ -456,7 +451,7 @@ private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<Collect
                             Text(value, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else Text("–", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
                     }
-                    DropdownMenu(menu, { menu = false }) {
+                    RhyDropdownMenu(menu, { menu = false }) {
                         for (k in CollectionTotals.kindsFor(f)) DropdownMenuItem(
                             text = { Text(CollectionTotals.labels.getValue(k) + if (k == kind) "  ✓" else "") },
                             onClick = { menu = false; actions.onEdit { cc -> cc.views.firstOrNull { it.id == v.id }?.let { CollectionEdits.updateView(cc, it.copy(totals = it.totals + (f.id to k))) } ?: cc } },
@@ -637,7 +632,7 @@ private fun BoardCard(
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Move ${item.note.title}") }
-                    DropdownMenu(menu, { menu = false }) {
+                    RhyDropdownMenu(menu, { menu = false }) {
                         Text("Move to", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                         for (o in field.options) DropdownMenuItem(text = { ChoicePill(o.name, o.color) }, onClick = { menu = false; actions.onSetValue(item.note.id, field, PropValue.One(o.name)) })
                         DropdownMenuItem(text = { Text("No ${field.name.lowercase()}") }, onClick = { menu = false; actions.onSetValue(item.note.id, field, null) })
@@ -668,7 +663,7 @@ private fun ListView(s: CollectionState, v: CollectionView, items: List<Collecti
                     }
                 }
             }
-            HorizontalDivider(Modifier.padding(start = Rhy.spacing.gutter), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
         }
     }
 }
@@ -754,7 +749,7 @@ private fun CalendarView(s: CollectionState, v: CollectionView, items: List<Coll
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(vertical = Rhy.spacing.sm), color = MaterialTheme.colorScheme.outlineVariant)
+        RhyRule(Modifier.padding(vertical = Rhy.spacing.sm))
         Text(FieldValues.formatDate(day, today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter).semantics { heading() })
         val list = on(day)
         if (list.isEmpty()) Text("Nothing on this day.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.sm))
@@ -794,7 +789,7 @@ fun CollectionStarterContent(folderName: String, onPick: (String) -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                RhyRule()
             }
             item { Spacer(Modifier.height(s.xl)) }
         }

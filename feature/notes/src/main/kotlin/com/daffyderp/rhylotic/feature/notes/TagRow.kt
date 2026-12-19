@@ -1,5 +1,10 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,15 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,28 +47,28 @@ internal fun TagRow(
     val inlineOnly = inline.filter { t -> explicit.none { it.equals(t, ignoreCase = true) } }
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         explicit.forEach { tag ->
-            InputChip(
+            RhyChip(
                 selected = false,
                 onClick = { onRemove(tag) },
                 label = { Text("#$tag") },
                 trailingIcon = { Icon(RhyIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag. Double-tap to remove." },
-            )
+)
         }
         inlineOnly.forEach { tag ->
-            SuggestionChip(
+            RhyActionChip(
                 onClick = {},
                 enabled = false,
                 label = { Text("#$tag") },
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag, from the text" },
-            )
+)
         }
-        AssistChip(
+        RhyActionChip(
             onClick = { adding = true },
             label = { Text("Tag") },
             leadingIcon = { Icon(RhyIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add a tag" },
-        )
+)
     }
     if (adding) {
         AddTagDialog(
@@ -86,29 +85,29 @@ private fun AddTagDialog(suggestions: List<String>, onAdd: (String) -> Unit, onD
     var text by rememberSaveable { mutableStateOf("") }
     val tag = normalizeTag(text)
     val matching = suggestions.filter { text.isBlank() || it.contains(text.trim().trimStart('#'), ignoreCase = true) }.take(8)
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add a tag") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                RhyTextField(
                     value = text, onValueChange = { text = it }, singleLine = true,
                     label = { Text("Tag") }, prefix = { Text("#") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { tag?.let(onAdd) }),
                     supportingText = { if (text.isNotBlank() && tag == null) Text("Use letters or numbers") },
                     modifier = Modifier.fillMaxWidth(),
-                )
+)
                 if (matching.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         matching.forEach { s ->
-                            SuggestionChip(onClick = { onAdd(s) }, label = { Text("#$s") }, modifier = Modifier.heightIn(min = 48.dp))
+                            RhyActionChip(onClick = { onAdd(s) }, label = { Text("#$s") }, modifier = Modifier.heightIn(min = 48.dp))
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { tag?.let(onAdd) }, enabled = tag != null) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+        confirmButton = { RhyTextButton(onClick = { tag?.let(onAdd) }, enabled = tag != null) { Text("Add") } },
+        dismissButton = { RhyTextButton(onClick = onDismiss) { Text("Cancel") } },
+)
 }

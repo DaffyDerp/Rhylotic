@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,11 +48,11 @@ internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = M
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter),
             ) {
                 for (p in templatePlaceholders) {
-                    AssistChip(
+                    RhyActionChip(
                         onClick = { onInsert(p) },
                         label = { Text(p.label) },
                         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = p.spoken },
-                    )
+)
                 }
             }
         }

@@ -1,5 +1,11 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
+import com.daffyderp.rhylotic.core.designsystem.RhyRadio
+import com.daffyderp.rhylotic.core.designsystem.RhySwitch
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,8 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -19,13 +23,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
@@ -97,7 +97,7 @@ fun PropertiesPanel(
                         FieldType.YESNO -> {
                             val on = FieldValues.yes(props, f)
                             Row(Modifier.weight(1f)) {}
-                            Switch(checked = on, onCheckedChange = { set(f, if (it) PropValue.One("true") else null) }, modifier = Modifier.semantics { contentDescription = f.name })
+                            RhySwitch(checked = on, onCheckedChange = { set(f, if (it) PropValue.One("true") else null) }, modifier = Modifier.semantics { contentDescription = f.name })
                         }
                         FieldType.CHOICE, FieldType.CHOICES -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             val vs = FieldValues.choices(props, f)
@@ -131,8 +131,8 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
             val st = rememberDatePickerState(initialSelectedDateMillis = FieldValues.parseDate(first)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
             DatePickerDialog(
                 onDismissRequest = onDismiss,
-                confirmButton = { TextButton(onClick = { onSave(st.selectedDateMillis?.let { PropValue.One(iso(it)) }) }) { Text("Set") } },
-                dismissButton = { Row { TextButton(onClick = { onSave(null) }) { Text("Clear") }; TextButton(onClick = onDismiss) { Text("Cancel") } } },
+                confirmButton = { RhyTextButton(onClick = { onSave(st.selectedDateMillis?.let { PropValue.One(iso(it)) }) }) { Text("Set") } },
+                dismissButton = { Row { RhyTextButton(onClick = { onSave(null) }) { Text("Clear") }; RhyTextButton(onClick = onDismiss) { Text("Cancel") } } },
             ) { DatePicker(st, title = { Text(f.name, Modifier.padding(start = 24.dp, top = 16.dp)) }) }
         }
         FieldType.DATERANGE -> {
@@ -144,12 +144,12 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
             DatePickerDialog(
                 onDismissRequest = onDismiss,
                 confirmButton = {
-                    TextButton(onClick = {
+                    RhyTextButton(onClick = {
                         val a = st.selectedStartDateMillis
                         onSave(a?.let { PropValue.Many(listOf(iso(it), iso(st.selectedEndDateMillis ?: it))) })
                     }) { Text("Set") }
                 },
-                dismissButton = { Row { TextButton(onClick = { onSave(null) }) { Text("Clear") }; TextButton(onClick = onDismiss) { Text("Cancel") } } },
+                dismissButton = { Row { RhyTextButton(onClick = { onSave(null) }) { Text("Clear") }; RhyTextButton(onClick = onDismiss) { Text("Cancel") } } },
             ) { DateRangePicker(st, Modifier.heightIn(max = 520.dp), title = { Text(f.name, Modifier.padding(start = 24.dp, top = 16.dp)) }) }
         }
         else -> {
@@ -164,7 +164,7 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
                     else -> text.trim().takeIf { it.isNotEmpty() }?.let { PropValue.One(it) }
                 }
             }
-            AlertDialog(
+            RhyAlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(f.name) },
                 text = {
@@ -186,12 +186,12 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
                             FieldType.CHOICE -> for (o in f.options) Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.RadioButton) { picked.clear(); picked += o.name },
                                 verticalAlignment = Alignment.CenterVertically,
-                            ) { RadioButton(selected = picked.firstOrNull() == o.name, onClick = null); ChoicePill(o.name, o.color, Modifier.padding(start = 8.dp)) }
+                            ) { RhyRadio(selected = picked.firstOrNull() == o.name, onClick = null); ChoicePill(o.name, o.color, Modifier.padding(start = 8.dp)) }
                             FieldType.CHOICES -> for (o in f.options) Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { if (o.name in picked) picked.remove(o.name) else picked += o.name },
                                 verticalAlignment = Alignment.CenterVertically,
-                            ) { Checkbox(checked = o.name in picked, onCheckedChange = null); ChoicePill(o.name, o.color, Modifier.padding(start = 8.dp)) }
-                            else -> OutlinedTextField(
+                            ) { RhyCheckbox(checked = o.name in picked, onCheckedChange = null); ChoicePill(o.name, o.color, Modifier.padding(start = 8.dp)) }
+                            else -> RhyTextField(
                                 text, { text = it }, singleLine = f.type != FieldType.TEXT, label = { Text(f.name) },
                                 prefix = if (f.type == FieldType.MONEY) ({ Text(f.currency) }) else null,
                                 suffix = if (f.type == FieldType.PERCENT) ({ Text("%") }) else null,
@@ -202,13 +202,13 @@ fun FieldEditor(f: CollectionField, current: PropValue?, onSave: (PropValue?) ->
                                 }),
                                 supportingText = if (f.type == FieldType.NOTE) ({ Text("A note's title; it becomes a link") }) else null,
                                 modifier = Modifier.fillMaxWidth(),
-                            )
+)
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { onSave(result()?.let { if (f.type == FieldType.NOTE && it is PropValue.One && !it.value.startsWith("[[")) PropValue.One("[[${it.value}]]") else it }) }) { Text("Save") } },
-                dismissButton = { Row { TextButton(onClick = { onSave(null) }) { Text("Clear") }; TextButton(onClick = onDismiss) { Text("Cancel") } } },
-            )
+                confirmButton = { RhyTextButton(onClick = { onSave(result()?.let { if (f.type == FieldType.NOTE && it is PropValue.One && !it.value.startsWith("[[")) PropValue.One("[[${it.value}]]") else it }) }) { Text("Save") } },
+                dismissButton = { Row { RhyTextButton(onClick = { onSave(null) }) { Text("Clear") }; RhyTextButton(onClick = onDismiss) { Text("Cancel") } } },
+)
         }
     }
 }

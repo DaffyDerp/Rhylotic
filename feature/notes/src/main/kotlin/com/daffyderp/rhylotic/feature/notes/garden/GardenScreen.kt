@@ -1,5 +1,12 @@
 package com.daffyderp.rhylotic.feature.notes.garden
 
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
+import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhySwitch
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -35,22 +42,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -178,27 +177,23 @@ fun GardenContent(ui: GardenUi, sky: GardenSky, cat: Boolean, southern: Boolean,
         }
         val sway: (String) -> Float = { id -> sways[id]?.let { swayAt(it.value * 2.4f) } ?: 0f }
         var menu by remember { mutableStateOf(false) }
-        Scaffold(
-            containerColor = GardenColors.wall,
-            contentColor = GardenColors.ink,
+        RhyScaffold(
             topBar = {
-                TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+                RhyTopBar(
                     title = { Text("Garden") },
                     navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
                     actions = {
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Garden options") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("The cat") }, leadingIcon = { Checkbox(cat, null) }, onClick = { actions.onCat(!cat); menu = false })
-                                DropdownMenuItem(text = { Text("Southern hemisphere seasons") }, leadingIcon = { Checkbox(southern, null) }, onClick = { actions.onSouthern(!southern); menu = false })
+                            RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("The cat") }, leadingIcon = { RhyCheckbox(cat, null) }, onClick = { actions.onCat(!cat); menu = false })
+                                DropdownMenuItem(text = { Text("Southern hemisphere seasons") }, leadingIcon = { RhyCheckbox(southern, null) }, onClick = { actions.onSouthern(!southern); menu = false })
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = GardenColors.wall, scrolledContainerColor = GardenColors.wall),
-                )
+)
             },
-        ) { pad ->
+) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
                     item("scene") { Corner(data, loading = ui is GardenUi.Loading, sky = sky, cat = cat, animate = animate, sway = sway, onTouch = touch, onSelect = { selected = it }) }
@@ -283,7 +278,7 @@ private fun Summary(ui: GardenUi, sky: GardenSky, actions: GardenActions) {
             }
             is GardenUi.Failed -> {
                 Text(ui.message, style = MaterialTheme.typography.bodyLarge, color = GardenColors.ink)
-                OutlinedButton(onClick = actions.onRetry, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Try again") }
+                RhySecondaryButton(onClick = actions.onRetry, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Try again") }
             }
             is GardenUi.Ready -> {
                 val d = ui.data
@@ -406,7 +401,7 @@ private fun PlantCard(p: GardenPlant, onOpen: () -> Unit, onClose: () -> Unit) {
                 Text(p.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, color = GardenColors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${p.plant.species.name}, ${p.plant.state.label}: ${p.plant.looks}.", style = MaterialTheme.typography.bodyMedium, color = GardenColors.ink.copy(alpha = 0.8f))
                 Text(details(p.plant), style = MaterialTheme.typography.bodySmall, color = GardenColors.ink.copy(alpha = 0.65f), modifier = Modifier.padding(top = 2.dp))
-                Button(onClick = onOpen, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Open note") }
+                RhyButton(onClick = onOpen, modifier = Modifier.padding(top = s.sm).heightIn(min = 48.dp)) { Text("Open note") }
             }
             IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Close") }
         }
@@ -443,7 +438,7 @@ fun GardenSettingsContent(shown: Boolean, onShown: (Boolean) -> Unit) {
                 Text("Show the Garden", style = MaterialTheme.typography.bodyLarge)
                 Text("Your notes as plants in a quiet corner, listed in the notes menu. Nothing changes in your notes either way.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.material3.Switch(checked = shown, onCheckedChange = null)
+            RhySwitch(checked = shown, onCheckedChange = null)
         }
     }
 }

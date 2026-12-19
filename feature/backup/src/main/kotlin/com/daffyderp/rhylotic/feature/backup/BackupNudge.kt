@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -12,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -98,12 +98,12 @@ fun BackupNudgeContent(message: String?, action: String?, onAction: () -> Unit, 
                 // At very large text the message gets the width and the button sits under it.
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm)) {
                     Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+                    if (action != null) RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
                 }
             } else {
                 Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm, vertical = Rhy.spacing.sm))
-                if (action != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+                if (action != null) RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
             }
             IconButton(onClick = onDismiss) { Icon(RhyIcons.Close, contentDescription = "Dismiss backup reminder", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
         }

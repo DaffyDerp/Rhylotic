@@ -1,13 +1,13 @@
 package com.daffyderp.rhylotic.feature.update
 
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,7 +61,7 @@ fun UpdateSection(updater: Updater) {
                 if (u.info.notes.isNotBlank()) {
                     Text(u.info.notes.take(600), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Button(onClick = { install(u.info) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Download and install") }
+                RhyButton(onClick = { install(u.info) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Download and install") }
             }
             is UpdateUi.Downloading -> {
                 Text("Downloading…", style = MaterialTheme.typography.bodyMedium)
@@ -70,7 +70,7 @@ fun UpdateSection(updater: Updater) {
             is UpdateUi.Failed -> Text(u.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
         if (ui !is UpdateUi.Available && ui !is UpdateUi.Downloading) {
-            OutlinedButton(
+            RhySecondaryButton(
                 onClick = {
                     scope.launch {
                         ui = UpdateUi.Checking
@@ -81,7 +81,7 @@ fun UpdateSection(updater: Updater) {
                     }
                 },
                 modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Check for updates") }
+) { Text("Check for updates") }
         }
     }
 }

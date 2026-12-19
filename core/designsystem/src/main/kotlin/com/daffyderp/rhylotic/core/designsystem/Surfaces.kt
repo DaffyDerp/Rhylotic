@@ -106,7 +106,7 @@ private object GrainShader {
             return fract((p.x + p.y) * p.x);
         }
         half4 main(float2 xy) {
-            float n = hash(floor(xy)) * 0.7 + hash(floor(xy * float2(0.18, 1.0))) * 0.3;
+            float n = hash(floor(xy)) * 0.86 + hash(floor(xy * float2(0.02, 1.0))) * 0.14;
             float v = (n - 0.5) * 2.0;
             float a = abs(v) * amount * (darkTheme > 0.5 ? 1.2 : 1.0);
             half3 c = v > 0.0 ? half3(1.0) : half3(0.0);
@@ -139,7 +139,7 @@ private object GrainTile {
         val px = IntArray(SIZE * SIZE)
         val strength = amount * 1.6f * if (dark) 1.2f else 1f
         for (y in 0 until SIZE) for (x in 0 until SIZE) {
-            val n = rnd.nextFloat() * 0.7f + fibre[(y + x / 6) % SIZE] * 0.3f
+            val n = rnd.nextFloat() * 0.86f + fibre[(y + x / 48) % SIZE] * 0.14f
             val v = (n - 0.5f) * 2f
             val a = (kotlin.math.abs(v) * strength * 255f).toInt().coerceIn(0, 255)
             val c = if (v > 0f) 0xFFFFFF else 0x000000

@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -270,11 +271,11 @@ internal fun MarkdownView(
                             // Default Checkbox keeps its 48dp touch target; it is not shrunk.
                             // TalkBack says the task itself, not just "checkbox, checked".
                             val spoken = remember(b.text) { spokenText(b.text) }
-                            androidx.compose.material3.Checkbox(
+                            RhyCheckbox(
                                 checked = b.checked,
                                 onCheckedChange = { onToggleTask(b.line) },
                                 modifier = Modifier.semantics { contentDescription = spoken },
-                            )
+)
                         } else {
                             Text(
                                 if (b.marker.first().isDigit()) b.marker else "•",
@@ -316,10 +317,10 @@ internal fun MarkdownView(
                                 )
                             }
                         }
-                        if (r < b.rows.lastIndex) HorizontalDivider(color = colors.outlineVariant)
+                        if (r < b.rows.lastIndex) RhyRule()
                     }
                 }
-                MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
+                MdBlock.Rule -> RhyRule(Modifier.padding(vertical = 8.dp))
                 is MdBlock.Image -> NoteImage(b, attachments)
                 is MdBlock.Embed -> EmbeddedNote(b, embedDepth, onWikiLink)
             }

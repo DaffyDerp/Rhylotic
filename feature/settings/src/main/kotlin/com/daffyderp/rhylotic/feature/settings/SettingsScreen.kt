@@ -1,5 +1,9 @@
 package com.daffyderp.rhylotic.feature.settings
 
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
+import com.daffyderp.rhylotic.core.designsystem.RhyRule
+import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
+import com.daffyderp.rhylotic.core.designsystem.RhyTopBar
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,16 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,16 +72,14 @@ fun SettingsContent(
     extraSections: @Composable () -> Unit = {},
 ) {
     val s = Rhy.spacing
-    Scaffold(
+    RhyScaffold(
         topBar = {
-            TopAppBar(
-                expandedHeight = com.daffyderp.rhylotic.core.designsystem.rhyBarHeight(),
+            RhyTopBar(
                 title = { Text("Settings") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+)
         },
-    ) { padding ->
+) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.gutter, vertical = s.md),
             verticalArrangement = Arrangement.spacedBy(s.xl),
@@ -91,31 +87,29 @@ fun SettingsContent(
             Section("Theme", "Light is the default. The dark themes are drawn on their own, not inverted.") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     ThemeChoice.entries.forEach { t ->
-                        FilterChip(
+                        RhyChip(
                             selected = settings.theme == t,
                             onClick = { onTheme(t) },
                             label = { Text(t.label) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                            colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(),
-                        )
+)
                     }
                 }
             }
             Section("Reading font", "Used for note text. Headings always use the serif.") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     FontChoice.entries.forEach { f ->
-                        FilterChip(
+                        RhyChip(
                             selected = settings.font == f,
                             onClick = { onFont(f) },
                             label = { Text(f.label, fontFamily = f.family()) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                            colors = com.daffyderp.rhylotic.core.designsystem.rhyFilterChipColors(),
-                        )
+)
                     }
                 }
             }
             extraSections()
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            RhyRule()
             Text(
                 "Rhylotic $versionName\nYour notes stay on this phone. The only network use is checking for app updates.",
                 style = MaterialTheme.typography.bodySmall,

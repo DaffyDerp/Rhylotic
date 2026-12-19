@@ -1,5 +1,11 @@
 package com.daffyderp.rhylotic.feature.backup
 
+import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import com.daffyderp.rhylotic.core.designsystem.RhySecondaryButton
+import com.daffyderp.rhylotic.core.designsystem.RhySwitch
+import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
+import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,14 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -138,9 +138,9 @@ fun BackupSectionContent(settings: BackupSettings, status: String?, busy: Boolea
             color = if (settings.lastError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm)) {
-            Button(onClick = actions.onBackUpNow, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Backing up…" else "Back up now") }
+            RhyButton(onClick = actions.onBackUpNow, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Backing up…" else "Back up now") }
             actions.onRestore?.let { restore ->
-                OutlinedButton(onClick = restore, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore…") }
+                RhySecondaryButton(onClick = restore, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore…") }
             }
         }
         if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -160,7 +160,7 @@ fun BackupSectionContent(settings: BackupSettings, status: String?, busy: Boolea
                 Text("Back up every day", style = MaterialTheme.typography.titleMedium)
                 Text("Keeps the last 7 days in the backup folder.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = settings.autoDaily, onCheckedChange = null)
+            RhySwitch(checked = settings.autoDaily, onCheckedChange = null)
         }
         SettingRow(
             title = "Password",
@@ -186,7 +186,7 @@ private fun SettingRow(title: String, value: String, action: String, onAction: (
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+        RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
     }
 }
 
@@ -195,7 +195,7 @@ private fun PasswordDialog(hasPassword: Boolean, onDismiss: () -> Unit, onSet: (
     var pw by rememberSaveable { mutableStateOf("") }
     var again by rememberSaveable { mutableStateOf("") }
     val ok = pw.length >= MIN_PASSWORD && pw == again
-    AlertDialog(
+    RhyAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (hasPassword) "Change backup password" else "Protect backups with a password") },
         text = {
@@ -204,22 +204,22 @@ private fun PasswordDialog(hasPassword: Boolean, onDismiss: () -> Unit, onSet: (
                     "If you forget this password, backups made with it can't be opened. Rhylotic can't recover it.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedTextField(pw, { pw = it }, label = { Text("Password") }, singleLine = true,
+                RhyTextField(pw, { pw = it }, label = { Text("Password") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                OutlinedTextField(again, { again = it }, label = { Text("Type it again") }, singleLine = true,
+                RhyTextField(again, { again = it }, label = { Text("Type it again") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     isError = again.isNotEmpty() && again != pw,
                     supportingText = { if (pw.isNotEmpty() && pw.length < MIN_PASSWORD) Text("At least $MIN_PASSWORD characters") else if (again.isNotEmpty() && again != pw) Text("The passwords don't match") })
             }
         },
-        confirmButton = { TextButton(onClick = { onSet(pw) }, enabled = ok) { Text("Save") } },
+        confirmButton = { RhyTextButton(onClick = { onSet(pw) }, enabled = ok) { Text("Save") } },
         dismissButton = {
             Row {
-                if (hasPassword) TextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (hasPassword) RhyTextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                RhyTextButton(onClick = onDismiss) { Text("Cancel") }
             }
         },
-    )
+)
 }
 
 /** Long enough to resist guessing when combined with 600,000 PBKDF2 iterations. */
