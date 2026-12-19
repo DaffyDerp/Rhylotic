@@ -52,15 +52,26 @@ class LiveEditText(context: Context) : EditText(context) {
     var smartTypography = true
 
     private val parsed = LiveMarkdown.Incremental()
+    /**
+     * The lines that carry live-preview spans: a window around what is on screen. Every span on a
+     * text costs time on each keystroke in proportion to how many there are, so a long note is
+     * styled only near the viewport; the window follows scrolling and the cursor.
+     */
+    private var window = IntRange.EMPTY
     private var cursorLines = IntRange.EMPTY
     private var internal = 0
     private var applyingHistory = false
     private var removedBefore = ""
     private var selBefore = 0
     private var pending: (() -> Unit)? = null
+    /** The last edit (offset, removed, inserted), so a restyle can be skipped when only text moved. */
+    private var lastEdit: Triple<Int, String, String>? = null
     /** The last smart replacement, so a backspace right after it can take it back. */
     private var lastSmart: Pair<Int, String>? = null
     private var matches: List<IntRange> = emptyList()
+    /** Find and focus spans currently on the text, removed directly rather than searched for. */
+    private val overlays = ArrayList<Any>()
+    private val matchSpans = ArrayList<Any>()
     private var currentMatch = -1
     private var scroller: ValueAnimator? = null
 
@@ -89,6 +100,7 @@ class LiveEditText(context: Context) : EditText(context) {
                 val rem = removedBefore.substring(p, removedBefore.length - q)
                 val ins = inserted.substring(p, inserted.length - q)
                 val at = start + p
+                lastEdit = Triple(at, rem, ins)
                 if (!applyingHistory) history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
                 if (internal > 0 || applyingHistory) return
                 val smart = lastSmart
@@ -147,10 +159,30 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** Sets the whole text (opening a note). Restores nothing; the history stays as given. */
     fun setMarkdown(text: String, selStart: Int = text.length, selEnd: Int = selStart) {
+        val a = selStart.coerceIn(0, text.length); val b = selEnd.coerceIn(0, text.length)
+        // Styled before it is attached: setting spans on text the layout already holds would reflow
+        // it once per span, which for a long note is tens of thousands of reflows.
+        val styled = styledCopy(text, a, b)
         applyingHistory = true
-        try { setText(text) } finally { applyingHistory = false }
-        setSelection(selStart.coerceIn(0, text.length), selEnd.coerceIn(0, text.length))
-        restyleAll()
+        internal++
+        try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
+        setSelection(a, b)
+        overlays.clear()
+        updateFocus()
+    }
+
+    /** [text] with all live-preview spans applied, for lines [a]..[b] being edited. */
+    private fun styledCopy(text: String, a: Int, b: Int): android.text.SpannableStringBuilder {
+        val out = android.text.SpannableStringBuilder(text)
+        parsed.update(text)
+        val t = theme ?: return out
+        cursorLines = if (parsed.lineCount == 0 || (!hasFocus() && !isFocusedForStyling)) IntRange.EMPTY else parsed.lineAt(minOf(a, b))..parsed.lineAt(maxOf(a, b))
+        val centre = if (parsed.lineCount == 0) 0 else parsed.lineAt(a)
+        window = windowAround(centre, centre)
+        for (k in window) {
+            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1))
+        }
+        return out
     }
 
     /**
@@ -183,28 +215,93 @@ class LiveEditText(context: Context) : EditText(context) {
     // ----- styling -----
 
     private fun reparse() {
-        val changed = parsed.update(text.toString())
-        if (!changed.isEmpty()) restyle((changed.first - 1).coerceAtLeast(0)..(changed.last + 1).coerceAtMost(parsed.lineCount - 1))
+        // What the edited line looked like before, to tell whether its spans need redoing at all.
+        val edit = lastEdit
+        lastEdit = null
+        val before = if (edit != null && parsed.lineCount > 0 && '\n' !in edit.second && '\n' !in edit.third) {
+            val k = parsed.lineAt(edit.first)
+            Triple(k, parsed.line(k), edit.first - parsed.lineStart(k))
+        } else null
+        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(text.toString())
+        if (!changed.isEmpty()) {
+            val onlyMoved = before != null && changed.first == changed.last && changed.first == before.first &&
+                Shift.sameAfterEdit(before.second, parsed.line(before.first), before.third, edit!!.second.length, edit.third.length)
+            if (!onlyMoved) restyle((changed.first - 1).coerceAtLeast(0)..(changed.last + 1).coerceAtMost(parsed.lineCount - 1))
+        }
+        // Lines added or removed move the window's lines; keep it anchored and covering the cursor.
+        if (!window.isEmpty()) window = window.first.coerceAtMost(parsed.lineCount - 1).coerceAtLeast(0)..window.last.coerceAtMost(parsed.lineCount - 1)
         refreshCursorLines(force = false)
         if (matches.isNotEmpty()) setMatches(emptyList(), -1)
         updateFocus()
+        if (parsed.lineCount > 2 * WINDOW_MARGIN) post { followViewport() } else followViewport()
     }
 
+    /** Restyles everything (a new theme): rebuilt off-layout and swapped in, keeping selection, scroll and history. */
     private fun restyleAll() {
-        parsed.update(text.toString())
-        cursorLines = cursorLineRange()
-        if (parsed.lineCount > 0) restyle(0 until parsed.lineCount)
+        val e = editableText ?: return
+        if (e.isEmpty() && parsed.lineCount <= 1) { parsed.update(""); return }
+        val a = selectionStart.coerceAtLeast(0); val b = selectionEnd.coerceAtLeast(0); val y = scrollY
+        val styled = styledCopy(e.toString(), a, b)
+        applyingHistory = true
+        internal++
+        try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
+        setSelection(a.coerceAtMost(styled.length), b.coerceAtMost(styled.length))
+        scrollTo(0, y)
+        overlays.clear()
         updateFocus()
     }
 
     private fun blockKind(k: Int): Kind? = if (k !in 0 until parsed.lineCount) null
         else parsed.line(k).spans.firstOrNull { it.kind == Kind.Fence || it.kind == Kind.FenceBody || it.kind == Kind.Callout }?.kind
 
+    private fun windowAround(first: Int, last: Int): IntRange {
+        if (parsed.lineCount == 0) return IntRange.EMPTY
+        return (first - WINDOW_MARGIN).coerceAtLeast(0)..(last + WINDOW_MARGIN).coerceAtMost(parsed.lineCount - 1)
+    }
+
+    /** Moves the styled window when the viewport or cursor nears its edge, keeping what is on screen still. */
+    private fun followViewport() {
+        val l = layout ?: return
+        if (parsed.lineCount <= 2 * WINDOW_MARGIN || theme == null) {
+            if (window != 0 until parsed.lineCount && parsed.lineCount > 0) { val missing = (0 until parsed.lineCount).filter { it !in window }; window = 0 until parsed.lineCount; if (missing.isNotEmpty()) restyle(missing.first()..missing.last()) }
+            return
+        }
+        val firstVisibleLayoutLine = l.getLineForVertical((scrollY - totalPaddingTop).coerceAtLeast(0))
+        val lastVisibleLayoutLine = l.getLineForVertical(scrollY + height)
+        val first = parsed.lineAt(l.getLineStart(firstVisibleLayoutLine))
+        val last = parsed.lineAt(l.getLineStart(lastVisibleLayoutLine))
+        val cur = parsed.lineAt(selectionStart.coerceAtLeast(0))
+        val lo = minOf(first, if (hasFocus()) cur else first); val hi = maxOf(last, if (hasFocus()) cur else last)
+        if (!window.isEmpty() && lo - window.first >= WINDOW_MARGIN / 3 && window.last - hi >= WINDOW_MARGIN / 3) return
+        val next = windowAround(lo, hi)
+        if (next == window) return
+        // Keep the first visible character where it is while lines above it change height.
+        val anchor = l.getLineStart(firstVisibleLayoutLine)
+        val anchorDy = l.getLineTop(firstVisibleLayoutLine) - scrollY
+        val s = editableText as? Spannable ?: return
+        val old = window
+        window = next
+        if (!old.isEmpty()) for (k in old) if (k !in next && k < parsed.lineCount) {
+            val o = parsed.lineStart(k); LiveStyler.clear(s, o, o + parsed.lineText(k).length)
+        }
+        val entering = next.filter { it !in old }
+        if (entering.isNotEmpty()) restyle(entering.first()..entering.last())
+        val l2 = layout ?: return
+        val newTop = l2.getLineTop(l2.getLineForOffset(anchor))
+        if (newTop - anchorDy != scrollY) scrollTo(0, (newTop - anchorDy).coerceAtLeast(0))
+    }
+
+    override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
+        super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+        if (!followingViewport) { followingViewport = true; try { followViewport() } finally { followingViewport = false } }
+    }
+    private var followingViewport = false
+
     private fun restyle(lines: IntRange) {
         val t = theme ?: return
         val s = editableText as? Spannable ?: return
         for (k in lines) {
-            if (k !in 0 until parsed.lineCount) continue
+            if (k !in 0 until parsed.lineCount || k !in window) continue
             val o = parsed.lineStart(k)
             val len = parsed.lineText(k).length
             if (o + len > s.length) continue
@@ -263,27 +360,31 @@ class LiveEditText(context: Context) : EditText(context) {
     fun setMatches(ranges: List<IntRange>, current: Int) {
         val t = theme ?: return
         val s = editableText ?: return
-        s.getSpans(0, s.length, MatchSpan::class.java).forEach { s.removeSpan(it) }
+        if (ranges == matches && current == currentMatch && (ranges.isEmpty() || matchSpans.isNotEmpty())) return
+        matchSpans.forEach { s.removeSpan(it) }; matchSpans.clear()
         matches = ranges; currentMatch = current
         ranges.forEachIndexed { i, r ->
-            if (r.last < s.length) s.setSpan(MatchSpan(if (i == current) t.matchCurrent else t.match), r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (r.last < s.length) MatchSpan(if (i == current) t.matchCurrent else t.match).also { m -> matchSpans += m; s.setSpan(m, r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         }
         ranges.getOrNull(current)?.let { r -> post { bringPointIntoView(r.first) } }
     }
 
     private fun updateFocus() {
         val s = editableText ?: return
-        s.getSpans(0, s.length, FadeSpan::class.java).forEach { s.removeSpan(it) }
         val t = theme ?: return
-        if (!focusMode || s.isEmpty()) return
+        if (!focusMode || s.isEmpty()) {
+            if (overlays.isNotEmpty()) { overlays.forEach { s.removeSpan(it) }; overlays.clear() }
+            return
+        }
+        overlays.forEach { s.removeSpan(it) }; overlays.clear()
         val at = selectionStart.coerceIn(0, s.length)
         var a = at; var b = at
         // The paragraph: up to the blank lines around the cursor.
         while (a > 0 && !(s[a - 1] == '\n' && (a < 2 || s[a - 2] == '\n'))) a--
         while (b < s.length && !(s[b] == '\n' && (b + 1 >= s.length || s[b + 1] == '\n'))) b++
         val faded = (t.inkFaint and 0x00FFFFFF) or (0x8C shl 24)
-        if (a > 0) s.setSpan(FadeSpan(faded), 0, a, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (b < s.length) s.setSpan(FadeSpan(faded), b, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (a > 0) FadeSpan(faded).also { overlays += it; s.setSpan(it, 0, a, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        if (b < s.length) FadeSpan(faded).also { overlays += it; s.setSpan(it, b, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
     // ----- scrolling -----
@@ -315,12 +416,7 @@ class LiveEditText(context: Context) : EditText(context) {
             val s = editableText
             if (s != null && off in 0..s.length) {
                 s.getSpans(off, off, CheckboxSpan::class.java).firstOrNull()?.let { box ->
-                    val a = s.getSpanStart(box); val b = s.getSpanEnd(box)
-                    if (tapWithin(a, b, event.x)) {
-                        val open = s.indexOf('[', a)
-                        if (open in a until b) { edit(open + 1, open + 2, if (box.done) " " else "x", selectionStart.coerceAtLeast(0)); performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
-                        return true
-                    }
+                    if (tapWithin(s.getSpanStart(box), s.getSpanEnd(box), event.x) && toggleTaskAt(s.getSpanStart(box))) return true
                 }
                 val k = if (parsed.lineCount > 0) parsed.lineAt(off) else -1
                 if (k >= 0 && k !in cursorLines) {
@@ -333,6 +429,18 @@ class LiveEditText(context: Context) : EditText(context) {
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    /** Ticks or unticks the task whose checkbox starts at [offset]; true if there was one. */
+    fun toggleTaskAt(offset: Int): Boolean {
+        val s = editableText ?: return false
+        val box = s.getSpans(offset, offset, CheckboxSpan::class.java).firstOrNull() ?: return false
+        val a = s.getSpanStart(box); val b = s.getSpanEnd(box)
+        val open = s.indexOf('[', a)
+        if (open !in a until b) return false
+        edit(open + 1, open + 2, if (box.done) " " else "x", selectionStart.coerceAtLeast(0))
+        performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+        return true
     }
 
     private fun tapWithin(a: Int, b: Int, x: Float): Boolean {
@@ -379,5 +487,10 @@ class LiveEditText(context: Context) : EditText(context) {
         history.seal()
         editableText.insert(b, close); editableText.insert(a, open)
         if (a == b) setSelection(a + open.length) else setSelection(b + open.length + close.length)
+    }
+
+    private companion object {
+        /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
+        const val WINDOW_MARGIN = 160
     }
 }

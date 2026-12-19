@@ -1,9 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes.editor
 
 import android.graphics.Typeface
-import android.os.SystemClock
-import android.view.MotionEvent
-import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,11 +27,6 @@ class LiveEditTextTest {
         v = LiveEditText(ApplicationProvider.getApplicationContext())
         v.theme = theme
         v.isFocusedForStyling = true
-    }
-
-    private fun layoutView() {
-        v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY))
-        v.layout(0, 0, 1080, 2000)
     }
 
     /** Types like a keyboard: one character at a time at the cursor. */
@@ -120,16 +112,15 @@ class LiveEditTextTest {
         assertEquals("make this bold", v.text.toString())
     }
 
-    @Test fun tappingACheckboxTogglesTheTask() {
+    @Test fun aCheckboxTogglesItsTask() {
+        // (Where a tap lands is the platform's text layout; Robolectric can't measure glyphs, so the toggle is tested directly.)
         v.setMarkdown("intro\n- [ ] Turn the compost", selStart = 0)
-        layoutView()
-        val l = v.layout
-        val line = l.getLineForOffset(8)
-        val x = l.getPrimaryHorizontal(6) + v.totalPaddingLeft + 10f
-        val y = (l.getLineTop(line) + l.getLineBottom(line)) / 2f + v.totalPaddingTop
-        val t = SystemClock.uptimeMillis()
-        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
-        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, x, y, 0))
+        assertTrue(v.toggleTaskAt(6))
+        assertEquals("intro\n- [x] Turn the compost", v.text.toString())
+        assertTrue(v.toggleTaskAt(6))
+        assertEquals("intro\n- [ ] Turn the compost", v.text.toString())
+        assertFalse(v.toggleTaskAt(1))
+        v.undo()
         assertEquals("intro\n- [x] Turn the compost", v.text.toString())
     }
 
@@ -157,6 +148,6 @@ class LiveEditTextTest {
         val median = times[times.size / 2]
         println("100k words: open $open ms, keystroke median $median ms, worst ${times.last()} ms")
         assertTrue("opening took $open ms", open < 20_000)
-        assertTrue("a keystroke took $median ms (median)", median < 120)
+        assertTrue("a keystroke took $median ms (median)", median < 60)
     }
 }

@@ -328,6 +328,48 @@ object LiveMarkdown {
             return head..maxOf(head - 1, changedTo)
         }
 
+        /**
+         * Applies one edit without re-splitting the whole text: [removed] characters at [at] were
+         * replaced by [inserted], giving [text]. Only the touched lines are re-parsed, plus any
+         * lines after them whose fence state changed. Returns the changed lines, like [update].
+         */
+        fun applyEdit(at: Int, removed: Int, inserted: String, text: CharSequence): IntRange {
+            if (lines.isEmpty()) return update(text.toString())
+            val k0 = lineAt(at)
+            val k1 = lineAt(at + removed)
+            val regionStart = starts[k0]
+            val oldRegionEnd = starts[k1] + lines[k1].length
+            val newRegionEnd = oldRegionEnd - removed + inserted.length
+            if (newRegionEnd > text.length || regionStart > newRegionEnd) return update(text.toString())
+            val newRegion = text.subSequence(regionStart, newRegionEnd).toString().split('\n')
+            val ls = ArrayList(lines); val rs = ArrayList(results)
+            val oldFenceAfter = results[k1].fenceAfter
+            for (k in k1 downTo k0) { ls.removeAt(k); rs.removeAt(k) }
+            ls.addAll(k0, newRegion)
+            var fence = if (k0 == 0) false else rs[k0 - 1].fenceAfter
+            val parsedNew = newRegion.map { l -> parseLine(l, fence).also { fence = it.fenceAfter } }
+            rs.addAll(k0, parsedNew)
+            var last = k0 + newRegion.size - 1
+            // A fence opened or closed by this edit changes how every later line reads, until the states agree again.
+            if (fence != oldFenceAfter) {
+                var k = last + 1
+                while (k < ls.size) {
+                    val r = parseLine(ls[k], fence)
+                    val same = r == rs[k]
+                    rs[k] = r; fence = r.fenceAfter; last = k
+                    if (same) break
+                    k++
+                }
+            }
+            lines = ls; results = rs
+            val newStarts = IntArray(ls.size)
+            for (k in 0 until k0) newStarts[k] = starts[k]
+            var o = regionStart
+            for (k in k0 until ls.size) { newStarts[k] = o; o += ls[k].length + 1 }
+            starts = newStarts
+            return k0..last
+        }
+
         fun doc(): Doc {
             val spans = ArrayList<Span>(); val syntax = ArrayList<IntRange>()
             for (k in lines.indices) {

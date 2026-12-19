@@ -183,6 +183,25 @@ class LiveMarkdownTest {
         }
     }
 
+    @Test fun applyEditMatchesAFullParse() {
+        val rnd = java.util.Random(11)
+        val pieces = listOf("**b**", "*i*", "`c`", "[[L]]", "#tag", "```", "\n", "- [ ] t", "> q", "## h", "plain words", "==hi==", "x")
+        var text = (0 until 40).joinToString("\n") { pieces[rnd.nextInt(pieces.size)] }
+        val inc = LiveMarkdown.Incremental(); inc.update(text)
+        repeat(600) {
+            val at = rnd.nextInt(text.length + 1)
+            val removed = if (rnd.nextBoolean()) 0 else rnd.nextInt(minOf(12, text.length - at) + 1)
+            val ins = if (rnd.nextInt(3) == 0) "" else pieces[rnd.nextInt(pieces.size)]
+            text = text.substring(0, at) + ins + text.substring(at + removed)
+            inc.applyEdit(at, removed, ins, text)
+            val full = LiveMarkdown.parse(text)
+            val got = inc.doc()
+            assertEquals("after edit $it", full.spans, got.spans)
+            assertEquals(full.syntax, got.syntax)
+            assertEquals(full.lineStarts.toList(), got.lineStarts.toList())
+        }
+    }
+
     @Test fun aHundredThousandWordsParseQuicklyAndEditsAreCheap() {
         val para = "The **foxgloves** went to the shade by the wall; see [[Seed list]] and *last frost* #garden. "
         val text = (0 until 9_000).joinToString("\n") { para.repeat(1) + "Line $it." } // ~ 150k words
@@ -191,6 +210,10 @@ class LiveMarkdownTest {
         val edited = text.replaceFirst("Line 4500.", "Line 4500 edited.")
         val t1 = System.nanoTime(); val changed = inc.update(edited); val edit = (System.nanoTime() - t1) / 1e6
         assertEquals(4500..4500, changed)
+        val at = edited.indexOf("Line 4500 edited.")
+        val again = edited.substring(0, at) + "x" + edited.substring(at)
+        val t2 = System.nanoTime(); inc.applyEdit(at, 0, "x", again); val local = (System.nanoTime() - t2) / 1e6
+        assertTrue("a local edit took $local ms", local < 20)
         assertTrue("full parse took $full ms", full < 3_000)
         assertTrue("an edit took $edit ms", edit < 150)
     }
