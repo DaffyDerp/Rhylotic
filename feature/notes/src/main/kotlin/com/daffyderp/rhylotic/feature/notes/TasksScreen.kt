@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.daffyderp.rhylotic.feature.notes
 
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
@@ -69,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import androidx.compose.foundation.layout.FlowRow
 import com.daffyderp.rhylotic.core.model.Repeat
 import com.daffyderp.rhylotic.core.model.Reminder
 import com.daffyderp.rhylotic.core.model.Reminders
@@ -295,8 +298,8 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
     val parsedRepeat = Repeat.parse(repeatText)
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(s.md)) {
         RhyTextField(text, { text = it }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth())
-        Label("Due")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        TaskGroup("When") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm)) {
             for ((label, d) in listOf("Today" to today, "Tomorrow" to today.plusDays(1), "Next week" to today.plusDays(7))) {
                 RhyChip(t.due?.date == d, { actions.onReschedule(t, TaskLine.When(d, t.due?.time)) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
             }
@@ -307,13 +310,13 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
         }
         val due = t.due
         if (due != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm)) {
                 RhyChip(due.time != null, { pickingTime = true }, label = { Text(due.time?.let { "At " + Tasks.dueLabel(TaskLine.When(today, it), today).removePrefix("Today ") } ?: "Add a time…") }, modifier = Modifier.heightIn(min = 48.dp))
                 if (due.time != null) RhyChip(false, { actions.onReschedule(t, TaskLine.When(due.date, null)) }, label = { Text("All day") }, modifier = Modifier.heightIn(min = 48.dp))
             }
             Label("Remind me")
             val current = Reminders.parse(t.remind)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm)) {
                 RhyChip(current.isEmpty(), { actions.onUpdate(t, mapOf("remind" to null), null) }, label = { Text("No reminder") }, modifier = Modifier.heightIn(min = 48.dp))
                 for (r in listOf(Reminder.AtDue, Reminder.Before(60), Reminder.Before(1440))) {
                     val on = r in current
@@ -326,11 +329,12 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
             }
             if (current.isNotEmpty() && due.time == null) Text(
                 "This task has no time, so reminders count from 9:00 AM on its day.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Rhy.type.caption, color = Rhy.palette.inkSoft,
             )
         }
-        Label("Repeat")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        }
+        TaskGroup("Repeat") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm)) {
             for (preset in listOf("", "every day", "every weekday", "every week", "every month")) {
                 RhyChip(
                     (parsedRepeat?.describe() ?: "") == (Repeat.parse(preset)?.describe() ?: ""), { repeatText = preset },
@@ -353,7 +357,8 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
             },
             modifier = Modifier.fillMaxWidth(),
 )
-        Label("Priority")
+        }
+        TaskGroup("Priority") {
         // One track of four, not four loose chips: a priority is a single choice on a scale.
         com.daffyderp.rhylotic.core.designsystem.RhySegmented(
             options = listOf<String?>(null, "low", "medium", "high"), selected = t.priority,
@@ -361,6 +366,7 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
             label = { it?.replaceFirstChar { c -> c.uppercase() } ?: "None" },
             modifier = Modifier.fillMaxWidth(),
         )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalAlignment = Alignment.CenterVertically) {
             RhySecondaryButton(onClick = { onDone(); actions.onOpenNote(t.noteId) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Open “${t.noteTitle.ifBlank { "Untitled" }}”", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -404,7 +410,22 @@ fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDon
 
 @Composable
 private fun Label(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.semantics { heading() })
+    Text(text.uppercase(), style = Rhy.type.overline, color = Rhy.palette.inkSoft, modifier = Modifier.semantics { heading() })
+}
+
+/**
+ * One question of the task sheet (when, repeat, priority) on its own paper card, so the
+ * sheet reads as three short questions instead of one long run of chips.
+ */
+@Composable
+private fun TaskGroup(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.card, color = Rhy.palette.page).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm),
+    ) {
+        Label(title)
+        content()
+    }
 }
 
 @Composable
