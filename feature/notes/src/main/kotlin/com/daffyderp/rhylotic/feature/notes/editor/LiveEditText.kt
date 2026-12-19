@@ -456,6 +456,30 @@ class LiveEditText(context: Context) : EditText(context) {
         return super.bringPointIntoView(offset)
     }
 
+    /**
+     * Glides the line holding [offset] to just under the top of the view (outline jumps). Only
+     * scrolls: the caller sets the selection through the editor's value, so a selection change
+     * here can never race an edit that is still on its way in.
+     */
+    fun revealNearTop(offset: Int) {
+        post {
+            val at = offset.coerceIn(0, text.length)
+            val l = layout ?: return@post
+            val line = l.getLineForOffset(at)
+            val target = (l.getLineTop(line) + totalPaddingTop - (viewportHeight * 0.12f).toInt()).coerceAtLeast(if (scrollHost != null) -offsetInHost() else 0)
+            lastRevealTarget = target
+            scroller?.cancel()
+            scroller = ValueAnimator.ofInt(viewportTop, target).apply {
+                duration = 260; interpolator = DecelerateInterpolator()
+                addUpdateListener { scrollViewportTo(it.animatedValue as Int) }
+                start()
+            }
+        }
+    }
+
+    /** For tests: where the last outline jump aimed (Robolectric runs no animations). */
+    internal var lastRevealTarget: Int? = null
+
     private fun keepCursorCentred(animate: Boolean) {
         val l = layout ?: return
         val line = l.getLineForOffset(selectionStart.coerceAtLeast(0))

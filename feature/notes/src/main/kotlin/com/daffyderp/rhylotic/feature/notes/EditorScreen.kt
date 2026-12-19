@@ -342,6 +342,15 @@ fun EditorContent(
     val linkQuery = if (state.formatted) null else MarkdownEditing.linkQuery(currentEdit)
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
+    var outlineOpen by remember { mutableStateOf(false) }
+    // An outline jump or move scrolls once the editor has the new text and selection (a frame later).
+    var revealAt by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(revealAt) {
+        val at = revealAt ?: return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        liveView.value?.revealNearTop(at)
+        revealAt = null
+    }
     val s = Rhy.spacing
 
     // Full screen: only the words. Bars and system bars go; back (or the menu) brings them back.
@@ -422,6 +431,7 @@ fun EditorContent(
                                     onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
                                 )
                             }
+                            if (writing) DropdownMenuItem(text = { Text("Outline") }, onClick = { menu = false; outlineOpen = true })
                             if (writing) DropdownMenuItem(text = { Text("Full screen") }, onClick = { menu = false; fullScreen = true })
                             if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
@@ -609,6 +619,7 @@ fun EditorContent(
                                     android.view.KeyEvent.KEYCODE_F -> { findOpen = true; true }
                                     android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
                                     android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
+                                    android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
                                     else -> false
                                 }
                             },
@@ -620,6 +631,20 @@ fun EditorContent(
     }
 
     if (shortcutsOpen) RhySheet(onDismissRequest = { shortcutsOpen = false }) { ShortcutsSheet() }
+    if (outlineOpen) RhySheet(onDismissRequest = { outlineOpen = false }) {
+        fun moved(m: com.daffyderp.rhylotic.core.model.Outline.Moved?) {
+            m ?: return
+            applyEdit(Edit(m.text, m.start, m.start))
+            revealAt = m.start
+        }
+        OutlinePanel(
+            text = field.text, cursor = field.selection.start,
+            onJump = { h -> outlineOpen = false; field = field.copy(selection = TextRange(h.start)); revealAt = h.start },
+            onMove = { i, before -> moved(com.daffyderp.rhylotic.core.model.Outline.move(field.text, i, before)) },
+            onMoveUp = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveUp(field.text, i)) },
+            onMoveDown = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveDown(field.text, i)) },
+        )
+    }
     if (goalDialog) {
         val current = com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text)
         NameDialog(
@@ -817,7 +842,7 @@ internal fun ShortcutsSheet() {
     val rows = listOf(
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
         "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
-        "Ctrl F" to "Find in this note", "Ctrl E" to "Read (formatted view)",
+        "Ctrl F" to "Find in this note", "Ctrl O" to "Outline", "Ctrl E" to "Read (formatted view)",
         "Ctrl N" to "New note", "Ctrl /" to "This list",
     )
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
