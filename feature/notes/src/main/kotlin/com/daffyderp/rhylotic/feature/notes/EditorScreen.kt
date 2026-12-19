@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.liveRegion
@@ -285,6 +287,7 @@ fun EditorContent(
     var scrollTo by remember { mutableStateOf<IntRange?>(null) }
     /** A bare web address just pasted, offered as a Markdown link until the next edit. */
     var pastedLink by remember { mutableStateOf<IntRange?>(null) }
+    var goalDialog by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
@@ -358,6 +361,7 @@ fun EditorContent(
                             DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
                             DropdownMenuItem(text = { Text("Find in note") }, onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
+                            if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
                             DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
                             if (state.isLocked) DropdownMenuItem(text = { Text("Remove lock") }, onClick = { menu = false; actions.onRemoveLock() })
@@ -432,6 +436,7 @@ fun EditorContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = s.xs, bottom = s.sm),
                     )
+                    remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
                     TagRow(
                         explicit = state.tags,
                         inline = remember(state.body) { Markdown.inlineTags(state.body) },
@@ -496,6 +501,19 @@ fun EditorContent(
         }
     }
 
+    if (goalDialog) {
+        val current = com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text)
+        NameDialog(
+            title = "Word goal", initial = current?.toString().orEmpty(), confirm = "Set goal",
+            onDismiss = { goalDialog = false },
+            onConfirm = { t ->
+                val n = t.filter(Char::isDigit).toIntOrNull()
+                val b = com.daffyderp.rhylotic.core.model.WordGoal.set(field.text, n)
+                applyEdit(Edit(b, minOf(field.selection.start, b.length)))
+                goalDialog = false
+            },
+        )
+    }
     if (lockDialog) {
         val (setUp, open, _) = actions.vault()
         LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })
@@ -666,5 +684,22 @@ fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
             androidx.compose.material3.TextButton(onClick = onAccept, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make it a link") }
         }
         IconButton(onClick = onDismiss) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Keep as plain address") }
+    }
+}
+
+/** The word goal under the title: a hairline of progress and "620 of 1,000 words"; tap to change it. */
+@Composable
+internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, onEdit: () -> Unit) {
+    val color = if (p.reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val shown by androidx.compose.animation.core.animateFloatAsState(p.fraction, label = "goal")
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Change word goal", onClick = onEdit).padding(bottom = Rhy.spacing.sm).semantics(mergeDescendants = true) {}) {
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { shown }, color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {}, modifier = Modifier.fillMaxWidth().height(3.dp),
+        )
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (p.reached) { androidx.compose.material3.Icon(Icons.Outlined.TaskAlt, null, tint = color, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
+            Text(p.text, style = MaterialTheme.typography.labelMedium, color = if (p.reached) color else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
