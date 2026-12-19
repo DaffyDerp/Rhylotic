@@ -31,7 +31,8 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(libs.work.runtime.ktx)
     implementation(libs.biometric)
-    // On-device text and barcode reading; bundled models, nothing downloaded.
+    // On-device text and barcode reading. Unbundled: Google Play services holds the models
+    // (fetched at install), so the APK carries no native readers.
     implementation(libs.mlkit.text)
     implementation(libs.mlkit.barcode)
     implementation(libs.androidx.lifecycle.runtime.compose)

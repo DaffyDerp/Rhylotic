@@ -1,7 +1,5 @@
 package com.daffyderp.rhylotic.core.data.importer
 
-import org.bouncycastle.crypto.generators.Argon2BytesGenerator
-import org.bouncycastle.crypto.params.Argon2Parameters
 import org.json.JSONObject
 import java.util.Base64
 import javax.crypto.Cipher
@@ -28,12 +26,9 @@ object Libraries2Vault {
         try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
     }
 
-    private fun argon2id(pin: String, salt: ByteArray, memoryKiB: Int, iterations: Int, parallelism: Int): ByteArray {
-        val gen = Argon2BytesGenerator()
-        gen.init(Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
-            .withSalt(salt).withMemoryAsKB(memoryKiB).withIterations(iterations).withParallelism(parallelism).build())
-        return ByteArray(32).also { gen.generateBytes(pin.toByteArray(Charsets.UTF_8), it) }
-    }
+    /** Argon2id v1.3, 32-byte key, no secret or associated data: what Libraries 2's hash-wasm call made. */
+    private fun argon2id(pin: String, salt: ByteArray, memoryKiB: Int, iterations: Int, parallelism: Int): ByteArray =
+        Argon2.hash(Argon2.TYPE_ID, pin.toByteArray(Charsets.UTF_8), salt, memoryKiB, iterations, parallelism, tagLength = 32)
 
     /** The key that wraps the vault key, from the PIN and the vault's key-stretching settings. */
     internal fun pinKey(vault: JSONObject, pin: String): ByteArray {
