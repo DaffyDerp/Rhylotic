@@ -14,6 +14,7 @@ class DataContainer(context: Context) {
     val templates = TemplatesRepository(database, notes)
     val collections = CollectionsRepository(database, notes)
     val tasks = TasksRepository(database, notes)
+    val garden = com.daffyderp.rhylotic.core.data.garden.GardenRepository(database)
     val attachments = AttachmentRepository(context.applicationContext, database)
     val vaultStore = VaultStore(java.io.File(context.applicationContext.filesDir, "vault.json"))
     val locks = LockRepository(database, notes, vaultStore)

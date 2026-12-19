@@ -50,6 +50,7 @@ class ScreenshotTest {
     }
 
     private val themes = listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)
+    private val gardenData by lazy { SampleGarden.data() }
 
     val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
@@ -160,6 +161,14 @@ class ScreenshotTest {
         "activity-empty" to { com.daffyderp.rhylotic.feature.notes.ActivityContent(emptyList()) },
         "editor-locked" to { EditorContent(EditorState(loading = false, note = SampleData.notes[0].copy(title = "Codes", body = "", lockPayload = "rv1:x"), title = "Codes", lockedClosed = true, formatted = true), emptyList(), emptyList(), EditorActions()) },
         "editor-locked-wrong" to { EditorContent(EditorState(loading = false, note = SampleData.notes[0].copy(title = "Locked note", body = "", lockPayload = "rv1:x"), title = "Locked note", lockedClosed = true, formatted = true, lockError = "That isn't the lock password."), emptyList(), emptyList(), EditorActions(vault = { Triple(true, false, true) })) },
+        "garden" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
+        "garden-winter-night" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.winterNight, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
+        "garden-autumn-rain" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.autumnEvening, cat = false, southern = true, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
+        "garden-card" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(gardenData), SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions(), initialSelected = gardenData.featured.first().id) },
+        "garden-empty" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Ready(com.daffyderp.rhylotic.core.data.garden.GardenData.EMPTY), SampleGarden.springMorning, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
+        "garden-loading" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Loading, SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
+        "garden-failed" to { com.daffyderp.rhylotic.feature.notes.garden.GardenContent(com.daffyderp.rhylotic.feature.notes.garden.GardenUi.Failed("The garden couldn't be planted: disk I/O error."), SampleGarden.day, cat = true, southern = false, animate = false, actions = com.daffyderp.rhylotic.feature.notes.garden.GardenActions()) },
+        "settings-garden" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { com.daffyderp.rhylotic.feature.notes.garden.GardenSettingsContent(shown = true, onShown = {}) }) },
         "settings-locks-new" to { SettingsContent(UserSettings(), versionName = "0.1.7", extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = false, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = false, message = null) }) },
         "app-lock" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = null, fingerprint = true, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
         "app-lock-wrong" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = "That isn't the lock password.", fingerprint = false, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
@@ -187,7 +196,7 @@ class ScreenshotTest {
     private fun shootAll(size: Size) {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         for (theme in themes) {
-            for ((name, content) in screens) {
+            for ((name, content) in screens.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
                 captureRoboImage("build/outputs/roborazzi/${size.name}/${theme.name.lowercase()}/$name.png") {
                     CompositionLocalProvider(LocalInspectionMode provides true) {
                         RhyloticTheme(theme = theme) {

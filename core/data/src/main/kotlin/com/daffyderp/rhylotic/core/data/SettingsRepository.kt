@@ -14,6 +14,7 @@ class SettingsRepository(private val store: SettingsStore) {
     suspend fun setSort(value: NoteSort) { store.setSort(value) }
     suspend fun setOnboarded(value: Boolean) { store.setOnboarded(value) }
     suspend fun setAppLock(value: Boolean) { store.setAppLock(value) }
+    suspend fun setGarden(shown: Boolean? = null, cat: Boolean? = null, southern: Boolean? = null) = store.setGarden(shown, cat, southern)
     val recentSearches: Flow<List<String>> = store.recentSearches
     suspend fun addRecentSearch(query: String) = store.addRecentSearch(query)
     suspend fun clearRecentSearches() = store.clearRecentSearches()

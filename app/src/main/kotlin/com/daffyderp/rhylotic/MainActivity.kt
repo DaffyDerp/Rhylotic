@@ -178,6 +178,7 @@ private object Routes {
     const val TRASH = "trash"
     const val TASKS = "tasks"
     const val ACTIVITY = "activity"
+    const val GARDEN = "garden"
     const val CAPTURE = "capture?start={start}"
     fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
@@ -230,6 +231,7 @@ private fun RhyloticNavHost() {
                 onOpenCollection = { nav.navigate(Routes.collection(it)) },
                 onOpenTasks = { nav.navigate(Routes.TASKS) },
                 onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
+                onOpenGarden = { nav.navigate(Routes.GARDEN) },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
@@ -242,6 +244,9 @@ private fun RhyloticNavHost() {
                 },
                 onCancel = { nav.popBackStack() },
             )
+        }
+        composable(Routes.GARDEN) {
+            com.daffyderp.rhylotic.feature.notes.garden.GardenScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
         composable(Routes.ACTIVITY) {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
@@ -293,6 +298,7 @@ private fun RhyloticNavHost() {
                     ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
                     UpdateSection(updater)
                     com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
+                    com.daffyderp.rhylotic.feature.notes.garden.GardenSettingsSection()
                     com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
                 },
             )

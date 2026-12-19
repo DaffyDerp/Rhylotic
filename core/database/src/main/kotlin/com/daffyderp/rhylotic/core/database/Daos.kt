@@ -64,6 +64,10 @@ interface NoteDao {
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitles(): List<IdTitle>
 
+    /** Everything the Garden needs. Locked notes stay out: their size and tasks are private too. */
+    @Query("SELECT id, title, body, folderId, favorite, createdAt, updatedAt FROM notes WHERE trashedAt IS NULL AND lockPayload IS NULL")
+    suspend fun gardenRows(): List<GardenRow>
+
     @Query("SELECT id FROM notes WHERE sourceId = :sourceId LIMIT 1")
     suspend fun idForSource(sourceId: String): String?
 
@@ -223,6 +227,7 @@ interface NoteDao {
 data class TagCount(val tag: String, val count: Int)
 data class LinkRow(val fromId: String, val toTitleKey: String)
 data class IdTitle(val id: String, val title: String)
+data class GardenRow(val id: String, val title: String, val body: String, val folderId: String?, val favorite: Boolean, val createdAt: Long, val updatedAt: Long)
 
 private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)"
 
@@ -254,6 +259,9 @@ interface FolderDao {
 
     @Query("SELECT * FROM folders WHERE id = :id")
     suspend fun get(id: String): FolderEntity?
+
+    @Query("SELECT * FROM folders WHERE trashedAt IS NULL")
+    suspend fun allActive(): List<FolderEntity>
 
     @Upsert suspend fun upsert(folder: FolderEntity)
 
