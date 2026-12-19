@@ -34,7 +34,12 @@ class BackupPrefs(private val context: Context) {
         val sealedPassword = stringPreferencesKey("sealedPassword")
         val last = longPreferencesKey("lastBackupAt")
         val error = stringPreferencesKey("lastError")
+        val nudgeQuietUntil = longPreferencesKey("nudgeQuietUntil")
     }
+
+    /** Until when the notes list's backup reminder stays quiet after being dismissed. */
+    val nudgeQuietUntil: Flow<Long> = context.backupStore.data.map { it[K.nudgeQuietUntil] ?: 0L }
+    suspend fun quietNudge(until: Long) { context.backupStore.edit { it[K.nudgeQuietUntil] = until } }
 
     val settings: Flow<BackupSettings> = context.backupStore.data.map { p ->
         BackupSettings(p[K.folder], p[K.folderName], p[K.auto] ?: false, p[K.sealedPassword] != null, p[K.last], p[K.error])

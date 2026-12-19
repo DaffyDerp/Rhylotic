@@ -234,6 +234,10 @@ private fun RhyloticNavHost() {
                 onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
                 onOpenGarden = { nav.navigate(Routes.GARDEN) },
                 onOpenSearchResult = { id, word -> nav.navigate(Routes.editor(id, find = word)) },
+                banner = { n ->
+                    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
+                    com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.navigate(Routes.SETTINGS) })
+                },
             )
         }
         composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }

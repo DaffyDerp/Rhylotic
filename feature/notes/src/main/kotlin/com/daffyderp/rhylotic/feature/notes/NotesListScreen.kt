@@ -161,6 +161,7 @@ fun NotesListScreen(
     onOpenCollection: (String) -> Unit = {},
     onOpenGarden: () -> Unit = {},
     onOpenSearchResult: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
+    banner: @Composable (notes: Int) -> Unit = {},
 ) {
     val data = dataContainer()
     val gardenShown by remember { data.settings.settings }.collectAsState(initial = null)
@@ -210,7 +211,7 @@ fun NotesListScreen(
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val shown = if (gardenShown?.gardenShown == true) actions else actions.copy(onOpenGarden = null)
-    NotesListContent(state, notes, shown, snackbar, folderCollection = folderCollection)
+    NotesListContent(state, notes, shown, snackbar, folderCollection = folderCollection, banner = banner)
     makingCollection?.let { fid ->
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -232,6 +233,8 @@ fun NotesListContent(
     initialTagSheetOpen: Boolean = false,
     /** The open folder's collection, if it is one. */
     folderCollection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
+    /** A reminder line at the top of All notes (the app's backup nudge). */
+    banner: @Composable (notes: Int) -> Unit = {},
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -323,6 +326,7 @@ fun NotesListContent(
                     SearchExtras(state, actions)
                 }
             }
+            if (!searchOpen && state.folderId == null && state.tagFilter == null && !state.loading) banner(state.totalNotes)
             val refreshing = notes.loadState.refresh is LoadState.Loading && notes.itemCount == 0
             when {
                 state.loading || refreshing -> LoadingState()
