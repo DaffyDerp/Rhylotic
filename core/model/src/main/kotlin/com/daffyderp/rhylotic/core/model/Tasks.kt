@@ -191,7 +191,8 @@ data class TaskItem(
 ) {
     val key: String get() = noteId + ":" + (id ?: "L$line")
 
-    fun bucket(today: LocalDate, now: LocalTime = LocalTime.MAX): TaskBucket? {
+    /** [now] decides whether a task timed for today is already overdue; without it, today's tasks count as today. */
+    fun bucket(today: LocalDate, now: LocalTime = LocalTime.MIN): TaskBucket? {
         if (done) return if (doneAt != null && ChronoUnit.DAYS.between(doneAt, today) <= 7) TaskBucket.DONE else null
         val d = due?.date ?: start?.date ?: return TaskBucket.NONE
         if (due != null && (due.date.isBefore(today) || (due.date == today && due.time != null && due.time.isBefore(now)))) return TaskBucket.OVERDUE

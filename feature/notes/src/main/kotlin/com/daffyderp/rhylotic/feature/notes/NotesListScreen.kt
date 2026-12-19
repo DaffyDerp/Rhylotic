@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Description
@@ -122,6 +123,7 @@ class NotesListActions(
     val onOpenSettings: () -> Unit = {},
     val onOpenTrash: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
+    val onOpenTasks: () -> Unit = {},
     val onPin: (NoteSummary) -> Unit = {},
     val onDuplicate: (NoteSummary) -> Unit = {},
     val onTrash: (NoteSummary) -> Unit = {},
@@ -144,6 +146,7 @@ fun NotesListScreen(
     onOpenSettings: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenWeb: () -> Unit = {},
+    onOpenTasks: () -> Unit = {},
     /** A note made from a template: open it with the cursor where the template asked. */
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
     onOpenCollection: (String) -> Unit = {},
@@ -170,6 +173,7 @@ fun NotesListScreen(
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
             onOpenWeb = onOpenWeb,
+            onOpenTasks = onOpenTasks,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
             onTrash = { note ->
@@ -260,6 +264,7 @@ fun NotesListContent(
                             DropdownMenuItem(text = { Text("Trash") }, onClick = { sortMenu = false; actions.onOpenTrash() })
                         }
                     }
+                    IconButton(onClick = actions.onOpenTasks) { Icon(Icons.Outlined.TaskAlt, contentDescription = "Tasks") }
                     IconButton(onClick = actions.onOpenWeb) { Icon(Icons.Outlined.Hub, contentDescription = "Web of linked notes") }
                     IconButton(onClick = actions.onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
                 },
