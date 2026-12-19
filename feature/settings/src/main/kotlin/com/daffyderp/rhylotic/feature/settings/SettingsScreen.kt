@@ -152,7 +152,7 @@ private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, onClick: () -> Un
     val palettes = when (theme) {
         ThemeChoice.LIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.PaperPalette)
         ThemeChoice.DARK -> listOf(com.daffyderp.rhylotic.core.designsystem.InkPalette)
-        ThemeChoice.NIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.NightGardenPalette)
+        ThemeChoice.NIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.LamplightPalette)
         ThemeChoice.SYSTEM -> listOf(com.daffyderp.rhylotic.core.designsystem.PaperPalette, com.daffyderp.rhylotic.core.designsystem.InkPalette)
     }
     val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()

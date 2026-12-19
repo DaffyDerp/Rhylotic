@@ -9,8 +9,9 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Rhylotic's colour tokens (DESIGN.md §3). Each theme is its own atmosphere:
- * Paper (warm ivory, ink-black, oxblood), Ink (fountain-pen blue-black, parchment, sepia)
- * and Night garden (deep moss, lamplight amber, grain and vignette).
+ * Paper (warm ivory, ink-black, oxblood), Ink (cool, crisp blue-black with ice-white text and a
+ * fountain-pen blue) and Lamplight (warm brown-black lit by an amber lamp, deep vignette). The two
+ * dark themes must be told apart at a glance: Ink is cold and clean, Lamplight warm and glowing.
  */
 @Immutable
 data class RhyPalette(
@@ -47,6 +48,9 @@ data class RhyPalette(
     val grain: Float,
     /** Corner darkening for the vignette, 0 for none. */
     val vignette: Float,
+    /** A soft pool of warm light near the top of the window, 0 for none (Lamplight). */
+    val glow: Float = 0f,
+    val glowColor: Color = Color.Transparent,
 )
 
 val PaperPalette = RhyPalette(
@@ -63,26 +67,29 @@ val PaperPalette = RhyPalette(
 
 val InkPalette = RhyPalette(
     name = "Ink", dark = true,
-    canvas = Color(0xFF0E131B), page = Color(0xFF141B26), raised = Color(0xFF1A2230), sunken = Color(0xFF0A0F16),
-    ink = Color(0xFFE9E3D5), inkSoft = Color(0xFFA79F8F), inkFaint = Color(0xFF616878),
-    accent = Color(0xFFD2A576), onAccent = Color(0xFF1E140A), accentWash = Color(0xFF3A2C1F), accentDeep = Color(0xFFF2D6B6),
-    forest = Color(0xFF8FB59C), forestWash = Color(0xFF1E3027),
-    gilt = Color(0xFFC9A45C), giltWash = Color(0xFF3A3020),
-    danger = Color(0xFFF0A090), dangerWash = Color(0xFF4A2019),
-    shadow = Color(0xFF000000), edgeLight = Color(0x12FFFFFF),
-    grain = 0.03f, vignette = 0.12f,
+    // Cold and crisp: blue-black paper, ice-white type, fountain-pen blue. No vignette, little grain.
+    canvas = Color(0xFF0A0E16), page = Color(0xFF101622), raised = Color(0xFF161E2D), sunken = Color(0xFF060910),
+    ink = Color(0xFFE6ECF4), inkSoft = Color(0xFF9AA7BA), inkFaint = Color(0xFF586579),
+    accent = Color(0xFF86AEF0), onAccent = Color(0xFF07122A), accentWash = Color(0xFF1C2B47), accentDeep = Color(0xFFD3E2FF),
+    forest = Color(0xFF7FC4B8), forestWash = Color(0xFF15302D),
+    gilt = Color(0xFFB8C6DA), giltWash = Color(0xFF232E3E),
+    danger = Color(0xFFF2A2A0), dangerWash = Color(0xFF45202A),
+    shadow = Color(0xFF000000), edgeLight = Color(0x14DCE8FF),
+    grain = 0.018f, vignette = 0f,
 )
 
-val NightGardenPalette = RhyPalette(
-    name = "Night garden", dark = true,
-    canvas = Color(0xFF0B130F), page = Color(0xFF111B15), raised = Color(0xFF17231C), sunken = Color(0xFF070E0A),
-    ink = Color(0xFFE8E4D2), inkSoft = Color(0xFFA7AE9B), inkFaint = Color(0xFF5F6C62),
-    accent = Color(0xFFE3A94E), onAccent = Color(0xFF1F1404), accentWash = Color(0xFF3A2B12), accentDeep = Color(0xFFF7DCAA),
-    forest = Color(0xFF9BBE84), forestWash = Color(0xFF1D2E1F),
-    gilt = Color(0xFFD9B160), giltWash = Color(0xFF382D16),
-    danger = Color(0xFFF0A090), dangerWash = Color(0xFF4A2019),
-    shadow = Color(0xFF000000), edgeLight = Color(0x10FFF3D6),
-    grain = 0.034f, vignette = 0.32f,
+val LamplightPalette = RhyPalette(
+    name = "Lamplight", dark = true,
+    // Warm and glowing: brown-black paper under an amber lamp, cream type, a deep vignette.
+    canvas = Color(0xFF140E08), page = Color(0xFF1B140C), raised = Color(0xFF241A10), sunken = Color(0xFF0C0804),
+    ink = Color(0xFFF1E4C9), inkSoft = Color(0xFFBCA682), inkFaint = Color(0xFF7A6749),
+    accent = Color(0xFFF0A445), onAccent = Color(0xFF221303), accentWash = Color(0xFF3E2A12), accentDeep = Color(0xFFFADDB0),
+    forest = Color(0xFFB4BE7E), forestWash = Color(0xFF2A2C16),
+    gilt = Color(0xFFE0B862), giltWash = Color(0xFF3B2D15),
+    danger = Color(0xFFF09A82), dangerWash = Color(0xFF4A2015),
+    shadow = Color(0xFF000000), edgeLight = Color(0x14FFD9A0),
+    grain = 0.04f, vignette = 0.46f,
+    glow = 0.16f, glowColor = Color(0xFFFFB45A),
 )
 
 val LocalRhyPalette = staticCompositionLocalOf { PaperPalette }

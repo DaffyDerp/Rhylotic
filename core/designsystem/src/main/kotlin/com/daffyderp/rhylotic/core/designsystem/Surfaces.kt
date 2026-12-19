@@ -45,14 +45,23 @@ fun Modifier.paperGrain(palette: RhyPalette, vignette: Boolean = true): Modifier
             center = Offset(size.width / 2f, size.height * 0.42f),
             radius = max(size.width, size.height) * 0.78f,
         ) else null
+        // Lamplight: a soft pool of amber light falling from above, under the vignette.
+        val lamp = if (vignette && palette.glow > 0f) Brush.radialGradient(
+            0f to palette.glowColor.copy(alpha = palette.glow),
+            0.45f to palette.glowColor.copy(alpha = palette.glow * 0.35f),
+            1f to Color.Transparent,
+            center = Offset(size.width * 0.5f, -size.height * 0.05f),
+            radius = max(size.width, size.height) * 0.75f,
+        ) else null
         onDrawBehind {
+            if (lamp != null) drawRect(lamp)
             if (brush != null) drawRect(brush)
             if (shade != null) drawRect(shade)
         }
     }
 }
 
-/** The window canvas: background colour, grain and (in dark themes) the vignette. */
+/** The window canvas: background colour, grain, and the vignette and lamp glow where the theme has them. */
 @Composable
 fun RhyCanvas(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val p = Rhy.palette

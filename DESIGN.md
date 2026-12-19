@@ -19,7 +19,7 @@ and would someone screenshot it to show a friend?*
 3. **One accent, used sparingly.** Each theme has one rich accent for the one thing that matters
    on screen (the primary action, the selection, the current match). Everything else is ink.
 4. **Quiet until touched.** Rest states are calm; interaction answers with springs, ink and haptics.
-5. **Three atmospheres, one house.** Paper, Ink and Night garden differ in mood, not in layout.
+5. **Three atmospheres, one house.** Paper, Ink and Lamplight differ in mood, not in layout.
 6. **Accessible by construction.** 48 dp targets, 4.5:1 for all text (7:1 for body), every control
    labelled, every layout surviving font scale 2.0, reduced motion honoured.
 
@@ -68,29 +68,34 @@ font isn't available, the static cuts are used with tighter tracking at display 
 
 Every theme defines the same roles. Values are final unless a contrast check fails.
 
-| Role | Paper | Ink | Night garden |
+Ink and Lamplight are both dark, so they are told apart at a glance by temperature: Ink is
+cold and crisp (blue-black, ice-white type, fountain-pen blue, no vignette); Lamplight is warm
+and glowing (brown-black under an amber lamp, cream type, a deep vignette).
+
+| Role | Paper | Ink | Lamplight |
 |---|---|---|---|
-| `canvas` (window) | #F3ECDF warm ivory | #0E131B blue-black | #0B130F deep moss |
-| `page` (sheet of paper) | #FAF5EA | #141B26 | #111B15 |
-| `raised` (card) | #FFFCF5 | #1A2230 | #16221B |
-| `sunken` (wells, fields) | #ECE4D5 | #0B1017 | #08100C |
-| `ink` (primary text) | #1D1A15 | #E9E3D5 parchment | #E8E4D2 |
-| `inkSoft` (secondary) | #5E554A | #A79F8F | #A7AE9B |
-| `inkFaint` (tertiary, rules) | #9A8F80 | #5F6675 | #5D6A60 |
-| `accent` | #7B2C30 oxblood | #D2A576 sepia | #E3A94E lamplight |
-| `onAccent` | #FCF3EC | #1E140A | #1F1404 |
-| `accentWash` (selection, highlight) | #F0DCD6 | #3A2C1F | #3A2B12 |
-| `forest` (growth, done) | #2F5040 | #8FB59C | #9BBE84 |
-| `gilt` (rare ornament) | #A27A32 | #C9A45C | #D9B160 |
-| `danger` | #9C3225 | #F0A090 | #F0A090 |
+| `canvas` (window) | #F3ECDF warm ivory | #0A0E16 blue-black | #140E08 brown-black |
+| `page` (sheet of paper) | #FAF5EA | #101622 | #1B140C |
+| `raised` (card) | #FFFCF5 | #161E2D | #241A10 |
+| `sunken` (wells, fields) | #EAE1D1 | #060910 | #0C0804 |
+| `ink` (primary text) | #1D1A15 | #E6ECF4 ice white | #F1E4C9 cream |
+| `inkSoft` (secondary) | #5E554A | #9AA7BA | #BCA682 |
+| `inkFaint` (tertiary, rules) | #9A8F80 | #586579 | #7A6749 |
+| `accent` | #7B2C30 oxblood | #86AEF0 fountain-pen blue | #F0A445 lamp amber |
+| `onAccent` | #FCF3EC | #07122A | #221303 |
+| `accentWash` (selection, highlight) | #F0DCD6 | #1C2B47 | #3E2A12 |
+| `forest` (growth, done) | #2F5040 | #7FC4B8 | #B4BE7E |
+| `gilt` (rare ornament) | #A27A32 | #B8C6DA steel | #E0B862 |
+| `danger` | #9C3225 | #F2A2A0 | #F09A82 |
 
 ### Surfaces and depth
 - **Paper:** canvas → page → raised, each lighter. Raised cards carry a **soft layered shadow**:
   an ambient shadow (0 dp, 1 dp blur, 5% ink) and a key shadow (0, 6 dp, 18 dp blur, 7% warm
   brown #3A2A1A). No outlines.
-- **Ink and Night garden:** surfaces step *up* in lightness and carry a **luminous edge**: a 1 dp
+- **Ink and Lamplight:** surfaces step *up* in lightness and carry a **luminous edge**: a 1 dp
   top highlight (white 7%) and a 1 dp outline of the accent at 6%, never a grey border.
-- **Night garden only:** a radial **vignette** (canvas 0 → 35% darker at corners) and stronger grain.
+- **Lamplight only:** a soft pool of amber light falling from the top of the window (16% at its
+  centre), a deep radial **vignette** (canvas 0 → 46% darker at corners) and stronger grain.
 - Dividers are replaced by space, tonal steps or ornament (a centred `· · ·` or a small fleuron
   between sections in long pages).
 
@@ -99,7 +104,7 @@ Every theme defines the same roles. Values are final unless a contrast check fai
 ## 4. Texture
 
 - **Paper grain:** an AGSL fractal-noise shader drawn behind every canvas and page: luminance-only,
-  amplitude 2.5% (Paper), 3% (Ink), 4.5% (Night garden), with a faint fibre direction. It is
+  amplitude 2.5% (Paper), 1.8% (Ink, kept crisp), 4% (Lamplight), with a faint fibre direction. It is
   static (computed once per size into a cached layer), so cost per frame is a texture blit,
   far under 1 ms. Android 12 and older get a pre-baked noise tile instead.
 - **Watercolour washes** (empty states): soft-edged blots with darker pooled rims.

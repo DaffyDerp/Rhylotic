@@ -75,7 +75,8 @@ enum class NoteSort(val label: String) {
 enum class ThemeChoice(val label: String) {
     LIGHT("Light"),
     DARK("Ink"),
-    NIGHT("Night garden"),
+    /** Stored as NIGHT (its old name was Night garden); shown as Lamplight. */
+    NIGHT("Lamplight"),
     SYSTEM("Follow system"),
 }
 

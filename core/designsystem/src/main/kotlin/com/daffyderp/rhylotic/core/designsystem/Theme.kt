@@ -65,7 +65,7 @@ fun ThemeChoice.isDark(systemDark: Boolean): Boolean = when (this) {
 fun ThemeChoice.palette(systemDark: Boolean): RhyPalette = when (this) {
     ThemeChoice.LIGHT -> PaperPalette
     ThemeChoice.DARK -> InkPalette
-    ThemeChoice.NIGHT -> NightGardenPalette
+    ThemeChoice.NIGHT -> LamplightPalette
     ThemeChoice.SYSTEM -> if (systemDark) InkPalette else PaperPalette
 }
 
