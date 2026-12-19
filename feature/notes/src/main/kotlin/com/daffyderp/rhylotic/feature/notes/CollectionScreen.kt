@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.daffyderp.rhylotic.feature.notes
 
 import com.daffyderp.rhylotic.core.designsystem.RhyFab
@@ -88,6 +90,12 @@ import com.daffyderp.rhylotic.core.data.CollectionState
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.drawWithContent
+import com.daffyderp.rhylotic.core.designsystem.sharedElement
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import com.daffyderp.rhylotic.core.designsystem.pressScale
 import com.daffyderp.rhylotic.core.model.CollectionField
 import com.daffyderp.rhylotic.core.model.CollectionView
 import com.daffyderp.rhylotic.core.model.FieldType
@@ -324,11 +332,16 @@ private val choiceHues = listOf(
 @Composable
 internal fun ChoicePill(text: String, color: Int, modifier: Modifier = Modifier) {
     val hue = choiceHues[color.mod(12)]
-    val bg = hue.copy(alpha = 0.22f).compositeOver(MaterialTheme.colorScheme.surface)
-    Text(
-        text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.background(bg, MaterialTheme.shapes.small).border(1.dp, hue.copy(alpha = 0.45f), MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 3.dp),
-    )
+    val p = Rhy.palette
+    // A soft wash of the choice's hue with a dot of it; sized to its words, never cut short.
+    val bg = hue.copy(alpha = if (p.dark) 0.26f else 0.16f).compositeOver(if (p.dark) p.raised else p.page)
+    Row(
+        modifier.background(bg, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill).padding(start = 7.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(5.dp).background(hue, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 5.dp))
+    }
 }
 
 /** A field's value as it shows on a card or row: pills for choices, text for the rest. */
@@ -337,7 +350,7 @@ private fun FieldValue(item: CollectionItem, f: CollectionField, s: CollectionSt
     when (f.type) {
         FieldType.CHOICE, FieldType.CHOICES -> {
             val values = FieldValues.choices(item.props, f)
-            if (values.isNotEmpty()) Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (values.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (v in values.take(3)) ChoicePill(v, f.options.firstOrNull { it.name.equals(v, true) }?.color ?: 0)
             }
         }
@@ -363,6 +376,11 @@ private fun FieldValue(item: CollectionItem, f: CollectionField, s: CollectionSt
     }
 }
 
+/** A jacket's byline: the first text field with a value (the author, the maker, the place). */
+private fun bylineOf(item: CollectionItem, s: CollectionState, today: LocalDate): String? =
+    s.collection.fields.firstOrNull { it.type == FieldType.TEXT && FieldValues.display(item.props, it, s.collection, today).isNotBlank() }
+        ?.let { FieldValues.display(item.props, it, s.collection, today) }
+
 private fun visibleFields(s: CollectionState, v: CollectionView): List<CollectionField> =
     v.visible?.mapNotNull { id -> s.collection.fields.firstOrNull { it.id == id } } ?: s.collection.fields.filter { !it.hidden }
 
@@ -378,16 +396,13 @@ private fun coverOf(item: CollectionItem, coverField: CollectionField?): ImageBi
 }
 
 @Composable
-private fun Cover(item: CollectionItem, field: CollectionField?, modifier: Modifier) {
+private fun Cover(item: CollectionItem, field: CollectionField?, modifier: Modifier, byline: String? = null) {
     val bmp = coverOf(item, field)
     if (bmp != null) {
         androidx.compose.foundation.Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clip(MaterialTheme.shapes.medium))
     } else {
-        // No picture: the title's first letter on a tint taken from the title, so cards still differ.
-        val hue = choiceHues[(item.note.title.hashCode().mod(11)) + 1]
-        Box(modifier.clip(MaterialTheme.shapes.medium).background(hue.copy(alpha = 0.18f).compositeOver(MaterialTheme.colorScheme.surfaceContainer)), contentAlignment = Alignment.Center) {
-            Text(item.note.title.trim().take(1).uppercase().ifEmpty { "·" }, style = MaterialTheme.typography.headlineMedium, color = hue.copy(alpha = 0.9f).compositeOver(MaterialTheme.colorScheme.onSurface))
-        }
+        // No picture: a typographic jacket set from the title (and the first text field as its byline).
+        BookCover(item.note.title, byline, modifier)
     }
 }
 
@@ -399,28 +414,48 @@ private val Bottom = 96.dp // room for the FAB
 private fun TableView(s: CollectionState, v: CollectionView, items: List<CollectionItem>, actions: CollectionActions, today: LocalDate) {
     val cols = visibleFields(s, v).filter { it.type != FieldType.PICTURE }
     val scroll: ScrollState = rememberScrollState()
-    val line = MaterialTheme.colorScheme.outlineVariant
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom)) {
+    val p = Rhy.palette
+    // The title column stays put; once the rest scrolls under it, it casts a soft edge.
+    val frozenEdge = Modifier.drawWithContent {
+        drawContent()
+        if (scroll.value > 0) drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.shadow.copy(alpha = if (p.dark) 0.5f else 0.12f), androidx.compose.ui.graphics.Color.Transparent), startX = size.width, endX = size.width + 10.dp.toPx()),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width, 0f), size = androidx.compose.ui.geometry.Size(10.dp.toPx(), size.height),
+        )
+    }
+    // More columns off to the right: the edge fades, so the table shows it scrolls.
+    val moreEdge = Modifier.drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, p.canvas), startX = size.width - 36.dp.toPx(), endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - 36.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(36.dp.toPx(), size.height),
+        )
+    }
+    LazyColumn(Modifier.fillMaxSize().then(moreEdge), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom)) {
         item(key = "head") {
-            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-                HeaderCell("Title", 168)
+            Row(Modifier.fillMaxWidth().padding(top = Rhy.spacing.sm)) {
+                Box(frozenEdge.zIndex(1f).background(p.canvas)) { HeaderCell("Title", 168) }
                 Row(Modifier.horizontalScroll(scroll)) { for (f in cols) HeaderCell(f.name, widthFor(f)) }
             }
-            RhyRule()
+            Box(Modifier.padding(horizontal = Rhy.spacing.gutter).fillMaxWidth().height(1.dp).background(p.ink.copy(alpha = 0.5f)))
         }
         items(items, key = { it.note.id }) { item ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width((168 * tableScale()).dp).padding(horizontal = Rhy.spacing.gutter, vertical = 10.dp),
-                )
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }, verticalAlignment = Alignment.CenterVertically) {
+                Box(frozenEdge.zIndex(1f).background(p.canvas)) {
+                    Text(
+                        item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width((168 * tableScale()).dp).padding(start = Rhy.spacing.gutter, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                    )
+                }
                 Row(Modifier.horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
                     for (f in cols) Box(Modifier.width((widthFor(f) * tableScale()).dp).padding(horizontal = 10.dp, vertical = 10.dp)) { FieldValue(item, f, s, today) }
                 }
             }
-            RhyRule()
         }
-        item(key = "totals") { TotalsRow(s, v, items, cols, scroll, actions, today) }
+        item(key = "totals") {
+            Box(Modifier.padding(horizontal = Rhy.spacing.gutter).fillMaxWidth().height(0.6.dp).background(p.inkFaint.copy(alpha = 0.6f)))
+            TotalsRow(s, v, items, cols, scroll, actions, today)
+        }
     }
 }
 
@@ -428,8 +463,8 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
 @Composable
 private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<CollectionItem>, cols: List<CollectionField>, scroll: ScrollState, actions: CollectionActions, today: LocalDate) {
     val c = s.collection
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer), verticalAlignment = Alignment.CenterVertically) {
-        Text("${items.size} ${if (items.size == 1) c.item else c.items}", style = MaterialTheme.typography.labelLarge,
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("${items.size} ${if (items.size == 1) c.item else c.items}", style = Rhy.type.meta, color = Rhy.palette.inkSoft,
             modifier = Modifier.width((168 * tableScale()).dp).padding(horizontal = Rhy.spacing.gutter, vertical = 12.dp))
         Row(Modifier.horizontalScroll(scroll)) {
             for (f in cols) {
@@ -443,8 +478,8 @@ private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<Collect
                         verticalArrangement = Arrangement.Center,
                     ) {
                         if (kind != "none") {
-                            Text(CollectionTotals.labels.getValue(kind), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(value, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(CollectionTotals.labels.getValue(kind), style = Rhy.type.meta.copy(fontSize = 10.5.sp), color = Rhy.palette.inkFaint)
+                            Text(value, style = Rhy.type.figures.copy(color = Rhy.palette.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else Text("–", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
                     }
                     RhyDropdownMenu(menu, { menu = false }) {
@@ -472,8 +507,8 @@ private fun widthFor(f: CollectionField): Int = when (f.type) {
 @Composable
 private fun HeaderCell(text: String, width: Int) {
     Text(
-        text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width((width * tableScale()).dp).padding(horizontal = if (width == 168) Rhy.spacing.gutter else 10.dp, vertical = 12.dp).semantics { heading() },
+        text, style = Rhy.type.meta, color = Rhy.palette.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.width((width * tableScale()).dp).padding(start = if (width == 168) Rhy.spacing.gutter else 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
@@ -604,10 +639,11 @@ private fun BoardCard(
     val move by androidx.compose.runtime.rememberUpdatedState(onDrag)
     val end by androidx.compose.runtime.rememberUpdatedState(onDragEnd)
     val cancel by androidx.compose.runtime.rememberUpdatedState(onDragCancel)
-    Surface(
-        color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium, tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = if (lifted) 0.35f else 1f }
-            .onGloballyPositioned { origin = it.boundsInRoot().topLeft },
+    Box(
+        Modifier.fillMaxWidth().graphicsLayer { alpha = if (lifted) 0.35f else 1f }
+            .onGloballyPositioned { origin = it.boundsInRoot().topLeft }
+            .raisedSurface(Rhy.palette, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control),
     ) {
         // The long-press drag sits on the same node as the tap, ahead of it, so a press that is held
         // becomes a drag and a quick one still opens the note.
@@ -645,21 +681,23 @@ private fun BoardCard(
 private fun ListView(s: CollectionState, v: CollectionView, items: List<CollectionItem>, actions: CollectionActions, today: LocalDate) {
     val cover = v.cover?.let { s.collection.field(it) }
     val shown = visibleFields(s, v).filter { it.type != FieldType.PICTURE }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Rhy.spacing.sm, bottom = Bottom)) {
         items(items, key = { it.note.id }) { item ->
-            Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
+            com.daffyderp.rhylotic.core.designsystem.RhyCard(
+                Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.cardGap / 2),
+                onClick = { actions.onOpenNote(item.note.id) },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                if (cover != null) { Cover(item, cover, Modifier.size(52.dp)); Spacer(Modifier.width(Rhy.spacing.md)) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        for (f in shown.take(3)) FieldValue(item, f, s, today)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (cover != null) { Cover(item, cover, Modifier.size(width = 40.dp, height = 58.dp), bylineOf(item, s, today)); Spacer(Modifier.width(Rhy.spacing.md)) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, color = Rhy.palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (f in shown.take(3)) FieldValue(item, f, s, today)
+                        }
                     }
                 }
             }
-            RhyRule(Modifier.padding(start = Rhy.spacing.gutter))
         }
     }
 }
@@ -671,14 +709,18 @@ private fun GalleryView(s: CollectionState, v: CollectionView, items: List<Colle
     val cover = v.cover?.let { s.collection.field(it) }
     val shown = visibleFields(s, v).filter { it.type != FieldType.PICTURE }
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Rhy.spacing.gutter, end = Rhy.spacing.gutter, top = Rhy.spacing.sm, bottom = Bottom),
-        horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.lg),
+        GridCells.Adaptive(140.dp), Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Rhy.spacing.gutter, end = Rhy.spacing.gutter, top = Rhy.spacing.md, bottom = Bottom),
+        horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.lg), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.xl),
     ) {
         items(items, key = { it.note.id }) { item ->
-            Column(Modifier.clickable(onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Cover(item, cover, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-                Text(item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Column(
+                Modifier.pressScale(press, 0.97f).clickable(press, indication = null, onClickLabel = "Open ${item.note.title}") { actions.onOpenNote(item.note.id) },
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Cover(item, cover, Modifier.fillMaxWidth().aspectRatio(2f / 3f).sharedElement(com.daffyderp.rhylotic.core.designsystem.SharedKeys.note(item.note.id)), bylineOf(item, s, today))
+                Text(item.note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, color = Rhy.palette.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 for (f in shown.take(2)) FieldValue(item, f, s, today)
             }
         }
