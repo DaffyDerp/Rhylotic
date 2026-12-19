@@ -76,6 +76,8 @@ import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.offset
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.Note
@@ -289,6 +291,12 @@ fun EditorContent(
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
+    /** The live editor while writing, for undo/redo and keyboard commands. */
+    val liveView = remember { mutableStateOf<com.daffyderp.rhylotic.feature.notes.editor.LiveEditText?>(null) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val undoStore = remember { com.daffyderp.rhylotic.feature.notes.editor.UndoStore(appContext) }
+    // A locked note's text must not sit in an undo file.
+    LaunchedEffect(state.isLocked, state.note?.id) { val id = state.note?.id; if (state.isLocked && id != null) undoStore.delete(id) }
     LaunchedEffect(state.body) {
         // Undo, redo, restoring a version or ticking a box changes the text from outside.
         if (state.body != field.text) {
@@ -338,8 +346,9 @@ fun EditorContent(
                     // A closed locked note has nothing to edit or act on until it's unlocked.
                     if (state.lockedClosed) return@RhyTopBar
                     if (!state.formatted) {
-                        IconButton(onClick = actions.onUndo, enabled = state.canUndo) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
-                        IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
+                        // While writing, undo walks the editor's own word-by-word history (kept across sessions).
+                        IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.undo()) actions.onUndo() }, enabled = state.canUndo || !state.formatted) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
+                        IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.redo()) actions.onRedo() }, enabled = state.canRedo || !state.formatted) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
                     IconButton(onClick = { actions.onFormatted(!state.formatted) }) {
                         Icon(
@@ -430,14 +439,8 @@ fun EditorContent(
                 onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
             )
             else -> Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
-                val pageScroll = rememberScrollState()
-                Column(
-                    Modifier
-                        .widthIn(max = s.readingWidth)
-                        .fillMaxSize()
-                        .verticalScroll(pageScroll)
-                        .padding(horizontal = s.gutter),
-                ) {
+                // Cover, title, meta, goal, tags and fields: above the text in both modes.
+                val header: @Composable () -> Unit = {
                     Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
                     TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
                     Text(
@@ -463,20 +466,24 @@ fun EditorContent(
                             modifier = Modifier.padding(bottom = s.lg),
                         )
                     }
-                    // Raw and formatted cross over with a soft spring, not a cut.
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = state.formatted,
-                        transitionSpec = {
-                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)) +
-                                androidx.compose.animation.scaleIn(com.daffyderp.rhylotic.core.designsystem.RhyMotion.gentle(), initialScale = 0.985f)) togetherWith
-                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) using
-                                androidx.compose.animation.SizeTransform(clip = false)
-                        },
-                        label = "morph",
-                    ) { formatted ->
-                    // AnimatedContent stacks its children; the branch is a column like the page around it.
-                    Column(Modifier.fillMaxWidth()) {
+                }
+                // Reading and writing cross over with a soft spring, not a cut.
+                androidx.compose.animation.AnimatedContent(
+                    targetState = state.formatted,
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)) +
+                            androidx.compose.animation.scaleIn(com.daffyderp.rhylotic.core.designsystem.RhyMotion.gentle(), initialScale = 0.985f)) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+                    },
+                    contentAlignment = Alignment.TopCenter,
+                    label = "morph",
+                ) { formatted ->
                     if (formatted) {
+                        val pageScroll = rememberScrollState()
+                        Column(
+                            Modifier.widthIn(max = s.readingWidth).fillMaxSize().verticalScroll(pageScroll).padding(horizontal = s.gutter),
+                        ) {
+                            header()
                         if (state.body.isBlank()) {
                             Text(
                                 "Nothing written yet. Tap the pencil to start.",
@@ -511,19 +518,44 @@ fun EditorContent(
                                 )
                             }
                         }
+                            Spacer(Modifier.height(s.xxxl * 2))
+                        }
                     } else {
-                        BodyField(
-                            field, onChange = {
-                                pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
-                                field = it; if (it.text != state.body) actions.onBody(it.text)
-                            },
-                            highlights = matches, current = current, scrollTo = scrollTo,
-                            focusMode = reading.focus, typewriter = reading.typewriter, pageScroll = pageScroll,
-                        )
+                        // Writing: the native live-preview editor scrolls the page; the header rides
+                        // on top of it, moving with the text, in the space the editor leaves free.
+                        var textScroll by remember { mutableStateOf(0) }
+                        var headerHeight by remember { mutableStateOf(0) }
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
+                                value = field,
+                                onValueChange = {
+                                    pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
+                                    field = it; if (it.text != state.body) actions.onBody(it.text)
+                                },
+                                modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().semantics { contentDescription = "Note text" },
+                                hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
+                                focusMode = reading.focus,
+                                typewriter = reading.typewriter,
+                                matches = matches,
+                                currentMatch = current,
+                                historyKey = state.note?.takeIf { !state.isLocked }?.id,
+                                loadHistory = undoStore::load,
+                                saveHistory = undoStore::save,
+                                onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
+                                padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, top = with(density) { headerHeight.toDp() }, bottom = s.xxxl * 2),
+                                onScroll = { textScroll = it },
+                                onView = { liveView.value = it },
+                            )
+                            Column(
+                                Modifier.widthIn(max = s.readingWidth).fillMaxWidth()
+                                    .offset { androidx.compose.ui.unit.IntOffset(0, -textScroll) }
+                                    .onSizeChanged { headerHeight = it.height }
+                                    .padding(horizontal = s.gutter),
+                            ) { header() }
+                        }
                     }
-                    }
-                    }
-                    Spacer(Modifier.height(s.xxxl * 2))
                 }
             }
         }
@@ -594,77 +626,6 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline))
-                inner()
-            }
-        },
-    )
-}
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun BodyField(
-    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, highlights: List<IntRange> = emptyList(), current: Int = 0, scrollTo: IntRange? = null,
-    focusMode: Boolean = false, typewriter: Boolean = false, pageScroll: androidx.compose.foundation.ScrollState? = null,
-) {
-    val style = Rhy.type.reading.copy(color = Rhy.palette.ink, fontFeatureSettings = "kern, liga")
-    val faded = SpanStyle(color = Rhy.palette.inkFaint.copy(alpha = 0.55f))
-    // Focus mode: everything but the paragraph being written fades back.
-    val focusRange = if (focusMode) paragraphAround(value.text, value.selection.start) else null
-    val all = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
-    val here = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary)
-    // Find matches are painted over the text without changing it (offsets map one to one).
-    val syntax = SpanStyle(color = Rhy.palette.inkFaint)
-    val marks = remember(highlights, current, all, here, focusRange, faded, syntax) {
-        androidx.compose.ui.text.input.VisualTransformation { t ->
-            val b = androidx.compose.ui.text.AnnotatedString.Builder(t)
-            // Markdown's punctuation recedes, so the words lead.
-            for (r in markdownSyntax(t.text)) b.addStyle(syntax, r.first, r.last + 1)
-            if (focusRange != null) {
-                if (focusRange.first > 0) b.addStyle(faded, 0, focusRange.first.coerceAtMost(t.length))
-                if (focusRange.last + 1 < t.length) b.addStyle(faded, focusRange.last + 1, t.length)
-            }
-            highlights.forEachIndexed { i, r -> if (r.last < t.length) b.addStyle(if (i == current) here else all, r.first, r.last + 1) }
-            androidx.compose.ui.text.input.TransformedText(b.toAnnotatedString(), androidx.compose.ui.text.input.OffsetMapping.Identity)
-        }
-    }
-    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    LaunchedEffect(scrollTo) {
-        val r = scrollTo ?: return@LaunchedEffect
-        val l = layout ?: return@LaunchedEffect
-        if (r.first >= l.layoutInput.text.length) return@LaunchedEffect
-        val box = l.getBoundingBox(r.first)
-        bring.bringIntoView(androidx.compose.ui.geometry.Rect(box.left, box.top - 120f, box.right, box.bottom + 240f))
-    }
-    // Typewriter scrolling: the line being written stays a little above the middle of the screen.
-    var fieldTop by remember { mutableStateOf(0f) }
-    LaunchedEffect(value.selection.start, value.text.length, typewriter) {
-        if (!typewriter || pageScroll == null) return@LaunchedEffect
-        val l = layout ?: return@LaunchedEffect
-        val at = value.selection.start.coerceIn(0, l.layoutInput.text.length)
-        val line = l.getCursorRect(at)
-        val target = (fieldTop + line.top - pageScroll.viewportSize * 0.42f).toInt().coerceIn(0, pageScroll.maxValue)
-        pageScroll.animateScrollTo(target, com.daffyderp.rhylotic.core.designsystem.RhyMotion.settle())
-    }
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        visualTransformation = marks,
-        onTextLayout = { layout = it },
-        textStyle = style,
-        cursorBrush = SolidColor(Rhy.palette.accent),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).bringIntoViewRequester(bring)
-            .onGloballyPositioned { fieldTop = it.positionInParent().y }
-            .semantics { contentDescription = "Note text" },
-        decorationBox = { inner ->
-            Box {
-                if (value.text.isEmpty()) {
-                    Text(
-                        "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
-                        style = style.copy(color = MaterialTheme.colorScheme.outline),
-                    )
-                }
                 inner()
             }
         },
@@ -748,16 +709,3 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
 }
 
 
-private val syntaxRes = listOf(
-    Regex("""(?m)^#{1,6}(?= )"""),
-    Regex("""(?m)^\s*(?:[-*+]|\d+[.)])(?: \[[ xX]])?(?= )"""),
-    Regex("""(?m)^>"""),
-    Regex("""\*\*|__|(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])|~~"""),
-    Regex("""\[\[|]]|\|"""),
-    Regex("""(?m)^```.*$"""),
-    Regex("""`"""),
-)
-
-/** Where the Markdown punctuation is in [text], so raw mode can set it in a faint tone. */
-internal fun markdownSyntax(text: String): List<IntRange> =
-    if (text.length > 60_000) emptyList() else syntaxRes.flatMap { re -> re.findAll(text).map { it.range }.filter { !it.isEmpty() } }

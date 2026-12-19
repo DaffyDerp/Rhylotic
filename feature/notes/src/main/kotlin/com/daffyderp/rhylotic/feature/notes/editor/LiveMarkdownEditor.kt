@@ -43,6 +43,10 @@ fun LiveMarkdownEditor(
     saveHistory: (key: String, history: UndoHistory, text: String) -> Unit = { _, _, _ -> },
     onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null,
     onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null,
+    /** Space inside the scrolling text: room for a header drawn over the top, and the page margins. */
+    padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
+    /** The text's scroll position in px, for content that scrolls with it (the header). */
+    onScroll: (Int) -> Unit = {},
     onView: (LiveEditText) -> Unit = {},
 ) {
     val theme = rememberLiveTheme()
@@ -52,6 +56,12 @@ fun LiveMarkdownEditor(
     val latestShortcut = rememberUpdatedState(onShortcut)
     val latestSave = rememberUpdatedState(saveHistory)
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
+    val latestScroll = rememberUpdatedState(onScroll)
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val density = LocalDensity.current
+    val padPx = with(density) {
+        intArrayOf(padding.calculateLeftPadding(dir).roundToPx(), padding.calculateTopPadding().roundToPx(), padding.calculateRightPadding(dir).roundToPx(), padding.calculateBottomPadding().roundToPx())
+    }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -68,12 +78,20 @@ fun LiveMarkdownEditor(
                 }
                 v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
+                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
+                v.setOnScrollChangeListener { _, _, y, _, _ -> latestScroll.value(y) }
                 onView(v)
             }
         },
         update = { v ->
             holder[0] = v
             if (v.theme != theme) v.theme = theme
+            if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) {
+                // A taller header pushes the text down without moving what is on screen.
+                val dy = padPx[1] - v.paddingTop
+                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
+                if (dy != 0 && v.scrollY > 0) v.scrollBy(0, dy)
+            }
             v.focusMode = focusMode
             v.typewriter = typewriter
             val cur = v.text.toString()
