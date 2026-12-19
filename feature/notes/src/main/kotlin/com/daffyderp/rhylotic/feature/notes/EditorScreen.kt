@@ -1,5 +1,17 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -260,8 +272,14 @@ fun EditorContent(
     initialCursor: Int? = null,
     /** The collection this note is an item of, if any: shows its fields. */
     collection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
+    /** For previews/screenshots: open with the find bar showing this query. */
+    initialFind: String? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
+    var findOpen by remember { mutableStateOf(initialFind != null) }
+    var query by remember { mutableStateOf(initialFind.orEmpty()) }
+    var current by remember { mutableStateOf(0) }
+    var scrollTo by remember { mutableStateOf<IntRange?>(null) }
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
@@ -277,6 +295,16 @@ fun EditorContent(
         field = TextFieldValue(e.text, TextRange(e.start, e.end))
         actions.onBody(e.text)
     }
+    val matches = remember(field.text, query, findOpen) { if (findOpen) com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, query) else emptyList() }
+    fun showMatch(i: Int) {
+        if (matches.isEmpty()) return
+        current = ((i % matches.size) + matches.size) % matches.size
+        val m = matches[current]
+        // Select it (so the editor shows where it is) and bring it into view.
+        field = field.copy(selection = TextRange(m.first, m.last + 1))
+        scrollTo = m
+    }
+    androidx.activity.compose.BackHandler(enabled = findOpen) { findOpen = false; query = "" }
     val currentEdit = Edit(field.text, field.selection.min, field.selection.max)
     val linkQuery = if (state.formatted) null else MarkdownEditing.linkQuery(currentEdit)
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
@@ -285,6 +313,7 @@ fun EditorContent(
 
     Scaffold(
         topBar = {
+          Column {
             TopAppBar(
                 title = {},
                 navigationIcon = {
@@ -315,6 +344,7 @@ fun EditorContent(
                             val hasCover = Markdown.coverOf(state.body) != null
                             DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
+                            DropdownMenuItem(text = { Text("Find in note") }, onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
                             DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
                             if (state.isLocked) DropdownMenuItem(text = { Text("Remove lock") }, onClick = { menu = false; actions.onRemoveLock() })
@@ -330,6 +360,13 @@ fun EditorContent(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
+            if (findOpen && state.note != null && !state.lockedClosed) FindBar(
+                query = query, matches = matches.size, current = current,
+                onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
+                onPrevious = { showMatch(current - 1) }, onNext = { showMatch(current + 1) },
+                onClose = { findOpen = false; query = "" },
+            )
+          }
         },
         bottomBar = {
             if (state.note != null && !state.formatted) {
@@ -425,7 +462,10 @@ fun EditorContent(
                             }
                         }
                     } else {
-                        BodyField(field, onChange = { field = it; if (it.text != state.body) actions.onBody(it.text) })
+                        BodyField(
+                            field, onChange = { field = it; if (it.text != state.body) actions.onBody(it.text) },
+                            highlights = matches, current = current, scrollTo = scrollTo,
+                        )
                     }
                     Spacer(Modifier.height(s.xxxl * 2))
                 }
@@ -491,16 +531,39 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
     )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BodyField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit) {
+private fun BodyField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, highlights: List<IntRange> = emptyList(), current: Int = 0, scrollTo: IntRange? = null) {
     val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    val all = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    val here = SpanStyle(background = MaterialTheme.colorScheme.tertiary, color = MaterialTheme.colorScheme.onTertiary)
+    // Find matches are painted over the text without changing it (offsets map one to one).
+    val marks = remember(highlights, current, all, here) {
+        if (highlights.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None
+        else androidx.compose.ui.text.input.VisualTransformation { t ->
+            val b = androidx.compose.ui.text.AnnotatedString.Builder(t)
+            highlights.forEachIndexed { i, r -> if (r.last < t.length) b.addStyle(if (i == current) here else all, r.first, r.last + 1) }
+            androidx.compose.ui.text.input.TransformedText(b.toAnnotatedString(), androidx.compose.ui.text.input.OffsetMapping.Identity)
+        }
+    }
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(scrollTo) {
+        val r = scrollTo ?: return@LaunchedEffect
+        val l = layout ?: return@LaunchedEffect
+        if (r.first >= l.layoutInput.text.length) return@LaunchedEffect
+        val box = l.getBoundingBox(r.first)
+        bring.bringIntoView(androidx.compose.ui.geometry.Rect(box.left, box.top - 120f, box.right, box.bottom + 240f))
+    }
     BasicTextField(
         value = value,
         onValueChange = onChange,
+        visualTransformation = marks,
+        onTextLayout = { layout = it },
         textStyle = style,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).semantics { contentDescription = "Note text" },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).bringIntoViewRequester(bring).semantics { contentDescription = "Note text" },
         decorationBox = { inner ->
             Box {
                 if (value.text.isEmpty()) {
@@ -526,7 +589,38 @@ private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
             else -> "Edited $r" // a full date
         }
     }
-    parts += if (words == 1) "1 word" else "$words words"
+    parts += if (words == 1) "1 word" else "%,d words".format(words)
+    com.daffyderp.rhylotic.core.model.TextFind.readingMinutes(words).takeIf { it >= 2 }?.let { parts += "$it min read" }
     if (!saved) parts += "Saving…"
     return parts.joinToString("  ·  ")
+}
+
+/** Find in note: the query, where you are among the matches, previous, next and close. */
+@Composable
+internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = Rhy.spacing.gutter, end = Rhy.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        BasicTextField(
+            query, onQuery, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
+            modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
+            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline); inner() } },
+        )
+        Text(
+            when { query.isBlank() -> ""; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
+            style = MaterialTheme.typography.labelMedium, color = if (query.isNotBlank() && matches == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        )
+        IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Previous match") }
+        IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match") }
+        IconButton(onClick = onClose) { androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Close find") }
+    }
 }
