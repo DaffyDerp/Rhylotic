@@ -4,4 +4,10 @@
     <string name="widget_voice">Record a voice note</string>
     <string name="widget_photo">Take a photo for a note</string>
     <string name="widget_description">Write, record or photograph a note in one tap</string>
+    <string name="widget_notes_title">Notes</string>
+    <string name="widget_notes_label">Rhylotic notes</string>
+    <string name="widget_notes_description">Pinned and recent notes, one tap to open</string>
+    <string name="widget_new_note">New note</string>
+    <string name="widget_notes_empty">No notes yet. Tap the pencil to write one.</string>
+    <string name="widget_notes_locked">Rhylotic is locked. Open it to see your notes.</string>
 </resources>

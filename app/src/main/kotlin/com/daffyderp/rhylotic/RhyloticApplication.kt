@@ -32,6 +32,13 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
                 .distinctUntilChanged()
                 .collect { runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) } }
         }
+        appScope.launch {
+            // The Notes widget follows edits (after a pause in typing) and the Lock Rhylotic setting.
+            kotlinx.coroutines.flow.combine(data.notes.widgetStamp, data.settings.settings.map { it.appLock }) { a, b -> a to b }
+                .debounce(2_000)
+                .distinctUntilChanged()
+                .collect { runCatching { NotesWidget.refresh(this@RhyloticApplication) } }
+        }
     }
 
     override val backupManager: BackupManager by lazy {

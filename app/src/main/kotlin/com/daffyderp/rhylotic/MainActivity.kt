@@ -207,6 +207,8 @@ private fun RhyloticNavHost() {
             CaptureWidget.OPEN_CAPTURE_PHOTO -> nav.navigate(Routes.capture("PHOTO"))
         }
         intent.removeExtra(key)
+        // A note tapped in the Notes widget.
+        intent.getStringExtra(NotesWidget.EXTRA_OPEN_NOTE)?.let { id -> intent.removeExtra(NotesWidget.EXTRA_OPEN_NOTE); nav.navigate(Routes.editor(id)) }
         sharedContent(intent)?.let { shared ->
             com.daffyderp.rhylotic.feature.notes.ShareInbox.pending = shared
             intent.action = null // handled: rotation or return doesn't share it twice

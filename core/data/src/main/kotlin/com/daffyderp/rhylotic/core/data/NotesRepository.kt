@@ -42,6 +42,10 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     val activeCount: Flow<Int> = notes.observeActiveCount()
 
+    /** The home-screen widget's rows, and a cheap signal that they may have changed. */
+    suspend fun widgetRows(limit: Int) = notes.widgetRows(limit)
+    val widgetStamp: Flow<String> = notes.observeWidgetStamp()
+
     /** The notes list for one folder (null = top level), paged, with no bodies loaded. */
     fun pagedNotes(folderId: String?, sort: NoteSort): Flow<PagingData<NoteSummary>> =
         Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) {

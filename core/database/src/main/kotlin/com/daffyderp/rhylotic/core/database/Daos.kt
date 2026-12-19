@@ -64,6 +64,14 @@ interface NoteDao {
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitles(): List<IdTitle>
 
+    /** For the home-screen widget: pinned first, then the most recently edited. */
+    @Query("SELECT id, title, preview, pinned, updatedAt FROM notes WHERE trashedAt IS NULL ORDER BY pinned DESC, updatedAt DESC LIMIT :limit")
+    suspend fun widgetRows(limit: Int): List<WidgetRow>
+
+    /** Changes whenever the widget's list would: a cheap signal, not the notes themselves. */
+    @Query("SELECT COUNT(*) || ':' || IFNULL(MAX(updatedAt), 0) || ':' || IFNULL(SUM(pinned), 0) FROM notes WHERE trashedAt IS NULL")
+    fun observeWidgetStamp(): Flow<String>
+
     /** Everything the Garden needs. Locked notes stay out: their size and tasks are private too. */
     @Query("SELECT id, title, body, folderId, favorite, createdAt, updatedAt FROM notes WHERE trashedAt IS NULL AND lockPayload IS NULL")
     suspend fun gardenRows(): List<GardenRow>
@@ -231,6 +239,7 @@ interface NoteDao {
 data class TagCount(val tag: String, val count: Int)
 data class LinkRow(val fromId: String, val toTitleKey: String)
 data class IdTitle(val id: String, val title: String)
+data class WidgetRow(val id: String, val title: String, val preview: String, val pinned: Boolean, val updatedAt: Long)
 data class GardenRow(val id: String, val title: String, val body: String, val folderId: String?, val favorite: Boolean, val createdAt: Long, val updatedAt: Long)
 
 private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)"
