@@ -125,15 +125,22 @@ private const val MIN_SIDE_FILL = 0.6f
  */
 internal const val AVERAGE_SAMPLE = "and by noon the light had gone round to the gate, so the bed was in shadow again, which is just what they want."
 
-/** An opening quote is set at this fraction of the cap's size, or down to [MIN_OPENER_SCALE] to hang in a narrow margin. */
-private const val OPENER_SCALE = 0.42f
-private const val MIN_OPENER_SCALE = 0.30f
+/**
+ * An opening quote is set at this fraction of the cap's size, or down to [MIN_OPENER_SCALE] to hang
+ * in a narrow margin. Below about 40% it stops reading as the cap's quote and looks like a stray
+ * body-size mark beside a huge letter, so it never shrinks further; the letter steps in instead.
+ */
+internal const val OPENER_SCALE = 0.42f
+internal const val MIN_OPENER_SCALE = 0.38f
 
 /** Space between a hanging quote's ink and the letter's, in fractions of the cap's size. */
 private const val OPENER_GAP = 0.035f
 
-/** How much of the reading gutter a hanging quote may fill. */
-internal const val HANG_ROOM_OF_GUTTER = 0.8f
+/** A hanging quote keeps at least this far from the screen's edge (curved glass, cases, thumbs). */
+internal const val MIN_EDGE_CLEARANCE_DP = 12f
+
+/** How far a quote may hang into a margin of [gutterPx]: all of it but the edge clearance. */
+internal fun hangRoomPx(gutterPx: Float, density: Float): Float = (gutterPx - MIN_EDGE_CLEARANCE_DP * density).coerceAtLeast(0f)
 
 /** Outlines are measured at this size and scaled, so rounding never shows. */
 private const val REF_PX = 1000f
@@ -312,8 +319,8 @@ internal fun DropCapParagraph(text: AnnotatedString, style: TextStyle) {
     val resolver = LocalFontFamilyResolver.current
     val direction = LocalLayoutDirection.current
     val capFamily = dropCapFamily(merged.fontFamily)
-    // A hanging quote may use most of the page's side margin, never all of it.
-    val hangRoom = with(density) { Rhy.spacing.gutter.toPx() } * HANG_ROOM_OF_GUTTER
+    // A hanging quote may use the page's side margin, short of the edge clearance.
+    val hangRoom = hangRoomPx(with(density) { Rhy.spacing.gutter.toPx() }, density.density)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = constraints.maxWidth
         val g = remember(text, merged, capFamily, width, density, resolver, direction, hangRoom) {
