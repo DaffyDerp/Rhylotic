@@ -94,6 +94,7 @@ class EditorActions(
     val onPickCover: () -> Unit = {},
     val onShowInWeb: () -> Unit = {},
     val onSaveAsTemplate: () -> Unit = {},
+    val onPrint: () -> Unit = {},
     val onPickFieldPicture: (com.daffyderp.rhylotic.core.model.CollectionField) -> Unit = {},
     val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
@@ -190,6 +191,10 @@ fun EditorScreen(
             onRemoveTag = vm::removeTag,
             suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
             onShowInWeb = onShowInWeb,
+            onPrint = {
+                val s = vm.state.value
+                (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }
+            },
             onSaveAsTemplate = {
                 scope.launch {
                     vm.saveNow()
@@ -290,6 +295,7 @@ fun EditorContent(
                             DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
                             DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
+                            DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                                 DropdownMenuItem(text = { Text("Save as template") }, onClick = { menu = false; actions.onSaveAsTemplate() })
                             }

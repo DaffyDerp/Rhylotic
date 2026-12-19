@@ -177,7 +177,7 @@ internal fun parseBlocks(md: String): List<MdBlock> {
     return out
 }
 
-private val inlineRe = Regex(
+internal val inlineRe = Regex(
     """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~""",
 )
 
