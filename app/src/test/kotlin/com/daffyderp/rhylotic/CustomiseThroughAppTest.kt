@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -85,12 +86,12 @@ class CustomiseThroughAppTest {
         back(); back()
         settle("the notes list") { has(hasText("Seed list")) }
         compose.onNodeWithText("Seed list").performTouchInput { swipeLeft() }
-        // The card springs back and offers the folders, instead of going to the trash.
-        settle("the folder menu") { has(hasText("No folder")) }
+        // The card springs back and offers the folder picker, instead of going to the trash.
+        settle("the folder picker") { has(hasText("No folder")) }
         assertFalse(runBlocking { data.notes.getNote(note)!!.trashedAt != null })
-        // The menu's Garden is the last one drawn (the folder chip is first).
+        // The picker's Garden is the last one drawn (the folder chip is first); a sheet's row takes its click action.
         val gardens = compose.onAllNodes(hasText("Garden") and hasClickAction())
-        gardens[gardens.fetchSemanticsNodes().size - 1].performClick()
+        gardens[gardens.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle("moved into Garden") { runBlocking { data.notes.getNote(note)!!.folderId } == garden }
         assertFalse(runBlocking { data.notes.getNote(note)!!.trashedAt != null })
     }
