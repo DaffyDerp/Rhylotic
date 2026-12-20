@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Run only this benchmark class (e.g. com.daffyderp.rhylotic.benchmark.LongNoteTypingBenchmark); empty runs all and the Baseline Profile"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -56,8 +61,10 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1
             adb shell settings put secure anr_show_background 0
-            ./gradlew --no-daemon :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=Macrobenchmark -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY,UNLOCKED,DEBUGGABLE || echo "::warning::Some benchmarks failed; see the report."
-            ./gradlew --no-daemon :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY,UNLOCKED,DEBUGGABLE || echo "::warning::Baseline Profile generation failed."
+            ./gradlew --no-daemon :benchmark:connectedBenchmarkReleaseAndroidTest ${{ inputs.only != '' && format('-Pandroid.testInstrumentationRunnerArguments.class={0}', inputs.only) || '' }} -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=Macrobenchmark -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY,UNLOCKED,DEBUGGABLE || echo "::warning::Some benchmarks failed; see the report."
+            # The system's "not responding" stack traces, if the app froze (google_apis images allow adb root).
+            mkdir -p benchmark/build/outputs/anr; adb root; sleep 3; adb pull /data/anr benchmark/build/outputs/anr || echo "no ANR traces"
+            [ -n "${{ inputs.only }}" ] || ./gradlew --no-daemon :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY,UNLOCKED,DEBUGGABLE || echo "::warning::Baseline Profile generation failed."
 
       - name: Summarise
         if: always()
