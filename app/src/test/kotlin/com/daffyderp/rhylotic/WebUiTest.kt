@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -40,7 +41,9 @@ class WebUiTest {
 
     @Test fun aroundAndWholeWebSwitch() {
         compose.setContent { RhyloticTheme { WebContent(SampleData.webLoaded(), focusId = "w1") } }
-        compose.onNodeWithText("Around Character notes").assertIsDisplayed()
+        // Around a note, the bar names the note and the chip says "Around this note".
+        compose.onAllNodesWithText("Character notes")[0].assertIsDisplayed()
+        compose.onNodeWithText("Around this note").assertIsDisplayed()
         compose.onNodeWithText("Whole Web").performClick()
         compose.onNodeWithText("Web").assertIsDisplayed()
     }

@@ -704,9 +704,10 @@ private fun NoteList(
                         .drawWithContent {
                             drawContent()
                             if (row.canScrollForward) {
-                                val w = 32.dp.toPx()
+                                // The same fade as Collections' rows: 40dp, mostly paper by halfway.
+                                val w = 40.dp.toPx()
                                 drawRect(
-                                    androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.canvas.copy(alpha = 0f), p.canvas), startX = size.width - w, endX = size.width),
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(0f to p.canvas.copy(alpha = 0f), 0.55f to p.canvas.copy(alpha = 0.8f), 1f to p.canvas, startX = size.width - w, endX = size.width),
                                     topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f),
                                     size = androidx.compose.ui.geometry.Size(w, size.height),
                                 )

@@ -238,9 +238,10 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
         // Scrolls: at large text the sheet, the stop button and its note can outgrow a small phone,
         // and a column that can't scroll squeezes the last of them (the timer was cut off at 2.0x).
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = s.gutter, vertical = s.xs), verticalArrangement = Arrangement.spacedBy(s.md)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                RhyChip(!asTask, { actions.onAsTask(false) }, label = { Text("New note") }, modifier = Modifier.heightIn(min = 48.dp))
-                RhyChip(asTask, { actions.onAsTask(true) }, label = { Text("Task for today") }, modifier = Modifier.heightIn(min = 48.dp))
+            // A flow row: at large text the two chips stack rather than wrap inside their pills.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                RhyChip(!asTask, { actions.onAsTask(false) }, label = { Text("New note", maxLines = 1, softWrap = false) }, modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(asTask, { actions.onAsTask(true) }, label = { Text("Task for today", maxLines = 1, softWrap = false) }, modifier = Modifier.heightIn(min = 48.dp))
             }
             RuledSheet(
                 text, actions.onText,
@@ -251,15 +252,26 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
             if (!asTask) {
                 if (recordingMs != null) {
                     // While recording, one big obvious way to stop.
+                    // On Paper a red button; on the dark themes the danger wash with danger text, so it is
+                    // still the one red thing without a pastel slab outshouting the page.
+                    val pal = Rhy.palette
+                    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
                     RhyButton(
                         onClick = actions.onRecord,
-                        color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
+                        color = if (pal.dark) pal.dangerWash else MaterialTheme.colorScheme.error,
+                        contentColor = if (pal.dark) pal.danger else MaterialTheme.colorScheme.onError,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("capture-stop"),
 ) {
                         Icon(RhyIcons.Stop, null, Modifier.size(20.dp)); Spacer(Modifier.size(s.sm))
-                        // The timer is bound to "recording" (no-break space), so a wrapped label reads
-                        // "Stop / recording 0:17", and the button grows to hold both lines.
-                        Text("Stop recording\u00A0\u00A0${CaptureRepository.duration(recordingMs)}", modifier = Modifier.weight(1f, fill = false).testTag("capture-stop-label"))
+                        // The label on one side, the timer in its own slot at the other, in tabular
+                        // figures so it doesn't jitter; at large text the label is just "Stop".
+                        Text(if (large) "Stop" else "Stop recording", maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).testTag("capture-stop-label"))
+                        Text(
+                            CaptureRepository.duration(recordingMs),
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum, lnum"),
+                            maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(start = s.sm).testTag("capture-stop-timer").semantics { contentDescription = "Recording for ${CaptureRepository.duration(recordingMs)}" },
+                        )
                     }
                     Text(
                         "Recording. Stop keeps it; Save also keeps it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

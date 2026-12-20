@@ -58,7 +58,7 @@ font isn't available, the static cuts are used with tighter tracking at display 
 - **Typography:** curly quotes and apostrophes, en dashes for ranges, em dashes for breaks, proper
   ellipses (`…`), non-breaking spaces before units. Rendered views apply smart punctuation.
 - **Hanging punctuation:** opening quotes in block quotes and pull quotes hang into the margin.
-- **Opening initial:** a note's first paragraph (three lines or more) opens with a three-line drop
+- **Opening initial:** a note's first paragraph (three lines or more; after its heading and any epigraph) opens with a three-line drop
   cap in the reading family's display cut, in the accent: its top on line 1's capitals, its
   baseline on line 3's, the text a fifth of an em from its ink. The column beside it must hold a
   real line (18 average characters, no line under 60% full); where it can't (font scale 2.0 on
@@ -75,8 +75,11 @@ font isn't available, the static cuts are used with tighter tracking at display 
   the letter's is measured to the letter's ink in the rows the quote occupies (a T's crossbar
   counts; an A's far-off foot doesn't, so the quote tucks over it): 0.12 em of the quote, never
   under 2 dp.
-- **Epigraph mark:** the large opening mark beside an epigraph is placed by its measured ink, its
-  top on line 1's cap top in every font, and shrinks rather than come within 12 dp of the edge.
+- **Epigraph:** a quote before a note's first paragraph is an epigraph: italic at 0.9 of the body,
+  its large opening mark placed by its measured ink (top on line 1's cap top in every font, shrunk
+  rather than come within 12 dp of the edge), and its attribution (a last line, or a short
+  capitalised tail, opening with a dash) on its own line, ranged right, in small caps. The first
+  paragraph after it still takes the drop cap, as a chapter's does.
 - **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
   counts (`tnum lnum`).
 - No ALL CAPS sentences; no underlines except links (thin, offset, accent-tinted).
