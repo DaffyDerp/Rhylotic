@@ -263,11 +263,19 @@ All live in `core:designsystem` and are the only versions used.
   placeholder in `inkSoft` italics; focused: the well brightens and a 2 dp accent underline grows
   from the centre.
 - **Chip rows** wrap onto a second line rather than scroll or clip, so every chip is whole at 2.0.
+  A row that must stay one line (link suggestions and template placeholders in the editor's dock)
+  scrolls instead: its chips are whole (never ellipsized) and its end fades into the surface behind
+  it (`MoreEdge`, the same 40 dp fade as a collection's table) while more lies past the edge.
 - **Task rows:** the checkbox (and priority flag) is centred on the title's first line, halfway up
   its capitals, so a wrapped title keeps its box beside line 1.
 - **Tables (book style):** no grid or boxes. Header in small caps over a single 1 dp `inkFaint`
   rule; rows separated by space; numbers tabular, right-aligned; frozen first column with a soft
   fade where content scrolls beneath it.
+- **Tables in Read:** the same book style, fitted to the page. Each column takes its widest cell
+  (84–220 dp; a longer cell wraps at 220) when the table fits; when it doesn't, the columns share
+  the page, each giving way in proportion to how much it has to give, down to its longest word
+  (never under 48 dp unless its content is narrower), so long cells wrap between words and no word
+  is ever cut. Only a table whose words can't all fit scrolls, and then its edge fades.
 - **Empty states:** each has its own small engraved illustration (an open book, an empty vase,
   a magnifier over a blank page, a sleeping cat on a closed ledger, …), a Title 2 line and one
   sentence in Caption italics.
@@ -327,25 +335,40 @@ All live in `core:designsystem` and are the only versions used.
   medium `inkSoft`, each pipe a faint hairline in the gap between columns, and the divider row one
   `inkFaint` rule under the header. Only drawing: the text is the Markdown, untouched. The cursor's
   row shows its raw Markdown in mono and is left out of the column widths, so typing in it never
-  moves the other rows. A table too wide for the page stays as text with faint pipes.
+  moves the other rows. The gap between columns is 1.4× the text size when there's room and
+  closes up to 0.6× before the grid gives up (so a four-column table of short words is a grid on a
+  360 dp phone). A table too wide even then stays as text with faint pipes, but its divider row is
+  still drawn as the rule under the header, never as raw `|:--|--:|`.
 - **Footnotes, highlights and callouts:** `==highlight==` reads as a marker wash; footnote
   references are raised figures numbered by first use, their definitions gathered under a "Notes"
   rule at the end; `> [!note]` callouts are a tinted slip with a small-caps label.
 - **Table editor:** drawn over the editor (the text stays underneath so its undo history
   survives): cells as wells in a grid that scrolls sideways edge to edge with the gutter as its
-  margin, each column as wide as its longest cell (88–300 dp), aligned as the column is; while
+  margin, each column as wide as its longest cell (88–300 dp), aligned as the column is; a longer
+  cell wraps onto more lines within 300 dp, its well growing taller (a row is as tall as its tallest
+  cell; a line break typed into a cell becomes a space). A column may widen while you type in it but
+  never narrows under the cursor; it settles when you leave it. While
   columns lie past the edge it fades as a collection's table does. Header wells are sunken on
   Paper and a step lighter than the cells on the dark themes. Under it, sections named by what
   they act on (the row's first cell, the column's header: "CHAPTER"): add a row below or a column
   right, move it with both arrows in one well, delete it; what can't apply isn't shown (the header
   row never moves or goes); then the column's alignment. It writes the table back as one edit.
 - **Images:** an image line reads as the picture once the cursor leaves it, at Small, Medium,
-  Large or Full (33/50/75/100%) chosen from one row of chips attached under the line (the text
-  makes room, so it covers nothing; at large text two and two, never one alone), with its alt
+  Large or Full (33/50/75/100%) chosen from one segmented control attached under the line (the
+  text makes room, so it covers nothing): one pill track (sunken on Paper, a step lighter than the
+  page on the dark themes so it reads as raised, never a hole), the chosen size in the accent wash
+  and semibold. The four share one row whenever their names fit (any phone at 1.0×); at large
+  text two and two, never one alone. With its alt
   text as an italic caption close below; the same in Read. Under Lamplight pictures are drawn at
   0.85 brightness, in Write and Read, so a white page doesn't glare.
 - **Format bar:** docked, not floating: the tools on one opaque paper strip under a hairline,
-  the full width, flush with the gesture bar or the keyboard; the page ends at its top.
+  the full width, flush with the gesture bar or the keyboard; the page ends at its top. The tools
+  themselves keep to the reading column, centred under the text.
+- **The writing column on wide windows:** Write sets its text in the same 620 dp reading column as
+  Read, centred (equal margins), while the whole width still scrolls. The find slip, a comment being
+  written, the picture size control and the format bar's tools stand over or under that column
+  (`Modifier.readingColumn()`); strips and the dock run the full width. Beside the notes list the
+  pane is narrower than the column, so the text simply takes the pane with the gutter.
 - **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field, then notes
   matched by fuzzy title (matched letters in the accent), newest first; "Create “…”" when nothing
   matches; `>` turns it into commands, each with its shortcut in small caps (under the name from

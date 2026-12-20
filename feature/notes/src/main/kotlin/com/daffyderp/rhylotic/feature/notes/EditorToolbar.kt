@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 
@@ -45,10 +43,13 @@ internal fun EditorToolbar(
     Box(modifier.fillMaxWidth().testTag("editor-toolbar")) {
         Column(Modifier.fillMaxWidth()) {
             if (linkQuery != null) {
+                // Whole titles, never cut short: the row scrolls, its end fading while more lie past it.
+                val scroll = rememberScrollState()
+                MoreEdge(scroll, p.page, Modifier.readingColumn(), tag = "link-suggestions-more") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 12.dp, vertical = 4.dp).testTag("link-suggestions"),
                 ) {
                     if (suggestions.isEmpty()) {
                         Text(
@@ -61,16 +62,18 @@ internal fun EditorToolbar(
                     suggestions.forEach { title ->
                         RhyActionChip(
                             onClick = { onPickSuggestion(title) },
-                            label = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(title, maxLines = 1, softWrap = false) },
                             modifier = Modifier.heightIn(min = 48.dp),
 )
                     }
                 }
+                }
                 RhyRule()
             }
-            // As wide as the text column at most, at its side: on a tablet the tools stay together under the words.
+            // As wide as the text column at most, and centred under it: on a tablet the tools stay
+            // together under the words; the strip they sit on runs the full width.
             Row(
-                Modifier.widthIn(max = com.daffyderp.rhylotic.core.designsystem.Rhy.spacing.readingWidth).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
+                Modifier.readingColumn().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).testTag("format-tools"),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 ToolbarAction.entries.forEach { a ->

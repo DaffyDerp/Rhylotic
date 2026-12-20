@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.daffyderp.rhylotic.core.designsystem.Rhy
@@ -67,21 +70,26 @@ fun TableEditor(initial: MarkdownTable, isNew: Boolean, onDone: (MarkdownTable) 
     var table by remember { mutableStateOf(initial) }
     var row by remember { mutableStateOf(0) }
     var col by remember { mutableStateOf(0) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val headerStyle = Rhy.type.meta.copy(fontWeight = FontWeight.SemiBold)
     val cellStyle = Rhy.type.reading.copy(fontSize = 16.sp)
     // Each column as wide as its longest cell (header included), never narrower than a short word
-    // and never wider than most of a phone: so no cell is cut, and a long one scrolls in its well.
+    // and never wider than most of a phone; a longer cell wraps onto more lines within that, its
+    // field growing taller, so no cell's words are hidden. Cells are measured once per text (a
+    // keystroke measures the one cell it changed), and while you type in a column it may widen but
+    // never narrows under you; it settles when you leave it.
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val widths = remember(table.rows, headerStyle, cellStyle, density) {
-        val pad = with(density) { (CELL_PAD * 2 + CELL_GAP * 2 + 2.dp).toPx() }
-        (0 until table.columns).map { c ->
-            val widest = table.rows.withIndex().maxOf { (r, cells) ->
-                measurer.measure(cells[c].replace("\\|", "|").ifEmpty { " " }, if (r == 0) headerStyle else cellStyle, softWrap = false, maxLines = 1).size.width
-            }
-            with(density) { (widest + pad).toDp() }.coerceIn(CELL_MIN_WIDTH, CELL_MAX_WIDTH)
-        }
+    val cellWidths = remember(headerStyle, cellStyle, density) {
+        CellWidths { text, header -> measurer.measure(text.ifEmpty { " " }, if (header) headerStyle else cellStyle, softWrap = false, maxLines = 1).size.width }
     }
+    var focused by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val hold = remember { ColumnHold() }
+    val pad = with(density) { (CELL_PAD * 2 + CELL_GAP * 2 + 2.dp).toPx() }
+    val fresh = (0 until table.columns).map { c ->
+        with(density) { (cellWidths.widest(table.rows, c) + pad).toDp() }.coerceIn(CELL_MIN_WIDTH, CELL_MAX_WIDTH)
+    }
+    val widths = hold.apply(fresh, focused?.second, table.columns)
     // Header cells are lifted wells: sunken on Paper, a step brighter than the cells on the dark
     // themes (Lamplight's sunken is nearly black and read as holes in the page).
     val headerFill = if (pal.dark) lerp(pal.raised, pal.ink, 0.07f) else pal.sunken
@@ -95,21 +103,26 @@ fun TableEditor(initial: MarkdownTable, isNew: Boolean, onDone: (MarkdownTable) 
         Box(Modifier.fillMaxWidth()) {
             Column(Modifier.horizontalScroll(scroll).padding(horizontal = s.gutter - CELL_GAP).testTag("table-grid")) {
                 table.rows.forEachIndexed { r, cells ->
-                    Row {
+                    // A row is as tall as its tallest cell, so the wells line up as a grid.
+                    Row(Modifier.height(IntrinsicSize.Min)) {
                         cells.forEachIndexed { c, v ->
                             val here = r == row && c == col
                             BasicTextField(
-                                value = v.replace("\\|", "|"), onValueChange = { table = table.set(r, c, it) }, singleLine = true,
+                                // A cell is one line of Markdown: a line break typed or pasted becomes a space.
+                                value = v.replace("\\|", "|"), onValueChange = { table = table.set(r, c, it.replace(Regex("[\r\n]+"), " ")) },
+                                singleLine = false,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) }),
                                 textStyle = (if (r == 0) headerStyle else cellStyle).copy(
                                     color = pal.ink,
                                     textAlign = when (table.aligns[c]) { Align.Right -> TextAlign.End; Align.Center -> TextAlign.Center; else -> TextAlign.Start },
                                 ),
                                 cursorBrush = SolidColor(pal.accent),
-                                modifier = Modifier.width(widths[c]).heightIn(min = 48.dp).padding(CELL_GAP)
+                                modifier = Modifier.width(widths[c]).fillMaxHeight().heightIn(min = 48.dp).padding(CELL_GAP)
                                     .background(if (here) pal.accentWash else if (r == 0) headerFill else pal.raised, RhyShapes.small)
                                     .border(if (here) 1.5.dp else 0.dp, if (here) pal.accent else pal.raised, RhyShapes.small)
                                     .padding(horizontal = CELL_PAD, vertical = s.sm)
-                                    .onFocusChanged { if (it.isFocused) { row = r; col = c } }
+                                    .onFocusChanged { if (it.isFocused) { row = r; col = c; focused = r to c } else if (focused == r to c) focused = null }
                                     .semantics { contentDescription = if (r == 0) "Header, column ${c + 1}" else "Row $r, column ${c + 1}" }
                                     .testTag("cell-$r-$c"),
                             )
@@ -142,15 +155,15 @@ fun TableEditor(initial: MarkdownTable, isNew: Boolean, onDone: (MarkdownTable) 
         }
         Text(colName, style = Rhy.type.overline, color = pal.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = side.padding(top = s.md).testTag("table-column-name"))
         FlowRow(side, horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-            RhyChip(false, { table = table.addColumn(after = col); col += 1 }, label = { Text("Add column right", maxLines = 1, softWrap = false) })
+            RhyChip(false, { hold.reset(); table = table.addColumn(after = col); col += 1 }, label = { Text("Add column right", maxLines = 1, softWrap = false) })
             if (table.columns > 1) {
                 MovePair(
                     RhyIcons.ChevronLeft, RhyIcons.ChevronRight, "Move column left", "Move column right",
                     canBack = col > 0, canForward = col < table.columns - 1,
-                    onBack = { table = table.moveColumn(col, col - 1); col -= 1 },
-                    onForward = { table = table.moveColumn(col, col + 1); col += 1 },
+                    onBack = { hold.reset(); table = table.moveColumn(col, col - 1); col -= 1 },
+                    onForward = { hold.reset(); table = table.moveColumn(col, col + 1); col += 1 },
                 )
-                RhyChip(false, { table = table.removeColumn(col); col = col.coerceAtMost(table.columns - 1) }, label = { Text("Delete column", maxLines = 1, softWrap = false) })
+                RhyChip(false, { hold.reset(); table = table.removeColumn(col); col = col.coerceAtMost(table.columns - 1) }, label = { Text("Delete column", maxLines = 1, softWrap = false) })
             }
         }
         FlowRow(side.padding(top = s.xs), horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
@@ -194,3 +207,41 @@ private val CELL_PAD = 8.dp
 private val CELL_GAP = 2.dp
 private val CELL_MIN_WIDTH = 88.dp
 private val CELL_MAX_WIDTH = 300.dp
+
+/**
+ * Cell widths for the table editor, each text measured once: typing in a cell measures only its new
+ * text, and the column's width is the widest of the remembered widths.
+ */
+internal class CellWidths(private val measure: (text: String, header: Boolean) -> Int) {
+    private val known = HashMap<Pair<String, Boolean>, Int>()
+    /** How many texts have been measured (for tests). */
+    var measured = 0
+        private set
+
+    fun width(text: String, header: Boolean): Int = known.getOrPut(text to header) { measured++; measure(text, header) }
+
+    /** The widest cell of column [c] in px, header included. */
+    fun widest(rows: List<List<String>>, c: Int): Int =
+        rows.withIndex().maxOf { (r, cells) -> width(cells.getOrElse(c) { "" }.replace("\\|", "|"), r == 0) }
+}
+
+/**
+ * Keeps the column being typed in from narrowing under the cursor: while a cell of a column has
+ * focus, the column is drawn at the widest it has been since; it settles when focus leaves it.
+ */
+internal class ColumnHold {
+    private var col = -1
+    private var columns = -1
+    private var held: Dp? = null
+
+    /** The widths to draw: [fresh], but the column [focusedCol] (if any) never narrower than it has been while focused. */
+    fun apply(fresh: List<Dp>, focusedCol: Int?, columnCount: Int): List<Dp> {
+        if (focusedCol == null || focusedCol != col || columnCount != columns) { col = focusedCol ?: -1; columns = columnCount; held = null }
+        val out = fresh.mapIndexed { c, w -> if (c == col) maxOf(w, held ?: w) else w }
+        if (col in out.indices) held = out[col]
+        return out
+    }
+
+    /** The columns moved or changed in number: what was held belongs to another column now. */
+    fun reset() { col = -1; held = null }
+}
