@@ -51,7 +51,7 @@ object SampleData {
 
     val notes = listOf(
         Note("n1", "The crossing", body, null, emptyList(), pinned = true, favorite = false, createdAt = now - 90 * H, updatedAt = now - 2 * H, inlineTags = listOf("novel")),
-        Note("n2", "Letters to send", "Thank the editor at Harbour Review for her notes. Write to Aunt May about the move. Thank-you note for the knife sharpening customers.", null, listOf("people"), false, false, now - 30 * H, now - 5 * H),
+        Note("n2", "Letters to send", "Thank the editor at Harbour Review for her notes. Write to Aunt May about the move. Thank-you note to the harbour museum for the ferry photographs.", null, listOf("people"), false, false, now - 30 * H, now - 5 * H),
         Note("n3", "Character notes", "- Mara Quinn, the ferry pilot's daughter\n- Tom Calloway, harbourmaster\n- Edie, who keeps the lighthouse\n- The ferryman (never named)", null, emptyList(), false, false, now - 200 * H, now - 26 * H, inlineTags = listOf("novel", "research")),
         Note("n4", "Reading notes: The Name of the Rose", "Adso's account of the library; the labyrinth as a map of the world's knowledge.", null, emptyList(), false, false, now - 400 * H, now - 80 * H),
         Note("n5", "", "What if the ferry never comes back for her? Scribbled on the bus home.", null, emptyList(), false, false, now - 500 * H, now - 300 * H),
@@ -95,7 +95,7 @@ object SampleData {
         val titles = listOf(
             "The crossing", "Character notes", "Harbour research", "Ferry timetable", "Mara Quinn", "Cut scenes", "Tide tables", "The lighthouse",
             "Storm of 1962", "Old drafts", "Island myths", "Selkies", "Reading list", "The Name of the Rose", "Labyrinths", "Libraries",
-            "Margins", "Letters to send", "Aunt May", "Knife sharpening", "Customers", "Chapter outline", "Act two", "Ending ideas",
+            "Margins", "Letters to send", "Aunt May", "Lighthouse keepers", "Readers", "Chapter outline", "Act two", "Ending ideas",
         )
         val e = listOf(0 to 1, 0 to 2, 0 to 3, 1 to 4, 1 to 21, 2 to 21, 3 to 6, 5 to 23, 0 to 5, 6 to 7, 7 to 1, 8 to 2, 9 to 5, 10 to 11,
             10 to 8, 12 to 13, 13 to 14, 14 to 15, 15 to 12, 16 to 13, 12 to 1, 17 to 18, 17 to 20, 19 to 20, 21 to 22, 22 to 23, 21 to 0)
@@ -108,7 +108,7 @@ object SampleData {
 
     val yourTemplates = listOf(
         com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Scene card", "Setting, point of view and what changes", "{{ask:Scene}}", "## {{ask:Scene}}\n"),
-        com.daffyderp.rhylotic.core.model.NoteTemplate("t2", "Knife job", "Customer, blade, work done, price", "{{ask:Customer}} {{date:MMM D}}", ""),
+        com.daffyderp.rhylotic.core.model.NoteTemplate("t2", "Interview notes", "Who, where, what they remembered", "{{ask:Who}} {{date:MMM D}}", ""),
     )
     val editorTemplate = EditorState(
         loading = false,
@@ -176,10 +176,10 @@ object SampleData {
     // ---- Tasks ----
     val tasks: List<com.daffyderp.rhylotic.core.model.TaskItem> by lazy {
         val bills = "- [ ] Pay rent [due:: 2027-01-01] [repeat:: every month] [id:: rent02]\n  - [ ] Check balance\n  - [x] Transfer\n- [x] Pay rent [due:: 2026-12-01] [repeat:: every month] [done:: 2026-12-16] [next:: rent02] [id:: rent01]"
-        val shop = "- [ ] Sharpen the paring knife for Mrs. Ortiz [due:: 2026-12-16] [priority:: high] [id:: knife1]\n- [ ] Order whetstone 1000/6000 [due:: 2026-12-18 14:00] [id:: stone1]\n- [ ] Post the holiday hours [due:: 2026-12-19] [priority:: medium] [id:: hours1]\n- [ ] Update the price list [id:: price1]"
+        val research = "- [ ] Ask the harbour museum about the 1962 ferry [due:: 2026-12-16] [priority:: high] [id:: muse01]\n- [ ] Order the 1962 tide almanac [due:: 2026-12-18 14:00] [id:: tide01]\n- [ ] Book the library reading [due:: 2026-12-19] [priority:: medium] [id:: read01]\n- [ ] Find a map of the island's lighthouses [id:: map001]"
         val novel = "- [ ] Back up the manuscript [due:: 2026-12-18 08:30] [repeat:: every 3 days] [remind:: at due] [id:: backup]\n- [ ] Send the short story to Harbour Review [due:: 2026-12-22] [id:: story1]\n- [ ] Outline act two [due:: 2027-01-09] [priority:: low] [id:: act002]"
         com.daffyderp.rhylotic.core.model.Tasks.extract("t1", "Bills", null, bills) +
-            com.daffyderp.rhylotic.core.model.Tasks.extract("t2", "Sotera Works", null, shop) +
+            com.daffyderp.rhylotic.core.model.Tasks.extract("t2", "Harbour research", null, research) +
             com.daffyderp.rhylotic.core.model.Tasks.extract("t3", "The crossing", null, novel)
     }
 }

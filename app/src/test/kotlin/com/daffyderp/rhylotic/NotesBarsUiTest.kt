@@ -591,11 +591,8 @@ class NotesBarsUiTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun newNoteIsOnTheCentreLineAndThePlacesMirrorOnASmallPhone() { show(); assertCentred("360dp", mirrored = true) }
 
-    private val newTask = com.daffyderp.rhylotic.feature.notes.DockPrimary(
-        "New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Note, onClick = {},
-        ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {})),
-        waysLabel = "More ways to start a note",
-    )
+    /** New note exactly as every place builds it. */
+    private val factoryPrimary = com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(onNew = {}, onVoice = {}, onPhoto = {}, onTemplate = {}, onCapture = {})
 
     /**
      * On a 1280dp-wide window the dock's paper runs the full width, but its contents sit in a
@@ -605,7 +602,7 @@ class NotesBarsUiTest {
     @Config(qualifiers = "w1280dp-h800dp-xlarge-land-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun onAWideWindowTheDockKeepsACentredGroup() {
-        compose.setContent { RhyloticTheme { PlacesDock(current = Place.Notes, onPlace = {}, primary = newTask) } }
+        compose.setContent { RhyloticTheme { PlacesDock(current = Place.Notes, onPlace = {}, primary = factoryPrimary) } }
         val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertEquals("the paper runs the full width", window.width, dock.width, 1f)
         val group = compose.onNodeWithTag("dock-group", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -623,7 +620,7 @@ class NotesBarsUiTest {
     @Config(qualifiers = "w1280dp-h800dp-xlarge-land-mdpi")
     @Test fun thePlacesKeepTheirPositionsOnEveryPlace() {
         var current by androidx.compose.runtime.mutableStateOf(Place.Notes)
-        compose.setContent { RhyloticTheme { PlacesDock(current = current, onPlace = {}, primary = newTask) } }
+        compose.setContent { RhyloticTheme { PlacesDock(current = current, onPlace = {}, primary = factoryPrimary) } }
         fun positions() = listOf("Notes", "Tasks", "Web", "Settings").map { cell(it) } + compose.onNodeWithTag("dock-primary-face", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val first = positions()
         for (p in Place.entries) {
