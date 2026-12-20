@@ -252,15 +252,27 @@ private fun ReorderRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val p = Rhy.palette
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = if (dim) p.inkSoft else p.ink, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(14.dp))
+    val name: @Composable (Modifier) -> Unit = { m ->
+        Row(m, verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = if (dim) p.inkSoft else p.ink, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+            }
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (dim) p.inkSoft else p.ink)
         }
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = if (dim) p.inkSoft else p.ink, modifier = Modifier.weight(1f))
+    }
+    val controls: @Composable () -> Unit = {
         IconButton(onClick = onUp, enabled = canUp) { Icon(upIcon, contentDescription = upLabel, tint = if (canUp) p.ink else p.inkFaint.copy(alpha = 0.5f)) }
         IconButton(onClick = onDown, enabled = canDown) { Icon(downIcon, contentDescription = downLabel, tint = if (canDown) p.ink else p.inkFaint.copy(alpha = 0.5f)) }
         if (trailing != null) { Spacer(Modifier.width(4.dp)); trailing() }
+    }
+    // At large text the name gets the whole width and the buttons sit under it, so no name breaks mid-word.
+    if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column(Modifier.fillMaxWidth().testTag(tag)) {
+        name(Modifier.fillMaxWidth().padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { controls() }
+    } else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        name(Modifier.weight(1f))
+        controls()
     }
 }
 

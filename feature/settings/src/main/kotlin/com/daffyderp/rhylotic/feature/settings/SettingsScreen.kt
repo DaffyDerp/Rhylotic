@@ -258,8 +258,8 @@ private fun AccentPicker(settings: UserSettings, onAccent: (String, String) -> U
 private val SpecimenBaseline = 32.dp
 private val SpecimenDescent = 10.dp
 
-/** A theme swatch is never wider than on a phone: a tablet's wide card would blow the miniatures up. */
-private val SwatchMaxWidth = 84.dp
+/** A theme swatch is never much wider than three abreast on a phone: a tablet's wide card would blow the miniatures up. */
+private val SwatchMaxWidth = 104.dp
 
 /** A font as a specimen: "Aa" set in it, and its name. */
 @Composable

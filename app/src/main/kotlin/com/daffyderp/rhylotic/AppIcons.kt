@@ -107,6 +107,7 @@ fun AppIconPicker(chosen: AppIconChoice, onChoose: (AppIconChoice) -> Unit) {
     val ui = Rhy.palette
     val ctx = LocalContext.current
     val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
+    androidx.compose.foundation.layout.Spacer(Modifier.size(Rhy.spacing.sm))
     Text("App icon", style = MaterialTheme.typography.titleSmall)
     Text("How Rhylotic looks on your home screen. Your launcher may take a moment to show the change.", style = Rhy.type.caption, color = ui.inkSoft)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), modifier = Modifier.testTag("app-icons")) {

@@ -484,14 +484,6 @@ fun NotesListContent(
                 }
             }
             if (!searchOpen && state.folderId == null && state.tagFilter == null && !state.loading) banner(state.totalNotes)
-            // The first time there are notes to swipe: what swiping does (as chosen in Settings → Customise).
-            if (!searchOpen && !selecting && !state.loading && notes.itemCount > 0) {
-                val sw = LocalSwipeActions.current
-                FirstTimeHint(
-                    com.daffyderp.rhylotic.core.designsystem.HintIds.NOTE_SWIPES, swipeHint(sw),
-                    Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs),
-                )
-            }
             val refreshing = notes.loadState.refresh is LoadState.Loading && notes.itemCount == 0
             when {
                 state.loading || refreshing -> LoadingState()
@@ -562,6 +554,10 @@ fun NotesListContent(
                         onRememberSearch = actions.onRememberSearch,
                         selection = selection,
                         onToggleSelect = toggle,
+                        // The first time there are notes to swipe: what swiping does (as chosen in Settings → Customise).
+                        hint = if (!state.searching && !selecting && com.daffyderp.rhylotic.core.designsystem.LocalHints.current.shows(com.daffyderp.rhylotic.core.designsystem.HintIds.NOTE_SWIPES)) {
+                            { FirstTimeHint(com.daffyderp.rhylotic.core.designsystem.HintIds.NOTE_SWIPES, swipeHint(LocalSwipeActions.current)) }
+                        } else null,
                     )
                     // Cards scrolled up under the title soften into the canvas instead of being sliced.
                     val p = Rhy.palette
@@ -858,6 +854,8 @@ private fun NoteList(
     onOpenSearchResult: ((String, String) -> Unit)? = null,
     selection: List<String> = emptyList(),
     onToggleSelect: (String) -> Unit = {},
+    /** A first-time hint shown among the notes (after the first two). */
+    hint: (@Composable () -> Unit)? = null,
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
@@ -949,8 +947,12 @@ private fun NoteList(
         if (!state.searching && notes.itemCount > 0) {
             item(key = "sort") { SortControl(state.sort, onSort) }
         }
-        items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
-            val note = notes[index] ?: return@items
+        val key = notes.itemKey { it.id }
+        // The first-time swipe hint sits after the first two notes: near the cards it's about, never
+        // pushing the first ones down (on a small phone they stay in view).
+        val head = if (hint != null) minOf(2, notes.itemCount) else notes.itemCount
+        val row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(Int) -> Unit = row@{ index ->
+            val note = notes[index] ?: return@row
             NoteRow(
                 note = note,
                 folders = state.folders,
@@ -972,6 +974,9 @@ private fun NoteList(
                 modifier = Modifier.animateItem(placementSpec = RhyMotion.placement).staggered(stagger, index),
             )
         }
+        items(count = head, key = key) { index -> row(index) }
+        if (hint != null && notes.itemCount > 0) item(key = "first-time-hint") { Box(Modifier.padding(horizontal = s.gutter, vertical = s.xs)) { hint() } }
+        items(count = notes.itemCount - head, key = { i -> key(i + head) }) { i -> row(i + head) }
     }
     renaming?.let { folder ->
         NameDialog(
@@ -1319,7 +1324,7 @@ internal fun swipeHint(sw: SwipeActions): String {
         sw.left != n -> "Swipe a note left to ${does(sw.left)}. "
         else -> ""
     }
-    return swipes + "Hold one for everything else. Choose what swipes do in Settings → Customise."
+    return swipes + "Hold one for more. Settings → Customise changes swipes."
 }
 
 /**

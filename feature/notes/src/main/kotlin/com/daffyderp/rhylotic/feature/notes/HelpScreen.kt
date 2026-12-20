@@ -93,7 +93,7 @@ fun HelpContent(
             contentPadding = PaddingValues(start = s.gutter, end = s.gutter, top = s.xs, bottom = s.xxl),
             verticalArrangement = Arrangement.spacedBy(s.cardGap),
         ) {
-            item(key = "search") {
+            item(key = "help-search-field") {
                 Column(verticalArrangement = Arrangement.spacedBy(s.sm)) {
                     RhyTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
@@ -103,17 +103,22 @@ fun HelpContent(
                         modifier = Modifier.fillMaxWidth().testTag("help-search"),
                     )
                     FirstTimeHint(HintIds.HELP_SEARCH, "Search for what you want to do, like “swipe”, “backup” or “link”. Try it opens the place where it happens.")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The count and Show tips again share a line; at large text they stack, so neither breaks a word.
+                    val count: @Composable (Modifier) -> Unit = { m ->
                         Text(
                             if (query.isBlank()) "${guides.size} guides" else if (results.size == 1) "1 guide" else "${results.size} guides",
-                            style = Rhy.type.meta, color = p.inkSoft, modifier = Modifier.weight(1f),
+                            style = Rhy.type.meta, color = p.inkSoft, modifier = m,
                         )
+                    }
+                    val tips: @Composable () -> Unit = {
                         if (tipsReset) Text("Tips will show again", style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.testTag("tips-reset"))
                         else RhyTextButton(onClick = onShowTipsAgain, contentColor = p.ink, modifier = Modifier.testTag("show-tips-again")) {
                             Icon(RhyIcons.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text("Show tips again")
                         }
                     }
+                    if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column { count(Modifier); tips() }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { count(Modifier.weight(1f)); tips() }
                 }
             }
             if (results.isEmpty()) item(key = "none") {
@@ -134,7 +139,7 @@ fun HelpContent(
                     }
                     lastArea = area
                 }
-                item(key = g.id) {
+                item(key = "guide-${g.id}") {
                     GuideCard(g, expanded = open == g.id, onToggle = { open = if (open == g.id) null else g.id }, onTry = onTry, showArea = !grouped)
                 }
             }
