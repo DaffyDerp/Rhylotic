@@ -67,6 +67,9 @@ class GapsScreenshotTest {
         "gaps-attachments-rename" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(SampleGaps.library, resolver = SampleAttachments, initialRenaming = "harbour") },
         "gaps-attachments-note" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(SampleGaps.library, scopeNote = "n1" to "The harbour at dusk", resolver = SampleAttachments) },
         "gaps-attachments-empty" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(com.daffyderp.rhylotic.core.data.AttachmentLibrary(emptyList(), 0)) },
+        "gaps-statistics" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(SampleGaps.statistics) },
+        "gaps-statistics-day" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(SampleGaps.statistics, initialSelected = SampleGaps.today.minusDays(9)) },
+        "gaps-statistics-empty" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(com.daffyderp.rhylotic.feature.notes.Statistics.from(com.daffyderp.rhylotic.feature.notes.editor.WritingStats(), SampleGaps.today, emptyList(), emptyList(), emptyList())) },
     )
 
     @Test fun screens() {
@@ -145,6 +148,22 @@ object SampleGaps {
         ),
         lockedUnchecked = 0,
     )
+    val today: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 19)
+    val statistics: com.daffyderp.rhylotic.feature.notes.Statistics by lazy {
+        val w = com.daffyderp.rhylotic.feature.notes.editor.WritingStats()
+        val pattern = listOf(420, 610, 0, 380, 905, 1210, 260, 0, 0, 540, 720, 330, 1480, 0, 610, 250, 0, 390, 860, 1020, 640, 0, 120, 700, 950, 0, 430, 880, 560, 312)
+        pattern.forEachIndexed { i, n -> w.record(0, n, today.minusDays((pattern.size - 1 - i).toLong())) }
+        for (d in 40L..51L) w.record(0, 300, today.minusDays(d))
+        val folders = listOf(
+            com.daffyderp.rhylotic.core.model.Folder("novel", "Novel drafts", null, 0, 0), com.daffyderp.rhylotic.core.model.Folder("ch", "Chapter notes", "novel", 0, 0),
+            com.daffyderp.rhylotic.core.model.Folder("garden", "Garden journal", null, 0, 0), com.daffyderp.rhylotic.core.model.Folder("daily", "Daily", null, 0, 0),
+        )
+        val notes = List(40) { "ch" to 1200 } + List(12) { "novel" to 900 } + List(30) { "garden" to 240 } + List(60) { "daily" to 110 } + List(9) { null to 300 }
+        com.daffyderp.rhylotic.feature.notes.Statistics.from(w, today, notes, folders, listOf(
+            com.daffyderp.rhylotic.feature.notes.ManuscriptWords("m1", "The Crossing", 58_640, 90_000),
+            com.daffyderp.rhylotic.feature.notes.ManuscriptWords("m2", "Winter stories", 12_310, 0),
+        ))
+    }
     val storage = com.daffyderp.rhylotic.core.data.StorageReport(notes = 214, trashed = 3, attachments = 57, attachmentBytes = 38_400_000, databaseBytes = 2_100_000, unused = emptyList(), lockedUnchecked = 0)
 }
 

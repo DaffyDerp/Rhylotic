@@ -263,6 +263,7 @@ private object Routes {
     const val TRASH = "trash"
     const val TASKS = "tasks"
     const val ACTIVITY = "activity"
+    const val STATISTICS = "statistics"
     const val ATTACHMENTS = "attachments?note={note}"
     fun attachments(note: String? = null) = if (note == null) "attachments" else "attachments?note=" + android.net.Uri.encode(note)
     const val CAPTURE = "capture?start={start}"
@@ -386,6 +387,7 @@ private fun RhyloticNavHost() {
                     showDock = !wide,
                     onSelectingChanged = onSelectingChanged,
                     templateRequest = templateRequest,
+                    onOpenStatistics = { nav.navigate(Routes.STATISTICS) },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
                         com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.goPlace(Place.Settings) })
@@ -438,6 +440,7 @@ private fun RhyloticNavHost() {
                 onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }, noteId = entry.arguments?.getString("note"),
             )
         }
+        rhyComposable(Routes.STATISTICS) { com.daffyderp.rhylotic.feature.notes.StatisticsScreen(onBack = { nav.popBackStack() }) }
         rhyComposable(Routes.ACTIVITY) {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }

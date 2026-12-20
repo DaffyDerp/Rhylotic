@@ -613,6 +613,21 @@ All live in `core:designsystem` and are the only versions used.
   locked notes are closed nothing is called unused, and a caption says why. Empty: the inkwell
   engraving, "No attachments yet" and one caption.
 
+- **Statistics:** the notes list's More → Statistics (a chart glyph, after Today's note). A top bar
+  "Statistics" with a back arrow, then: THIS WEEK over the week's words in Display figures (tabular
+  lining) with "words" in caption italic; three raised tiles in a row (Today, Streak, Longest: a
+  small-caps label, the figure in Title 2, its unit in caption; two and one at large text); WORDS PER
+  DAY: a caption, the chosen day as a `DotLine` in ink small caps ("Today · 312 words"), then the
+  chart: the last 30 days as thin `forest` bars (2 dp apart, 4 dp rounded tops on a square foot) on
+  an `inkFaint` baseline, a day with nothing a short faint tick, the chosen day (today at first) in
+  the accent as the one selection; a faint line at the best day's height; under it the first date,
+  "Most 1,480" and "Today" in small caps. Tap a bar to choose its day; TalkBack reads a summary and
+  steps days with Previous day / Next day. One series, so no legend. Then ALL NOTES (notes · words),
+  FOLDERS ("Each with its subfolders": the name in the reading face, notes in small caps, the words
+  at the end, a 3 dp `forest` share line on a faint track, the biggest folder full), and MANUSCRIPTS
+  (the same rows, "65% of 90,000" and the line toward the target). Words per day are the words added
+  while writing, as the session line counts them; totals are counted off the main thread.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

@@ -32,6 +32,29 @@ class WritingStats(private val days: MutableMap<LocalDate, Int> = mutableMapOf()
         return n
     }
 
+    /** The longest run of writing days (each of at least [STREAK_MIN] words) in the year kept. */
+    fun longestStreak(): Int {
+        var best = 0; var run = 0; var prev: LocalDate? = null
+        for (d in days.keys.sorted()) {
+            if ((days[d] ?: 0) < STREAK_MIN) { run = 0; prev = d; continue }
+            run = if (prev != null && d == prev.plusDays(1) && run > 0) run + 1 else 1
+            best = maxOf(best, run); prev = d
+        }
+        return best
+    }
+
+    /** Words written on each of the [n] days ending [today], oldest first. */
+    fun lastDays(n: Int, today: LocalDate): List<Pair<LocalDate, Int>> = (n - 1 downTo 0).map { today.minusDays(it.toLong()).let { d -> d to wordsOn(d) } }
+
+    /** Words written this week, Monday to [today]. */
+    fun thisWeek(today: LocalDate): Int {
+        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        return generateSequence(monday) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.sumOf { wordsOn(it) }
+    }
+
+    /** Every word counted in the year kept. */
+    val total: Int get() = days.values.sum()
+
     /** The line shown under the title while writing, or null on a day with nothing written yet. */
     fun line(today: LocalDate): String? {
         val words = wordsOn(today)

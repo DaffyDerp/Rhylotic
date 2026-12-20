@@ -86,6 +86,8 @@ object RhyIcons {
     val Table: ImageVector by lazy { build("Table", false, Table_PARTS) }
     val Key: ImageVector by lazy { build("Key", false, Key_PARTS) }
     val Password: ImageVector by lazy { build("Password", false, Password_PARTS) }
+    val Chart: ImageVector by lazy { build("Chart", false, Chart_PARTS) }
+    val Bell: ImageVector by lazy { build("Bell", false, Bell_PARTS) }
 
     private val Close_PARTS = listOf(P(false, "M6.5 6.5Q11.8 11.7 17.5 17.5", 1.5f), P(false, "M17.5 6.5Q12.2 11.9 6.5 17.5", 1.5f))
     private val Add_PARTS = listOf(P(false, "M12 5v14", 1.75f), P(false, "M5 12h14", 1.35f))
@@ -159,6 +161,8 @@ object RhyIcons {
     private val Table_PARTS = listOf(P(false, "M4 6.5h16", 1.35f), P(false, "M4 11.5h16", 1.15f), P(false, "M4 15.5h16", 1.15f), P(false, "M4 19.5h16", 1.15f), P(false, "M9.4 6.5v13", 1.15f))
     private val Key_PARTS = listOf(P(false, "M3.8 16a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z", 1.5f), P(true, "M6.8 16a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0z", 0f), P(false, "M11 13L19.6 4.4", 1.5f), P(false, "M17.2 6.8l2.4 2.4", 1.5f), P(false, "M14.6 9.4l1.8 1.8", 1.5f))
     private val Password_PARTS = listOf(P(false, "M5.6 6.2h12.8a2.6 2.6 0 0 1 2.6 2.6v6.4a2.6 2.6 0 0 1 -2.6 2.6h-12.8a2.6 2.6 0 0 1 -2.6 -2.6v-6.4a2.6 2.6 0 0 1 2.6 -2.6z", 1.5f), P(true, "M6.15 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(true, "M9.75 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(true, "M13.35 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(false, "M18 9.4v5.2", 1.6f))
+    private val Chart_PARTS = listOf(P(false, "M6.5 18.5v-5", 1.75f), P(false, "M12 18.5v-11", 1.75f), P(false, "M17.5 18.5v-7.5", 1.75f), P(false, "M3.8 20.5h16.4", 1.35f))
+    private val Bell_PARTS = listOf(P(false, "M5.2 17.2a6.8 6.8 0 0 1 13.6 0", 1.5f), P(false, "M3.6 17.8h16.8", 1.35f), P(false, "M12 10.4v-2.6", 1.6f), P(true, "M10.7 6.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0z", 0f), P(false, "M10 20.2h4", 1.15f))
 
     private class P(val fill: Boolean, val d: String, val w: Float)
 

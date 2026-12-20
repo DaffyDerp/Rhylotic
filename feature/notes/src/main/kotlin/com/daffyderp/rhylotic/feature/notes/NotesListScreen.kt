@@ -168,6 +168,8 @@ data class NotesListActions(
     val onOpenDay: (java.time.LocalDate) -> Unit = {},
     /** Opens today's note (the menu's Today's note). */
     val onToday: () -> Unit = {},
+    /** The menu's Statistics. */
+    val onOpenStatistics: () -> Unit = {},
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -201,6 +203,7 @@ fun NotesListScreen(
     templateRequest: Int = 0,
     /** Whether notes are being chosen: on wide screens the window's dock gives way while they are. */
     onSelectingChanged: (Boolean) -> Unit = {},
+    onOpenStatistics: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -276,6 +279,7 @@ fun NotesListScreen(
             onRemoveOperator = { vm.removeOperator(it) },
             onOpenDay = { d -> scope.launch { onOpenNote(data.notes.dailyNote(d)) } },
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
+            onOpenStatistics = onOpenStatistics,
         )
     }
     val manuscripts by data.manuscripts.manuscripts.collectAsState(initial = emptyList())
@@ -461,6 +465,7 @@ fun NotesListContent(
                         onTrash = actions.onOpenTrash,
                         onGoTo = actions.onQuickSwitch,
                         onToday = actions.onToday,
+                        onStatistics = actions.onOpenStatistics,
                     )
                 },
                 scrollBehavior = scroll,
@@ -591,7 +596,7 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
@@ -608,6 +613,10 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
             if (showTags) RhyMenuItem(
                 "Filter by tag…", onClick = { open = false; onTags() },
                 leading = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+            )
+            RhyMenuItem(
+                "Statistics", onClick = { open = false; onStatistics() },
+                leading = { Icon(RhyIcons.Chart, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
             RhyMenuItem(
                 "Trash", onClick = { open = false; onTrash() }, trailing = trashCount?.takeIf { it > 0 }?.toString(),

@@ -1,0 +1,74 @@
+# Journey 16: statistics. Write in two notes (one in a folder, one a manuscript's scene with a word
+# target), then Notes → More → Statistics: words this week and today, the streak, words per day
+# (tap today's bar), and totals per folder and per manuscript.
+appId: com.daffyderp.rhylotic
+name: "16 Statistics: words per day, streaks, totals per folder and manuscript"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+
+# A folder with a note written in it: the words are counted as they are typed.
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Garden"
+- tapOn: "Create"
+- tapOn: "Garden"
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Seed list"
+- tapOn:
+    id: "editor"
+- inputText: "Sweet peas by the north fence, foxgloves under the apple tree, and beans along the wall."
+- hideKeyboard
+- tapOn: "Back to notes"
+- tapOn: "Up one folder"
+
+# A manuscript with a word target: a folder whose note is its chapter.
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "The Crossing"
+- tapOn: "Create"
+- tapOn: "The Crossing"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Departure"
+      BODY: "The ferry left late that night, its lamps low over the water."
+- tapOn: "Make a manuscript"
+- extendedWaitUntil:
+    visible:
+      id: "manuscript-board"
+    timeout: 10000
+- tapOn: "Set a word target"
+- tapOn:
+    id: "manuscript-target-field"
+- inputText: "100"
+- tapOn: "Save"
+- back
+
+# Notes → More → Statistics.
+- tapOn: "Notes"
+- tapOn: "More"
+- tapOn: "Statistics"
+- extendedWaitUntil:
+    visible:
+      id: "statistics"
+    timeout: 10000
+- assertVisible: "This week.*"
+- assertVisible: "Today, 2[0-9] words"
+- takeScreenshot: 16-statistics
+- tapOn:
+    id: "stats-chart"
+    point: "98%,50%"
+- assertVisible: "Today, 2[0-9] words"
+- scrollUntilVisible:
+    element: "Garden.*"
+    direction: DOWN
+- assertVisible: "Garden.*1 note.*1[0-9] words.*"
+- scrollUntilVisible:
+    element: "The Crossing.*% of 100.*"
+    direction: DOWN
+- takeScreenshot: 16-totals
