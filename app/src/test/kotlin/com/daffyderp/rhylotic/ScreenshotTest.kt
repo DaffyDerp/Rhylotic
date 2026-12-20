@@ -266,21 +266,41 @@ class ScreenshotTest {
 }
 
 
-/** A generated picture standing in for an attachment: a soft green gradient with a dark stem. */
+/** A generated picture standing in for an attachment: an ink-and-wash harbour (sky, sea, a pier, a lighthouse, a boat). */
 object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolver {
     private val file: java.io.File by lazy {
         val bmp = android.graphics.Bitmap.createBitmap(800, 500, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
-        val p = android.graphics.Paint().apply {
-            shader = android.graphics.LinearGradient(0f, 0f, 800f, 500f, 0xFFDCE6D9.toInt(), 0xFF5E7D63.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        fun paint(color: Long, stroke: Float = 0f) = android.graphics.Paint().apply {
+            this.color = color.toInt(); isAntiAlias = true
+            if (stroke > 0f) { style = android.graphics.Paint.Style.STROKE; strokeWidth = stroke; strokeCap = android.graphics.Paint.Cap.ROUND }
         }
-        c.drawRect(0f, 0f, 800f, 500f, p)
-        val stem = android.graphics.Paint().apply { color = 0xFF2F4A3A.toInt(); strokeWidth = 10f; isAntiAlias = true }
-        c.drawLine(200f, 460f, 620f, 60f, stem)
-        for (i in 1..9) {
-            val x = 200f + i * 42f; val y = 460f - i * 40f
-            c.drawLine(x, y, x - 60f, y - 70f, stem); c.drawLine(x, y, x + 70f, y + 40f, stem)
-        }
+        // Sky to horizon, then the sea.
+        c.drawRect(0f, 0f, 800f, 300f, android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, 300f, 0xFFE9E2D2.toInt(), 0xFFC9D3D6.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        c.drawRect(0f, 300f, 800f, 500f, android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 300f, 0f, 500f, 0xFF8FA4AB.toInt(), 0xFF51666F.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        // Low hills on the far shore.
+        c.drawPath(android.graphics.Path().apply {
+            moveTo(0f, 300f); quadTo(140f, 250f, 280f, 285f); quadTo(400f, 262f, 520f, 292f); lineTo(520f, 300f); close()
+        }, paint(0xFF9AA79E))
+        // The pier running out from the right.
+        c.drawRect(470f, 318f, 800f, 334f, paint(0xFF3B3430))
+        for (x in listOf(500f, 560f, 620f, 680f, 740f)) c.drawRect(x, 334f, x + 8f, 380f, paint(0xFF3B3430))
+        // Lighthouse at the pier's end: tower, a red band, the lamp room.
+        c.drawPath(android.graphics.Path().apply { moveTo(690f, 318f); lineTo(700f, 150f); lineTo(740f, 150f); lineTo(750f, 318f); close() }, paint(0xFFF4EFE6))
+        c.drawRect(694f, 220f, 746f, 244f, paint(0xFFA4473A))
+        c.drawRect(696f, 128f, 744f, 150f, paint(0xFF3B3430))
+        c.drawCircle(720f, 139f, 7f, paint(0xFFF0C46A))
+        c.drawPath(android.graphics.Path().apply { moveTo(692f, 128f); lineTo(720f, 104f); lineTo(748f, 128f); close() }, paint(0xFF3B3430))
+        // A small boat with a sail, and a few strokes of swell.
+        c.drawPath(android.graphics.Path().apply { moveTo(190f, 372f); lineTo(330f, 372f); lineTo(306f, 396f); lineTo(212f, 396f); close() }, paint(0xFF3B3430))
+        c.drawLine(262f, 372f, 262f, 262f, paint(0xFF3B3430, 4f))
+        c.drawPath(android.graphics.Path().apply { moveTo(266f, 270f); lineTo(266f, 364f); lineTo(326f, 364f); close() }, paint(0xFFF4EFE6))
+        val swell = paint(0xFFD7DFE1, 3f)
+        for ((x, y) in listOf(80f to 430f, 380f to 452f, 560f to 420f, 140f to 470f, 640f to 470f)) c.drawLine(x, y, x + 70f, y, swell)
         java.io.File.createTempFile("harbour", ".png").apply { outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
     override fun file(id: String) = if (id == "harbour") file else null
