@@ -216,8 +216,13 @@ class NotesBarsUiTest {
             // A tucked card is taller by the overlap, so its face and own touch area keep 56dp.
             assertTrue("card $i keeps a 56dp face", nodes[i].size.height - overlap >= with(compose.density) { 56.dp.toPx() } - 1f)
         }
-        // Fanned: not all on one straight edge.
-        assertTrue("the cards are nudged off one line", cards.map { it.center.x.toInt() }.toSet().size > 1)
+        // Fanned by their tilts (a tilted card's bounds grow with the angle): not a straight stack.
+        assertTrue("the cards are tilted, each its own way", cards.map { it.width.toInt() }.toSet().size > 1)
+        // And their margin rules line up: each icon sits left of its card's rule at the same offset, so
+        // the icons share one left edge, give or take the tilt.
+        val icons = compose.onAllNodes(hasTestTag("dock-fan-icon"), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInWindow }
+        val lefts = icons.map { it.center.x }
+        assertTrue("the rules line up: icon centres at $lefts", lefts.max() - lefts.min() <= with(compose.density) { 4.dp.toPx() })
         // Quick capture keeps the hint that says what it adds.
         compose.onNode(hasText("Scan text or a code, or jot a task"), useUnmergedTree = true).assertIsDisplayed()
         // Where two cards overlap, a tap starts the one on top (the nearer the button).
@@ -512,8 +517,8 @@ class NotesBarsUiTest {
 
     /**
      * At double text size the places' labels grow to at least 1.1x (stopping at 1.3x, like display
-     * type) and stay whole. To make that room, New note drops its visible label: it keeps its icon,
-     * its name for TalkBack and its 48dp targets. The dock stays one compact row: at most 14% of a
+     * type) and stay whole, and New note keeps its visible label beside them (the empty list says
+     * "Tap New note below"), its name for TalkBack and its 48dp targets. The dock stays one compact row: at most 14% of a
      * 640dp-tall phone, so the list keeps the screen; and New note stays on the centre line.
      */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
@@ -534,9 +539,14 @@ class NotesBarsUiTest {
             tops += node.fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue("every label on one row ($tops)", tops.max() - tops.min() < 2f)
-        // New note: no visible label, but still named, still a 48dp target beside the chevron's own.
+        // New note keeps its visible label (one line, whole, on the places' row), its name for
+        // TalkBack and its 48dp target beside the chevron's own.
         val inDock = hasAnyAncestor(hasTestTag("places-dock"))
-        assertTrue("no visible NEW NOTE", compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        val label = compose.onNode(hasText("New note") and inDock, useUnmergedTree = true)
+        val l = label.layout()
+        assertEquals("NEW NOTE on one line", 1, l.lineCount)
+        assertWhole("New note", l)
+        assertTrue("NEW NOTE on the places' row", kotlin.math.abs(label.fetchSemanticsNode().boundsInRoot.top - tops.min()) < 2f)
         val main = newNote.fetchSemanticsNode()
         val min = with(compose.density) { 48.dp.toPx() } - 0.5f
         assertTrue("New note is a 48dp target (${main.touchBoundsInRoot})", main.touchBoundsInRoot.width >= min && main.touchBoundsInRoot.height >= min)
@@ -550,7 +560,7 @@ class NotesBarsUiTest {
         assertTrue("two or more cards show above it", cards().count { it.boundsInRoot.height >= enough && it.boundsInRoot.bottom <= dock.top + 0.5f } >= 2)
     }
 
-    /** Below 1.5x New note keeps its visible label. */
+    /** At 1.3x, as at every size, New note keeps its visible label. */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 1.3f)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun newNoteKeepsItsLabelBelowOnePointFiveX() {
@@ -591,11 +601,8 @@ class NotesBarsUiTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun newNoteIsOnTheCentreLineAndThePlacesMirrorOnASmallPhone() { show(); assertCentred("360dp", mirrored = true) }
 
-    private val newTask = com.daffyderp.rhylotic.feature.notes.DockPrimary(
-        "New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Note, onClick = {},
-        ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {})),
-        waysLabel = "More ways to start a note",
-    )
+    /** New note exactly as every place builds it. */
+    private val factoryPrimary = com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(onNew = {}, onVoice = {}, onPhoto = {}, onTemplate = {}, onCapture = {})
 
     /**
      * On a 1280dp-wide window the dock's paper runs the full width, but its contents sit in a
@@ -605,7 +612,7 @@ class NotesBarsUiTest {
     @Config(qualifiers = "w1280dp-h800dp-xlarge-land-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun onAWideWindowTheDockKeepsACentredGroup() {
-        compose.setContent { RhyloticTheme { PlacesDock(current = Place.Notes, onPlace = {}, primary = newTask) } }
+        compose.setContent { RhyloticTheme { PlacesDock(current = Place.Notes, onPlace = {}, primary = factoryPrimary) } }
         val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertEquals("the paper runs the full width", window.width, dock.width, 1f)
         val group = compose.onNodeWithTag("dock-group", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -623,7 +630,7 @@ class NotesBarsUiTest {
     @Config(qualifiers = "w1280dp-h800dp-xlarge-land-mdpi")
     @Test fun thePlacesKeepTheirPositionsOnEveryPlace() {
         var current by androidx.compose.runtime.mutableStateOf(Place.Notes)
-        compose.setContent { RhyloticTheme { PlacesDock(current = current, onPlace = {}, primary = newTask) } }
+        compose.setContent { RhyloticTheme { PlacesDock(current = current, onPlace = {}, primary = factoryPrimary) } }
         fun positions() = listOf("Notes", "Tasks", "Web", "Settings").map { cell(it) } + compose.onNodeWithTag("dock-primary-face", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val first = positions()
         for (p in Place.entries) {

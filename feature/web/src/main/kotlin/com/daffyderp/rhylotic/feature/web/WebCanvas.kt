@@ -80,6 +80,13 @@ import kotlin.math.sqrt
  * one flat float array and drawn with a handful of point calls; links are two reusable paths;
  * nothing is allocated per frame. Physics runs only until settled; after that only the drift moves.
  */
+/**
+ * For tests: when set, each frame reports the plates of the names it drew (canvas px, in the order
+ * placed) and their texts. Null in the app, so drawing allocates nothing for it.
+ */
+@androidx.annotation.VisibleForTesting
+var webLabelProbe: ((plates: List<androidx.compose.ui.geometry.Rect>, names: List<String>) -> Unit)? = null
+
 @Composable
 internal fun WebChart(
     graph: WebGraph,
@@ -91,6 +98,12 @@ internal fun WebChart(
     onCentred: () -> Unit,
     onOpen: (String) -> Unit,
     bottomRoom: Float,
+    /** Controls drawn over the chart (canvas px): no name is placed under them. */
+    keepClear: List<androidx.compose.ui.geometry.Rect> = emptyList(),
+    /** The height (px) of the controls over the chart's top: fitting the whole Web keeps its stars below them. */
+    topRoom: Float = 0f,
+    /** When this changes the whole-Web fit is worked out again (a measurement it depends on arrived). */
+    fitKey: Any? = null,
 ) {
     val p = Rhy.palette
     val density = LocalDensity.current
@@ -113,11 +126,12 @@ internal fun WebChart(
     var clock by remember { mutableLongStateOf(0L) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val initial = remember(graph, size) {
+        val top = maxOf(64 * px, topRoom)
+        val initial = remember(graph, size, top, fitKey) {
             if (inspection) layout.settle()
             initialFocus?.takeIf { graph.nodes.size > SHOW_WHOLE_UP_TO }?.let(graph::indexOf)?.takeIf { it >= 0 }
                 ?.let { centredOn(layout, it, size, 1.4f) }
-                ?: fitAll(layout, size, labelRoom = 36 * px, topRoom = 64 * px, bottomRoom = bottomRoom)
+                ?: fitAll(layout, size, labelRoom = 36 * px, topRoom = top, bottomRoom = bottomRoom)
         }
         var scale by remember(initial) { mutableFloatStateOf(if (still) initial.first else initial.first * 0.82f) }
         var offset by remember(initial) { mutableStateOf(initial.second) }
@@ -345,7 +359,11 @@ internal fun WebChart(
             // keeps clear of names already placed and of brighter stars, and stays inside the canvas.
             // A dimmed or fading name never drops below 3:1 on its plate (style.labelDimAlpha).
             placer.clear()
+            placer.clearKept()
+            for (r in keepClear) placer.keepClear(r.left, r.top, r.right, r.bottom)
             val budget = labelBudget(scale, initial.first)
+            val probe = webLabelProbe
+            val probed = if (probe != null) ArrayList<String>() else null
             fun label(i: Int, fade: Float) {
                 val x = sx[i]; val y = sy[i]
                 if (x < 0 || y < 0 || x > w || y > h) return
@@ -353,6 +371,7 @@ internal fun WebChart(
                 val brighter = minOf(rank[i], LABEL_OBSTACLES)
                 if (!placer.place(x, y, radii[i], t.size.width.toFloat(), t.size.height.toFloat(), i, byDegree, brighter, sx, sy, radii, w, h, LABEL_MARGIN_DP * px, (if (i == selectedIndex) 7f else 2f) * px, 3f * px)) return
                 val k = placer.count - 1
+                probed?.add(graph.nodes[i].title)
                 drawRoundRect(
                     paints.labelBack.copy(alpha = paints.labelBack.alpha * shown),
                     Offset(placer.left(k), placer.top(k)), Size(placer.right(k) - placer.left(k), placer.bottom(k) - placer.top(k)),
@@ -373,6 +392,7 @@ internal fun WebChart(
                 val dim = if (highlighted != null) 1f - 0.8f * f else 1f
                 label(i, edge * dim)
             }
+            if (probe != null && probed != null) probe(List(placer.count) { k -> androidx.compose.ui.geometry.Rect(placer.left(k), placer.top(k), placer.right(k), placer.bottom(k)) }, probed)
             android.os.Trace.endSection()
             android.os.Trace.endSection() // web.frame
         }
@@ -731,7 +751,9 @@ internal fun fitAll(layout: ForceLayout, size: IntSize, labelRoom: Float = 0f, t
     for (i in 0 until layout.size) { minX = minOf(minX, layout.x[i]); maxX = maxOf(maxX, layout.x[i]); minY = minOf(minY, layout.y[i]); maxY = maxOf(maxY, layout.y[i]) }
     val w = (maxX - minX).coerceAtLeast(1f); val h = (maxY - minY).coerceAtLeast(1f)
     val availW = (size.width - 2 * labelRoom).coerceAtLeast(size.width * 0.5f)
-    val availH = (size.height - topRoom - bottomRoom).coerceAtLeast(size.height * 0.35f)
+    // Never less than a fifth of the canvas: at 2.0x on a small phone the chips and a note's card
+    // leave about a quarter, and a larger floor pushed the note's own star under its card.
+    val availH = (size.height - topRoom - bottomRoom).coerceAtLeast(size.height * 0.2f)
     val scale = minOf(availW / w, availH / h).coerceIn(MIN_SCALE, 2.5f)
     return scale to Offset(size.width / 2f - (minX + w / 2) * scale, topRoom + availH / 2f - (minY + h / 2) * scale)
 }

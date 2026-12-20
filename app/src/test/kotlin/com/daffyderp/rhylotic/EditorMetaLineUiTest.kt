@@ -34,7 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The review's case: at font scale 2.0 on a 360dp phone the editor's meta line "EDITED 2H AGO · 102
  * WORDS" broke inside "102 words", leaving "WORDS" alone on line 2. Now the number and its unit are
- * bound by a no-break space and the line breaks at the " · ".
+ * bound by a no-break space and the line breaks at the " · ", the dot giving way to the break (it
+ * used to stay at the end of line 1, dangling).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -64,6 +65,12 @@ class EditorMetaLineUiTest {
         val text = layout.layoutInput.text.text
         println("meta line: \"$text\" in ${layout.lineCount} lines: " + (0 until layout.lineCount).joinToString(" | ") { text.substring(layout.getLineStart(it), layout.getLineEnd(it)) })
         assertTrue(text, text.contains("102\u00A0words"))
+        // No line ends with a dangling separator dot (or starts with one): the break replaces it.
+        for (i in 0 until layout.lineCount) {
+            val line = text.substring(layout.getLineStart(i), layout.getLineEnd(i)).trim { it.isWhitespace() }
+            assertTrue("line $i \"$line\" ends with a dot", !line.endsWith("·"))
+            assertTrue("line $i \"$line\" starts with a dot", !line.startsWith("·"))
+        }
         val number = text.indexOf("102")
         val unit = text.indexOf("words")
         assertEquals("\"102\" and \"words\" on one line", layout.getLineForOffset(number), layout.getLineForOffset(unit))
@@ -72,7 +79,8 @@ class EditorMetaLineUiTest {
 
         // The same line with ordinary spaces, set in the same style and width, does break inside
         // "102 words": the case is real, and the test would catch it coming back.
-        val plain = text.replace('\u00A0', ' ')
+        // (The line as one string, the separator where the drawn line has its break.)
+        val plain = text.replace("\n", "\u00A0\u00A0·  ").replace('\u00A0', ' ')
         val measurer = TextMeasurer(androidx.compose.ui.text.font.createFontFamilyResolver(app), density, androidx.compose.ui.unit.LayoutDirection.Ltr, 0)
         val old = measurer.measure(AnnotatedString(plain), layout.layoutInput.style, constraints = Constraints(maxWidth = layout.layoutInput.constraints.maxWidth))
         assertNotEquals("plain spaces: ${old.lineCount} lines", old.getLineForOffset(plain.indexOf("102")), old.getLineForOffset(plain.indexOf("words")))

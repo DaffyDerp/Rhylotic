@@ -65,12 +65,16 @@ font isn't available, the static cuts are used with tighter tracking at display 
   most phones) the paragraph opens with a **raised initial** instead: the letter at 2.2× the body,
   in the accent and the cap face, standing on line 1's baseline and rising above it, with no
   wrapped column. An opening quote hangs left of the letter in the margin, top-aligned with the
-  cap, never nearer the screen's edge than 12 dp, with the letter's ink on the text edge; it may
-  shrink to fit the hang room (gutter − 12 dp) but not below 0.38 of the cap. When the room can't
-  hold it at that size (every phone and tablet today, since the room is the 20 dp gutter's 8 dp)
-  the quote is set **inline** instead: 0.42 of the cap, top-aligned with it, its ink on the text
-  edge and the letter after it. A raised initial's quote follows the same rule at the initial's
-  size. Between a quote's ink and the letter's there are always at least 2 dp.
+  cap, never nearer the window's edge than 12 dp, with the letter's ink on the text edge; it may
+  shrink to fit the hang room (the real margin beside the text − 12 dp) but not below 0.38 of the
+  cap. The real margin is the gutter on a phone, and on a tablet the gutter plus the space beside
+  the 620 dp reading column, so there the quote hangs at full size. When the room can't hold it
+  at 0.38 (every phone: the 20 dp gutter leaves 8 dp) the quote is set **inline** instead: 0.42 of
+  the cap, top-aligned with it, its ink on the text edge and the letter after it. A raised
+  initial's quote follows the same rule at the initial's size. The space between a quote's ink and
+  the letter's is measured to the letter's ink in the rows the quote occupies (a T's crossbar
+  counts; an A's far-off foot doesn't, so the quote tucks over it): 0.12 em of the quote, never
+  under 2 dp.
 - **Epigraph mark:** the large opening mark beside an epigraph is placed by its measured ink, its
   top on line 1's cap top in every font, and shrinks rather than come within 12 dp of the edge.
 - **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
@@ -206,10 +210,11 @@ All live in `core:designsystem` and are the only versions used.
   place at any width. The row is symmetric about the centre line, with New note on it: Notes and
   Settings are as wide as each other, and Tasks and Web, each pair as wide as its wider label
   needs, spare width shared equally. Labels grow with font scale to 1.3×, then step down until
-  the row fits (never below normal size). From 1.5× New note drops its visible label, and if
-  mirrored pairs still don't fit, each half is made as wide as the wider half needs (New note
-  stays on the axis), so the places' labels hold at least 1.25× at 2.0× on a 360 dp phone and the
-  dock stays one row, about 12% of a 640 dp phone. The current place is in the accent under a
+  the row fits (never below normal size). New note keeps its visible label at every text size
+  (it is the app's main action, and the empty list points at it by name); if mirrored pairs
+  don't fit, each half is made as wide as the wider half needs (New note stays on the axis), so
+  at 2.0× on a 360 dp phone every label, New note's included, holds at least 1.1×, 16 dp from its
+  neighbours and 12 dp from the edges, and the dock stays one row, about 12% of a 640 dp phone. The current place is in the accent under a
   silk bookmark (16 × 12 dp) hanging from the top rule, centred on its cell, over a thin wash of
   the accent; no Material pill. Stacking (primary across, places two to a row) is only a fallback
   for screens too narrow for one row.
@@ -221,10 +226,13 @@ All live in `core:designsystem` and are the only versions used.
   (tapping its right half, below the chevron's target, still starts a note). From 1.5× font
   scale the visible label is dropped; the icon, the name "New note" for TalkBack and both
   targets stay. The fan is a hand of index cards with a faint red margin rule, each slightly
-  tilted, springing up one after another (snapping into place under reduced motion): Quick
+  tilted, all on one centre line so their rules run down the hand as one line, springing up one
+  after another (snapping into place under reduced motion): Quick
   capture (with its hint), From template, Photo, Voice note; slide to choose. Each card's foot
   tucks 12 dp under the card below (nearer the button, on top), so the hand is one continuous
-  backing with no list text between cards; a tucked card is taller by that much, so its visible
+  backing with no list text between cards, yet each card reads as its own: a fine edge all round
+  (warm brown on Paper, the luminous top edge on Ink and Lamplight) and a soft shadow drawn under
+  it (`stackedCardSurface`); a tucked card is taller by that much, so its visible
   face is still at least 56 dp. Icons grow with the labels, up to 1.5×. The scrim leaves the pill
   and its label lit: a warm brown at 55% on Paper, black at 84% on Ink and Lamplight (list text
   under it falls below 1.5:1). Each way is also a TalkBack action. While open, the label reads
@@ -234,6 +242,11 @@ All live in `core:designsystem` and are the only versions used.
 - **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
   Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
   than truncating.
+- **Collection New bar:** a collection's New item ("New book") is a primary button centred on the
+  dock's paper strip (hairline, grain, gesture inset), under the content, never floating over it;
+  the views end 24 dp above it. It is the only New on the screen (the empty state has none of its
+  own). Scrolling rows (the table's columns, the view and filter chips) fade at the edge while
+  more follows; table headers wrap to two lines before an ellipsis.
 - **Sheets:** paper sheet with grain, 28 dp top radius, a short gilt grabber, title in Title 2.
 - **Dialogs:** a raised card centred over a warm 40% scrim, title in Title 2, actions as quiet
   buttons right-aligned, destructive action in `danger`.

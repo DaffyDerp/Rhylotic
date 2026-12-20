@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -233,7 +235,9 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
 )
         },
 ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().imePadding().padding(horizontal = s.gutter), verticalArrangement = Arrangement.spacedBy(s.md)) {
+        // Scrolls: at large text the sheet, the stop button and its note can outgrow a small phone,
+        // and a column that can't scroll squeezes the last of them (the timer was cut off at 2.0x).
+        Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = s.gutter, vertical = s.xs), verticalArrangement = Arrangement.spacedBy(s.md)) {
             Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                 RhyChip(!asTask, { actions.onAsTask(false) }, label = { Text("New note") }, modifier = Modifier.heightIn(min = 48.dp))
                 RhyChip(asTask, { actions.onAsTask(true) }, label = { Text("Task for today") }, modifier = Modifier.heightIn(min = 48.dp))
@@ -241,7 +245,8 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
             RuledSheet(
                 text, actions.onText,
                 placeholder = if (asTask) "What needs doing?" else "First line is the title",
-                lines = if (asTask) 2 else 7,
+                // About the same height on screen at any text size: fewer, larger lines as the text grows.
+                lines = sheetLines(if (asTask) 2 else 7, androidx.compose.ui.platform.LocalDensity.current.fontScale),
             )
             if (!asTask) {
                 if (recordingMs != null) {
@@ -249,10 +254,12 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                     RhyButton(
                         onClick = actions.onRecord,
                         color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("capture-stop"),
 ) {
                         Icon(RhyIcons.Stop, null, Modifier.size(20.dp)); Spacer(Modifier.size(s.sm))
-                        Text("Stop recording  ${CaptureRepository.duration(recordingMs)}")
+                        // The timer is bound to "recording" (no-break space), so a wrapped label reads
+                        // "Stop / recording 0:17", and the button grows to hold both lines.
+                        Text("Stop recording\u00A0\u00A0${CaptureRepository.duration(recordingMs)}", modifier = Modifier.weight(1f, fill = false).testTag("capture-stop-label"))
                     }
                     Text(
                         "Recording. Stop keeps it; Save also keeps it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -270,8 +277,8 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                 }
                 if (recordingMs == null) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     for ((icon, label, action) in listOf(
-                        Triple(RhyIcons.Scan, "Scan text", actions.onScanText),
-                        Triple(RhyIcons.QrScan, "Scan code", actions.onScanCode),
+                        Triple(RhyIcons.Scan, "Scan\u00A0text", actions.onScanText), // no-break: whole words, so the row wraps instead of cutting
+                        Triple(RhyIcons.QrScan, "Scan\u00A0code", actions.onScanCode),
                     )) RhyTextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentColor = Rhy.palette.ink) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
@@ -347,6 +354,9 @@ private class VoiceRecorder(private val context: Context, private val file: File
  * A sheet of ruled paper to write on: a raised page, faint rules at the reading line height and
  * a margin rule in the accent, like a good notebook. The first line, the title, sits a little larger.
  */
+/** The capture sheet's least lines at [fontScale]: [lines] at normal text, fewer (never under 2) as the text grows, so the sheet keeps its height on screen. */
+internal fun sheetLines(lines: Int, fontScale: Float): Int = if (fontScale <= 1f) lines else maxOf(2, kotlin.math.round(lines / fontScale).toInt())
+
 @Composable
 private fun RuledSheet(text: String, onText: (String) -> Unit, placeholder: String, lines: Int) {
     val p = Rhy.palette

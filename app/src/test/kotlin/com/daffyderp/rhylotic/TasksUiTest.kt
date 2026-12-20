@@ -46,15 +46,15 @@ class TasksUiTest {
         compose.setContent { RhyloticTheme { TasksContent(TasksUi.Ready(SampleData.tasks), TasksActions(onToggle = { ticked = it }, onAdd = { t, d -> added = t to d }), today, now = LocalTime.of(9, 0)) } }
         compose.onNodeWithContentDescription("Back up the manuscript").performClick()
         assertEquals("backup", ticked!!.id)
-        compose.onNode(hasSetTextAction() and hasText("Add a task")).performTextInput("Hone the cleaver")
+        compose.onNode(hasSetTextAction() and hasText("Add a task")).performTextInput("Read the ferry logbook")
         compose.onAllNodes(hasText("Tomorrow"))[0].performClick() // the chip, above the task rows
         compose.onNodeWithContentDescription("Add task").performClick()
-        assertEquals("Hone the cleaver" to TaskLine.When(today.plusDays(1), null), added)
+        assertEquals("Read the ferry logbook" to TaskLine.When(today.plusDays(1), null), added)
     }
 
     @Test fun timedTaskLaterTodayIsNotOverdueButEarlierOneIs() {
         compose.setContent { RhyloticTheme { TasksContent(TasksUi.Ready(SampleData.tasks), today = today, now = LocalTime.of(9, 0)) } }
-        // At 9:00 the 8:30 backup is late (with Wednesday's knife); the 2:00 PM whetstone is still today.
+        // At 9:00 the 8:30 backup is late (with Wednesday's museum call); the 2:00 PM almanac order is still today.
         compose.onNodeWithText("Overdue  ·  2").assertExists()
         compose.onNodeWithText("Today  ·  1").assertExists()
     }

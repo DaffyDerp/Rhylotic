@@ -118,14 +118,14 @@ class NoteSafetyUiTest {
     @Test fun sharedTextBecomesANote() {
         pastWelcome()
         com.daffyderp.rhylotic.feature.notes.ShareInbox.pending =
-            com.daffyderp.rhylotic.feature.notes.SharedContent("https://example.org/whetstones\nWorth reading before buying.", subject = "Choosing a whetstone")
+            com.daffyderp.rhylotic.feature.notes.SharedContent("https://example.org/notebooks\nWorth reading before buying.", subject = "Choosing a notebook")
         newNoteWay("Quick capture")
         settle { compose.onAllNodesWithTextSafe("Worth reading before buying.") }
         compose.onNodeWithText("Save").performClick()
-        settle { runBlocking { data.notes.activeNotes.first() }.any { it.title == "Choosing a whetstone" } }
-        val n = runBlocking { data.notes.activeNotes.first() }.first { it.title == "Choosing a whetstone" }
-        assertEquals("https://example.org/whetstones\nWorth reading before buying.", n.body)
-        settle { compose.onAllNodesWithTextSafe("Choosing a whetstone") }
+        settle { runBlocking { data.notes.activeNotes.first() }.any { it.title == "Choosing a notebook" } }
+        val n = runBlocking { data.notes.activeNotes.first() }.first { it.title == "Choosing a notebook" }
+        assertEquals("https://example.org/notebooks\nWorth reading before buying.", n.body)
+        settle { compose.onAllNodesWithTextSafe("Choosing a notebook") }
     }
 
     @Test fun realEmptyStatesAppearInsteadOfASpinner() {

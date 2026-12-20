@@ -86,6 +86,7 @@ import com.daffyderp.rhylotic.core.designsystem.RhyShapes
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.designsystem.pressScale
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
+import com.daffyderp.rhylotic.core.designsystem.stackedCardSurface
 import com.daffyderp.rhylotic.core.designsystem.reducedMotion
 import com.daffyderp.rhylotic.core.designsystem.rememberHaptics
 
@@ -119,8 +120,7 @@ internal class DockFanState(open: Boolean) {
  * The primary action set into the dock. In the single-row dock it is a split button: one accent
  * pill centred on the dock's centre line, the icon in its main part and, past a hairline, a
  * chevron in its end ("more rises from here"), with its label in small caps under it like every
- * other cell. From [DockCompactCentreFontScale] the visible label is dropped ([showLabel] false)
- * to give the places room; the content description, TalkBack actions and targets are unchanged.
+ * other cell, at every text size (the places' labels step down to make room for it first).
  * Stacked (only when even normal-size labels can't share a row) it is an accent pill across the
  * dock, the label beside the icon and the chevron at its end.
  *
@@ -145,7 +145,6 @@ internal fun DockPrimaryButton(
     stacked: Boolean,
     labelStyle: androidx.compose.ui.text.TextStyle,
     modifier: Modifier = Modifier,
-    showLabel: Boolean = true,
 ) {
     val p = Rhy.palette
     val haptics = rememberHaptics()
@@ -238,7 +237,7 @@ internal fun DockPrimaryButton(
                 Box(Modifier.height(DockIconZone).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PrimaryFace(primary.icon, turn, hasMore)
                 }
-                if (showLabel) Text(label, style = labelStyle, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = DockLabelGap))
+                Text(label, style = labelStyle, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = DockLabelGap))
             }
         }
         if (!hasMore) {
@@ -491,9 +490,10 @@ private fun FanWindow(fan: DockFanState, ways: List<DockWay>, shown: Float) {
                 val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = c.maxHeight)) }
                 layout(c.maxWidth, c.maxHeight) {
                     var bottom = (hole.top - holePad - gap).toInt()
+                    // Every card on one centre line (one width, so one left edge): their margin rules
+                    // line up down the hand, and only the tilt fans them.
+                    val x = (hole.center.x - w / 2f).toInt().coerceIn(margin, (c.maxWidth - margin - w).coerceAtLeast(margin))
                     placeables.forEachIndexed { i, pl ->
-                        val nudge = FanNudge[i % FanNudge.size].roundToPx()
-                        val x = (hole.center.x - pl.width / 2f + nudge).toInt().coerceIn(margin, (c.maxWidth - margin - pl.width).coerceAtLeast(margin))
                         val y = (bottom - pl.height).coerceAtLeast(margin)
                         // The nearer the button, the higher in the hand: each card tucks under the one below it.
                         pl.place(x, y, zIndex = (placeables.size - i).toFloat())
@@ -507,12 +507,12 @@ private fun FanWindow(fan: DockFanState, ways: List<DockWay>, shown: Float) {
 }
 
 /**
- * Each card's tilt (degrees) and sideways nudge, nearest the button first: a loosely fanned hand,
- * not a menu. Neighbours' tilts differ by at most 3.4 degrees, which opens at most ~9.5 dp at the
- * corners of the widest (320 dp) card: less than [FanCardOverlap], so the cards touch all along.
+ * Each card's tilt (degrees), nearest the button first: a loosely fanned hand, not a menu. The cards
+ * share a left edge (no sideways nudge), so their red margin rules run on one line down the hand.
+ * Neighbours' tilts differ by at most 3.4 degrees, which opens at most ~9.5 dp at the corners of the
+ * widest (320 dp) card: less than [FanCardOverlap], so the cards touch all along.
  */
 private val FanTilt = floatArrayOf(-1.6f, 1.8f, -1.1f, 2.2f)
-private val FanNudge = listOf(0.dp, 10.dp, (-8).dp, 6.dp)
 
 /**
  * How far each card's foot tucks under the card below it, so the hand is one continuous backing
@@ -536,8 +536,8 @@ internal const val FanScrimDarkAlpha = 0.84f
 internal const val FanScrimLightAlpha = 0.55f
 
 /**
- * A way in the fan, as an index card: raised paper with a faint red margin rule, the icon left of
- * the rule, the name in the dock's small capitals and its hint in italic to the right. Under the
+ * A way in the fan, as an index card: raised paper with a fine edge and a soft shadow of its own
+ * ([stackedCardSurface]) and a faint red margin rule, the icon left of the rule, the name in the dock's small capitals and its hint in italic to the right. Under the
  * finger it lifts and takes the accent wash.
  */
 @Composable
@@ -573,7 +573,8 @@ private fun FanCard(way: DockWay, index: Int, tucked: Boolean, hovered: Boolean,
                 transformOrigin = TransformOrigin(0.5f, 1f)
             }
             .heightIn(min = 56.dp + foot)
-            .raisedSurface(p, RhyShapes.card, color = wash, lifted = true)
+            // Its own fine edge and soft shadow, so a card lying on the next reads as a card of its own.
+            .stackedCardSurface(p, RhyShapes.card, color = wash)
             .clip(RhyShapes.card)
             .drawBehind {
                 val x = (FanCardStart + iconSize + FanCardRuleGap).toPx()

@@ -228,9 +228,10 @@ fun LockedNotesSectionContent(
         if (fingerprintAvailable) SwitchRow("Unlock with fingerprint", "The password always works too.", fingerprintOn, onFingerprint)
         Spacer(Modifier.size(2.dp))
         com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Lock now", onLockNow, icon = RhyIcons.Lock, supporting = "Locked notes close until the password is given again.")
-        com.daffyderp.rhylotic.core.designsystem.RhyCardAction("New password", onChangePassword, icon = RhyIcons.Quill)
-        com.daffyderp.rhylotic.core.designsystem.RhyCardAction(if (hasRecoveryKey) "New recovery key" else "Make a recovery key", onRecoveryKey, icon = RhyIcons.Restore)
-        if (hasRecoveryKey) com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Forgot password?", onForgot, supporting = "Set a new one with the recovery key.")
+        // Every row carries an icon, so all the names start on one edge.
+        com.daffyderp.rhylotic.core.designsystem.RhyCardAction("New password", onChangePassword, icon = RhyIcons.Password)
+        com.daffyderp.rhylotic.core.designsystem.RhyCardAction(if (hasRecoveryKey) "New recovery key" else "Make a recovery key", onRecoveryKey, icon = RhyIcons.Key)
+        if (hasRecoveryKey) com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Forgot password?", onForgot, icon = RhyIcons.Unlock, supporting = "Set a new one with the recovery key.")
         if (!hasRecoveryKey) com.daffyderp.rhylotic.core.designsystem.RhyNotice("No recovery key yet: if you forget the password, locked notes can't be opened.", icon = RhyIcons.Warning, tone = com.daffyderp.rhylotic.core.designsystem.NoticeTone.Gilt)
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
     }
