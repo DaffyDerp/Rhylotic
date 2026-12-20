@@ -197,7 +197,6 @@ fun EditorScreen(
     val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
-    var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
     /**
      * Follows `[[Title]]`, `[[Title#Heading]]` or `[[Title#^block]]`: a missing note is made (by its
      * title, never with the anchor in it); an anchor opens the note at those words.
@@ -217,10 +216,11 @@ fun EditorScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
     // Back from the background after the vault re-locked: hide the text again.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (vm.state.value.isLocked && !data.locks.isOpen) vm.reloadLocked() }
+    // Leaving: links to the note follow a new title (no question asked), then back.
     val leave: () -> Unit = {
         scope.launch {
-            val prompt = vm.renamePrompt()
-            if (prompt == null) onBack() else renamePrompt = prompt
+            vm.linksFollowTitle()
+            onBack()
         }
     }
     BackHandler { leave() }
@@ -349,25 +349,6 @@ fun EditorScreen(
             ),
         )
     }
-    }
-
-    renamePrompt?.let { p ->
-        RhyAlertDialog(
-            onDismissRequest = { renamePrompt = null },
-            title = { Text("Update links?") },
-            text = {
-                Text(
-                    (if (p.count == 1) "1 note links" else "${p.count} notes link") +
-                        " to “${p.oldTitle}”. Point those links at “${p.newTitle}”?",
-                )
-            },
-            confirmButton = {
-                RhyTextButton(onClick = { scope.launch { vm.applyRename(p); renamePrompt = null; onBack() } }) { Text("Update links") }
-            },
-            dismissButton = {
-                RhyTextButton(onClick = { vm.keepOldLinks(); renamePrompt = null; onBack() }) { Text("Keep old links") }
-            },
-)
     }
 }
 

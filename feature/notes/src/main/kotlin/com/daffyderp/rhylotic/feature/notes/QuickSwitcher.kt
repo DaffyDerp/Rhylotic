@@ -76,6 +76,9 @@ fun QuickSwitcher(
     onCreateNote: (String) -> Unit,
     onDismiss: () -> Unit,
     initialQuery: String = "",
+    /** What the empty field says, and what TalkBack calls it (picking a note for split view says so). */
+    prompt: String = "Go to a note, or > for a command",
+    fieldLabel: String = "Go to a note",
 ) {
     val pal = Rhy.palette
     val s = Rhy.spacing
@@ -132,12 +135,12 @@ fun QuickSwitcher(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { choose(pick) }),
                     modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 56.dp).focusRequester(focus)
-                        .semantics { contentDescription = "Go to a note" }.testTag("switcher-field"),
+                        .semantics { contentDescription = fieldLabel }.testTag("switcher-field"),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.heightIn(min = 56.dp)) {
                             // One line, ending in an ellipsis before it would wrap (as find's placeholder does), so the caret sits at its start.
                             if (query.isEmpty()) Text(
-                                "Go to a note, or > for a command", style = Rhy.type.caption.copy(fontSize = 17.sp), color = pal.inkSoft,
+                                prompt, style = Rhy.type.caption.copy(fontSize = 17.sp), color = pal.inkSoft,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("switcher-placeholder"),
                             )
                             inner()

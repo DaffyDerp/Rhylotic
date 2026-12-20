@@ -34,7 +34,9 @@ class EditorPendingRenameTest : EditorTestBase() {
 
         vm.setTitle("Big cats"); advanceUntilIdle()
         assertEquals(1, repo.pendingRenames().size)
-        vm.keepOldLinks(); advanceUntilIdle()
+        // Leaving the note (any way) points the links at the new title and clears it.
+        assertEquals(1, vm.linksFollowTitle()); advanceUntilIdle()
         assertEquals(emptyList<PendingRename>(), repo.pendingRenames())
+        assertEquals("see [[Big cats]]", repo.getNote(repo.idForTitle("Other")!!)!!.body)
     }
 }
