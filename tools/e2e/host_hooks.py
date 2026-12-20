@@ -93,7 +93,19 @@ def widget_tap(arg):
     return "opened"
 
 
+def crash_app(arg):
+    """Crashes Rhylotic the way a bug would: `am crash` makes the app's main thread throw, which goes
+    through its uncaught-exception handler (the crash catcher) and ends the process."""
+    adb("shell", f"am crash {PKG}")
+    for _ in range(20):
+        if not adb("shell", f"pidof {PKG}", check=False):
+            return "crashed"
+        time.sleep(0.5)
+    return "crash sent (process still running)"
+
+
 ACTIONS = {
+    "crash_app": crash_app,
     "widget_tap": widget_tap,
     "device_time": device_time,
     "hold": hold,

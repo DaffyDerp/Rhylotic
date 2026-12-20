@@ -245,6 +245,15 @@ All live in `core:designsystem` and are the only versions used.
   Close. Nothing floats over content: the list ends with breathing room.
 - **Backup nudge:** a gilt notice slip: "Last backup 3 weeks ago" on one line, "Back up now"
   under it, in the theme's gilt darkened only as far as it needs to reach 4.5:1.
+- **Crash notice:** on the launch after a crash, at the top of the notes list in the backup
+  nudge's place (it stands in for the nudge: one notice at a time), never a system dialog. A gilt
+  slip (gentle, not an alarm): the info mark in ink, "Something went wrong last time" in Literata
+  15 sp semibold (as a card action's title), one `inkSoft` Body line saying a report was saved with no note text, then "Share the report"
+  (semibold) and "Dismiss" as ink text buttons under the words, wrapping onto two lines at large
+  text. Share opens the system share sheet with the report file; Dismiss deletes it.
+- **Settings → About:** the last card, above the colophon: one caption line saying what Send
+  feedback's file holds (and that it has no note text), then the "Send feedback" card action
+  (quill icon, chevron), which reads "Preparing…" while the file is made.
 - **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
   Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
   than truncating.

@@ -1,0 +1,75 @@
+# Journey 14: a crash, then the next launch. Rhylotic crashes while a note is open (the host sends
+# `am crash`, which throws on the app's main thread like a real bug); the next launch shows
+# "Something went wrong last time". Dismiss deletes the report; after a second crash, Share the
+# report opens the system share sheet with the file. Host check (checks/14-crash-report.sh): the
+# report on the phone has the stack trace and the recent log, and none of the note's words.
+appId: com.daffyderp.rhylotic
+name: "14 Crash report: the notice after a crash, Dismiss, Share the report"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Wintermoth ledger"
+      BODY: "Copperline thimbles in the second drawer."
+# A note is open when it crashes.
+- tapOn: "Wintermoth ledger.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: crash_app
+# Android may show its own "keeps stopping" dialog; close it if it does.
+- tapOn:
+    text: "(?i)close app|ok"
+    optional: true
+- launchApp
+- extendedWaitUntil:
+    visible: "Something went wrong last time"
+    timeout: 20000
+- assertVisible: ".*no note text.*"
+- takeScreenshot: 14-notice
+# Dismiss: the notice goes, and stays gone on the next launch (the report was deleted).
+- tapOn: "Dismiss"
+- assertNotVisible: "Something went wrong last time"
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Wintermoth ledger.*"
+    timeout: 20000
+- assertNotVisible: "Something went wrong last time"
+
+# A second crash, from the notes list this time.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: crash_app
+- tapOn:
+    text: "(?i)close app|ok"
+    optional: true
+- launchApp
+- extendedWaitUntil:
+    visible: "Something went wrong last time"
+    timeout: 20000
+- tapOn: "Share the report"
+# The system share sheet, previewing the report file (Android 10+ doesn't show a share sheet's title).
+- extendedWaitUntil:
+    visible: "(?i).*(last-crash|share).*"
+    timeout: 10000
+- takeScreenshot: 14-share-sheet
+- back
+- extendedWaitUntil:
+    visible: "Wintermoth ledger.*"
+    timeout: 10000
+- assertNotVisible: "Something went wrong last time"
+# Shared: not offered again on the next launch (the report stays for Send feedback).
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Wintermoth ledger.*"
+    timeout: 20000
+- assertNotVisible: "Something went wrong last time"

@@ -76,6 +76,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        logIntent("new intent", intent)
         // Recreate the content's view of the intent so a reminder tap while open still navigates.
         setIntent(intent)
         recreate()
@@ -83,6 +84,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) logIntent("opened by", intent)
         val data = (application as RhyloticApplication).data
         // Benchmark builds only: seed sample notes so the list and the Web can be measured at size.
         // Seeded once per install (a flag in plain prefs), so later launches measure the app, not the seeding.
@@ -136,6 +138,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
     }
+}
+
+/** For the recent log: how the app was opened (the action and the extras' names, never their values). */
+private fun logIntent(what: String, intent: android.content.Intent?) {
+    val keys = runCatching { intent?.extras?.keySet()?.sorted()?.joinToString() }.getOrNull().orEmpty()
+    com.daffyderp.rhylotic.core.model.RhyLog.i("Intent", "$what ${intent?.action ?: "no action"}${if (keys.isNotEmpty()) " with $keys" else ""}")
 }
 
 /**
@@ -282,6 +290,14 @@ private const val NAV_MS = 220
 @Composable
 private fun RhyloticNavHost() {
     val nav = rememberNavController()
+    // The recent log names each screen as it opens, by its route pattern ("note/{id}…"): never a note's id or words.
+    DisposableEffect(nav) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            com.daffyderp.rhylotic.core.model.RhyLog.i("Nav", destination.route?.substringBefore('?') ?: "unknown")
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
     // A tapped task reminder opens the Tasks screen.
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     androidx.compose.runtime.LaunchedEffect(activity?.intent) {
@@ -386,7 +402,11 @@ private fun RhyloticNavHost() {
                     templateRequest = templateRequest,
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
-                        com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.goPlace(Place.Settings) })
+                        // After a crash its notice stands in for the backup nudge: one notice at a time.
+                        androidx.compose.foundation.layout.Column {
+                            val crashShown = com.daffyderp.rhylotic.crash.CrashNotice(app.crashReports)
+                            if (!crashShown) com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.goPlace(Place.Settings) })
+                        }
                     },
                 )
             }
@@ -500,6 +520,7 @@ private fun RhyloticNavHost() {
                         com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
                         com.daffyderp.rhylotic.feature.notes.StorageSection()
                         com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
+                        com.daffyderp.rhylotic.crash.AboutSection((context.applicationContext as RhyloticApplication).crashReports)
                     },
                 )
             }

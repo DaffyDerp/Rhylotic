@@ -14,5 +14,10 @@ internal inline fun <T> traced(name: String, logOverMs: Long = 50, block: () -> 
         android.os.Trace.endSection()
         val ms = (System.nanoTime() - t0) / 1_000_000
         if (ms >= logOverMs) android.util.Log.i("RhyBench", "$name took $ms ms")
+        // The recent log (crash reports, Send feedback) keeps only the slow ones: the step's name and its time.
+        if (ms >= SLOW_MS) com.daffyderp.rhylotic.core.model.RhyLog.i("Slow", "$name took $ms ms")
     }
 }
+
+/** A step this long is worth a line in the recent log (three dropped frames). */
+internal const val SLOW_MS = 50L

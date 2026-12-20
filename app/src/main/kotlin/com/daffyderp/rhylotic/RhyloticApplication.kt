@@ -22,8 +22,20 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
     /** Keeps reminder jobs in step with tasks while the app runs (WorkManager carries them otherwise). */
     private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
+    /** The last crash's report, its notice and Send feedback (all on this phone only). */
+    val crashReports: com.daffyderp.rhylotic.crash.CrashReports by lazy {
+        com.daffyderp.rhylotic.crash.CrashReports(this, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.BUILD_TYPE)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        // First, so a crash anywhere after this leaves a report (then ends the app as before).
+        com.daffyderp.rhylotic.core.model.RhyLog.sink = { level, tag, message ->
+            android.util.Log.println(if (level == 'E') android.util.Log.ERROR else if (level == 'W') android.util.Log.WARN else android.util.Log.INFO, "Rhy.$tag", message)
+        }
+        com.daffyderp.rhylotic.crash.CrashCatcher.install(crashReports)
+        com.daffyderp.rhylotic.core.model.RhyLog.i("App", "started ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE}) on API ${android.os.Build.VERSION.SDK_INT}")
+        registerActivityLifecycleCallbacks(LifecycleLog)
         // Fonts and the grain shader load on a background thread while the activity is created.
         com.daffyderp.rhylotic.core.designsystem.RhyWarmup.start(this)
         appScope.launch {
@@ -35,13 +47,17 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
                 .debounce(2_000)
                 .map { list -> com.daffyderp.rhylotic.core.model.Reminders.upcoming(list, java.time.LocalDateTime.now()).map { it.key to it.at } }
                 .distinctUntilChanged()
-                .collect { runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) } }
+                .collect {
+                    runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) }
+                        .onFailure { com.daffyderp.rhylotic.core.model.RhyLog.e("Reminders", "sync failed", it) }
+                }
         }
         appScope.launch {
             kotlinx.coroutines.delay(STARTUP_QUIET_MS)
             // Undo files of notes since locked or deleted (one left by a crash, or by an older build
             // that could save after a lock) go: a locked note's text must not sit on disk in the clear.
             runCatching { com.daffyderp.rhylotic.feature.notes.editor.UndoStore(this@RhyloticApplication).keepOnly(data.notes.unlockedIds()) }
+                .onFailure { com.daffyderp.rhylotic.core.model.RhyLog.e("Undo", "clean-up of undo files failed", it) }
         }
         appScope.launch {
             kotlinx.coroutines.delay(STARTUP_QUIET_MS)
@@ -49,13 +65,38 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
             kotlinx.coroutines.flow.combine(data.notes.widgetStamp, data.settings.settings.map { it.appLock }) { a, b -> a to b }
                 .debounce(2_000)
                 .distinctUntilChanged()
-                .collect { runCatching { NotesWidget.refresh(this@RhyloticApplication) } }
+                .collect { runCatching { NotesWidget.refresh(this@RhyloticApplication) }.onFailure { com.daffyderp.rhylotic.core.model.RhyLog.e("Widget", "refresh failed", it) } }
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.daffyderp.rhylotic.core.model.RhyLog.i("App", "trim memory, level $level")
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.daffyderp.rhylotic.core.model.RhyLog.w("App", "low memory")
     }
 
     override val backupManager: BackupManager by lazy {
         BackupManager(this, data.backups, BackupPrefs(this), KeystoreSecretBox(), BuildConfig.VERSION_NAME)
     }
+}
+
+/** Each screen of the app (by class) coming and going, for the recent log. Nothing about what's on it. */
+private object LifecycleLog : android.app.Application.ActivityLifecycleCallbacks {
+    private fun log(a: android.app.Activity, what: String) = com.daffyderp.rhylotic.core.model.RhyLog.i("Activity", "${a.javaClass.simpleName} $what")
+    override fun onActivityCreated(a: android.app.Activity, saved: android.os.Bundle?) {
+        val c = a.resources.configuration
+        log(a, "created${if (saved != null) " (restored)" else ""}, ${c.screenWidthDp}×${c.screenHeightDp} dp, text ${c.fontScale}×, ${if (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait"}")
+    }
+    override fun onActivityStarted(a: android.app.Activity) = log(a, "started")
+    override fun onActivityResumed(a: android.app.Activity) = log(a, "resumed")
+    override fun onActivityPaused(a: android.app.Activity) = log(a, "paused")
+    override fun onActivityStopped(a: android.app.Activity) = log(a, "stopped")
+    override fun onActivitySaveInstanceState(a: android.app.Activity, out: android.os.Bundle) = Unit
+    override fun onActivityDestroyed(a: android.app.Activity) = log(a, "destroyed${if (a.isChangingConfigurations) " (configuration change)" else ""}")
 }
 
 /** How long background upkeep (reminders, the widget) waits after launch before reading notes. */

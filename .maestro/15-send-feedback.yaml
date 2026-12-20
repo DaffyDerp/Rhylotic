@@ -1,0 +1,28 @@
+# Journey 15: Settings → About → Send feedback. The file (app version, phone, recent log, last crash)
+# goes to the system share sheet. Host check (checks/15-send-feedback.sh): the file on the phone has
+# the app and phone lines and the recent log, and none of the note's words.
+appId: com.daffyderp.rhylotic
+name: "15 Send feedback: About, the file through the share sheet"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Ambergrist tally"
+      BODY: "Larkspindle seeds for the east bed."
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Send feedback"
+    direction: DOWN
+- assertVisible: ".*No note text.*"
+- takeScreenshot: 15-about
+- tapOn: "Send feedback"
+- extendedWaitUntil:
+    visible: "(?i).*(rhylotic-feedback|share).*"
+    timeout: 10000
+- takeScreenshot: 15-share-sheet
+- back
+- extendedWaitUntil:
+    visible: "Send feedback"
+    timeout: 10000

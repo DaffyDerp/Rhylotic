@@ -65,6 +65,7 @@ class ScreenshotTest {
     val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
         "notes-backup-nudge" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.feature.backup.BackupNudgeContent("Last backup 3 weeks ago", "Back up now", {}, {}) }) },
+        "notes-crash-notice" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.crash.CrashNoticeContent(visible = true, onShare = {}, onDismiss = {}) }) },
         "notes-selecting" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialSelection = listOf(SampleData.summaries[1].id, SampleData.summaries[2].id)) },
         "notes-tag-filter" to { NotesListContent(SampleData.tagFiltered, SampleData.paged(SampleData.summaries.filter { "novel" in it.tags }), NotesListActions()) },
         "tag-sheet" to { TagSheetContent(SampleData.tags, selected = "novel", onPick = {}, onRename = {}) },
@@ -272,6 +273,8 @@ class ScreenshotTest {
         "settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
         // Whole pages (shot on a 3000dp-tall canvas by settingsWhole): Settings as it ships, every
         // section in the app's order, and each state seen in place among the others.
+        // Settings → About as the row a person finds above the colophon (the other sections left out so it shows on a phone).
+        "settings-about" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.crash.AboutSectionContent() }) } },
         "page-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
         "page-settings-backing-up" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(backupBusy = true, backupStatus = "Saved “Rhylotic backup 2026-12-18.sealed”.") }) } },
         "page-settings-locks-new" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(locksSetUp = false) }) } },
@@ -571,4 +574,5 @@ private fun allSections(
     com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = locksSetUp, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = locksSetUp, message = null)
     com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, emptyList(), 0), checked = true, message = null)
     com.daffyderp.rhylotic.feature.notes.ActivityLink {}
+    com.daffyderp.rhylotic.crash.AboutSectionContent()
 }
