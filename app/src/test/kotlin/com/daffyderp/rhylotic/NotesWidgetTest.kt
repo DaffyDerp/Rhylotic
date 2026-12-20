@@ -20,7 +20,7 @@ class NotesWidgetTest {
 
     @Test fun listsPinnedThenRecentAndHidesEverythingWhenLocked() = runBlocking {
         val notes = app.data.notes
-        val old = notes.createNote(title = "Seed list", body = "Foxglove", now = 1_000)
+        val old = notes.createNote(title = "Character notes", body = "Mara Quinn", now = 1_000)
         notes.createNote(title = "Shop hours", body = "Nine to five", now = 3_000)
         notes.createNote(title = "", body = "untitled thought", now = 2_000)
         notes.setPinned(old, true)
@@ -28,7 +28,7 @@ class NotesWidgetTest {
         f.onDataSetChanged()
         assertEquals(3, f.count)
         fun title(i: Int) = (f.getViewAt(i).apply(app, null) as android.view.ViewGroup).findViewById<TextView>(R.id.widget_item_title).text.toString()
-        assertEquals(listOf("📌 Seed list", "Shop hours", "Untitled"), (0 until 3).map(::title))
+        assertEquals(listOf("📌 Character notes", "Shop hours", "Untitled"), (0 until 3).map(::title))
 
         // "Lock Rhylotic" on: no titles on the home screen.
         app.data.locks.setUp("pw".toCharArray())

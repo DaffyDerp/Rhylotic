@@ -49,7 +49,7 @@ class DropCapLayoutTest {
     /** Capitals only (flat tops, flat bottoms), so ink edges are exactly cap height and baseline. */
     private val capitals = List(30) { i -> "HHHHHHHH".take(2 + (i * 5) % 7) }.joinToString(" ")
 
-    private fun note(body: String) = SampleData.editorFormatted.copy(title = "Planting", body = body)
+    private fun note(body: String) = SampleData.editorFormatted.copy(title = "Chapter one", body = body)
 
     @Test fun capTopAndBaselineMeetLinesOneAndThreeInEveryFontAndScale() {
         var font by mutableStateOf(FontChoice.SERIF)
@@ -151,12 +151,12 @@ class DropCapLayoutTest {
     }
 
     /**
-     * The review's case: font scale 2.0 on a 360dp phone, where the cap left "oved the / foxgloves / to
-     * the shade". Now the paragraph opens with a raised initial: no column, line 2 at the text edge.
+     * The review's case: font scale 2.0 on a 360dp phone, where the cap left a ragged column of one or two
+     * words a line. Now the paragraph opens with a raised initial: no column, line 2 at the text edge.
      */
     @Test fun atTheLargestTextOnASmallPhoneTheParagraphOpensWithARaisedInitialNotARaggedCap() {
-        val para = "Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, " +
-            "staked against the wind that comes over the field in March. The soil there is heavy, so each hole got a spadeful of grit."
+        val para = "Mara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail " +
+            "while the harbour lights went out one by one behind her. The deck was wet, so she kept to the lee of the wheelhouse."
         var font by mutableStateOf(FontChoice.SERIF)
         var density by mutableStateOf<Density?>(null)
         compose.setContent {
@@ -288,9 +288,9 @@ class DropCapLayoutTest {
     }
 
     @Test fun talkBackReadsTheParagraphOnceAndWhole() {
-        val para = "Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, " +
-            "staked against the wind that comes over the field in March. See [[Seed list]] for the rest."
-        val spoken = para.replace("[[Seed list]]", "Seed list")
+        val para = "Mara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail " +
+            "while the harbour lights went out one by one behind her. See [[Character notes]] for the rest."
+        val spoken = para.replace("[[Character notes]]", "Character notes")
         compose.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 RhyloticTheme { Surface(Modifier.fillMaxSize()) { EditorContent(note(para), emptyList(), emptyList(), EditorActions()) } }
@@ -306,6 +306,6 @@ class DropCapLayoutTest {
         // Its link is still reachable without touch.
         val node = compose.onNode(hasText(spoken)).fetchSemanticsNode()
         val actions = node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
-        assertTrue(actions.toString(), "Open Seed list" in actions)
+        assertTrue(actions.toString(), "Open Character notes" in actions)
     }
 }

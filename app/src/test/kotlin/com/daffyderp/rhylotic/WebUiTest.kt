@@ -29,9 +29,9 @@ class WebUiTest {
         var opened: String? = null
         compose.setContent { RhyloticTheme { WebContent(SampleData.webLoaded(), focusId = null, onOpenNote = { opened = it }) } }
         compose.onNodeWithContentDescription("Find a note in the Web (as a list)").performClick()
-        compose.onNodeWithText("Find a note").performTextInput("fox")
+        compose.onNodeWithText("Find a note").performTextInput("ferry")
         // The same action TalkBack performs on a double tap.
-        compose.onNodeWithText("Foxglove care").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Ferry timetable").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithText("Linked with 2 notes").assertIsDisplayed()
         compose.onNodeWithText("Open note").performClick()
@@ -40,7 +40,7 @@ class WebUiTest {
 
     @Test fun aroundAndWholeWebSwitch() {
         compose.setContent { RhyloticTheme { WebContent(SampleData.webLoaded(), focusId = "w1") } }
-        compose.onNodeWithText("Around Seed list").assertIsDisplayed()
+        compose.onNodeWithText("Around Character notes").assertIsDisplayed()
         compose.onNodeWithText("Whole Web").performClick()
         compose.onNodeWithText("Web").assertIsDisplayed()
     }

@@ -41,13 +41,13 @@ class FindInNoteUiTest {
     @Test fun aSearchResultOpensWithItsWordFound() {
         var opened: Pair<String, String>? = null
         compose.setContent { RhyloticTheme { com.daffyderp.rhylotic.feature.notes.NotesListContent(SampleData.searching, SampleData.paged(SampleData.searchResults), com.daffyderp.rhylotic.feature.notes.NotesListActions(onOpenSearchResult = { id, w -> opened = id to w }), initialSearchOpen = true) } }
-        compose.onNodeWithText("Foxglove care").performClick()
-        org.junit.Assert.assertEquals(SampleData.searchResults[2].id to "foxglove", opened)
+        compose.onNodeWithText("Ferry timetable").performClick()
+        org.junit.Assert.assertEquals(SampleData.searchResults[2].id to "ferry", opened)
     }
 
     @Test fun aNoteOpenedWithAWordShowsTheTextAndTheMatch() {
         var formatted: Boolean? = null
-        compose.setContent { RhyloticTheme { EditorContent(SampleData.editorFormatted, emptyList(), emptyList(), EditorActions(onFormatted = { formatted = it }), initialFind = "foxglove") } }
+        compose.setContent { RhyloticTheme { EditorContent(SampleData.editorFormatted, emptyList(), emptyList(), EditorActions(onFormatted = { formatted = it }), initialFind = "ferry") } }
         compose.waitForIdle()
         org.junit.Assert.assertEquals(false, formatted) // switched to the text, where matches can be marked
         compose.onNodeWithText("1 of", substring = true).assertExists()
