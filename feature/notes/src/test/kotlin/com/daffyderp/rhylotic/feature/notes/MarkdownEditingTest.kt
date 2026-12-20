@@ -42,6 +42,23 @@ class MarkdownEditingTest {
         assertNull(M.linkQuery(Edit("done [[Note]] after", 19)))
     }
 
+    @Test fun theLinkBeingTypedIsReadBackFromTheCursorOnly() {
+        assertEquals("abc", M.linkQuery(Edit("x [[[abc", 8)))
+        assertNull(M.linkQuery(Edit("[[a[b", 5)))
+        assertNull("a link never spans lines", M.linkQuery(Edit("[[Note\nmore", 11)))
+        assertNull(M.linkQuery(Edit("[[Note|label", 12)))
+        assertNull(M.linkQuery(Edit("[[Note#part", 11)))
+        // A 100,000-word note: the cursor near the end, after a `[[` early on that never closed.
+        val long = "[[" + "word ".repeat(100_000)
+        assertNull("only the last ${M.LINK_QUERY_REACH} characters are read", M.linkQuery(Edit(long, long.length)))
+        val typing = long + "\nsee [[Gar"
+        val t0 = System.nanoTime()
+        repeat(10_000) { assertEquals("Gar", M.linkQuery(Edit(typing, typing.length))) }
+        val each = (System.nanoTime() - t0) / 10_000
+        assert(each < 50_000) { "each look took ${each / 1000} µs" }
+        // Whole-note copies and a regex over them took milliseconds each: about 0.5 MB per keystroke.
+    }
+
     @Test fun aPastedAddressCanBecomeALink() {
         val old = "See  for details"
         val new = "See https://www.example.com/seeds/ for details"

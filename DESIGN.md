@@ -297,6 +297,16 @@ All live in `core:designsystem` and are the only versions used.
 ### Writing tools (section 2) and finding things (section 4)
 - **View switch:** "Write | Read" in words in the editor's top bar, a two-segment control as wide
   as its words; its labels hold at 1.3× text so the bar keeps one row on a 360 dp phone at 2.0.
+- **Undo and Redo:** beside the view switch while writing; they walk the writing view's own
+  word-by-word history (kept across sessions), exactly as Ctrl+Z and Ctrl+Shift+Z do, and are drawn
+  disabled (as an `IconButton` is) when there is nothing to take back. One keystroke is one step,
+  whatever the editor did after it: Enter that continues or ends a list, a smart quote, dash or
+  ellipsis all come back in one Undo. Read has no Undo: a version put back from Read opens the note
+  for writing first, so Undo can take it out again.
+- **Typewriter scrolling:** the line being written stays 42% down the visible page (above the
+  keyboard when it is open), at the end of a note too: the page keeps room after its last line
+  of 58% of what is visible, so the last line rises to the same place instead of sitting low and
+  jumping once text appears below it.
 - **Outline panel:** a sheet titled in Display type; one row per heading, indented 16 dp a level,
   higher levels reading stronger: parts and chapters (`#`) in the title cut at 18 sp semibold ink,
   scenes (`##`) at 16 sp medium ink, deeper levels at 15.5 sp regular `inkSoft`; the section's word
@@ -383,6 +393,9 @@ All live in `core:designsystem` and are the only versions used.
   text as an italic caption close below; the same in Read. Under Lamplight pictures are drawn at
   0.85 brightness, in Write and Read, so a white page doesn't glare: the note's cover and a
   collection card's picture cover too.
+  A picture is decoded no wider than the page it is shown on, off the main thread; until it arrives
+  its line holds a plain block of the code well's wash (`sunken`) in the picture's own proportions
+  and rounded corners, so nothing moves when the picture takes its place.
 - **Format bar:** docked, not floating: the tools on one opaque paper strip under a hairline,
   the full width, flush with the gesture bar or the keyboard; the page ends at its top. The tools
   themselves keep to the reading column, centred under the text.

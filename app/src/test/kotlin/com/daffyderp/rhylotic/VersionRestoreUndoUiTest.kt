@@ -67,7 +67,7 @@ class VersionRestoreUndoUiTest {
             RhyloticTheme {
                 EditorContent(
                     state, emptyList(), listOf(version),
-                    EditorActions(onTitle = vm::setTitle, onBody = vm::setBody, onFormatted = vm::setFormatted, onUndo = vm::undo, onRedo = vm::redo, onRestoreVersion = vm::restoreVersion),
+                    EditorActions(onTitle = vm::setTitle, onBody = vm::setBody, onFormatted = vm::setFormatted, onRestoreVersion = vm::restoreVersion),
                 )
             }
         }
@@ -99,6 +99,29 @@ class VersionRestoreUndoUiTest {
         compose.onNodeWithContentDescription("Undo").performClick()
         compose.waitForNoteText(typed)
         compose.waitUntil(5_000) { vm.state.value.body == typed }
+    }
+
+    /** From Read (which has no Undo) the note opens for writing and the version comes back there, as one step Undo takes out. */
+    @Test fun aVersionPutBackFromReadCanBeUndone() {
+        val id = runBlocking { repo.createNote(title = "Chapter", body = now) }
+        val vm = EditorViewModel(id, isNew = false, notes = repo, appScope = appScope)
+        compose.waitUntil(5_000) { vm.state.value.note != null }
+        assertEquals("a note with text opens in Read", true, vm.state.value.formatted)
+        compose.setContent {
+            val state by vm.state.collectAsState()
+            RhyloticTheme { EditorContent(state, emptyList(), listOf(version), EditorActions(onTitle = vm::setTitle, onBody = vm::setBody, onFormatted = vm::setFormatted, onRestoreVersion = vm::restoreVersion)) }
+        }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Version history").performClick()
+        compose.onNodeWithTag("version-7").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Restore the whole version")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Restore the whole version").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForNoteText(then)
+        assertEquals(false, vm.state.value.formatted)
+        compose.waitUntil(5_000) { vm.state.value.body == then }
+        compose.onNodeWithContentDescription("Undo").performClick()
+        compose.waitForNoteText(now)
+        compose.waitUntil(5_000) { vm.state.value.body == now }
     }
 
     @Test fun theWholeVersionBackIsOneUndoStep() {

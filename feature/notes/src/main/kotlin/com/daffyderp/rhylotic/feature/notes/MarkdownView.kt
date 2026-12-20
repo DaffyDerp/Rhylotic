@@ -521,12 +521,6 @@ interface AttachmentResolver {
 
 val LocalAttachments = androidx.compose.runtime.staticCompositionLocalOf<AttachmentResolver?> { null }
 
-/**
- * Largest edge an attachment image is decoded at: sharp on any phone screen
- * while keeping one decoded picture well under 10 MB of memory.
- */
-private const val IMAGE_MAX_PX = 1600
-
 private sealed interface ImageLoad {
     data object Loading : ImageLoad
     data class Loaded(val bitmap: androidx.compose.ui.graphics.ImageBitmap) : ImageLoad
@@ -534,13 +528,16 @@ private sealed interface ImageLoad {
 }
 
 @Composable
-private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
+private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val colors = MaterialTheme.colorScheme
     val id = block.target.removePrefix("att:").takeIf { block.target.startsWith("att:") }
-    fun load(): ImageLoad = id?.let { attachments?.file(it) }?.let(::decodeSampled)?.let { ImageLoad.Loaded(it) } ?: ImageLoad.Missing
+    // Decoded for the page's width (as in Write, sharing its cache), never larger.
+    val page = constraints.maxWidth.takeIf { it != androidx.compose.ui.unit.Constraints.Infinity && it > 0 } ?: androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels
+    fun cached(): ImageLoad? = id?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.cached(block.target, page) }?.let { ImageLoad.Loaded(it.asImageBitmap()) }
+    fun load(): ImageLoad = id?.let { attachments?.file(it) }?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.load(block.target, it, page) }?.let { ImageLoad.Loaded(it.asImageBitmap()) } ?: ImageLoad.Missing
     // Previews and screenshots decode at once so they show the real picture; the app decodes off the main thread.
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
-    val state = androidx.compose.runtime.produceState(initialValue = if (inspection) load() else ImageLoad.Loading, id) {
+    val state = androidx.compose.runtime.produceState(initialValue = cached() ?: if (inspection) load() else ImageLoad.Loading, id, page) {
         if (value == ImageLoad.Loading) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
     }.value
     val (caption, width) = com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt(block.alt)
@@ -572,15 +569,9 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
     }
 }
 
-internal fun decodeSampled(file: java.io.File, maxPx: Int = IMAGE_MAX_PX): androidx.compose.ui.graphics.ImageBitmap? {
-    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    android.graphics.BitmapFactory.decodeFile(file.path, bounds)
-    if (bounds.outWidth <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
-    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-    return android.graphics.BitmapFactory.decodeFile(file.path, opts)?.asImageBitmap()
-}
+/** [file] decoded no wider than [widthPx] (see [com.daffyderp.rhylotic.feature.notes.editor.Pictures.decode]); call off the main thread. */
+internal fun decodeSampled(file: java.io.File, widthPx: Int): androidx.compose.ui.graphics.ImageBitmap? =
+    com.daffyderp.rhylotic.feature.notes.editor.Pictures.decode(file, widthPx)?.asImageBitmap()
 
 
 /** Finds notes by title for embeds; provided by the editor. */
@@ -668,8 +659,10 @@ internal fun CoverImage(target: String, modifier: Modifier = Modifier) {
     val attachments = LocalAttachments.current
     val id = target.removePrefix("att:")
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
-    fun load() = attachments?.file(id)?.let(::decodeSampled)
-    val bitmap = androidx.compose.runtime.produceState(if (inspection) load() else null, id) {
+    // As wide as the screen at most (the cover spans the page), from the cache Write and Read share.
+    val page = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels
+    fun load() = attachments?.file(id)?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.load(target, it, page) }?.asImageBitmap()
+    val bitmap = androidx.compose.runtime.produceState(com.daffyderp.rhylotic.feature.notes.editor.Pictures.cached(target, page)?.asImageBitmap() ?: if (inspection) load() else null, id, page) {
         if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
     }.value ?: return
     androidx.compose.foundation.Image(

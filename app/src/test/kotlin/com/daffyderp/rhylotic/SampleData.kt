@@ -90,7 +90,7 @@ object SampleData {
         }.collectAsLazyPagingItems()
 
     val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, tags = listOf("chapter-3"), formatted = true)
-    val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)
+    val editorRaw = editorFormatted.copy(formatted = false)
     val editorMissing = EditorState(loading = false, missing = true)
 
     // ----- Daily notes: a fixed "today" so the strip looks the same every run -----
@@ -108,7 +108,7 @@ object SampleData {
     )
     /** A daily note open in the editor: the strip under the title, the day selected. */
     val editorDaily = editorRaw.copy(
-        title = "2026-12-19", tags = emptyList(), canUndo = false,
+        title = "2026-12-19", tags = emptyList(),
         body = "Wrote 900 words of the storm chapter before work. Mara still sounds too calm.\n\n- [x] Back up the manuscript\n- [ ] Send the short story to Harbour Review\n\nTomorrow: the lighthouse scene, from the keeper's side.",
     )
     val backlinks = listOf(notes[2], notes[5])
