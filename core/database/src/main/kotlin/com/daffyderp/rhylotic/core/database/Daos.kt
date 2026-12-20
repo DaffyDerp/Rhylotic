@@ -248,6 +248,10 @@ interface NoteDao {
     @Query("SELECT COUNT(*) FROM notes WHERE trashedAt IS NULL AND archivedAt IS NOT NULL")
     fun observeArchivedCount(): Flow<Int>
 
+    /** Live notes inside a folder (templates aside): the library's top says where they are when it holds none itself. */
+    @Query("SELECT COUNT(*) FROM notes WHERE trashedAt IS NULL AND archivedAt IS NULL AND folderId IS NOT NULL AND folderId != 'rhy:templates'")
+    fun observeFiledCount(): Flow<Int>
+
     /** Status labels in use (live notes), most used first: the filter's choices. */
     @Query("SELECT status AS tag, COUNT(*) AS count FROM notes WHERE trashedAt IS NULL AND archivedAt IS NULL AND status IS NOT NULL GROUP BY lower(status) ORDER BY count DESC, status")
     fun observeStatusCounts(): Flow<List<TagCount>>

@@ -172,6 +172,8 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     val favoriteCount: Flow<Int> = notes.observeFavoriteCount()
     val archivedCount: Flow<Int> = notes.observeArchivedCount()
+    /** Live notes that are in a folder (not templates). */
+    val filedCount: Flow<Int> = notes.observeFiledCount()
     /** Status labels in use, most used first. */
     val statusCounts: Flow<List<TagCount>> = notes.observeStatusCounts()
 

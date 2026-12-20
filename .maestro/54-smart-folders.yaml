@@ -1,4 +1,4 @@
-# Depth 5: smart folders. From the home's New smart folder: a name, #novel and Draft, the live count,
+# Depth 5: smart folders. From the home's Places (opened: it starts folded), New smart folder: a name, #novel and Draft, the live count,
 # Save; its place lists only the matching note; Edit adds Done; Delete, then Undo on the home.
 appId: com.daffyderp.rhylotic
 name: "54 Smart folders: make, edit, delete with Undo"
@@ -27,6 +27,12 @@ tags: [journey, depth]
 - tapOn: "Status…"
 - tapOn: "Draft"
 - tapOn: "Back to notes"
+- scrollUntilVisible:
+    element:
+      id: "home-places"
+    direction: DOWN
+- tapOn:
+    id: "home-places"
 - scrollUntilVisible:
     element:
       id: "place-new-smart"

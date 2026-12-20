@@ -109,6 +109,9 @@ data class PlaceActions(
     val onFavorite: (NoteSummary, Boolean) -> Unit = { _, _ -> },
     val onArchive: (NoteSummary) -> Unit = {},
     val onUnarchive: (NoteSummary) -> Unit = {},
+    val onPin: (NoteSummary) -> Unit = {},
+    val onMove: (NoteSummary, String?) -> Unit = { _, _ -> },
+    val onTrash: (NoteSummary) -> Unit = {},
     val onEditSmart: () -> Unit = {},
     val onDeleteSmart: () -> Unit = {},
 )
@@ -141,6 +144,22 @@ fun PlaceListScreen(kind: PlaceKind, smartId: String?, onBack: () -> Unit, onOpe
                     data.notes.unarchive(listOf(n.id))
                     val r = snackbar.showSnackbar("“${n.displayTitle}” is back in your notes", actionLabel = "Undo", withDismissAction = true)
                     if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) data.notes.archive(listOf(n.id))
+                }
+            },
+            onPin = { n -> scope.launch { data.notes.setPinned(n.id, !n.pinned) } },
+            onMove = { n, f ->
+                scope.launch {
+                    val was = n.folderId
+                    data.notes.moveToFolder(n.id, f)
+                    val r = snackbar.showSnackbar("Moved “${n.displayTitle}” to ${folderLabel(f, folders)}", actionLabel = "Undo", withDismissAction = true)
+                    if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) data.notes.moveToFolder(n.id, was)
+                }
+            },
+            onTrash = { n ->
+                scope.launch {
+                    data.notes.trash(n.id)
+                    val r = snackbar.showSnackbar("Moved “${n.displayTitle}” to trash", actionLabel = "Undo", withDismissAction = true)
+                    if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) data.notes.restore(n.id)
                 }
             },
             onEditSmart = { smartId?.let(onEditSmart) },
@@ -189,7 +208,7 @@ fun PlaceListContent(kind: PlaceKind, smart: SmartFolder?, notes: LazyPagingItem
             when {
                 refreshing -> LoadingState()
                 notes.itemCount == 0 -> when (kind) {
-                    PlaceKind.FAVOURITES -> MessageState(RhyIcons.Star, "No favourites yet", "Star a note from its More → Add to favourites, or hold its card in the list. Starred notes gather here and on the home.")
+                    PlaceKind.FAVOURITES -> MessageState(RhyIcons.Star, "No favourites yet", "A star gathers a note here, whatever its folder. Star one from its More → Add to favourites, or choose notes in the list (hold one) and pick Add to favourites under More.")
                     PlaceKind.ARCHIVE -> MessageState(RhyIcons.Archive, "Nothing archived", "Archive a note you're done with from its More → Archive. It leaves your lists and searches, waits here, and comes back with Unarchive.")
                     PlaceKind.SMART -> MessageState(RhyIcons.SmartFolder, "Nothing matches yet", "Notes appear here as soon as they match. Edit the smart folder to look more widely.", actionLabel = if (smart != null) "Edit smart folder" else null, onAction = if (smart != null) actions.onEditSmart else null)
                 }
@@ -201,6 +220,7 @@ fun PlaceListContent(kind: PlaceKind, smart: SmartFolder?, notes: LazyPagingItem
                             onFavorite = { actions.onFavorite(n, !n.favorite) },
                             onArchive = if (kind == PlaceKind.ARCHIVE) null else ({ actions.onArchive(n) }),
                             onUnarchive = if (kind == PlaceKind.ARCHIVE) ({ actions.onUnarchive(n) }) else null,
+                            onPin = { actions.onPin(n) }, onMove = { f -> actions.onMove(n, f) }, onTrash = { actions.onTrash(n) },
                         )
                     }
                 }
@@ -227,34 +247,44 @@ internal fun describeRule(r: SmartRule): String = buildList {
 
 /**
  * A note card for the home and the places: its mark, title, two lines of preview (a locked note's
- * says only that it is locked), then a colophon of star, status, when and where. Hold for its
- * options (star, archive or unarchive), which TalkBack offers as actions too.
+ * says only that it is locked), then a colophon of star, status, when and where.
+ *
+ * Holding it opens the note's actions, the same ones the notes list's selection bars offer for
+ * one note: Open, Pin or Unpin, Add to or Remove from favourites, Move to folder…, Archive or
+ * Unarchive, and Move to trash (TalkBack has each as an action). A menu rather than choosing:
+ * the home and the places are gatherings from every folder, not a folder's list, and choosing
+ * there would put a second set of selection bars over the list's.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DepthNoteCard(
     note: NoteSummary, folders: List<Folder>, onOpen: () -> Unit,
     onFavorite: (() -> Unit)? = null, onArchive: (() -> Unit)? = null, onUnarchive: (() -> Unit)? = null,
+    onPin: (() -> Unit)? = null, onMove: ((String?) -> Unit)? = null, onTrash: (() -> Unit)? = null,
     compact: Boolean = false, modifier: Modifier = Modifier,
 ) {
     val s = Rhy.spacing
     val p = Rhy.palette
     var menu by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     val folderName = remember(note.folderId, folders) { note.folderId?.let { id -> folders.firstOrNull { it.id == id }?.name } }
     val shown = remember(note.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(note.title)?.let { com.daffyderp.rhylotic.core.model.DailyNotes.heading(it) } ?: note.displayTitle }
     Box(modifier.padding(horizontal = s.gutter, vertical = s.cardGap / 2)) {
         Column(
             Modifier.fillMaxWidth()
                 .raisedSurface(p, RhyShapes.card).clip(RhyShapes.card)
-                .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Note options")
+                .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Note actions")
                 .semantics {
                     customActions = listOfNotNull(
+                        onPin?.let { f -> CustomAccessibilityAction(if (note.pinned) "Unpin" else "Pin") { f(); true } },
                         onFavorite?.let { f -> CustomAccessibilityAction(if (note.favorite) "Remove from favourites" else "Add to favourites") { f(); true } },
+                        onMove?.let { CustomAccessibilityAction("Move to folder") { moving = true; true } },
                         onArchive?.let { f -> CustomAccessibilityAction("Archive") { f(); true } },
                         onUnarchive?.let { f -> CustomAccessibilityAction("Unarchive") { f(); true } },
+                        onTrash?.let { f -> CustomAccessibilityAction("Move to trash") { f(); true } },
                     )
                 }
-                .padding(start = 18.dp, end = 18.dp, top = if (compact) 12.dp else 15.dp, bottom = if (compact) 11.dp else 14.dp)
+                .padding(start = 18.dp, end = if (note.pinned) 34.dp else 18.dp, top = if (compact) 12.dp else 15.dp, bottom = if (compact) 11.dp else 14.dp)
                 .testTag("card-${note.id}"),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -272,13 +302,37 @@ internal fun DepthNoteCard(
                 if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
             }
         }
+        // A pinned note carries the gilt ribbon here too, as in the list.
+        if (note.pinned) PinRibbon(Modifier.align(Alignment.TopEnd).padding(end = 16.dp))
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            RhyMenuItem("Open", onClick = { menu = false; onOpen() })
-            onFavorite?.let { f -> RhyMenuItem(if (note.favorite) "Remove from favourites" else "Add to favourites", onClick = { menu = false; f() }) }
-            onArchive?.let { f -> RhyMenuItem("Archive", onClick = { menu = false; f() }) }
-            onUnarchive?.let { f -> RhyMenuItem("Unarchive", onClick = { menu = false; f() }) }
+            CardMenuItems(
+                note, onOpen = { menu = false; onOpen() },
+                onPin = onPin?.let { f -> { menu = false; f() } }, onFavorite = onFavorite?.let { f -> { menu = false; f() } },
+                onMove = onMove?.let { { menu = false; moving = true } },
+                onArchive = onArchive?.let { f -> { menu = false; f() } }, onUnarchive = onUnarchive?.let { f -> { menu = false; f() } },
+                onTrash = onTrash?.let { f -> { menu = false; f() } },
+            )
         }
+        if (moving && onMove != null) FolderPickerSheet(
+            title = "Move “$shown” to", targets = noteMoveTargets(folders), current = note.folderId,
+            onPick = { f -> moving = false; if (f != note.folderId) onMove(f) }, onDismiss = { moving = false },
+        )
     }
+}
+
+/** A card's menu: every row with its icon, Pin and Favourite each saying what it does. */
+@Composable
+fun CardMenuItems(
+    note: NoteSummary, onOpen: () -> Unit, onPin: (() -> Unit)? = null, onFavorite: (() -> Unit)? = null, onMove: (() -> Unit)? = null,
+    onArchive: (() -> Unit)? = null, onUnarchive: (() -> Unit)? = null, onTrash: (() -> Unit)? = null,
+) {
+    IconMenuItem("Open", RhyIcons.Note, onClick = onOpen)
+    onPin?.let { ExplainedMenuItem(if (note.pinned) "Unpin" else "Pin", PinAndStar.PIN_ONE, RhyIcons.Pin, onClick = it) }
+    onFavorite?.let { ExplainedMenuItem(if (note.favorite) "Remove from favourites" else "Add to favourites", PinAndStar.STAR_ONE, if (note.favorite) RhyIcons.StarFilled else RhyIcons.Star, onClick = it) }
+    onMove?.let { IconMenuItem("Move to folder…", RhyIcons.Move, onClick = it) }
+    onArchive?.let { IconMenuItem("Archive", RhyIcons.Archive, onClick = it) }
+    onUnarchive?.let { IconMenuItem("Unarchive", RhyIcons.Archive, onClick = it) }
+    onTrash?.let { IconMenuItem("Move to trash", RhyIcons.Delete, onClick = it, danger = true) }
 }
 
 // ----- The smart folder editor -----

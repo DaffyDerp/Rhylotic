@@ -35,9 +35,12 @@ import com.daffyderp.rhylotic.core.model.Folder
 
 /**
  * The top of the list while notes are chosen: a close mark and "2 selected" in Literata, then
- * Select all and the rarer actions under More (Duplicate, Export as Markdown, Add to favourites, Archive, Lock). It is a plain
- * row rather than a fixed-height bar, so at the largest text the words wrap and the row grows
- * instead of shrinking to a bare number.
+ * Select all and the rarer actions under More: Pin and Add to favourites side by side, each
+ * saying what it does; Duplicate, Export as Markdown, Archive, Lock…. Each reads the chosen
+ * notes: Unpin when all are pinned, Remove from favourites when all are starred, Unarchive when
+ * all are archived, and no Lock… when all are locked. It is a plain row rather than a
+ * fixed-height bar, so at the largest text the words wrap and the row grows instead of
+ * shrinking to a bare number.
  */
 @Composable
 internal fun SelectionTopBar(
@@ -47,8 +50,13 @@ internal fun SelectionTopBar(
     onDuplicate: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     onLock: (() -> Unit)? = null,
-    onFavorite: (() -> Unit)? = null,
+    onFavorite: ((Boolean) -> Unit)? = null,
     onArchive: (() -> Unit)? = null,
+    allPinned: Boolean = false,
+    onPin: ((Boolean) -> Unit)? = null,
+    allFavourite: Boolean = false,
+    allArchived: Boolean = false,
+    onUnarchive: (() -> Unit)? = null,
 ) {
     val p = Rhy.palette
     var more by remember { mutableStateOf(false) }
@@ -80,13 +88,18 @@ internal fun SelectionTopBar(
         if (onDuplicate != null || onExport != null || onLock != null || onFavorite != null || onArchive != null) Box {
             IconButton(onClick = { more = true }) { Icon(RhyIcons.More, contentDescription = "More for the selected notes", tint = p.ink) }
             RhyDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                if (onPin != null) ExplainedMenuItem(if (allPinned) "Unpin" else "Pin", if (count == 1) PinAndStar.PIN_ONE else PinAndStar.PIN_MANY, RhyIcons.Pin, onClick = { more = false; onPin(!allPinned) })
+                if (onFavorite != null) ExplainedMenuItem(
+                    if (allFavourite) "Remove from favourites" else "Add to favourites", if (count == 1) PinAndStar.STAR_ONE else PinAndStar.STAR_MANY,
+                    if (allFavourite) RhyIcons.StarFilled else RhyIcons.Star, onClick = { more = false; onFavorite(!allFavourite) },
+                )
                 if (onDuplicate != null) RhyMenuItem("Duplicate", onClick = { more = false; onDuplicate() },
                     leading = { Icon(RhyIcons.Copy, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
                 if (onExport != null) RhyMenuItem("Export as Markdown…", onClick = { more = false; onExport() },
                     leading = { Icon(RhyIcons.Download, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-                if (onFavorite != null) RhyMenuItem("Add to favourites", onClick = { more = false; onFavorite() },
-                    leading = { Icon(RhyIcons.Star, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-                if (onArchive != null) RhyMenuItem("Archive", onClick = { more = false; onArchive() },
+                if (allArchived && onUnarchive != null) RhyMenuItem("Unarchive", onClick = { more = false; onUnarchive() },
+                    leading = { Icon(RhyIcons.Archive, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
+                else if (onArchive != null) RhyMenuItem("Archive", onClick = { more = false; onArchive() },
                     leading = { Icon(RhyIcons.Archive, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
                 if (onLock != null) RhyMenuItem("Lock…", onClick = { more = false; onLock() },
                     leading = { Icon(RhyIcons.Lock, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
@@ -101,7 +114,9 @@ internal fun SelectionTopBar(
 
 /**
  * What can be done to the chosen notes, in the dock's place while choosing: each action an icon
- * over its name in small capitals (Pin or Unpin, Move, Tag, Trash). Move opens the folders.
+ * over its name in small capitals (Pin or Unpin, Move, Tag, Trash). Move opens the folder picker:
+ * a field that narrows the folders as you type, then every folder by its path (and a new folder
+ * of the typed name), so it works with hundreds of folders.
  */
 @Composable
 internal fun NotesSelectionDock(
@@ -112,6 +127,10 @@ internal fun NotesSelectionDock(
     onTag: () -> Unit,
     onTrash: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Where the chosen notes all are now, or [NO_CURRENT]. */
+    current: String? = NO_CURRENT,
+    count: Int = 1,
+    onMoveToNew: ((String) -> Unit)? = null,
 ) {
     val p = Rhy.palette
     var moveMenu by remember { mutableStateOf(false) }
@@ -121,19 +140,17 @@ internal fun NotesSelectionDock(
             when (i) {
                 0 -> DockCell(labels[0], RhyIcons.Pin, look, style, onClick = { onPin(!allPinned) }, modifier = m, tint = p.ink,
                     onClickLabel = if (allPinned) "Unpin selected" else "Pin selected")
-                1 -> Box(m) {
-                    DockCell(labels[1], RhyIcons.Move, look, style, onClick = { moveMenu = true }, modifier = Modifier.fillMaxWidth(), tint = p.ink,
-                        onClickLabel = "Move selected to a folder")
-                    RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-                        RhyMenuItem("No folder", onClick = { moveMenu = false; onMove(null) })
-                        for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) {
-                            RhyMenuItem(folderPath(f, folders), onClick = { moveMenu = false; onMove(f.id) })
-                        }
-                    }
-                }
+                1 -> DockCell(labels[1], RhyIcons.Move, look, style, onClick = { moveMenu = true }, modifier = m, tint = p.ink,
+                    onClickLabel = "Move selected to a folder")
                 2 -> DockCell(labels[2], RhyIcons.Tag, look, style, onClick = onTag, modifier = m, tint = p.ink, onClickLabel = "Tag selected")
                 else -> DockCell(labels[3], RhyIcons.Delete, look, style, onClick = onTrash, modifier = m, tint = p.danger, onClickLabel = "Move selected to trash")
             }
         }
     }
+    if (moveMenu) FolderPickerSheet(
+        title = if (count == 1) "Move 1 note to" else "Move $count notes to",
+        targets = noteMoveTargets(folders), current = current,
+        onPick = { f -> moveMenu = false; onMove(f) }, onDismiss = { moveMenu = false },
+        onCreate = onMoveToNew?.let { make -> { name: String -> moveMenu = false; make(name) } },
+    )
 }

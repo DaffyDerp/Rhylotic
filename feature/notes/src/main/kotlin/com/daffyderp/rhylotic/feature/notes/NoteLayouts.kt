@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -58,28 +59,35 @@ import kotlinx.coroutines.withContext
  * this folder (or tag, or All notes). At the largest text the two stack.
  */
 @Composable
-internal fun ArrangeRow(sort: NoteSort, sorts: List<NoteSort>, view: NoteView, onSort: (NoteSort) -> Unit, onView: (NoteView) -> Unit) {
+internal fun ArrangeRow(sort: NoteSort, sorts: List<NoteSort>, view: NoteView, onSort: (NoteSort) -> Unit, onView: (NoteView) -> Unit, enabled: Boolean = true, lead: (@Composable () -> Unit)? = null) {
     val s = Rhy.spacing
     val stacked = LocalDensity.current.fontScale >= 1.6f
-    val sortPick: @Composable () -> Unit = { ArrangePick("Sort", RhyIcons.Sort, sort.label, sorts.map { it.label to (it == sort) }) { i -> onSort(sorts[i]) } }
+    val sortPick: @Composable () -> Unit = { ArrangePick("Sort", RhyIcons.Sort, sort.label, sorts.map { it.label to (it == sort) }, enabled = enabled) { i -> onSort(sorts[i]) } }
     val viewPick: @Composable () -> Unit = {
-        ArrangePick("View", if (view == NoteView.CARDS) RhyIcons.Board else RhyIcons.List, view.label, NoteView.entries.map { it.label to (it == view) }, testTag = "view-pick") { i -> onView(NoteView.entries[i]) }
+        ArrangePick("View", if (view == NoteView.CARDS) RhyIcons.Board else RhyIcons.List, view.label, NoteView.entries.map { it.label to (it == view) }, testTag = "view-pick", enabled = enabled) { i -> onView(NoteView.entries[i]) }
     }
     Box(Modifier.fillMaxWidth().padding(start = s.gutter - 14.dp, end = s.gutter - 14.dp, top = s.xxs)) {
-        if (stacked) Column { sortPick(); viewPick() }
-        else Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f, fill = false)) { sortPick() }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { viewPick() }
+        // The notes' head leads the row at ordinary sizes; from 1.3× it takes its own line first.
+        val leadAbove = lead != null && LocalDensity.current.fontScale >= 1.3f
+        if (stacked) Column { lead?.invoke(); sortPick(); viewPick() }
+        else Column {
+            if (leadAbove) lead?.invoke()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!leadAbove) lead?.invoke()
+                Box(Modifier.weight(1f, fill = false)) { sortPick() }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { viewPick() }
+            }
         }
     }
 }
 
 @Composable
-private fun ArrangePick(what: String, icon: androidx.compose.ui.graphics.vector.ImageVector, current: String, choices: List<Pair<String, Boolean>>, testTag: String? = null, onPick: (Int) -> Unit) {
+private fun ArrangePick(what: String, icon: androidx.compose.ui.graphics.vector.ImageVector, current: String, choices: List<Pair<String, Boolean>>, testTag: String? = null, enabled: Boolean = true, onPick: (Int) -> Unit) {
     val p = Rhy.palette
     var menu by remember { mutableStateOf(false) }
-    Box {
-        RhyTextButton(onClick = { menu = true }, contentColor = p.inkSoft, modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier) {
+    // Resting (faded, not tappable) while notes are chosen.
+    Box(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.45f }) {
+        RhyTextButton(onClick = { menu = true }, enabled = enabled, contentColor = p.inkSoft, modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier) {
             Icon(icon, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
             Text(what, color = p.inkSoft, maxLines = 1, softWrap = false)
             Text(current, color = p.ink, maxLines = 1, softWrap = false)

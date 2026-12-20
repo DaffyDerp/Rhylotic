@@ -65,6 +65,8 @@ Status counts are at the end.
 | Search notes / Close search (top bar) | Opens the search field; closing clears it | Works | app: NL `searchingAndSavedSearches` |
 | More → Go to a note… (Ctrl P) | The quick switcher | Works | app: PL `theQuickSwitcher`, `PlacesNavigationTest.aSavedSearchRunsFromTheQuickSwitcher` |
 | More → Today's note (Ctrl D) | Opens (or makes) today's daily note | Works | app: PL `dailyNotes`, `PlacesNavigationTest.todaysNoteFromTheMenu` |
+| More → Places… | A sheet: Favourites, Archive (with counts), each smart folder, New smart folder; reachable with the home hidden or its Places folded | Works | app: `LibraryThroughAppTest.thePlacesAreReachableWithTheHomeHidden`; flow 53 |
+| The library's top with every note in a folder | "Notes not in a folder appear here. Your N notes are in the folders above." (never "No notes in this folder yet", which is only inside a folder); nothing with no notes at all | Works | app: `LibraryThroughAppTest.theTopSaysTheNotesAreInTheFoldersAbove` |
 | More → Filter by tag… | The tag sheet; a tag filters every folder | Works | app: NL `tagsAndTheMoreMenu` |
 | Tag sheet: Rename #tag (quill) | Renames a tag in every note (asks the name in a dialog) | Works | screen: `TagRenameUiTest.eachTagHasARenameButton`; unit: `TagRenameTest`; dialog: read only, flow 04 |
 | More → Trash (with count) | The trash | Works | app: NL `tagsAndTheMoreMenu`, SE `theTrash` |
@@ -73,7 +75,7 @@ Status counts are at the end.
 | Folder chip (tap) | Opens the folder; its subfolders show as chips | Works | app: NL `foldersAndSubfolders` |
 | Folder chip (long press) → Rename | Renames (asks in a dialog) | Works | app: NL `foldersAndSubfolders` (offered); dialog: read only, flow 04 |
 | Folder chip (long press) → Delete folder (keeps its notes), and Undo | Deletes the folder; its notes and subfolders move up; Undo brings it back (same id, collection or manuscript plan kept) with them inside | Works | app: NL `foldersAndSubfolders`, `UndoThroughAppTest.deletingAFolderCanBeUndone`; flow 32 |
-| Folder chip (long press) → Move to folder…, and Undo | Moves the folder into another (or to the top level); never into itself or its own subfolder, nor a manuscript into a manuscript | Works | app: `UndoThroughAppTest.movingAFolderIntoAnotherAndBack`; flow 35 |
+| Folder chip (long press) → Move to folder…, and Undo | The folder picker (a Find a folder field narrows the list); moves the folder into another (or to the top level); never into itself or its own subfolder, nor a manuscript into a manuscript | Works | app: `UndoThroughAppTest.movingAFolderIntoAnotherAndBack`; flow 35 |
 | New folder chip (also on the blank page) | Makes a folder in the open folder (asks the name) | Works | screen: `BlankLibraryFolderUiTest`; dialog: read only, flow 04 |
 | Make a manuscript / Open as manuscript / Open the manuscript (folder chip) | Lays the folder out as a manuscript, or opens it | Works | app: NL `aFolderBecomesACollectionOrAManuscript`, PL `aManuscript`; app: `ManuscriptThroughAppTest.aChapterFolderOffersItsManuscriptNotANewOne` (screen with the real database) |
 | Make a collection (folder chip) → starter sheet | Makes the folder a collection from a starter, opens it | Works | app: NL `aFolderBecomesACollectionOrAManuscript` |
@@ -86,12 +88,14 @@ Status counts are at the end.
 | Selection: tap cards, Leave selection, Back | Chooses notes; "N selected" | Works | app: `BulkActionsThroughAppTest`; screen: `SelectionUiTest` |
 | Selection bar: Select all | Chooses every note here (the folder's, the tag's or the search's, not only those drawn) | Works | app: `BulkActionsThroughAppTest.selectAllDuplicateAndTrash`; flow 30 |
 | Selection dock: Pin / Unpin, and Undo | Pins every chosen note; Undo puts each back as it was | Works | app: `BulkActionsThroughAppTest.aLongPressChoosesAndEachActionHasUndo`; flow 30 |
-| Selection dock: Move, and Undo | Moves every chosen note; Undo puts each back in its own folder | Works | app: same; flow 30 |
+| Selection dock: Move, and Undo | The folder picker: a Find a folder field narrows the folders as letters are typed ("dra" finds Projects / Drafts), New folder "…" for a name that isn't one; moves every chosen note; Undo puts each back in its own folder | Works | app: same, `LibraryThroughAppTest.theSelectionBarsReadTheChosenNotes` (the filter); flow 30 |
+| Selection: folder chips, New folder, Make a manuscript / collection, Sort, View while choosing | Rest (faded, not tappable) until the choosing ends | Works | app: `LibraryThroughAppTest.theSelectionBarsReadTheChosenNotes` |
+| Selection bar: More → Pin / Unpin, Add to / Remove from favourites (each with a line saying what it does), Archive / Unarchive | Read the chosen notes: Unpin when all are pinned, Remove from favourites when all are starred, Unarchive when all are archived; each with Undo | Works | app: `LibraryThroughAppTest.theSelectionBarsReadTheChosenNotes`, `DepthPlacesThroughAppTest.chosenNotesGoToFavouritesAndTheArchive` |
 | Selection dock: Tag (a slip above the dock: the tag, the library's tags as chips), and Undo | Adds one tag to every chosen note; Undo takes it off the notes that got it | Works (**changed**: was a dialog, which couldn't be driven under Robolectric) | app: same; flow 30 |
 | Selection dock: Trash, and Undo | Trashes every chosen note; Undo brings them back | Works | app: `BulkActionsThroughAppTest.selectAllDuplicateAndTrash` |
 | Selection bar: More → Duplicate | Copies every chosen note | Works | app: same; flow 30 |
 | Selection bar: More → Export as Markdown… | A zip of `.md` files in their folders, pictures in `attachments/` with links pointing there, through the share sheet; locked notes left out (said on the slip) | Works | app: `BulkActionsThroughAppTest.exportAsMarkdownZip`; flow 30 |
-| Selection bar: More → Lock…, and Undo | Locks every chosen note (asks for the lock password only when needed, or to choose one); Undo takes the locks off (their versions and comments, removed by locking, don't come back) | Works | app: `BulkActionsThroughAppTest.lockSeveralWithUndo`; flow 30 |
+| Selection bar: More → Lock…, and Undo | Locks every chosen note (asks for the lock password only when needed, or to choose one); Undo takes the locks off (their versions and comments, removed by locking, don't come back). Not offered when every chosen note is locked already (`LibraryThroughAppTest.lockedNotesAreNotOfferedLock`) | Works | app: `BulkActionsThroughAppTest.lockSeveralWithUndo`; flow 30 |
 | Backup reminder: its action, Dismiss | Goes to Settings; hides the reminder | Works | screen: `DockLooksTest.theBackupNudgeKeepsItsWordsTogether`; unit: `BackupNudgeRuleTest`; action read only |
 | Blank page: N notes in the trash | Opens the trash | Works | read only |
 | Couldn't load notes → Try again | Retries the list | Works | read only |
@@ -117,7 +121,7 @@ Status counts are at the end.
 |---|---|---|---|
 | Type a title, Enter | Opens the best match | Works | app: PL `theQuickSwitcher`; screen: `QuickSwitcherUiTest.goesToTheBestMatchOnEnter` |
 | A title that doesn't exist, Enter | Makes the note | Works | app: PL `theQuickSwitcher` |
-| `>` commands: New note, Search every note, Today's note, Quick capture, Tasks, Web, Settings, Trash, each saved search | Runs the command | Works | app: PL `theQuickSwitcher` (Tasks), `PlacesNavigationTest` (saved search); screen: `QuickSwitcherUiTest.commandsAfterAChevron` |
+| `>` commands: New note, Search every note, Today's note, Quick capture, Tasks, Web, Settings, Trash, Favourites, Archive, each smart folder ("Smart folder: …"), New smart folder, each saved search | Runs the command | Works | app: PL `theQuickSwitcher` (Tasks), `PlacesNavigationTest` (saved search), `LibraryThroughAppTest.thePlacesAreReachableWithTheHomeHidden` (Archive, a smart folder); screen: `QuickSwitcherUiTest.commandsAfterAChevron` |
 | Arrow keys, Esc, tap outside, Back | Move, close | Works | read only |
 
 ## Editor: top bar, Write and Read
@@ -384,9 +388,11 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Note More → Keep a snapshot… | A slip with a name field; keeps the note as it is now under that name, never pruned | Works | **app:** `StatusAndSnapshotsThroughAppTest.aNamedSnapshotIsKeptAndAVersionCanBeNamed`; unit: `DepthRepositoryTest.namedSnapshotsAreNeverPruned`; flow 51 |
 | Version history: named versions; Keep a snapshot of now…; Name / Rename this version… (compare view) | Named ones lead with their name and say "kept for good"; naming an automatic version keeps it | Works | **app:** as above |
 | Note More → Appearance… | A slip: font (as the app, Serif, Sans, Mono), size (85–140%, two 48 dp steps), page width (Narrow, Normal, Wide); shown on the note while chosen; Done keeps `font:`/`font-size:`/`width:`, Cancel puts it back; applied in Write and Read | Works | **app:** `NoteAppearanceThroughAppTest`; flow 52 |
-| The home (the library's top, above the notes not in a folder) | TODAY (today's note: its first words or "Not started", opens or makes it; Today, Streak, This week tiles open Statistics; tasks due today and overdue, each opening its note, All tasks), PINNED, RECENTLY EDITED (from every folder; a locked note shows only that it is locked), PLACES; each section folds (tap its head) and moves (hold its head: Move up / Move down), remembered; every empty section says how to fill it | Works | **app:** `HomeThroughAppTest`; screen: `DepthScreenshotTest` `depth-home*`; flow 55 |
+| The home (the library's top, above the notes not in a folder) | TODAY (today's note: its first words or "Not started", opens or makes it; the writing as one line, "412 words today · 6-day streak · 2,318 this week", opening Statistics; tasks due today and overdue, each opening its note, All tasks), PINNED (from folders; an unfiled pinned note leads the list just below instead, never shown twice), RECENTLY EDITED (from every folder; a locked note shows only that it is locked), PLACES; Recently edited and Places start folded so the first note is on the first screen; each section folds (tap its head) and moves (hold its head: Move up / Move down), remembered; every empty section says how to fill it; a NOTES head after the home brings the notes to the top | Works | **app:** `HomeThroughAppTest`, `LibraryThroughAppTest.theFirstNoteIsOnTheFirstScreenUnderTheHome`, `anUnfiledPinnedNoteIsShownOnce`; screen: `DepthScreenshotTest` `depth-home*`, `LibraryScreenshotTest` `library-home*`; flow 55 |
+| Home → a task's tick | A real tick (a 48 dp checkbox target): ticks the task off through Tasks (a repeat moves on), Undo on the list puts the note back as it was | Works | **app:** `LibraryThroughAppTest.aHomeTaskTicksOffWithUndo`; flow 55 |
+| Home and place cards (hold) | A menu, every row with its icon: Open, Pin / Unpin and Add to / Remove from favourites (each saying what it does), Move to folder… (the folder picker), Archive or Unarchive, Move to trash; each with Undo | Works | **app:** `LibraryThroughAppTest.aHomeCardsHoldOffersTheSameActionsAsTheList`, `DepthPlacesThroughAppTest` |
 | Notes More → Hide the home / Show the home | The home goes from the library's top (and comes back), kept on the phone | Works | **app:** `HomeThroughAppTest` |
-| Home → Places → Favourites | Starred notes, newest first; a card's hold: Open, Remove from favourites, Archive | Works | **app:** `DepthPlacesThroughAppTest.archiveWithUndoTheArchivePlaceAndFavourites`; flow 53 |
+| Home → Places → Favourites | Starred notes, newest first; a card's hold: the card menu above | Works | **app:** `DepthPlacesThroughAppTest.archiveWithUndoTheArchivePlaceAndFavourites`; flow 53 |
 | Card (list, home, places) → Add to / Remove from favourites; note More → Add to favourites | Stars the note (a gilt star on its card) | Works | **app:** as above |
 | Card → Archive; note More → Archive | Out of lists, the home and search (unless `is:archived`); Undo in the snackbar (on the list, when archived from inside the note) | Works | **app:** as above; unit: `DepthRepositoryTest.archivedNotesLeaveListsAndSearchButStayFindable`; flow 53 |
 | Home → Places → Archive; its cards → Unarchive; note More → Unarchive | The archived notes; Unarchive brings one back (with Undo) | Works | **app:** as above; flow 53 |
@@ -397,7 +403,7 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 
 | Status | Rows |
 |---|---|
-| Works | 231 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
+| Works | 237 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
 | Missing | 0 rows in the tables; the brief's remaining features are the list just above |
