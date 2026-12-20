@@ -170,7 +170,8 @@ fun CommentSlip(quote: String, initial: String, onCancel: () -> Unit, onSave: (S
     val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
+        // Over the reading column, centred, as the find slip is.
+        Modifier.readingColumn().padding(horizontal = s.md, vertical = s.xs)
             .com_raised(pal)
             .padding(start = s.md, end = s.xs, top = s.sm)
             .testTag("comment-slip"),

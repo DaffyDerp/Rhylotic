@@ -27,8 +27,9 @@ internal object LiveTables {
 
     /**
      * Draws [rows] (a whole table, header first, divider second, already styled line by line) as a
-     * grid no wider than [page] px. Returns false, leaving the rows as they are (faint pipes), when
-     * the table has no divider or its columns can't fit.
+     * grid no wider than [page] px. Returns false when the table has no divider (left as it is) or
+     * its columns can't fit even with the gaps closed up (the rows keep their faint pipes; the
+     * divider is still drawn as a rule).
      */
     fun apply(s: Spannable, rows: List<Row>, t: LiveTheme, page: Int): Boolean {
         if (rows.size < 2 || !isDivider(s.subSequence(rows[1].start, rows[1].start + rows[1].len))) return false
@@ -63,21 +64,20 @@ internal object LiveTables {
             }
         }
         val centre = BooleanArray(n) { c -> aligns.getOrElse(c) { Align.None } == Align.Center }
-        val gap = t.textSize * 1.4f
+        // The gap between columns is generous when there's room and closes up (to 0.6 of the text
+        // size, still clear of the hairline) before the table gives up on the grid.
+        val gap = gapFor(col.sum(), n, t.textSize, page - 2f) ?: run {
+            // Too wide even then: the rows stay as written (their pipes faint), but the divider
+            // row is still drawn as the rule under the header, never as raw `|:--|--:|`.
+            hideDivider(s, rows[1], t, page.toFloat())
+            return false
+        }
         val total = col.sum() + gap * (n - 1)
-        if (total > page) return false
         for (i in rows.indices) {
             val r = rows[i]
             if (r.editing) continue
             val end = r.start + r.len
-            if (i == 1) {
-                // The divider: its text hidden, one hairline across the table, the line set short.
-                s.setSpan(HiddenSpan(), r.start, end, FLAGS)
-                val paraEnd = if (end < s.length) end + 1 else end
-                s.setSpan(TableRuleSpan(t.inkFaint, total), r.start, paraEnd, FLAGS)
-                s.setSpan(ShortLineSpan(0.6f), r.start, paraEnd, FLAGS)
-                continue
-            }
+            if (i == 1) { hideDivider(s, r, t, total); continue }
             val cs = cells[i]
             if (cs.isEmpty()) continue
             fun before(c: Int): Float { val extra = col[c] - widths[i][c]; return when { right[c] -> extra; centre[c] -> extra / 2; else -> 0f } }
@@ -90,6 +90,34 @@ internal object LiveTables {
             s.setSpan(CellGapSpan(after(cs.size - 1).toInt(), -1f, t.inkFaint), cs.last().last, end, FLAGS)
         }
         return true
+    }
+
+    /** The divider row: its text hidden, one hairline [length] px long, the line set short. */
+    private fun hideDivider(s: Spannable, r: Row, t: LiveTheme, length: Float) {
+        if (r.editing) return
+        val end = r.start + r.len
+        s.setSpan(HiddenSpan(), r.start, end, FLAGS)
+        val paraEnd = if (end < s.length) end + 1 else end
+        s.setSpan(TableRuleSpan(t.inkFaint, length), r.start, paraEnd, FLAGS)
+        s.setSpan(ShortLineSpan(0.6f), r.start, paraEnd, FLAGS)
+    }
+
+    /** Widest and narrowest gap between columns, as fractions of the text size. */
+    const val GAP_WIDE = 1.4f
+    const val GAP_NARROW = 0.6f
+
+    /**
+     * The gap between [n] columns [cells] px wide in all, on a [page] px wide: [GAP_WIDE] of the
+     * [textSize] when that fits, else as much as fits down to [GAP_NARROW]; null if not even that.
+     */
+    fun gapFor(cells: Float, n: Int, textSize: Float, page: Float): Float? {
+        if (n <= 1) return if (cells <= page) textSize * GAP_WIDE else null
+        val fits = (page - cells) / (n - 1)
+        return when {
+            fits >= textSize * GAP_WIDE -> textSize * GAP_WIDE
+            fits >= textSize * GAP_NARROW -> fits
+            else -> null
+        }
     }
 
     /**

@@ -137,12 +137,37 @@ class LivePreviewBlocksTest {
         assertEquals(table.substring(0, rowStart(2) + 6) + "y" + table.substring(rowStart(2) + 6), v.text.toString())
     }
 
-    @Test fun aTableTooWideForThePageStaysRaw() {
+    @Test fun aTableTooWideForThePageKeepsItsRowsButHidesTheDivider() {
         val wide = "| " + List(12) { "A rather long heading $it" }.joinToString(" | ") + " |\n|" + " --- |".repeat(12) + "\n| " + List(12) { "x" }.joinToString(" | ") + " |"
-        v.setMarkdown(wide, selStart = 0)
+        v.setMarkdown(wide, selStart = wide.length)
         layOut()
-        assertTrue(spansIn<CellGapSpan>(0, wide.length).isEmpty())
+        assertTrue("the rows stay as written", spansIn<CellGapSpan>(0, wide.length).isEmpty())
         assertEquals(wide, v.text.toString())
+        val d0 = wide.indexOf('\n') + 1; val d1 = wide.indexOf('\n', d0)
+        assertTrue("the divider row is hidden, never raw", spansIn<HiddenSpan>(d0, d1).isNotEmpty())
+        assertEquals("and drawn as the rule", 1, spansIn<TableRuleSpan>(d0, d1).size)
+    }
+
+    @Test fun aTableClosesUpItsGapsBeforeGivingUpOnTheGrid() {
+        // Four columns that fit with gaps of 0.6x the text size but not 1.4x.
+        v.setMarkdown("x", selStart = 0)
+        layOut()
+        val paint = android.text.TextPaint().apply { typeface = theme.face(400, false, LiveTheme.Role.Body); textSize = theme.textSize }
+        val cells = listOf("Harbour", "3,200", "Ada", "done")
+        val widths = cells.sumOf { paint.measureText(it).toDouble() }.toFloat()
+        val page = 1000 - v.totalPaddingLeft - v.totalPaddingRight
+        // Pad the cells' words so they take all but 1.0x gaps of the page.
+        val spare = page - widths - 3 * theme.textSize * 1.0f
+        val n = (spare / paint.measureText("m")).toInt().coerceAtLeast(0)
+        val first = "Harbour" + "m".repeat(n)
+        // The long cells are in the body (the header's are single letters), so the columns are these widths.
+        val t = "| A | B | C | D |\n|---|--:|---|---|\n| $first | 3,200 | Ada | done |\n\nAfter."
+        v.isFocusedForStyling = true
+        v.setMarkdown(t, selStart = t.length)
+        layOut()
+        val body = t.indexOf("| $first")
+        assertEquals("a grid: a gap span per pipe", 5, spansIn<CellGapSpan>(body, t.indexOf('\n', body)).size)
+        assertEquals("on one line", v.layout.getLineForOffset(body), v.layout.getLineForOffset(t.indexOf('\n', body)))
     }
 
     // ----- typewriter scrolling -----

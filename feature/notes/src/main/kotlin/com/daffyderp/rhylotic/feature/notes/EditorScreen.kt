@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -859,7 +861,8 @@ fun EditorContent(
                                     pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
                                     field = it; if (it.text != state.body) actions.onBody(it.text)
                                 },
-                                modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
+                                // The whole width scrolls; the text keeps the reading column, centred (as Read's is).
+                                modifier = Modifier.fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
                                 hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
                                 focusMode = focusOn,
                                 typewriter = reading.typewriter,
@@ -869,13 +872,13 @@ fun EditorContent(
                                 loadHistory = undoStore::load,
                                 saveHistory = undoStore::save,
                                 onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
-                                padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
-                                header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
+                                padding = androidx.compose.foundation.layout.PaddingValues(start = readingMargin, end = readingMargin, bottom = s.xxxl * 2),
+                                header = { Column(Modifier.fillMaxWidth().padding(horizontal = readingMargin)) { header() } },
                                 // On an image line, its size picker is attached under the line itself.
                                 accessoryAt = imageHere?.first,
                                 accessory = imageHere?.let { (a, b, img) ->
                                     {
-                                        ImageSizeSlip(img.width, Modifier.padding(horizontal = s.gutter)) { w ->
+                                        ImageSizeSlip(img.width, Modifier.padding(horizontal = readingMargin)) { w ->
                                             com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
                                                 val t = field.text.replaceRange(a, b, line)
                                                 applyEdit(Edit(t, a + line.length, a + line.length))
@@ -1135,7 +1138,7 @@ internal fun FindBar(
     val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink)
     // The placeholders are each field's only label: inkSoft, one line, an ellipsis before they would wrap.
     val hintStyle = Rhy.type.caption.copy(fontSize = 16.sp)
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.readingColumn().testTag("find-slip").padding(horizontal = s.md, vertical = s.xs)) {
         val oneRow = maxWidth >= FIND_ONE_ROW_WIDTH && fontScale <= FIND_INLINE_MAX_FONT_SCALE
         // Replace and All fit beside the replacement on any phone at ordinary sizes.
         val replaceInline = fontScale <= FIND_INLINE_MAX_FONT_SCALE
@@ -1246,7 +1249,7 @@ internal fun FindBar(
 }
 
 /** The find slip is one row only this wide and up to this text scale; else the count goes under the field. */
-private val FIND_ONE_ROW_WIDTH = 600.dp
+private val FIND_ONE_ROW_WIDTH = 560.dp
 private const val FIND_INLINE_MAX_FONT_SCALE = 1.3f
 /** The query and replacement fields never shrink below this, whatever shares their row. */
 private val FIND_FIELD_MIN_WIDTH = 120.dp
@@ -1257,7 +1260,7 @@ fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
     com.daffyderp.rhylotic.core.designsystem.RhyNotice(
         text = "Link to $label", icon = RhyIcons.Link,
         actionLabel = "Make it a link", onAction = onAccept, onDismiss = onDismiss, dismissLabel = "Keep as plain address",
-        modifier = Modifier.padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs),
+        modifier = Modifier.readingColumn().padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs),
     )
 }
 
@@ -1308,22 +1311,52 @@ fun ShortcutsSheet() {
 
 
 /**
- * With the cursor on an image line: how wide the picture is on the page, as one row of chips
- * attached under the line (Small, Medium, Large, Full). When the four don't fit one row (large
- * text), they go two and two, never three and one alone.
+ * With the cursor on an image line: how wide the picture is on the page, as one segmented control
+ * attached under the line (Small, Medium, Large, Full): one lifted track, the chosen size in the
+ * accent wash. The four share one row whenever their names fit (any phone at ordinary sizes); at
+ * large text they go two and two, never three and one alone.
  */
 @Composable
 internal fun ImageSizeSlip(width: Int?, modifier: Modifier = Modifier, onWidth: (Int?) -> Unit) {
     val s = Rhy.spacing
-    BalancedRow(
-        gap = s.sm,
-        modifier = modifier.fillMaxWidth().padding(vertical = s.xs).testTag("image-size").semantics { contentDescription = "Picture size" },
-    ) {
-        for ((w, name) in listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full")) {
-            com.daffyderp.rhylotic.core.designsystem.RhyChip(width == w, { onWidth(w) }, label = { Text(name, maxLines = 1, softWrap = false) })
+    val pal = Rhy.palette
+    val sizes = listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full")
+    val label = MaterialTheme.typography.labelLarge
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    // The track is a step brighter than the page on the dark themes (the sunken well read as a hole there).
+    val track = if (pal.dark) androidx.compose.ui.graphics.lerp(pal.raised, pal.ink, 0.07f) else pal.sunken
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = s.xs).testTag("image-size").semantics { contentDescription = "Picture size" }) {
+        val widest = with(androidx.compose.ui.platform.LocalDensity.current) { sizes.maxOf { measurer.measure(it.second, label, maxLines = 1, softWrap = false).size.width }.toDp() }
+        val perRow = if ((widest + SIZE_SEGMENT_PAD * 2) * sizes.size + SIZE_TRACK_PAD * 2 <= maxWidth) sizes.size else 2
+        Column(verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            for (line in sizes.chunked(perRow)) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp).background(track, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)
+                        .padding(SIZE_TRACK_PAD).selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for ((w, name) in line) {
+                        val on = width == w
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 40.dp)
+                                .background(if (on) pal.accentWash else androidx.compose.ui.graphics.Color.Transparent, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)
+                                .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)
+                                .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onWidth(w) }
+                                .padding(horizontal = SIZE_SEGMENT_PAD).testTag("image-size-$name"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(name, style = label.copy(fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else label.fontWeight), color = if (on) pal.accentDeep else pal.ink, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
         }
     }
 }
+
+/** The picture size control's inner padding: round the four segments, and either side of a name. */
+private val SIZE_TRACK_PAD = 3.dp
+private val SIZE_SEGMENT_PAD = 10.dp
 
 /**
  * Items in one row when they fit; otherwise in as few rows as they need with the same number in

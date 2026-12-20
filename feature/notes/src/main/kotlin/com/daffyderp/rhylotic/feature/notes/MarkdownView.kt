@@ -719,7 +719,8 @@ private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
 
 /**
  * A table set like a book's: no box, a header in small capitals over a single rule, rows parted
- * by space, figures tabular and right-aligned, a hairline under the last row. Scrolls sideways.
+ * by space, figures tabular and right-aligned, a hairline under the last row. It fits the page:
+ * long cells wrap between words; only a table whose words can't all fit scrolls, its edge fading.
  */
 @Composable
 private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString) {
@@ -733,21 +734,40 @@ private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString
     val bodyBase = MaterialTheme.typography.bodyMedium
     fun cellStyle(c: Int) = bodyBase.copy(color = p.ink, fontFeatureSettings = if (numeric.getOrElse(c) { false }) "tnum, lnum" else "onum")
     val bodyStyles = (0 until (rows.maxOfOrNull { it.size } ?: 0)).map { cellStyle(it) }
-    // Every column as wide as its widest cell (within 84–220 dp, longer cells wrap), measured once,
-    // so the columns line up from row to row and the rules run exactly under them.
+    // Each column's natural width (its widest cell on one line) and its longest word, measured once
+    // per table; the columns then share the page (TableFit), so the columns line up from row to row,
+    // the rules run exactly under them, and long cells wrap between words instead of running off.
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val widths = remember(rows, headStyle, bodyStyles, density) {
-        bodyStyles.indices.map { c ->
-            val widest = rows.mapIndexed { r, row ->
-                val cell = row.getOrNull(c) ?: return@mapIndexed 0
-                measurer.measure(ann(cell), style = if (r == 0) headStyle else bodyStyles[c], maxLines = 1, softWrap = false).size.width
-            }.maxOrNull() ?: 0
-            with(density) { widest.toDp() }.coerceIn(TABLE_MIN_COL, TABLE_MAX_COL) + TABLE_COL_GAP
+    val measured = remember(rows, headStyle, bodyStyles, density) {
+        val natural = ArrayList<Float>(); val word = ArrayList<Float>()
+        for (c in bodyStyles.indices) {
+            var wide = 0; var longest = 0
+            rows.forEachIndexed { r, row ->
+                val cell = row.getOrNull(c) ?: return@forEachIndexed
+                val text = ann(cell)
+                val style = if (r == 0) headStyle else bodyStyles[c]
+                wide = maxOf(wide, measurer.measure(text, style = style, maxLines = 1, softWrap = false).size.width)
+                for (m in TABLE_WORD.findAll(text.text)) {
+                    longest = maxOf(longest, measurer.measure(text.subSequence(m.range.first, m.range.last + 1), style = style, maxLines = 1, softWrap = false).size.width)
+                }
+            }
+            // A pixel's slack each, so rounding never leaves a word a hair too wide for its column.
+            natural += wide / density.density + 1f; word += longest / density.density + 1f
         }
+        natural to word
     }
-    val total = widths.fold(0.dp) { a, w -> a + w } - TABLE_COL_GAP
-    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val fit = remember(measured, maxWidth) {
+        // A little short of the page, so the columns' rounding never pushes the last one past it.
+        TableFit.fit(measured.first, measured.second, maxWidth.value - 2f, TABLE_COL_GAP.value, TABLE_MIN_COL.value, TABLE_MAX_COL.value, TABLE_SQUEEZE_MIN.value)
+    }
+    val widths = fit.widths.mapIndexed { c, w -> w.dp + if (c == fit.widths.lastIndex) 0.dp else TABLE_COL_GAP }
+    val total = fit.total.dp + TABLE_COL_GAP * (widths.size - 1).coerceAtLeast(0)
+    val scroll = rememberScrollState()
+    // Only a table whose words can't all fit scrolls, and then its edge fades (as the table editor's does).
+    MoreEdge(scroll, p.canvas, Modifier.fillMaxWidth(), tag = "table-more-edge", scrolls = fit.scrolls) {
+    Column((if (fit.scrolls) Modifier.horizontalScroll(scroll) else Modifier).padding(vertical = 4.dp).testTag("book-table")) {
         rows.forEachIndexed { r, row ->
             Row(Modifier.padding(vertical = if (r == 0) 0.dp else 5.dp)) {
                 widths.forEachIndexed { c, w ->
@@ -755,7 +775,7 @@ private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString
                         ann(row.getOrNull(c).orEmpty()),
                         style = if (r == 0) headStyle else bodyStyles[c],
                         textAlign = if (numeric.getOrElse(c) { false }) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
-                        modifier = Modifier.width(if (c == widths.lastIndex) w - TABLE_COL_GAP else w).padding(end = if (c == widths.lastIndex) 0.dp else TABLE_COL_GAP, bottom = if (r == 0) 6.dp else 0.dp).testTag("table-cell-$r-$c"),
+                        modifier = Modifier.width(w).padding(end = if (c == widths.lastIndex) 0.dp else TABLE_COL_GAP, bottom = if (r == 0) 6.dp else 0.dp).testTag("table-cell-$r-$c"),
                     )
                 }
             }
@@ -763,10 +783,17 @@ private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString
         }
         Box(Modifier.padding(top = 6.dp).height(0.6.dp).width(total).background(p.inkFaint.copy(alpha = 0.5f))) // faint-ok: a rule
     }
+    }
+    }
 }
 
+/** A column's width when the table has room: within these (a longer cell wraps at the widest). */
 private val TABLE_MIN_COL = 84.dp
 private val TABLE_MAX_COL = 220.dp
+/** When space is short a column may go this narrow, or down to its longest word if that is wider. */
+private val TABLE_SQUEEZE_MIN = 48.dp
+/** The words of a cell, for its longest: a column never goes narrower than that. */
+private val TABLE_WORD = Regex("""\S+""")
 /** The gap after every column but the last. */
 private val TABLE_COL_GAP = 18.dp
 
