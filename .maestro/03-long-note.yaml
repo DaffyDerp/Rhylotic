@@ -1,0 +1,141 @@
+# Journey 3: write a long note with live preview. Headings, bold, a list that continues on Enter,
+# a checkbox, a table, a [[ link, smart quotes. Rotate the phone. Kill the app and reopen it:
+# everything is still there, and undo/redo still work.
+appId: com.daffyderp.rhylotic
+name: "03 Long note: live preview, rotate, kill and reopen, undo/redo"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+# A note to link to.
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Shopping list"
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Shopping list.*"
+    timeout: 10000
+
+# The long note.
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Field notes"
+- tapOn:
+    id: "editor"
+# A heading and a paragraph with bold. Enter is the key a person presses (pressKey), not a typed "\n".
+- inputText: "# Morning walk"
+- pressKey: Enter
+- inputText: "The tide was out and the **mud** shone."
+- pressKey: Enter
+# A list that continues on Enter: only the first marker is typed; Enter on the empty item ends it.
+- inputText: "- apples"
+- pressKey: Enter
+- inputText: "pears"
+- pressKey: Enter
+- inputText: "plums"
+- pressKey: Enter
+- pressKey: Enter
+# A checkbox, continued the same way and ended.
+- inputText: "- [ ] call the baker"
+- pressKey: Enter
+- pressKey: Enter
+# Smart quotes, an em dash and an ellipsis as you type.
+- inputText: "She said \"it's late\" -- then left..."
+- pressKey: Enter
+# A link through [[ and its suggestion.
+- inputText: "See [[Shop"
+- extendedWaitUntil:
+    visible:
+      id: "link-suggestions"
+    timeout: 5000
+- tapOn:
+    text: "Shopping list"
+    childOf:
+      id: "link-suggestions"
+- inputText: " for later."
+- pressKey: Enter
+- takeScreenshot: 03-typed
+# Every piece is in the text as typed (the editor shows Markdown live; the text is still Markdown).
+- assertVisible:
+    id: "editor"
+- assertVisible: "(?s).*# Morning walk\n.*"
+- assertVisible: "(?s).*\\*\\*mud\\*\\*.*"
+- assertVisible: "(?s).*- apples\n- pears\n- plums\n\n.*"
+- assertVisible: "(?s).*- \\[ \\] call the baker\n\n.*"
+- assertVisible: "(?s).*She said \u201Cit\u2019s late\u201D \u2014 then left\u2026.*"
+- assertVisible: "(?s).*See \\[\\[Shopping list\\]\\] for later\\..*"
+# A table through the menu's table editor.
+- hideKeyboard
+- tapOn: "More options"
+- tapOn: "Insert table"
+- extendedWaitUntil:
+    visible: "New table"
+    timeout: 5000
+# The header keeps the editor's own names; the body row is typed.
+- tapOn:
+    id: "cell-1-0"
+- inputText: "Pear"
+- tapOn:
+    id: "cell-1-1"
+- inputText: "2"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Insert table"
+    direction: DOWN
+- tapOn: "Insert table"
+- extendedWaitUntil:
+    visible: "(?s).*\\| *Column 1 *\\| *Column 2 *\\|.*\\| *Pear *\\| *2 *\\|.*"
+    timeout: 5000
+- takeScreenshot: 03-with-table
+
+# Rotate: the note is all still there, in the same editor.
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- assertVisible: "(?s).*call the baker.*"
+- takeScreenshot: 03-landscape
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd
+- assertVisible: "(?s).*# Morning walk.*Shopping list.*Pear.*"
+
+# Read: the checkbox ticks from the page.
+- tapOn: "Read"
+- extendedWaitUntil:
+    visible:
+      id: "read-page"
+    timeout: 5000
+- takeScreenshot: 03-read
+- tapOn:
+    id: "task-box-.*"
+- tapOn: "Write"
+- extendedWaitUntil:
+    visible: "(?s).*- \\[x\\] call the baker.*"
+    timeout: 5000
+
+# Kill the app and reopen it: everything is there.
+- tapOn:
+    id: "editor"
+- inputText: "Last line."
+- hideKeyboard
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Field notes.*"
+    timeout: 20000
+- tapOn: "Field notes.*"
+- tapOn: "Write"
+- extendedWaitUntil:
+    visible: "(?s).*# Morning walk.*\\*\\*mud\\*\\*.*- plums.*- \\[x\\] call the baker.*\u201Cit\u2019s late\u201D.*\\[\\[Shopping list\\]\\].*\\| *Pear.*"
+    timeout: 10000
+# (Where "Last line." went depends on where the tap put the cursor; that it is there is what counts.)
+- extendedWaitUntil:
+    visible: "(?s).*Last line\\..*"
+    timeout: 10000
+# Undo still works after the restart (the history is kept with the note), and redo brings it back.
+- tapOn: "Undo"
+- assertNotVisible: "(?s).*Last line\\..*"
+- tapOn: "Redo"
+- assertVisible: "(?s).*Last line\\..*"
+- takeScreenshot: 03-after-restart

@@ -1,0 +1,129 @@
+# Journey 5: find. Search with operators, the quick switcher, backlinks, unlinked mentions and
+# "Link" on a mention.
+appId: com.daffyderp.rhylotic
+name: "05 Find: search operators, quick switcher, backlinks, unlinked mentions"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Tomatoes"
+      BODY: "Plant after the last frost. #garden"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Kitchen diary"
+      BODY: "Picked the first Tomatoes today."
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Shed"
+      BODY: "Fix the door before winter."
+# Basil links to Tomatoes through [[ and its suggestion.
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Basil"
+- tapOn:
+    id: "editor"
+- inputText: "Grows well beside [[Tom"
+- tapOn:
+    text: "Tomatoes"
+    childOf:
+      id: "link-suggestions"
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Basil.*"
+    timeout: 10000
+
+# Search: plain words, then operators.
+- tapOn: "Search notes"
+- tapOn: "Search every note"
+- inputText: "frost"
+- extendedWaitUntil:
+    visible: ".*Tomatoes.*"
+    timeout: 5000
+- assertNotVisible: ".*Shed.*"
+- tapOn: "Close search"
+- tapOn: "Search notes"
+- tapOn: "Search every note"
+- inputText: "tag:garden"
+- extendedWaitUntil:
+    visible: ".*Tomatoes.*"
+    timeout: 5000
+- assertNotVisible: ".*Kitchen diary.*"
+- assertNotVisible: ".*Basil.*"
+- takeScreenshot: 05-search-tag
+- tapOn: "Close search"
+- tapOn: "Search notes"
+- tapOn: "Search every note"
+- inputText: "has:link"
+- extendedWaitUntil:
+    visible: ".*Basil.*"
+    timeout: 5000
+- assertNotVisible: ".*Shed.*"
+- tapOn: "Close search"
+- tapOn: "Search notes"
+- tapOn: "Search every note"
+- inputText: "door -winter"
+- extendedWaitUntil:
+    visible: "Nothing found"
+    timeout: 5000
+- tapOn: "Close search"
+
+# The quick switcher.
+- tapOn: "More"
+- tapOn: "Go to a note…"
+- extendedWaitUntil:
+    visible:
+      id: "quick-switcher"
+    timeout: 5000
+- tapOn:
+    id: "switcher-field"
+- inputText: "kitch"
+- extendedWaitUntil:
+    visible:
+      id: "switcher-row-0"
+    timeout: 5000
+- assertVisible:
+    id: "switcher-name-0"
+    text: "Kitchen diary"
+- tapOn:
+    id: "switcher-row-0"
+- extendedWaitUntil:
+    visible: "Kitchen diary"
+    timeout: 5000
+- tapOn: "Back to notes"
+
+# Backlinks and unlinked mentions on Tomatoes, in Read.
+- tapOn: "Tomatoes.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 5000
+- tapOn: "Read"
+- scrollUntilVisible:
+    element: "(?i)linked from"
+    direction: DOWN
+- assertVisible: "Basil"
+- scrollUntilVisible:
+    element: "(?i)mentioned in.*1"
+    direction: DOWN
+- takeScreenshot: 05-mentions
+- tapOn:
+    text: "Link"
+    childOf:
+      id: "mention-.*"
+- extendedWaitUntil:
+    notVisible: "(?i)mentioned in.*"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Kitchen diary"
+    direction: DOWN
+- tapOn: "Back to notes"
+# The mention became a link in Kitchen diary's text.
+- tapOn: "Kitchen diary.*"
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*Picked the first \\[\\[Tomatoes\\]\\] today\\..*"

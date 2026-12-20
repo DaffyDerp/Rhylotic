@@ -36,6 +36,23 @@ class Libraries2ImportTest : RepoTestBase() {
         importer.import(Libraries2Reader.read(bytes, password?.toCharArray()))
     }
 
+    /** The backup journey 2 imports on the emulator (tools/e2e/make_l2_fixture.py) reads and imports whole. */
+    @Test fun theEndToEndFixtureImports() = runBlocking {
+        val bytes = java.io.File("../../tools/e2e/fixtures/libraries2-backup.zip").readBytes()
+        val report = importer.import(Libraries2Reader.read(bytes))
+        assertEquals(5, report.added)
+        assertEquals(1, report.attachments)
+        val north = repo.getNote("l2:n1")!!
+        assertEquals("l2f:fBeds", north.folderId)
+        assertEquals(listOf("garden", "spring"), north.tags)
+        assertTrue(north.body.contains("![Ferry sign](att:a1)"))
+        assertEquals(listOf("North bed"), repo.backlinks("Seed list").first().map { it.title })
+        assertEquals("ferry sign.png", files.get("a1")!!.name)
+        assertNotNull(repo.getNote("l2:n5")!!.trashedAt)
+        val folders = repo.folderList.first().map { it.name }.toSet()
+        assertTrue(folders.containsAll(listOf("Personal", "Work", "Garden", "Beds", "Projects")))
+    }
+
     @Test fun backupImportBringsEverythingAcross() = runBlocking {
         val pkg = Libraries2Reader.read(FakeLibraries2.backupZip())
         val preview = importer.preview(pkg)

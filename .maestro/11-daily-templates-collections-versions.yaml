@@ -1,0 +1,156 @@
+# Journey 11: daily notes, templates, collections (add an item, switch views, edit a field) and
+# version history (compare and restore).
+appId: com.daffyderp.rhylotic
+name: "11 Daily note, template, collection item and views, version compare and restore"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+
+# Today's note: a dated note in the Daily folder, with the calendar strip.
+- tapOn: "More"
+- tapOn: "Today’s note"
+- extendedWaitUntil:
+    visible:
+      id: "daily-strip"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- tapOn:
+    id: "editor"
+- inputText: "Water the plants."
+- hideKeyboard
+- takeScreenshot: 11-daily
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Daily"
+    timeout: 5000
+- tapOn: "Daily"
+- extendedWaitUntil:
+    visible: ".*Water the plants.*"
+    timeout: 5000
+- tapOn: "Up one folder"
+
+# From a template: Gift ideas.
+- tapOn:
+    id: "dock-more"
+- tapOn: "From template"
+- extendedWaitUntil:
+    visible: "Start from a template"
+    timeout: 5000
+- tapOn: "Find a template"
+- inputText: "gift"
+- tapOn: "Gift ideas.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*## Ideas.*\\| For \\| Idea \\| Price \\| Where \\|.*"
+- assertVisible: "Gift ideas"
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Gift ideas.*"
+    timeout: 5000
+
+# A collection: a folder of books, an item, a field, and its views.
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Reading"
+- tapOn: "Create"
+- tapOn: "Reading"
+- tapOn: "Make a collection"
+- extendedWaitUntil:
+    visible: "Make “Reading” a collection"
+    timeout: 5000
+- tapOn: "Books.*"
+- runFlow:
+    when:
+      visible: "Open as books"
+    commands:
+      - tapOn: "Open as books"
+- extendedWaitUntil:
+    visible:
+      id: "collection-new-item"
+    timeout: 10000
+- tapOn:
+    id: "collection-new-item"
+- extendedWaitUntil:
+    visible: "(?i)book details"
+    timeout: 10000
+- tapOn: "Title"
+- inputText: "A Wizard of Earthsea"
+- hideKeyboard
+- tapOn: "Author.*"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Ursula K. Le Guin"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*Ursula K. Le Guin.*"
+    timeout: 5000
+- tapOn: "Status.*"
+- tapOn: "Reading"
+- tapOn: "Save"
+- takeScreenshot: 11-book
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: ".*A Wizard of Earthsea.*"
+    timeout: 10000
+# Views: the gallery, the board by status, the table.
+- tapOn: "By status"
+- extendedWaitUntil:
+    visible: "(?s).*Reading.*"
+    timeout: 5000
+- takeScreenshot: 11-board
+- tapOn: "Table"
+- extendedWaitUntil:
+    visible: ".*Ursula K. Le Guin.*"
+    timeout: 5000
+- takeScreenshot: 11-table
+- tapOn: "All books"
+- assertVisible: ".*A Wizard of Earthsea.*"
+- tapOn: "Back"
+
+# Version history: write, let ten minutes pass (the clock moves on), change it, compare, restore.
+- tapOn: "Up one folder"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Letter to Ada"
+      BODY: "The first draft says yes."
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: advance_clock
+      ARG: "11"
+- tapOn: "Letter to Ada.*"
+- runFlow: common/write-mode.yaml
+- tapOn:
+    id: "editor"
+- inputText: " On second thought, no."
+- hideKeyboard
+- tapOn: "Back to notes"
+- tapOn: "Letter to Ada.*"
+- runFlow: common/write-mode.yaml
+- tapOn: "More options"
+- tapOn: "Version history"
+- extendedWaitUntil:
+    visible:
+      id: "version-[0-9]+"
+    timeout: 5000
+- tapOn:
+    id: "version-[0-9]+"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "version-changes"
+    timeout: 10000
+- takeScreenshot: 11-compare
+- tapOn: "Restore the whole version"
+- extendedWaitUntil:
+    notVisible: "(?s).*On second thought.*"
+    timeout: 5000
+- assertVisible: "(?s).*The first draft says yes\\..*"
+# Restoring is itself undoable.
+- tapOn: "Undo"
+- assertVisible: "(?s).*On second thought, no\\..*"

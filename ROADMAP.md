@@ -38,6 +38,10 @@ Run 50571258209 (2026-12-20, with the v0.1.86 release; numbers from its `benchma
 
 Still to do for performance: measure on a real phone; bring the worst Web frames (first frames, GC) under target; cut the first frame's text and shader setup further; benchmark typing in a 100,000-word note in the live editor.
 
+## End-to-end journeys (make-it-real, section 1)
+
+Maestro flows for all 13 human journeys run on an API 34 emulator in `.github/workflows/e2e.yml` (on every push to `main` and by hand), each from a fresh install state, recorded on video; E2E.md has how to run them and each journey's status. **Not yet verified:** the flows were written and syntax-checked but have never run on an emulator (GitHub refused the session's pushes and dispatches before the first run). Parts that can't be automated, and why (details in E2E.md): a photo with OCR (the emulator camera shows no text and the text reader is a Play services download a CI image may not have); placing the Capture widget on a launcher (its tap is sent as the same intent instead); dragging chapters by the grip (the rearrange mode's move buttons are used); judging "nothing unreadable" at 2.0× (left to the screenshots the flow takes).
+
 ## Safety work
 Items 1–6 from the 2026-12-18 review are done; see Done below.
 

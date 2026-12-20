@@ -1,0 +1,83 @@
+# End-to-end journeys
+
+Rhylotic's human journeys, driven by [Maestro](https://maestro.dev) on a real Android emulator
+(API 34, x86_64, Google APIs image, KVM) in GitHub Actions. Each journey starts from a fresh install
+state, uses the app the way a person does (taps, typing, the system pickers, rotating, killing the
+app) and is recorded on video.
+
+> **Status, honestly:** every flow below was written and syntax-checked (`maestro check-syntax`,
+> Maestro 2.14.0), and the runner, host hooks, summary and file checks were dry-run with stand-in
+> `adb`/`maestro` commands. **None of the flows has run on an emulator yet.** GitHub started refusing
+> every call from the build session ("account suspended") before the first run could be pushed, and
+> the build machine has no KVM to run an emulator locally. Expect the first CI run to fail on some
+> selectors (the places most likely to need a fix are listed per journey); fix the flow when the
+> flow is wrong, and file the app bug when the app is.
+
+## Running
+
+- **On CI:** `.github/workflows/e2e.yml` runs on every push to `main` (so before every release) and
+  by hand: `gh workflow run e2e.yml --ref <branch> -f only="03-long-note 04-organise"` (empty `only`
+  runs every journey). A full run takes roughly 60–90 minutes; the job's limit is 120.
+- **Artifacts:** `e2e-videos` (one `<flow>.mp4` per journey) and `e2e-report`: `junit-report.xml`
+  (all flows), `junit/<flow>.xml`, `summary.md`, `results.tsv`, `logcat/<flow>.txt`,
+  `maestro/<flow>/` (Maestro's own output and every `takeScreenshot`), `failures/<flow>.png`,
+  `failures/<flow>-hierarchy.json` and `failures/<flow>-crash.txt` for a failed flow,
+  `checks/<flow>.log` for the host-side checks, `host-hooks.log`.
+- **Locally** (needs an emulator or phone on adb, Maestro, Python 3; for journey 10 also
+  `EPUBCHECK_JAR`, `pip install python-docx pypdf`):
+
+      E2E_BUILD=1 ./gradlew :app:assembleDebug
+      tools/e2e/run-flows.sh app/build/outputs/apk/debug/app-debug.apk e2e-out [flow names…]
+
+## How it fits together
+
+| Piece | What it does |
+|---|---|
+| `E2E_BUILD=1` | The debug APK also carries x86_64 (as `BENCHMARK_BUILD` does), so it installs on the emulator. No test hooks are compiled in. |
+| `tools/e2e/run-flows.sh` | Installs the APK fresh, roots adbd (so a flow can move the clock), then for each flow: force-stop, `pm clear`, font scale 1.0, portrait, logcat cleared, `screenrecord` in 170 s parts (joined with ffmpeg), `maestro test` with JUnit output, logcat saved; on failure a screenshot, the view hierarchy and any crash. Always exits 0 so the emulator shuts down; the workflow fails afterwards if any flow failed. |
+| `tools/e2e/host_hooks.py` | A local server (127.0.0.1:8765, this run only) for the steps a flow can't take on the phone: set the system font size, send a share intent "from another app", the Capture widget's tap, push a file to Downloads, wipe the app's data, open/close the notification shade, move the clock forward, read the phone's time, press-and-hold without waiting. Only those fixed actions exist. Flows call it with `runScript: scripts/host.js` (env `ACTION`, `ARG`). |
+| `tools/e2e/checks/<flow>.sh` | Runs on the host after that flow passes: `08-lock.sh` greps everything the app stores for the locked note's words; `10-manuscript.sh` pulls the compiled files and opens them with epubcheck 5.1.0, python-docx and pypdf. |
+| `tools/e2e/fixtures/` | `libraries2-backup.zip` (made by `tools/e2e/make_l2_fixture.py`, imported whole by `Libraries2ImportTest.theEndToEndFixtureImports`) and `ocr-sample.png`. |
+| `.maestro/common/` | Sub-flows: fresh start past the welcome, a new note, a note with a picked `[[` link, Write mode, the system open/save pickers, the theme tour. |
+
+Selectors: Compose test tags are resource ids in every build (`testTagsAsResourceId` in
+MainActivity), so flows use them (`dock-primary`, `editor`, `view-switch`, `rhy-field-text` for a
+dialog's text field…) or visible words and content descriptions. Maestro matches text as a regex
+over the whole text; list rows merge their texts, so rows are matched as `Title.*`.
+
+## Journeys
+
+Status for all: **written, never run on CI** (see above).
+
+| # | Flow | What it does | Can't be automated / weakest point |
+|---|---|---|---|
+| 1 | `01-first-launch` | Welcome, skip import, new note from the dock, title and text, back: the note is in the list; kill and reopen: still there, welcome not shown again. | — |
+| 2 | `02-import-libraries2` | Pushes the fixture to Downloads, Welcome → Import from Libraries 2 → system file picker → preview → Import. Checks notebooks became folders (Personal, Work) with the tree inside (Garden/Beds, Projects), the note's text and `[[links]]`, tags (explicit and inline), the picture in Read, backlinks, the trashed note in the Trash. | DocumentsUI wording ("Show roots", "Downloads"). |
+| 3 | `03-long-note` | Heading, bold, a list continued by Enter and ended by Enter on an empty item, a checkbox the same way, smart quotes/em dash/ellipsis as typed, a `[[` link from its suggestion, a table from the table editor; rotate to landscape and back; tick the checkbox in Read; kill and reopen; everything is there, then Undo and Redo work across the restart. | Assumes Maestro's `inputText` sends key events the editor's TextWatcher sees (it does on Android: one character at a time). |
+| 4 | `04-organise` | Folder and subfolder, move a note into the subfolder and up again, pin (ribbon), tag from the tag row, rename a note and accept "Update links" (the link in the other note follows), move to trash, restore from the Trash. | — |
+| 5 | `05-find` | Search plain words, `tag:`, `has:link`, an exclusion (`door -winter`, nothing found); the quick switcher (More → Go to a note…); backlinks ("Linked from") and an unlinked mention with **Link**, which writes the `[[link]]` into the other note. | — |
+| 6 | `06-tasks-reminders` | Quick add (due tomorrow); tasks written in a note (one long overdue, one due in 3 minutes by the phone's clock); "Move to today" on the overdue notice (Plan my day); on the 3-minute task: reminder "At due time" and repeat "Day" from its sheet; the calendar; leave the app, wait for the reminder in the notification shade and tap its **Done**; the task is ticked and tomorrow's copy is open. | Waits up to 5 minutes for WorkManager to fire. |
+| 7 | `07-capture` | Share text, a link and a picture into Rhylotic (the same intents another app sends) and save each; the Capture widget's tap (quick capture as a task for today); a 3-second voice note from the dock. | **Photo with OCR is not automated:** the emulator's camera shows a synthetic scene with no text, and the text reader is a Google Play services module that a CI Google APIs image may never download, so there is nothing to read and no reader to read it. **Placing the widget** on the launcher isn't automated (launcher-specific drag); its tap is sent as the same intent. Voice may fail on CI if the emulator has no audio input (`-noaudio`): that would be the environment, not the app. |
+| 8 | `08-lock` | Lock a note with a new password (recovery key confirmed), the list shows no text, search finds nothing, kill and reopen: the note asks for the password, then reads. Host check: no file the app stores contains the note's words in plain text. | The host check may well fail: SQLite keeps old row versions in free pages and the WAL unless `secure_delete` is on (it isn't), and the note was saved in plain text before it was locked. If it fails, that is a real at-rest leak to fix (secure_delete, or VACUUM/checkpoint after locking). |
+| 9 | `09-backup-restore` | Notes, a folder, a link and a tag; Settings → Backup folder → the system folder picker (Documents, Use this folder, Allow) → Back up now; wipe the app's data; Welcome → Settings → Restore… → the system file picker → Replace and restore; everything is back. | DocumentsUI wording; no test hook was needed. |
+| 10 | `10-manuscript` | A folder of chapter notes made a manuscript, a new chapter and a new scene, a word goal and focus mode while writing the scene, chapters reordered (Rearrange → "Move Arrival up"), compile to EPUB and Word (saved to Downloads through the save picker) and PDF (through the print dialog's Save as PDF). Host check: epubcheck must pass; python-docx, pypdf and the EPUB's XHTML must contain the scene text, in the board's order. | Reordering uses the rearrange mode's move buttons, not a finger drag on the grip (Maestro has no press-hold-drag). The print dialog's controls are matched loosely and are the likeliest to need a fix. |
+| 11 | `11-daily-templates-collections-versions` | Today's note (More → Today's note: the date strip, the Daily folder); a note from the Gift ideas template; a folder made a Books collection, a new book with Author and Status set, views switched (By status, Table, All books); version history: write, move the clock 11 minutes, change the text, compare with the earlier version, restore it, Undo the restore. | — |
+| 12 | `12-web` | Linked notes; the Web place; filter by `#garden` and remove it; Find a note (as a list) → fly to Tomatoes; long-press the centred star: its preview shows while held; Open note. | The long press is held by the host (`input swipe` at 50% across, 39% down, where the Web centres a note) so the flow can look while the finger is down; if the chart's layout changes, the coordinates do too. |
+| 13 | `13-themes-fonts-large-text` | At 1.3× and 2.0× system font size: every theme (Paper, Ink, Lamplight, Follow system) and every font (Serif, Sans, Mono) visit Notes, a note in Read and Write, Tasks, the Web and Settings, asserting the words are there and screenshotting each. | "Nothing unreadable" is judged from the screenshots (`maestro/13-…/`), not by the flow. |
+
+## Bugs found while writing the flows
+
+Found by reading the code each journey drives; none confirmed on the emulator yet.
+
+1. **Fixed:** a reminder notification couldn't tick its task (journey 6). It now has a **Done**
+   action (`ReminderDoneReceiver`, feature/notes `reminders/ReminderScheduler.kt`): it ticks the task
+   in its note (a repeating task gets its next copy) and clears the notification, with the app
+   closed. Test: `ReminderWorkerTest.theReminderTicksItsTaskFromTheNotification` (fails without the action).
+2. **For the lead:** on a blank library (no notes, no folders) the notes list shows the blank page
+   only, with no "New folder": a folder can't be made before the first note.
+3. **For the lead (likely):** a locked note's earlier plain text probably survives at rest (no
+   `PRAGMA secure_delete`, WAL not checkpointed after locking). Journey 8's host check will say.
+4. **Minor:** the Web's list sheet says each row's long press opens a preview, but rows only have a
+   TalkBack "Preview" action; a long press does nothing.
+5. **Minor:** "Plan my day" exists only as "Move to today" on the overdue notice; nothing in the
+   app is called Plan my day.

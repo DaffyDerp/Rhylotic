@@ -1,0 +1,15 @@
+# Sub-flow: a fresh install's first launch, past the welcome with a blank page, onto the notes list.
+appId: com.daffyderp.rhylotic
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Start with a blank page"
+    timeout: 30000
+- tapOn: "Start with a blank page"
+- extendedWaitUntil:
+    visible:
+      id: "dock-primary"
+    timeout: 15000

@@ -1,0 +1,117 @@
+# Journey 9: back up to a folder (chosen in the system's folder picker), wipe the app's data,
+# restore from that backup (the system's file picker), and check everything matches.
+# The pickers are the phone's own DocumentsUI; their wording is matched loosely.
+appId: com.daffyderp.rhylotic
+name: "09 Backup to a folder, wipe, restore, all back"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Lighthouse"
+      BODY: "Keeper's log, night one. #coast"
+- runFlow:
+    file: common/linked-note.yaml
+    env:
+      TITLE: "Keeper"
+      BEFORE: "Lives at the [["
+      PARTIAL: "Light"
+      TARGET: "Lighthouse"
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Coast"
+- tapOn: "Create"
+- longPressOn: "Keeper.*"
+- tapOn: "Move to folder…"
+- tapOn: "Coast"
+
+# Settings: choose the backup folder (Documents) in the system picker, then back up now.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Backup folder.*"
+    direction: DOWN
+- tapOn: "Choose"
+- extendedWaitUntil:
+    visible: "(?i)use this folder"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: "Documents"
+    commands:
+      - tapOn: "Show roots"
+      - tapOn: "sdk_gphone.*"
+- tapOn: "Documents"
+- tapOn: "(?i)use this folder"
+- tapOn: "(?i)allow"
+- extendedWaitUntil:
+    visible: ".*Documents.*"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Back up now"
+    direction: UP
+- tapOn: "Back up now"
+- extendedWaitUntil:
+    visible: "Saved “Rhylotic backup.*"
+    timeout: 20000
+- takeScreenshot: 09-backed-up
+
+# Wipe the app's data, as if on a new phone.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: wipe_app
+- launchApp:
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Start with a blank page"
+    timeout: 30000
+- tapOn: "Start with a blank page"
+- assertNotVisible: "Lighthouse.*"
+
+# Restore from the backup file.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Restore…"
+    direction: DOWN
+- tapOn: "Restore…"
+- extendedWaitUntil:
+    visible: "(?i)(recent|open from|documents).*"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: "Rhylotic backup.*"
+    commands:
+      - tapOn: "Show roots"
+      - tapOn: "sdk_gphone.*"
+      - tapOn: "Documents"
+- tapOn: "Rhylotic backup.*"
+- extendedWaitUntil:
+    visible: "Restore this backup?"
+    timeout: 15000
+- tapOn: "Replace and restore"
+- extendedWaitUntil:
+    visible: "Restored"
+    timeout: 30000
+- tapOn: "Done"
+
+# Everything matches: both notes, the folder, the tag, the link.
+- tapOn: "Notes"
+- extendedWaitUntil:
+    visible: "Lighthouse.*"
+    timeout: 10000
+- tapOn: "Coast"
+- extendedWaitUntil:
+    visible: "Keeper.*"
+    timeout: 5000
+- tapOn: "Keeper.*"
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*Lives at the \\[\\[Lighthouse\\]\\].*"
+- tapOn: "Back to notes"
+- tapOn: "Up one folder"
+- tapOn: "Lighthouse.*"
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*Keeper\u2019s log, night one\\..*"
+- assertVisible: "Tag coast, from the text"

@@ -1,0 +1,147 @@
+# Journey 4: organise. Folders and a subfolder, move notes between them, pin, tag, rename a note
+# (the links to it update), delete, and restore from the trash.
+appId: com.daffyderp.rhylotic
+name: "04 Organise: folders, move, pin, tag, rename with links, trash and restore"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+# Two notes, the second linking to the first.
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Beta ideas"
+      BODY: "Seeds for later."
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Alpha plan"
+- tapOn:
+    id: "editor"
+- inputText: "Start from [[Beta"
+- tapOn:
+    text: "Beta ideas"
+    childOf:
+      id: "link-suggestions"
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Alpha plan.*"
+    timeout: 10000
+
+# A folder, and a subfolder inside it.
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Projects"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Projects"
+    timeout: 5000
+- tapOn: "Projects"
+- extendedWaitUntil:
+    visible: "Up one folder"
+    timeout: 5000
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Drafts"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Drafts"
+    timeout: 5000
+- tapOn: "Up one folder"
+- takeScreenshot: 04-folders
+
+# Move Beta into Projects / Drafts, then up into Projects.
+- longPressOn: "Beta ideas.*"
+- tapOn: "Move to folder…"
+- tapOn: "Projects / Drafts"
+- extendedWaitUntil:
+    notVisible: "Beta ideas.*"
+    timeout: 5000
+- tapOn: "Projects"
+- tapOn: "Drafts"
+- extendedWaitUntil:
+    visible: "Beta ideas.*"
+    timeout: 5000
+- longPressOn: "Beta ideas.*"
+- tapOn: "Move to folder…"
+- tapOn: "Projects"
+- extendedWaitUntil:
+    visible: "No notes in this folder yet."
+    timeout: 5000
+- tapOn: "Up one folder"
+- extendedWaitUntil:
+    visible: "Beta ideas.*"
+    timeout: 5000
+- tapOn: "Up one folder"
+
+# Pin Alpha: it carries the ribbon and stays first.
+- longPressOn: "Alpha plan.*"
+- tapOn: "Pin to top"
+- extendedWaitUntil:
+    visible: "Pinned"
+    timeout: 5000
+
+# Tag Alpha from its tag row.
+- tapOn: "Alpha plan.*"
+- runFlow: common/write-mode.yaml
+- tapOn: "Add a tag"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "planning"
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "#planning"
+    timeout: 5000
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: ".*Alpha plan.*#planning.*"
+    timeout: 5000
+
+# Rename Beta: Alpha's link follows.
+- tapOn: "Projects"
+- tapOn: "Beta ideas.*"
+- runFlow: common/write-mode.yaml
+- tapOn: "Title"
+- eraseText: 30
+- inputText: "Gamma ideas"
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Update links?"
+    timeout: 5000
+- tapOn: "Update links"
+- extendedWaitUntil:
+    visible: "Gamma ideas.*"
+    timeout: 5000
+- tapOn: "Up one folder"
+- tapOn: "Alpha plan.*"
+- runFlow: common/write-mode.yaml
+- extendedWaitUntil:
+    visible: "(?s).*\\[\\[Gamma ideas\\]\\].*"
+    timeout: 5000
+- assertNotVisible: "(?s).*\\[\\[Beta ideas\\]\\].*"
+- tapOn: "Back to notes"
+
+# Delete Alpha, then bring it back from the Trash.
+- longPressOn: "Alpha plan.*"
+- tapOn: "Move to trash"
+- extendedWaitUntil:
+    notVisible: "Alpha plan.*"
+    timeout: 5000
+- tapOn: "More"
+- tapOn: "Trash.*"
+- extendedWaitUntil:
+    visible: ".*Alpha plan.*"
+    timeout: 5000
+- takeScreenshot: 04-trash
+- tapOn: "Restore"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Alpha plan.*"
+    timeout: 5000
+- tapOn: "Alpha plan.*"
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*\\[\\[Gamma ideas\\]\\].*"
+- assertVisible: "#planning"

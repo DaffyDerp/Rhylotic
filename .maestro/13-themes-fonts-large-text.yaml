@@ -1,0 +1,55 @@
+# Journey 13: every theme and every font, with the system font size at 1.3x and then 2.0x. No crash,
+# every place and a note (both views) still shows its words; a screenshot of each for review.
+appId: com.daffyderp.rhylotic
+name: "13 Themes and fonts at 1.3x and 2.0x font scale"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Tide table"
+      BODY: "High water at six."
+- runFlow:
+    file: common/linked-note.yaml
+    env:
+      TITLE: "Harbour walk"
+      BEFORE: "The boats came in at dusk. See [["
+      PARTIAL: "Tid"
+      TARGET: "Tide table"
+- tapOn: "Settings"
+
+# 1.3x: each theme (with Serif), then each font (on Ink).
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: font_scale
+      ARG: "1.3"
+- extendedWaitUntil:
+    visible: "Reading font"
+    timeout: 10000
+- runFlow: { file: common/tour.yaml, env: { THEME: "Paper", FONT: "Serif", SHOT: "13-x1.3-paper-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Lamplight", FONT: "Serif", SHOT: "13-x1.3-lamplight-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Follow system", FONT: "Serif", SHOT: "13-x1.3-system-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Ink", FONT: "Sans", SHOT: "13-x1.3-ink-sans" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Ink", FONT: "Mono", SHOT: "13-x1.3-ink-mono" } }
+
+# 2.0x: the same.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: font_scale
+      ARG: "2.0"
+- extendedWaitUntil:
+    visible: "Reading font"
+    timeout: 10000
+- runFlow: { file: common/tour.yaml, env: { THEME: "Paper", FONT: "Serif", SHOT: "13-x2.0-paper-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Lamplight", FONT: "Sans", SHOT: "13-x2.0-lamplight-sans" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Follow system", FONT: "Mono", SHOT: "13-x2.0-system-mono" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Ink", FONT: "Serif", SHOT: "13-x2.0-ink-serif" } }
+# Back to normal size for whoever is next (the runner resets it too).
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: font_scale
+      ARG: "1.0"

@@ -1,0 +1,107 @@
+name: E2E
+
+# Real end-to-end journeys: a debug APK on an API 34 emulator, driven by Maestro the way a person
+# would use it (taps, typing, rotating, killing the app). Every flow in .maestro/ runs from a fresh
+# app state with a screen recording; videos, failure screenshots, logcat and the JUnit report are
+# uploaded. See E2E.md. Runs on every push to main (so before every release) and by hand.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Run only these flows (space-separated names without .yaml, e.g. '01-first-launch 03-long-note'); empty runs all"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MAESTRO_VERSION: "2.14.0"
+  EPUBCHECK_VERSION: "5.1.0"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      E2E_BUILD: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build the debug APK (with x86_64 for the emulator)
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Install Maestro ${{ env.MAESTRO_VERSION }}
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" -o /tmp/install-maestro.sh
+          MAESTRO_VERSION="$MAESTRO_VERSION" bash /tmp/install-maestro.sh
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Install the file checkers (epubcheck, python-docx, pypdf, ffmpeg)
+        run: |
+          curl -fsSL "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip" -o /tmp/epubcheck.zip
+          unzip -q /tmp/epubcheck.zip -d "$HOME/epubcheck"
+          echo "EPUBCHECK_JAR=$HOME/epubcheck/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" >> "$GITHUB_ENV"
+          pip install --quiet python-docx==1.1.2 pypdf==5.1.0
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+
+      - name: Journeys on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_ONLY: ${{ inputs.only }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          disable-animations: true
+          # One line: the runner script holds the logic (this action runs each script line on its own).
+          script: bash tools/e2e/run-flows.sh app/build/outputs/apk/debug/app-debug.apk e2e-out $E2E_ONLY
+
+      - name: Summarise
+        if: always()
+        run: python3 tools/e2e/summarize.py e2e-out | tee e2e-out/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-videos
+          path: e2e-out/videos/
+          if-no-files-found: warn
+
+      - name: Upload report (JUnit, screenshots, logcat, failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e-out/
+            !e2e-out/videos/
+          if-no-files-found: warn
+
+      - name: Fail if any journey failed
+        if: always()
+        run: test "$(cat e2e-out/status 2>/dev/null)" = passed

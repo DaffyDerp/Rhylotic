@@ -1,0 +1,66 @@
+# Journey 8: lock a note with a password, check it is unreadable in the list, in search and at rest
+# (tools/e2e/checks/08-lock.sh greps everything the app stores), then unlock it.
+# The password here is a throwaway test value for this build on a CI emulator.
+appId: com.daffyderp.rhylotic
+name: "08 Lock a note: unreadable in list, search and storage; unlock"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Locker"
+      BODY: "Bluefin harbour 4471 opens the shed."
+- tapOn: "Locker.*"
+- runFlow: common/write-mode.yaml
+- tapOn: "More options"
+- tapOn: "Lock note…"
+- extendedWaitUntil:
+    visible: "Choose a lock password"
+    timeout: 5000
+- tapOn: "New lock password"
+- inputText: "e2e-4826"
+- tapOn: "The same again"
+- inputText: "e2e-4826"
+- hideKeyboard
+- tapOn: "Lock"
+- extendedWaitUntil:
+    visible: "Your recovery key"
+    timeout: 10000
+- tapOn: "I've kept it somewhere safe"
+- tapOn: "Done"
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Locker.*"
+    timeout: 5000
+- assertNotVisible: ".*Bluefin.*"
+- takeScreenshot: 08-locked-list
+
+# Search can't see into it.
+- tapOn: "Search notes"
+- tapOn: "Search every note"
+- inputText: "Bluefin"
+- extendedWaitUntil:
+    visible: "Nothing found"
+    timeout: 5000
+- tapOn: "Close search"
+
+# Closed again after a restart: the note asks for the password, then reads normally.
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Locker.*"
+    timeout: 20000
+- tapOn: "Locker.*"
+- extendedWaitUntil:
+    visible: "Lock password"
+    timeout: 10000
+- assertNotVisible: ".*Bluefin.*"
+- takeScreenshot: 08-gate
+- tapOn: "Lock password"
+- inputText: "e2e-4826"
+- tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: "(?s).*Bluefin harbour 4471.*"
+    timeout: 10000
+- takeScreenshot: 08-unlocked

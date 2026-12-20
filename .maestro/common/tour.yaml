@@ -1,0 +1,53 @@
+# Sub-flow: from Settings, choose THEME and FONT, then visit every place and a note in both views,
+# taking a screenshot of each (named with SHOT). Ends back in Settings.
+appId: com.daffyderp.rhylotic
+---
+- scrollUntilVisible:
+    element: ${THEME}
+    direction: DOWN
+- tapOn: ${THEME}
+- scrollUntilVisible:
+    element: ".*${FONT}"
+    direction: DOWN
+- tapOn: ".*${FONT}"
+- takeScreenshot: ${SHOT}-settings
+- tapOn: "Notes"
+- extendedWaitUntil:
+    visible: ".*Harbour walk.*"
+    timeout: 10000
+- takeScreenshot: ${SHOT}-notes
+- tapOn: ".*Harbour walk.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "Read"
+- extendedWaitUntil:
+    visible:
+      id: "read-page"
+    timeout: 5000
+- takeScreenshot: ${SHOT}-read
+- tapOn: "Write"
+- extendedWaitUntil:
+    visible:
+      id: "editor"
+    timeout: 5000
+- assertVisible: "(?s).*The boats came in at dusk.*"
+- takeScreenshot: ${SHOT}-write
+- tapOn: "Back to notes"
+- tapOn: "Tasks"
+- extendedWaitUntil:
+    visible:
+      id: "places-dock"
+    timeout: 10000
+- takeScreenshot: ${SHOT}-tasks
+- tapOn: "Web"
+- extendedWaitUntil:
+    visible:
+      id: "web"
+    timeout: 20000
+- takeScreenshot: ${SHOT}-web
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Reading font"
+    timeout: 10000

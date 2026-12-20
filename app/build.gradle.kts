@@ -13,6 +13,12 @@ plugins {
 val benchmarkBuild = System.getenv("BENCHMARK_BUILD") == "1"
 
 /**
+ * End-to-end builds (CI's e2e job sets E2E_BUILD=1): a debug APK that also carries x86_64, so it
+ * installs on the emulator the Maestro flows drive. No benchmark hooks: the flows use the app as a person would.
+ */
+val e2eBuild = System.getenv("E2E_BUILD") == "1"
+
+/**
  * CI passes the GitHub Actions run number as VERSION_CODE, so every push gets a
  * higher version code automatically and Android accepts it as an update.
  * Local builds fall back to 1.
@@ -28,8 +34,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // 64-bit ARM phones only (every phone sold in years); x86_64 just for the CI benchmark emulator.
-        ndk { abiFilters += listOf("arm64-v8a") + if (benchmarkBuild) listOf("x86_64") else emptyList() }
+        // 64-bit ARM phones only (every phone sold in years); x86_64 just for the CI emulators (benchmark, e2e).
+        ndk { abiFilters += listOf("arm64-v8a") + if (benchmarkBuild || e2eBuild) listOf("x86_64") else emptyList() }
         applicationId = "com.daffyderp.rhylotic"
         minSdk = 26
         targetSdk = 35

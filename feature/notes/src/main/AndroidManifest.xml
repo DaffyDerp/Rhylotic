@@ -1,2 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A reminder notification's "Done" action. -->
+        <receiver android:name="com.daffyderp.rhylotic.feature.notes.reminders.ReminderDoneReceiver" android:exported="false" />
+    </application>
+</manifest>
