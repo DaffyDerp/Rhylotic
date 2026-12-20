@@ -119,8 +119,7 @@ internal class DockFanState(open: Boolean) {
  * The primary action set into the dock. In the single-row dock it is a split button: one accent
  * pill centred on the dock's centre line, the icon in its main part and, past a hairline, a
  * chevron in its end ("more rises from here"), with its label in small caps under it like every
- * other cell. From [DockCompactCentreFontScale] the visible label is dropped ([showLabel] false)
- * to give the places room; the content description, TalkBack actions and targets are unchanged.
+ * other cell, at every text size (the places' labels step down to make room for it first).
  * Stacked (only when even normal-size labels can't share a row) it is an accent pill across the
  * dock, the label beside the icon and the chevron at its end.
  *
@@ -145,7 +144,6 @@ internal fun DockPrimaryButton(
     stacked: Boolean,
     labelStyle: androidx.compose.ui.text.TextStyle,
     modifier: Modifier = Modifier,
-    showLabel: Boolean = true,
 ) {
     val p = Rhy.palette
     val haptics = rememberHaptics()
@@ -238,7 +236,7 @@ internal fun DockPrimaryButton(
                 Box(Modifier.height(DockIconZone).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PrimaryFace(primary.icon, turn, hasMore)
                 }
-                if (showLabel) Text(label, style = labelStyle, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = DockLabelGap))
+                Text(label, style = labelStyle, color = p.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = DockLabelGap))
             }
         }
         if (!hasMore) {

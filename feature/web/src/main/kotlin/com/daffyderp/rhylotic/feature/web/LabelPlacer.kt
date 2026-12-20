@@ -12,6 +12,9 @@ package com.daffyderp.rhylotic.feature.web
  */
 internal class LabelPlacer(private val capacity: Int) {
     private val boxes = FloatArray(capacity * 4)
+    /** Areas no name may cover (controls drawn over the chart, like the "Around this note" chip). */
+    private val kept = FloatArray(MAX_KEPT * 4)
+    private var keptCount = 0
 
     /** Names placed since [clear]. */
     var count = 0
@@ -23,7 +26,21 @@ internal class LabelPlacer(private val capacity: Int) {
     var y = 0f
         private set
 
+    /** Forgets the names placed; the areas kept clear by [keepClear] stay until [clearKept]. */
     fun clear() { count = 0 }
+
+    /**
+     * Keeps the box [l],[t]–[r],[b] (canvas px) free of names: a control drawn over the chart. Not a
+     * placed name ([count] doesn't change). At most [MAX_KEPT]; more are ignored.
+     */
+    fun keepClear(l: Float, t: Float, r: Float, b: Float) {
+        if (keptCount >= MAX_KEPT) return
+        val o = keptCount * 4
+        kept[o] = l; kept[o + 1] = t; kept[o + 2] = r; kept[o + 3] = b
+        keptCount++
+    }
+
+    fun clearKept() { keptCount = 0 }
 
     /**
      * Places a [w]×[h] name for the star at ([cx], [cy]) of radius [r], inside a [areaW]×[areaH]
@@ -74,6 +91,10 @@ internal class LabelPlacer(private val capacity: Int) {
     fun bottom(k: Int) = boxes[k * 4 + 3]
 
     private fun overlapsPlaced(l: Float, t: Float, r: Float, b: Float): Boolean {
+        for (k in 0 until keptCount) {
+            val o = k * 4
+            if (l < kept[o + 2] && r > kept[o] && t < kept[o + 3] && b > kept[o + 1]) return true
+        }
         for (k in 0 until count) {
             val o = k * 4
             if (l < boxes[o + 2] && r > boxes[o] && t < boxes[o + 3] && b > boxes[o + 1]) return true
@@ -86,4 +107,6 @@ internal class LabelPlacer(private val capacity: Int) {
         val dx = cx - nx; val dy = cy - ny
         return dx * dx + dy * dy < radius * radius
     }
+
+    private companion object { const val MAX_KEPT = 8 }
 }

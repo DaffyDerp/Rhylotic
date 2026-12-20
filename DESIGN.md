@@ -206,10 +206,11 @@ All live in `core:designsystem` and are the only versions used.
   place at any width. The row is symmetric about the centre line, with New note on it: Notes and
   Settings are as wide as each other, and Tasks and Web, each pair as wide as its wider label
   needs, spare width shared equally. Labels grow with font scale to 1.3×, then step down until
-  the row fits (never below normal size). From 1.5× New note drops its visible label, and if
-  mirrored pairs still don't fit, each half is made as wide as the wider half needs (New note
-  stays on the axis), so the places' labels hold at least 1.25× at 2.0× on a 360 dp phone and the
-  dock stays one row, about 12% of a 640 dp phone. The current place is in the accent under a
+  the row fits (never below normal size). New note keeps its visible label at every text size
+  (it is the app's main action, and the empty list points at it by name); if mirrored pairs
+  don't fit, each half is made as wide as the wider half needs (New note stays on the axis), so
+  at 2.0× on a 360 dp phone every label, New note's included, holds at least 1.1×, 16 dp from its
+  neighbours and 12 dp from the edges, and the dock stays one row, about 12% of a 640 dp phone. The current place is in the accent under a
   silk bookmark (16 × 12 dp) hanging from the top rule, centred on its cell, over a thin wash of
   the accent; no Material pill. Stacking (primary across, places two to a row) is only a fallback
   for screens too narrow for one row.

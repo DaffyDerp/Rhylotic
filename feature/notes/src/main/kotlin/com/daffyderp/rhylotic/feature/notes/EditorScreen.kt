@@ -449,8 +449,8 @@ fun EditorContent(
                 ) {
                     Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
                     TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
-                    Text(
-                        metaLine(state.note?.updatedAt, state.body, state.saved),
+                    MetaLine(
+                        metaParts(state.note?.updatedAt, state.body, state.saved),
                         style = Rhy.type.meta,
                         color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
@@ -687,12 +687,47 @@ private const val VIEW_SWITCH_MAX_FONT_SCALE = 1.3f
 /** No-break space: binds a number to its unit ("102\u00A0words") so a line never breaks between them. */
 private const val NBSP = '\u00A0'
 
+/** Between the meta line's parts: the dot binds to the part before it, the break comes after. */
+internal const val MetaSeparator = "$NBSP$NBSP·  "
+
 /**
  * The header's meta line: "Edited 2h ago · 102 words · 3 min read". Each part holds together (its
- * spaces are no-break), and the separator's dot stays with the part before it, so when the line has
- * to wrap (large text) it breaks after a " · ", never inside "102 words".
+ * spaces are no-break), so it never breaks inside "102 words". As drawn ([MetaLine]) a line never
+ * ends on a dangling dot: where it has to wrap, the separator is replaced by the line break.
  */
-internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): String {
+internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): String =
+    metaParts(updatedAt, body, saved, now).joinToString(MetaSeparator)
+
+/**
+ * The meta line's [parts] set in lines no wider than fit says (by [width], in the same units as
+ * [max]): parts joined by [MetaSeparator] while they fit, and a line break in place of the separator
+ * where they don't, so no line ends with a "·" and none starts with one. A part too wide for a line
+ * alone still gets a line of its own.
+ */
+internal fun wrapMeta(parts: List<String>, max: Int, width: (String) -> Int): String {
+    if (parts.isEmpty()) return ""
+    val lines = mutableListOf(parts.first())
+    for (part in parts.drop(1)) {
+        val joined = lines.last() + MetaSeparator.replace(' ', NBSP) + part // as wide as the joined line, measured unbroken
+        if (width(joined) <= max) lines[lines.lastIndex] = lines.last() + MetaSeparator + part else lines += part
+    }
+    return lines.joinToString("\n")
+}
+
+/** The meta line as drawn: [wrapMeta] at this width and style. */
+@Composable
+private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val max = constraints.maxWidth
+        val text = remember(parts, max, style, measurer) {
+            wrapMeta(parts, max) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+        }
+        Text(text, style = style, color = color, modifier = Modifier.testTag("editor-meta"))
+    }
+}
+
+internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
     val words = Markdown.wordCount(body)
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
@@ -706,7 +741,7 @@ internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long 
     parts += if (words == 1) "1 word" else "%,d words".format(words)
     com.daffyderp.rhylotic.core.model.TextFind.readingMinutes(words).takeIf { it >= 2 }?.let { parts += "$it min read" }
     if (!saved) parts += "Saving…"
-    return parts.joinToString("$NBSP$NBSP·  ") { it.replace(' ', NBSP) }
+    return parts.map { it.replace(' ', NBSP) }
 }
 
 /** Find in note: the query, where you are among the matches, previous, next and close. */

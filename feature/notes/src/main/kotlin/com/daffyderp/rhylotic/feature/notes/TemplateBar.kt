@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.daffyderp.rhylotic.core.designsystem.Rhy
@@ -33,13 +35,25 @@ internal val templatePlaceholders = listOf(
     Placeholder("Question…", "{{ask:}}", caretFromEnd = 2, spoken = "Insert a question to ask when the note is made"),
 )
 
-/** Shown above the formatting bar while a template is being edited. */
+/**
+ * Shown above the formatting bar while a template is being edited. An opaque slip (gilt wash over
+ * the page), so it reads as its own surface and never as a veil over the note: the note's text ends
+ * at its top edge. At large text (from [TemplateBarCompactFontScale]) the explanation, which took
+ * three lines at 2.0x, folds into a short "Placeholders" label at the start of the chips' row, and
+ * the whole sentence becomes what TalkBack reads for it, so the bar stays one row tall.
+ */
 @Composable
 internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = Modifier) {
-    Surface(color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.giltWash.copy(alpha = 0.55f), modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)) {
+    val p = Rhy.palette
+    val compact = androidx.compose.ui.platform.LocalDensity.current.fontScale >= TemplateBarCompactFontScale - 0.001f
+    val explain = "Template placeholders, filled in for each new note"
+    Surface(
+        color = p.giltWash.copy(alpha = 0.55f).compositeOver(p.canvas),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).testTag("template-bar"),
+    ) {
         Column(Modifier.padding(vertical = Rhy.spacing.xs)) {
-            Text(
-                "Template placeholders, filled in for each new note",
+            if (!compact) Text(
+                explain,
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Rhy.spacing.gutter),
             )
@@ -48,14 +62,21 @@ internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = M
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter),
             ) {
-                for (p in templatePlaceholders) {
+                if (compact) Text(
+                    "Placeholders", style = Rhy.type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    modifier = Modifier.semantics { contentDescription = explain },
+                )
+                for (ph in templatePlaceholders) {
                     RhyActionChip(
-                        onClick = { onInsert(p) },
-                        label = { Text(p.label) },
-                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = p.spoken },
-)
+                        onClick = { onInsert(ph) },
+                        label = { Text(ph.label, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = ph.spoken },
+                    )
                 }
             }
         }
     }
 }
+
+/** From this font scale the template bar's explanation folds into the chips' row (see [TemplateBar]). */
+internal const val TemplateBarCompactFontScale = 1.3f

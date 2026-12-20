@@ -138,7 +138,7 @@ fun newNoteDockPrimary(
  * [DockMaxGroupWidth] wide, symmetric about the centre line, with the primary on that line.
  *
  * Labels grow with the font scale up to 1.3x, then stop (like display type), so at the largest
- * text the dock stays one compact row; from 1.5x the primary drops its visible label to make room.
+ * text the dock stays one compact row, the primary's label shown under it at every size.
  * Enlarged labels keep at least 16 dp between neighbours and 12 dp from the screen's edges,
  * stepping down to 1.1x before they give that up.
  * Only if even normal-size labels can't share one row does it stack: the primary across the
@@ -158,7 +158,7 @@ fun PlacesDock(
         val places = Place.entries
         DockLayout(
             labels = places.map { it.label },
-            centre = primary?.let { pr -> { m, stacked, style, showLabel -> DockPrimaryButton(pr, fan, stacked, style, m, showLabel) } },
+            centre = primary?.let { pr -> { m, stacked, style -> DockPrimaryButton(pr, fan, stacked, style, m) } },
             centreLabel = primary?.label,
             centreMinWidth = if (primary != null && primary.ways.isNotEmpty()) CentreWithMoreMinWidth else 64.dp,
             group = Modifier.selectableGroup(),
@@ -236,12 +236,6 @@ internal const val DockLabelMaxScale = 1.3f
 internal const val DockTabletLabelScale = 1.2f
 
 /**
- * From this font scale the primary drops its visible label (its icon, its content description and
- * its 48 dp target stay), so the room goes to the places' labels, which keep growing with the text.
- */
-internal const val DockCompactCentreFontScale = 1.5f
-
-/**
  * Room each enlarged label keeps on either side in one row: neighbours stay at least 16 dp apart,
  * and with the dock's 4 dp side padding the outer labels sit at least 12 dp from the screen's edge.
  * At 2.0x on a 360 dp phone the labels at 1.3x left WEB and SETTINGS 9 dp apart and SETTINGS 7 dp
@@ -272,7 +266,7 @@ internal enum class DockLook {
  * row when every label fits (with [centre], labelled [centreLabel], at least [centreMinWidth]
  * wide, in the middle), otherwise the centre across the width and the cells two to a row. [cell]
  * gets its index, its modifier, its [DockLook] and the label style to use; [centre] gets its
- * modifier, whether it is stacked, the label style and whether to show its label.
+ * modifier, whether it is stacked and the label style.
  *
  * With a centre, the row is symmetric about the dock's centre line, so the centre sits on it:
  * - Mirrored: the cells pair up from the outside in (first with last, second with second-last),
@@ -284,15 +278,16 @@ internal enum class DockLook {
  *
  * Labels follow the font scale but stop growing at [DockLabelMaxScale]; if even that doesn't fit
  * one row, they step down (never below the normal size) until it does. Enlarged labels first try
- * to keep [DockLabelClearance] around them, stepping down to [DockRoomyFloorScale] for it. From
- * [DockCompactCentreFontScale] the centre drops its label, so its width goes to the places. On a
+ * to keep [DockLabelClearance] around them, stepping down to [DockRoomyFloorScale] for it. The
+ * centre's label is planned like a place's and is shown at every text size: New note is the app's
+ * most important action and the empty list points at it by name ("Tap New note below"). On a
  * tablet labels start at [DockTabletLabelScale]. The chosen scale is provided as the dock's font
  * scale, so text styles stay in sp and measure the same way everywhere inside it.
  */
 @Composable
 internal fun DockLayout(
     labels: List<String>,
-    centre: (@Composable (Modifier, stacked: Boolean, style: TextStyle, showLabel: Boolean) -> Unit)? = null,
+    centre: (@Composable (Modifier, stacked: Boolean, style: TextStyle) -> Unit)? = null,
     centreLabel: String? = null,
     centreMinWidth: Dp = CentreMinWidth,
     group: Modifier = Modifier,
@@ -302,7 +297,6 @@ internal fun DockLayout(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
-    val compactCentre = density.fontScale >= DockCompactCentreFontScale - 0.001f
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = DockSidePad), contentAlignment = Alignment.TopCenter) {
         val groupWidth = minOf(maxWidth, DockMaxGroupWidth)
         val hasCentre = centre != null
@@ -314,7 +308,7 @@ internal fun DockLayout(
         val gridCell = (groupWidth - DockCellGap) / 2
         val besideAvail = with(density) { (gridCell - BesideStart - CellPad - 22.dp - BesideGap).roundToPx() }
         val overAvail = with(density) { (gridCell - CellPad * 2).roundToPx() }
-        val shownCentreLabel = if (hasCentre && !compactCentre) centreLabel else null
+        val shownCentreLabel = if (hasCentre) centreLabel else null
         val plan = remember(labels, shownCentreLabel, hasCentre, base, total, besideAvail, overAvail, density, tablet, centreMin) {
             planDock(measurer, density, tablet, base, labels, hasCentre, shownCentreLabel, centreMin, pad, roomy, total, besideAvail, overAvail)
         }
@@ -327,13 +321,13 @@ internal fun DockLayout(
                 ) {
                     var k = 0
                     for (i in labels.indices) {
-                        if (centre != null && i == half) centre(Modifier.width(w[k++]).fillMaxHeight(), false, style, !compactCentre)
+                        if (centre != null && i == half) centre(Modifier.width(w[k++]).fillMaxHeight(), false, style)
                         cell(i, Modifier.width(w[k++]), plan.look, style)
                     }
                 }
             } else {
                 Column(Modifier.width(groupWidth).padding(top = 8.dp, bottom = 4.dp).testTag("dock-group")) {
-                    if (centre != null) centre(Modifier.fillMaxWidth().padding(bottom = 4.dp), true, style, true)
+                    if (centre != null) centre(Modifier.fillMaxWidth().padding(bottom = 4.dp), true, style)
                     Column(group) {
                         for (row in labels.indices.chunked(2)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DockCellGap)) {

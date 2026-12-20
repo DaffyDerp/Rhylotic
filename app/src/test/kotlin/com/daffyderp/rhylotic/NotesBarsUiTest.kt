@@ -512,8 +512,8 @@ class NotesBarsUiTest {
 
     /**
      * At double text size the places' labels grow to at least 1.1x (stopping at 1.3x, like display
-     * type) and stay whole. To make that room, New note drops its visible label: it keeps its icon,
-     * its name for TalkBack and its 48dp targets. The dock stays one compact row: at most 14% of a
+     * type) and stay whole, and New note keeps its visible label beside them (the empty list says
+     * "Tap New note below"), its name for TalkBack and its 48dp targets. The dock stays one compact row: at most 14% of a
      * 640dp-tall phone, so the list keeps the screen; and New note stays on the centre line.
      */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
@@ -534,9 +534,14 @@ class NotesBarsUiTest {
             tops += node.fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue("every label on one row ($tops)", tops.max() - tops.min() < 2f)
-        // New note: no visible label, but still named, still a 48dp target beside the chevron's own.
+        // New note keeps its visible label (one line, whole, on the places' row), its name for
+        // TalkBack and its 48dp target beside the chevron's own.
         val inDock = hasAnyAncestor(hasTestTag("places-dock"))
-        assertTrue("no visible NEW NOTE", compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        val label = compose.onNode(hasText("New note") and inDock, useUnmergedTree = true)
+        val l = label.layout()
+        assertEquals("NEW NOTE on one line", 1, l.lineCount)
+        assertWhole("New note", l)
+        assertTrue("NEW NOTE on the places' row", kotlin.math.abs(label.fetchSemanticsNode().boundsInRoot.top - tops.min()) < 2f)
         val main = newNote.fetchSemanticsNode()
         val min = with(compose.density) { 48.dp.toPx() } - 0.5f
         assertTrue("New note is a 48dp target (${main.touchBoundsInRoot})", main.touchBoundsInRoot.width >= min && main.touchBoundsInRoot.height >= min)
@@ -550,7 +555,7 @@ class NotesBarsUiTest {
         assertTrue("two or more cards show above it", cards().count { it.boundsInRoot.height >= enough && it.boundsInRoot.bottom <= dock.top + 0.5f } >= 2)
     }
 
-    /** Below 1.5x New note keeps its visible label. */
+    /** At 1.3x, as at every size, New note keeps its visible label. */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 1.3f)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun newNoteKeepsItsLabelBelowOnePointFiveX() {

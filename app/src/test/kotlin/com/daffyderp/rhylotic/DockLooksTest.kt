@@ -111,8 +111,8 @@ class DockLooksTest {
     @Test fun theBookmarkStillReadsAtDoubleTextSize() = assertBookmarkOnTasks("2.0x")
 
     /**
-     * Font scale 2.0 on a 360dp phone, New note's label dropped: the place labels don't clump. Every
-     * pair of neighbouring labels is at least 16dp apart and the outer ones at least 12dp from the
+     * Font scale 2.0 on a 360dp phone, New note's label shown under its pill: the labels don't clump.
+     * Every pair of neighbouring labels (New note's included) is at least 16dp apart and the outer ones at least 12dp from the
      * screen's edges, the labels still enlarged (at least 1.1x), all on one row, and the dock no
      * more than 14% of a 640dp phone's height.
      */
@@ -128,17 +128,20 @@ class DockLooksTest {
         compose.waitForIdle()
         fun dp(px: Float) = with(compose.density) { px.toDp().value }
         val inDock = hasAnyAncestor(hasTestTag("places-dock"))
-        assertTrue("New note shows no label at 2.0x", compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        val boxes = Place.entries.map { place ->
-            val node = compose.onNode(hasText(place.label) and inDock, useUnmergedTree = true)
+        fun label(text: String): androidx.compose.ui.geometry.Rect {
+            val node = compose.onNode(hasText(text) and inDock, useUnmergedTree = true)
             val results = mutableListOf<TextLayoutResult>()
             node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
             val l = results.single()
-            assertTrue("${place.label} still enlarged (${l.layoutInput.density.fontScale}x)", l.layoutInput.density.fontScale >= 1.1f - 1e-3f)
-            assertEquals("${place.label} on one line", 1, l.lineCount)
+            assertTrue("$text still enlarged (${l.layoutInput.density.fontScale}x)", l.layoutInput.density.fontScale >= 1.1f - 1e-3f)
+            assertEquals("$text on one line", 1, l.lineCount)
+            assertTrue("$text whole: its line (${l.getLineRight(0) - l.getLineLeft(0)}px) fits its box (${l.size.width}px)", l.getLineRight(0) - l.getLineLeft(0) <= l.size.width + 1f)
             // The label's box is its one line's width (it is laid out unwrapped), in root coordinates.
-            node.fetchSemanticsNode().boundsInRoot
+            return node.fetchSemanticsNode().boundsInRoot
         }
+        val boxes = Place.entries.map { label(it.label) }
+        // New note keeps its visible label at every size (the empty list says "Tap New note below").
+        val newNote = label("New note")
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertTrue("every label on one row (${boxes.map { it.top }})", boxes.maxOf { it.top } - boxes.minOf { it.top } < 2f)
         val gaps = boxes.zipWithNext { a, b -> dp(b.left - a.right) }
@@ -148,6 +151,10 @@ class DockLooksTest {
         assertTrue("WEB to SETTINGS is ${gaps[2]}dp", gaps[2] >= 16f - 0.5f)
         assertTrue("TASKS to New note is ${dp(face.left - boxes[1].right)}dp", dp(face.left - boxes[1].right) >= 16f - 0.5f)
         assertTrue("New note to WEB is ${dp(boxes[2].left - face.right)}dp", dp(boxes[2].left - face.right) >= 16f - 0.5f)
+        assertTrue("TASKS to NEW NOTE is ${dp(newNote.left - boxes[1].right)}dp", dp(newNote.left - boxes[1].right) >= 16f - 0.5f)
+        assertTrue("NEW NOTE to WEB is ${dp(boxes[2].left - newNote.right)}dp", dp(boxes[2].left - newNote.right) >= 16f - 0.5f)
+        assertTrue("NEW NOTE is on the row with the places (${newNote.top} vs ${boxes.map { it.top }})", kotlin.math.abs(newNote.top - boxes[0].top) < 2f)
+        assertTrue("NEW NOTE is under the pill ($newNote, $face)", newNote.top >= face.bottom - 0.5f)
         assertTrue("NOTES is ${dp(boxes[0].left - screen.left)}dp from the left edge", dp(boxes[0].left - screen.left) >= 12f - 0.5f)
         assertTrue("SETTINGS is ${dp(screen.right - boxes[3].right)}dp from the right edge", dp(screen.right - boxes[3].right) >= 12f - 0.5f)
         val dock = compose.onNodeWithTag("places-dock").fetchSemanticsNode().boundsInRoot
