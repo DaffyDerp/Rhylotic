@@ -330,6 +330,30 @@ All live in `core:designsystem` and are the only versions used.
   fit a 360 dp phone. Today's note: the list's menu, Ctrl+D, or the quick switcher.
 
 
+### Manuscripts (section 3)
+- **A manuscript is a folder:** its subfolders are chapters, their notes scenes; a note placed in the
+  manuscript itself is a chapter of one scene; one subfolder may be the research folder, kept
+  beside the draft and never compiled. Making a folder a manuscript (a chip beside "Make a
+  collection") changes no folder or note; only the order is stored. "Stop being a manuscript" leaves
+  every word where it is.
+- **Binder:** the folder's name in the bar, the author in italic, then one small-caps line: words,
+  share of the target, chapters, scenes; a hairline fills with the accent toward the target. A
+  Binder | Corkboard switch. Chapters are headings in Display 22 sp with their word count; scenes are
+  rows (title, synopsis or opening words in italic, words in tabular figures). Rows stay quiet:
+  "Rearrange chapters and scenes" (More) shows accent up/down buttons on every row until Done;
+  TalkBack offers Move up / Move down on each row at all times. Research is listed last under a
+  small-caps heading, in `inkSoft`. On wide screens the column stays 880 dp at most, centred.
+- **Corkboard:** each chapter's scenes as index cards: the title, a red rule under it (wherever it
+  ends), the synopsis (front matter `synopsis:`, else the opening words) on faint ruling, a status
+  from `status:` in accent small caps and the words. Cards are at least 150 dp (scaled with the text
+  size, so one a row at 2.0) and share the width evenly.
+- **New chapter / New scene:** in a bar under the content (the dock's paper), never floating.
+- **Compile:** a sheet: PDF (the system print dialog: Save as PDF or a printer; pictures included),
+  EPUB or Word (saved where you choose; pictures left out for now, and the sheet says so); a title
+  page, scene titles (a working draft) or none (a reading copy), and the mark between scenes
+  (⁂, * * *, #, §). Books are set as books: chapters on new pages, first paragraphs flush and the
+  rest indented, front matter left out.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.
