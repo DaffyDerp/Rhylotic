@@ -508,7 +508,8 @@ private fun ListRow(b: MdBlock.ListItem, readingStyle: TextStyle, ann: (String) 
             }
         } else {
             Text(
-                if (b.marker.first().isDigit()) b.marker else "–",
+                // The same bullet as Write's (a round dot in the accent), so a list doesn't change shape between views.
+                if (b.marker.first().isDigit()) b.marker else com.daffyderp.rhylotic.feature.notes.editor.LIST_BULLET,
                 style = reading.copy(color = pal.accent, fontFeatureSettings = "onum"),
                 modifier = Modifier.width(24.dp),
             )

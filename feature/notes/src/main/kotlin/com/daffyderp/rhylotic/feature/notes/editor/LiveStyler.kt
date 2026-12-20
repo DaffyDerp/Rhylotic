@@ -158,7 +158,7 @@ internal object LiveStyler {
                 }
                 Kind.Bullet -> {
                     val marker = sp.extra
-                    if (!editing && (marker == "-" || marker == "*" || marker == "+")) put(GlyphSpan("\u2022", t.accent, null), a, b)
+                    if (!editing && (marker == "-" || marker == "*" || marker == "+")) put(GlyphSpan(LIST_BULLET, t.accent, null), a, b)
                     else put(InkSpan(t.inkSoft), a, b)
                     para(ListRowSpan(t.textSize * t.lineHeight * LIST_ROW_EXTRA, spacing))
                 }
@@ -305,3 +305,6 @@ internal object LiveStyler {
 
 /** A leading margin live preview put there (so a restyle removes it with the rest). */
 internal class HangSpan(private val m: android.text.style.LeadingMarginSpan.Standard) : android.text.style.LeadingMarginSpan by m, android.text.style.UpdateLayout, LiveMark
+
+/** A bullet list item's mark, in Write and in Read alike (a round dot in the accent). */
+const val LIST_BULLET = "\u2022"
