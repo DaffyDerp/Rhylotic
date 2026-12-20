@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,8 @@ class MakeItYoursLayoutTest {
     private fun assertTargets(screen: String) {
         val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
             .filter { it.touchBoundsInRoot.width > 0f && it.touchBoundsInRoot.height > 0f }
+            // A control the screen's edge cuts through is only partly on screen; its own size isn't what shows.
+            .filter { n -> val root = compose.onRoot().fetchSemanticsNode().boundsInRoot; n.boundsInRoot.top >= root.top - 0.5f && n.boundsInRoot.bottom < root.bottom - 0.5f }
         assertTrue("$screen has controls", nodes.isNotEmpty())
         val min = with(compose.density) { 48.dp.toPx() } - 0.5f
         val small = nodes.filter { it.touchBoundsInRoot.width < min || it.touchBoundsInRoot.height < min }

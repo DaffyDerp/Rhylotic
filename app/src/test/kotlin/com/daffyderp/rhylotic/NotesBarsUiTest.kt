@@ -52,6 +52,9 @@ import org.robolectric.annotation.GraphicsMode
  * The notes screen's bars: search and More up top, the places dock below with New note set into
  * it (tap, or hold for the fan), and the labelled selection dock while choosing notes.
  */
+// One graphics mode for the whole class: Robolectric loads its native libraries once per JVM, so a
+// class mixing modes fails in whichever mode comes second.
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-hdpi")
 class NotesBarsUiTest {
