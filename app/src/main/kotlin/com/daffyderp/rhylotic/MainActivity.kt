@@ -94,6 +94,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 prefs.edit().putInt("seeded", count).commit()
             }
         }
+        // A benchmark that opens a screen directly (the 100k-word note) may run on a fresh install with
+        // no notes, where the first-run welcome would stand in front of every route: skip it.
+        if (BuildConfig.BENCHMARK && intent.getStringExtra("benchRoute") != null) kotlinx.coroutines.runBlocking { data.settings.setOnboarded(true) }
         setContent {
             // Null until settings are read, so the first-run screen never flashes for existing users.
             val loaded by data.settings.settings.collectAsStateWithLifecycle(initialValue = null)
