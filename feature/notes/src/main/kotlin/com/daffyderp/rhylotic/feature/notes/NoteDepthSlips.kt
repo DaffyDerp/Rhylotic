@@ -252,15 +252,15 @@ internal fun SnapshotSlip(initial: String, naming: Boolean, onCancel: () -> Unit
     SlipFrame("snapshot-slip", if (naming) "Name this version" else "Keep a snapshot") {
         RhyTextField(
             value = name, onValueChange = { name = it.take(60) },
-            placeholder = { Text("Such as “before the big rewrite”", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            placeholder = { Text("Its name", maxLines = 1) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave(name) }),
             modifier = Modifier.fillMaxWidth().padding(end = s.sm).focusRequester(focus).semantics { contentDescription = "Snapshot name" }.testTag("snapshot-name"),
         )
         Text(
-            if (naming) "A named version is kept for good: it is never cleared away with older ones."
-            else "The note as it is now, kept for good in Version history under this name.",
+            if (naming) "Such as “before the big rewrite”. A named version is kept for good: it is never cleared away with older ones."
+            else "Such as “before the big rewrite”. The note as it is now, kept for good in Version history under this name.",
             style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm),
         )
         SlipButtons(onCancel = onCancel, confirm = if (naming) "Name it" else "Keep snapshot", confirmTag = "snapshot-save", enabled = name.isNotBlank(), onConfirm = { onSave(name) })

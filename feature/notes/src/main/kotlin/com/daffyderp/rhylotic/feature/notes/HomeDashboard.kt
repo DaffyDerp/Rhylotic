@@ -302,7 +302,9 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
                         home.daily.preview.isBlank() -> "Nothing written yet."
                         else -> home.daily.preview
                     },
-                    style = MaterialTheme.typography.bodyMedium, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // The day's first words end with an ellipsis after two lines; what the card says otherwise is whole.
+                    style = MaterialTheme.typography.bodyMedium, color = p.inkSoft,
+                    maxLines = if (home.daily.id != null && home.daily.preview.isNotBlank() && !home.daily.locked) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
@@ -331,7 +333,7 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
                     Icon(RhyIcons.Circle, contentDescription = null, tint = if (overdue) p.danger else p.inkSoft, modifier = Modifier.size(18.dp))
                     Column(Modifier.padding(start = s.md).weight(1f)) {
                         Text(t.text, style = Rhy.type.reading.copy(fontSize = 16.sp, lineHeight = 22.sp), color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text((if (overdue) "Overdue · " else "") + t.noteTitle.ifBlank { "Untitled" }, style = Rhy.type.meta, color = if (overdue) p.danger else p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text((if (overdue) "Overdue · " else "") + t.noteTitle.ifBlank { "Untitled" }, style = Rhy.type.meta, color = if (overdue) p.danger else p.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

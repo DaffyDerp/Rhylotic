@@ -337,7 +337,7 @@ fun SmartFolderEditorContent(
     RhyScaffold(
         topBar = {
             RhyTopBar(
-                title = { Text(if (existing == null) "New smart folder" else "Edit smart folder", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text("Smart folder", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RhyIcons.Close, contentDescription = "Cancel") } },
                 actions = { RhyBarAction("Save", onClick = ::save, enabled = canSave, filled = true, modifier = Modifier.testTag("smart-save")) },
             )
@@ -347,12 +347,16 @@ fun SmartFolderEditorContent(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.gutter).padding(bottom = s.xxl).testTag("smart-editor"),
             verticalArrangement = Arrangement.spacedBy(s.sm),
         ) {
-            Text("A search kept as a place: its notes are whatever matches now.", style = Rhy.type.caption, color = pal.inkSoft)
+            Text(
+                if (existing == null) "A new smart folder: a search kept as a place, its notes whatever matches now. Words are optional."
+                else "A search kept as a place: its notes are whatever matches now. Words are optional.",
+                style = Rhy.type.caption, color = pal.inkSoft,
+            )
             RhyTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("smart-name"))
             RhySectionLabel("Words", Modifier.padding(top = s.sm))
             RhyTextField(
                 value = words, onValueChange = { words = it.take(200) }, singleLine = true,
-                placeholder = { Text("Words in the note (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text("Words to find", maxLines = 1) },
                 modifier = Modifier.fillMaxWidth().testTag("smart-words"),
             )
             if (tags.isNotEmpty()) {
