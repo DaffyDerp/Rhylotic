@@ -124,7 +124,7 @@ in every theme.
   "Title", "Find in note"), so it is `inkSoft` in italics (to tell it from typed text), 4.5:1 on the
   well. Only the placeholder of a field that also has a visible label may stay `inkFaint`.
 - **3:1** is enough only for large text (18sp, or 14sp bold) and marks that are not text.
-- **`inkFaint` is for marks:** rules, hairlines, grips, chevrons, Markdown's syntax ghosts, ornaments
+- **`inkFaint` is for marks:** rules, hairlines, grips, chevrons, Markdown's syntax ghosts (block markers, fences, table pipes; an inline element's revealed marks are drawn small, so in `inkSoft`), ornaments
   (the `⁂`), and placeholders of labelled fields. It measures at least 3:1 on every surface (Paper 3.07–3.89,
   Ink 3.05–3.31, Lamplight 3.14–3.67). The focus-mode fade is a deliberate exception. Lines that use it
   near text say why with a `// faint-ok:` note; `InkFaintUsageTest` fails on any other use as a text colour,
@@ -393,10 +393,23 @@ All live in `core:designsystem` and are the only versions used.
   line, set the same way: at large text it breaks between its parts, never after a dot.
 - **Syntax in Write, per element:** Markdown's punctuation is folded (zero width) everywhere but
   where it is being edited, as Obsidian does it: an inline element's marks (`**`, `*`, `==`, `~~`,
-  `` ` ``, `[[ ]]`, `[ ](url)`, a footnote's `[^ ]`) show, faint, only while the cursor or selection
-  is inside or touching that element; the rest of its paragraph stays folded, so tapping or arrowing
-  into a paragraph never re-wraps it or moves the lines below. A selection across two elements shows
-  both. Block markers (`> `, a list's `- `) show on the whole cursor line, since they don't re-wrap
+  `` ` ``, `[[ ]]`, `[ ](url)`, a footnote's `[^ ]`) show only while the cursor or selection
+  is inside or touching that element; the rest of its paragraph stays folded. A selection across two
+  elements shows both. **Revealing never changes the layout:** a revealed mark still takes no room
+  (the same zero-width span as a folded one, over the same characters), so every line keeps its
+  breaks, every word its x and the paragraph its height, and Write with the cursor in a bold run is
+  Read pixel for pixel apart from the marks. The marks are drawn by the editor, raised and small:
+  72% of their words' size, in the bold cut, `inkSoft` (small, so they need text contrast), their
+  ink centred in the leading just above the line's capitals (0.32 em over the cap height). Each
+  sits over its own element's edge, an opening mark from the start of the words, a closing mark up
+  to their end; a long mark (a link's `](url)`, an alias's `[[Page|`) is drawn short, `](…)`, until
+  the caret is in it. With the caret in a run of marks, the run is split at the caret: what comes
+  before the caret is drawn left of it, the rest right of it (whole, cut with an ellipsis only at
+  the page's edge; another element's mark it would run into waits), so `|**word`, `*|*word` and
+  `**|word` can be told apart though the layout gives them one x. The arrow keys, Shift+arrows,
+  Backspace and Delete go through revealed marks one character at a time (the platform would jump
+  over, or delete, a zero-width span whole); a tap either side of the marks' x puts the caret on
+  that side, with the word tapped. Block markers (`> `, a list's `- `) show on the whole cursor line, since they don't re-wrap
   the words; a heading's `#`s on the cursor line take no room and hang, faint, in the page margin
   left of its words (shrunk to fit the margin), so the heading doesn't move. Only the marks of elements entered or left are restyled as the cursor moves, and
   when lines above the cursor fold or unfold the page scrolls by as much, so the words under the
