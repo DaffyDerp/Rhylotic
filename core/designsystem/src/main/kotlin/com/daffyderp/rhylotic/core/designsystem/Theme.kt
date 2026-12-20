@@ -56,26 +56,36 @@ private val RhyloticShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-fun ThemeChoice.isDark(systemDark: Boolean): Boolean = when (this) {
-    ThemeChoice.LIGHT -> false
-    ThemeChoice.DARK, ThemeChoice.NIGHT -> true
-    ThemeChoice.SYSTEM -> systemDark
-}
+fun ThemeChoice.isDark(systemDark: Boolean): Boolean = palette(systemDark).dark
 
 fun ThemeChoice.palette(systemDark: Boolean): RhyPalette = when (this) {
     ThemeChoice.LIGHT -> PaperPalette
     ThemeChoice.DARK -> InkPalette
     ThemeChoice.NIGHT -> LamplightPalette
+    ThemeChoice.SEPIA -> SepiaPalette
+    ThemeChoice.SLATE -> SlatePalette
+    ThemeChoice.FOREST -> ForestPalette
+    ThemeChoice.MIDNIGHT -> MidnightPalette
+    ThemeChoice.CONTRAST -> HighContrastPalette
     ThemeChoice.SYSTEM -> if (systemDark) InkPalette else PaperPalette
 }
+
+/** The palettes a theme choice can show: one, or Paper and Ink for Follow system. */
+fun ThemeChoice.palettes(): List<RhyPalette> = if (this == ThemeChoice.SYSTEM) listOf(PaperPalette, InkPalette) else listOf(palette(false))
+
+/** The palette for [theme] with the accent chosen for it in [accents] (theme name to accent name). */
+fun ThemeChoice.palette(systemDark: Boolean, accents: Map<String, String>): RhyPalette =
+    palette(systemDark).let { it.withAccent(accents[it.name]) }
 
 @Composable
 fun RhyloticTheme(
     theme: ThemeChoice = ThemeChoice.LIGHT,
     font: FontChoice = FontChoice.SERIF,
+    /** Theme name to the accent chosen for it (Settings → Appearance → Accent). */
+    accents: Map<String, String> = emptyMap(),
     content: @Composable () -> Unit,
 ) {
-    val palette = theme.palette(isSystemInDarkTheme())
+    val palette = theme.palette(isSystemInDarkTheme(), accents)
     val scheme = remember(palette) { palette.scheme() }
     val family = font.family()
     val type = remember(family) { rhyType(family) }

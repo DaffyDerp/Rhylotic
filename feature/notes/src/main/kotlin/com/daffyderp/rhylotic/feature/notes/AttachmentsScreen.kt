@@ -243,6 +243,7 @@ fun AttachmentsContent(
                         if (inScope.isEmpty()) "Pictures, recordings and files you add to notes are kept here, with the notes that use them." else "Nothing here matches “${filter.label}”.",
                         style = Rhy.type.caption, color = pal.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
+                    if (inScope.isEmpty()) com.daffyderp.rhylotic.core.designsystem.RhyTip("Hold New note and choose Photo or Voice note, or share a picture or file into Rhylotic from another app.")
                 }
             }
             items(listed, key = { it.attachment.id }) { use ->

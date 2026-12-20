@@ -351,9 +351,16 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                             )
                         }
                     }
+                    if (planned.chapters.isNotEmpty()) item(key = "hint-drag") {
+                        com.daffyderp.rhylotic.core.designsystem.FirstTimeHint(
+                            com.daffyderp.rhylotic.core.designsystem.HintIds.MANUSCRIPT_DRAG,
+                            "Hold a chapter or a scene and drag it to put it in its place; a scene can go into another chapter.",
+                            Modifier.padding(vertical = s.xs),
+                        )
+                    }
                     if (planned.chapters.isEmpty()) item(key = "empty") {
                         // A bounded height: in a list the message can't fill the (unbounded) height itself.
-                        MessageState(RhyIcons.Book, "No chapters yet", "Start with New chapter below. Folders inside this one are chapters; their notes are scenes.", Modifier.fillParentMaxHeight(0.6f).testTag("manuscript-empty"))
+                        MessageState(RhyIcons.Book, "No chapters yet", "Start with New chapter below. Folders inside this one are chapters; their notes are scenes.", Modifier.fillParentMaxHeight(0.75f).testTag("manuscript-empty"), tip = "Later, hold a chapter or scene to drag it into place, and Compile the book to PDF, EPUB or Word.")
                     }
                     val folders = shown.filter { it.isFolder }.map { it.id }
                     val liftH = with(density) { board.liftSize.height.toDp() }

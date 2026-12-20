@@ -171,11 +171,17 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
                 calendar -> TaskCalendar(tasks, today, actions) { openKey = it.key }
                 else -> {
                     QuickAdd(today, actions.onAdd)
+                    com.daffyderp.rhylotic.core.designsystem.FirstTimeHint(
+                        com.daffyderp.rhylotic.core.designsystem.HintIds.TASKS_IN_NOTES,
+                        "Every checkbox in your notes is a task here too. Write - [ ] and a task in any note; add [due:: 2026-12-24] to give it a day.",
+                        Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs),
+                    )
                     if (overdue > 0) PlanMyDay(overdue, actions.onMoveOverdue)
                     if (tasks.none { it.bucket(today, LocalNow.current) != null }) {
                         MessageState(
                             RhyIcons.Tasks, "Nothing to do",
                             "Add one above, or write one in any note as a checklist line with a date, like “- [ ] Send chapter three [due:: 2026-12-20]”. Tasks stay in their notes, so they're searched and backed up with them.",
+                            tip = "Tap a task to give it a time, a repeat or a reminder that rings even with the app closed.",
                         )
                     } else TaskList(tasks, today, actions) { openKey = it.key }
                 }

@@ -1,0 +1,500 @@
+package com.daffyderp.rhylotic.feature.notes
+
+/**
+ * Where a guide's "Try it" takes you. The app maps each to its navigation (MainActivity), so the
+ * guides stay plain data. A feature added later gets a guide here and, if it has a place of its
+ * own, a target.
+ */
+enum class HelpTry(val label: String) {
+    NEW_NOTE("Start a note"),
+    SEARCH("Open search"),
+    QUICK_SWITCHER("Open the quick switcher"),
+    TODAY("Open today's note"),
+    TEMPLATES("Choose a template"),
+    TASKS("Open Tasks"),
+    WEB("Open the Web"),
+    CAPTURE("Open Capture"),
+    VOICE("Record a voice note"),
+    TRASH("Open the Trash"),
+    STATISTICS("Open Statistics"),
+    ATTACHMENTS("Open Attachments"),
+    ACTIVITY("Open Activity"),
+    SETTINGS("Open Settings"),
+    CUSTOMISE("Open Customise"),
+}
+
+/** One short guide: what a feature does and the steps to use it, written from the app as it is. */
+data class HelpGuide(
+    val id: String,
+    val area: String,
+    val title: String,
+    val summary: String,
+    val steps: List<String>,
+    val tryIt: HelpTry? = null,
+    /** Other words people might search for. */
+    val keywords: String = "",
+)
+
+/**
+ * Every guide, grouped by area in reading order. Keep these true: each names the buttons and menu
+ * items as the app shows them. HelpGuidesTest checks that every guide has steps, every area some
+ * guides, and that searching finds guides by their words.
+ */
+object HelpGuides {
+    const val WRITING = "Writing"
+    const val ORGANISING = "Organising"
+    const val FINDING = "Finding"
+    const val PLANNING = "Tasks and days"
+    const val CAPTURING = "Capturing"
+    const val BOOKS = "Collections and manuscripts"
+    const val SAFE = "Keeping notes safe"
+    const val YOURS = "Making it yours"
+
+    val areas = listOf(WRITING, ORGANISING, FINDING, PLANNING, CAPTURING, BOOKS, SAFE, YOURS)
+
+    val all: List<HelpGuide> = listOf(
+        // ---------------------------------------------------------------- Writing
+        HelpGuide(
+            "new-note", WRITING, "Start a note",
+            "New note sits in the middle of the dock on every place.",
+            listOf(
+                "Tap New note. The first line you type is the note's title.",
+                "Hold New note (or tap its chevron) for Voice note, Photo, From template or Quick capture.",
+                "Notes save as you type. Back takes you to the list.",
+            ),
+            HelpTry.NEW_NOTE, "create write first",
+        ),
+        HelpGuide(
+            "write-read", WRITING, "Write and Read",
+            "Every note has two views: Write, where you type, and Read, the finished page.",
+            listOf(
+                "Use the Write / Read switch at the top of a note, or Ctrl E on a keyboard.",
+                "In Write, headings, bold and lists look as they will in Read; the Markdown marks show only where the cursor is.",
+                "In Read, tick a checkbox or tap a link straight from the page.",
+            ),
+            HelpTry.NEW_NOTE, "formatted view preview markdown",
+        ),
+        HelpGuide(
+            "formatting", WRITING, "Format text",
+            "The toolbar above the keyboard formats as you write, in plain Markdown.",
+            listOf(
+                "Select words and tap Bold or Italic (Ctrl B, Ctrl I), or type **bold** and _italic_.",
+                "Heading cycles a line through heading sizes; a line starting with # is a heading.",
+                "Bulleted list and Checkbox start a list. Enter continues it; Enter on an empty item ends it.",
+                "Quotes, dashes and ellipses become typographer's marks as you type.",
+                "Arrange the toolbar's tools in Settings → Customise.",
+            ),
+            HelpTry.NEW_NOTE, "bold italic heading list bullet checkbox markdown toolbar smart quotes",
+        ),
+        HelpGuide(
+            "tables", WRITING, "Tables",
+            "Make and edit tables in a grid instead of typing pipes.",
+            listOf(
+                "In Write, open the note's More options and choose Insert table.",
+                "Type into the cells; add or remove rows and columns in the table editor.",
+                "With the cursor in a table, the same menu item reads Edit table.",
+            ),
+            HelpTry.NEW_NOTE, "grid columns rows",
+        ),
+        HelpGuide(
+            "links", WRITING, "Link notes together",
+            "Type [[ and a note's name to link to it. Links keep working when a note is renamed.",
+            listOf(
+                "Type [[ in a note: matching titles appear above the keyboard. Tap one to finish the link.",
+                "A link to a note that doesn't exist yet makes it when you tap the link.",
+                "When you rename a note, Rhylotic offers to update every link to it.",
+                "Put ! before a link, ![[Note]], on its own line to show that note inside this one.",
+            ),
+            HelpTry.NEW_NOTE, "wiki link backlink embed rename [[",
+        ),
+        HelpGuide(
+            "tags", WRITING, "Tags",
+            "Tag notes to gather them across folders.",
+            listOf(
+                "Write #word anywhere in a note, or use Add tag in the note's tag row.",
+                "In the notes list, More → Filter by tag… shows every tag with its count.",
+                "In that list, the quill beside a tag renames it in every note.",
+            ),
+            null, "hashtag label filter rename tag",
+        ),
+        HelpGuide(
+            "find-in-note", WRITING, "Find and replace in a note",
+            "Find every match in the open note, and replace one or all.",
+            listOf(
+                "Open More options → Find and replace, or press Ctrl F.",
+                "Case and accents don't matter: \"cafe\" finds \"Café\". Previous and next go round the note.",
+                "Type a replacement, then Replace for this match or Replace all.",
+            ),
+            null, "search replace match",
+        ),
+        HelpGuide(
+            "focus", WRITING, "Focus, goals and full screen",
+            "Quiet the page while you write.",
+            listOf(
+                "More options → Focus mode fades everything but the paragraph you're in.",
+                "Typewriter scrolling keeps the line you're typing at the same height.",
+                "Word goal… sets how many words to write; progress shows as you go.",
+                "Full screen hides the system bars.",
+            ),
+            null, "distraction free typewriter word count target",
+        ),
+        HelpGuide(
+            "versions", WRITING, "Version history",
+            "Earlier versions are kept as you write, one every ten minutes of writing.",
+            listOf(
+                "Open More options → Version history.",
+                "Open a version to compare it with now: cut words and new words are marked.",
+                "Put back one paragraph, or choose Restore the whole version. Undo puts it back again.",
+            ),
+            null, "history restore compare undo snapshot",
+        ),
+        HelpGuide(
+            "comments", WRITING, "Comments and outline",
+            "Leave notes in the margin, and move around long notes by their headings.",
+            listOf(
+                "Select words, then More options → Comment on selection (Ctrl M).",
+                "More options → Comments lists them; resolve one when it's done.",
+                "More options → Outline (Ctrl O) lists the headings; tap one to go there.",
+            ),
+            null, "margin annotate headings navigate",
+        ),
+        HelpGuide(
+            "note-extras", WRITING, "Cover, reminder, print",
+            "A note's More options hold the rest of what a note can do.",
+            listOf(
+                "Add cover picture puts a picture above the title.",
+                "Remind me… sets a reminder on the note, once or repeating; it shows in the note's header and on its card.",
+                "Print or save as PDF opens the print dialog.",
+                "Save as template keeps the note as a starting point for new ones.",
+            ),
+            null, "cover picture reminder notification pdf print template",
+        ),
+
+        // ---------------------------------------------------------------- Organising
+        HelpGuide(
+            "folders", ORGANISING, "Folders",
+            "Folders hold notes, and folders inside them.",
+            listOf(
+                "Tap New folder in the row of folders above your notes.",
+                "Tap a folder to open it; the back arrow goes up one folder.",
+                "Hold a folder for Rename or Delete folder (its notes are kept).",
+                "A new note made inside a folder goes into it.",
+            ),
+            null, "subfolder nest directory",
+        ),
+        HelpGuide(
+            "move-pin", ORGANISING, "Move, pin and duplicate",
+            "Hold a note in the list for what you can do with it.",
+            listOf(
+                "Hold a note: Pin to top, Duplicate, Move to folder… or Move to trash.",
+                "Pinned notes wear a ribbon and stay at the top.",
+                "Swipe a note right to pin it and left to move it to the trash, unless you've changed swipes in Settings → Customise.",
+            ),
+            HelpTry.CUSTOMISE, "pin swipe duplicate move folder",
+        ),
+        HelpGuide(
+            "select-many", ORGANISING, "Choose several notes",
+            "Act on many notes at once.",
+            listOf(
+                "Hold a note and choose Select; then tap other notes to add them.",
+                "The bar at the bottom pins, moves, tags or trashes all of them.",
+                "Back, or the cross at the top, stops choosing.",
+            ),
+            null, "multi select bulk batch",
+        ),
+        HelpGuide(
+            "sort", ORGANISING, "Sort the list",
+            "Choose how the notes list is ordered.",
+            listOf(
+                "Tap Sort above the notes.",
+                "Choose Last edited, Date created or Title.",
+            ),
+            null, "order alphabetical date",
+        ),
+        HelpGuide(
+            "trash", ORGANISING, "Trash and Undo",
+            "Nothing is deleted at once: trashed notes wait in the Trash.",
+            listOf(
+                "After moving a note to the trash, tap Undo in the message at the bottom.",
+                "More → Trash lists trashed notes. Restore one, or delete it for good.",
+                "Empty trash deletes them all for good; it asks first.",
+            ),
+            HelpTry.TRASH, "delete restore recover undo bin",
+        ),
+
+        // ---------------------------------------------------------------- Finding
+        HelpGuide(
+            "search", FINDING, "Search every note",
+            "Search titles and text, and narrow it down with a few words.",
+            listOf(
+                "Tap the reading glass in the notes list (Ctrl F, or Ctrl Shift F in a note).",
+                "#novel finds a tag; in:Letters a folder; title:chapter the title; -storm leaves a word out; \"night ferry\" finds the words together.",
+                "has:task, is:pinned and after:2026-12-01 narrow by what notes hold, their state and when they were edited.",
+                "Tap Search tips under the field for all of them, and Save search to keep one.",
+            ),
+            HelpTry.SEARCH, "find operators filter saved search",
+        ),
+        HelpGuide(
+            "switcher", FINDING, "Go to a note",
+            "Jump to any note, or run a command, by typing a few letters.",
+            listOf(
+                "In the notes list, More → Go to a note…, or press Ctrl P anywhere.",
+                "Type part of a title and pick it; commands like New note and Today's note are listed too.",
+                "Saved searches appear as commands.",
+            ),
+            HelpTry.QUICK_SWITCHER, "quick switcher command palette jump",
+        ),
+        HelpGuide(
+            "backlinks", FINDING, "Linked from and mentions",
+            "At the end of a note: the notes that link to it, and those that only name it.",
+            listOf(
+                "Linked from lists every note with a link to this one.",
+                "Mentioned in lists notes that name this one without linking it.",
+                "Tap Link beside a mention to turn it into a real link.",
+            ),
+            null, "backlinks unlinked mentions link it",
+        ),
+        HelpGuide(
+            "web", FINDING, "The Web",
+            "A chart of your linked notes: each note a star, each link a thread.",
+            listOf(
+                "Tap Web in the dock. Pinch to zoom, drag to look around.",
+                "Tap a star to light its links; hold it for a preview; double-tap to open the note.",
+                "Filter by folder or tag, or find a note and fly to it.",
+                "In a note, More options → Show in Web starts around that note.",
+            ),
+            HelpTry.WEB, "graph map constellation network",
+        ),
+
+        // ---------------------------------------------------------------- Tasks and days
+        HelpGuide(
+            "tasks", PLANNING, "Tasks",
+            "Every checkbox in every note is a task, gathered on one page.",
+            listOf(
+                "Tap Tasks in the dock. Type in Add a task and choose Today, Tomorrow or No date.",
+                "In any note, a line like - [ ] Send chapter three [due:: 2026-12-20] is a task with a date.",
+                "Tap a task to set its time, repeat and reminders. Tick it to finish it.",
+                "Switch between List and Calendar at the top.",
+            ),
+            HelpTry.TASKS, "todo checklist due date repeat",
+        ),
+        HelpGuide(
+            "reminders", PLANNING, "Reminders",
+            "A notification at the time you choose, with Done in it.",
+            listOf(
+                "On a task: tap it and choose At due time, 1 hour before or 1 day before.",
+                "On any note: More options → Remind me….",
+                "Tap Done on the notification to tick the task without opening the app.",
+                "When tasks are overdue, Tasks offers Move to today.",
+            ),
+            HelpTry.TASKS, "notification alarm overdue plan my day",
+        ),
+        HelpGuide(
+            "daily", PLANNING, "Today's note",
+            "One note for each day, kept in a Daily folder.",
+            listOf(
+                "In the notes list, More → Today's note, or press Ctrl D.",
+                "The Daily folder shows a strip of days; tap one to open or start its note.",
+            ),
+            HelpTry.TODAY, "journal diary daily note date",
+        ),
+        HelpGuide(
+            "templates", PLANNING, "Templates",
+            "Start a note from a pattern: yours, or one of the starters.",
+            listOf(
+                "Hold New note and choose From template.",
+                "Pick one of your templates or a starter; a starter's copy button makes an editable copy.",
+                "Any note becomes a template with More options → Save as template. Templates live in the Templates folder.",
+            ),
+            HelpTry.TEMPLATES, "pattern starter boilerplate",
+        ),
+
+        // ---------------------------------------------------------------- Capturing
+        HelpGuide(
+            "capture", CAPTURING, "Quick capture",
+            "Catch a thought, photos, a voice note or a task in a moment.",
+            listOf(
+                "Hold New note and choose Quick capture (or use the Capture widget on your home screen).",
+                "Choose New note or Task for today, then write. The first line is the title.",
+                "Camera and Photos add pictures; Scan text and Scan code read them into the text.",
+            ),
+            HelpTry.CAPTURE, "widget photo scan ocr barcode camera",
+        ),
+        HelpGuide(
+            "voice", CAPTURING, "Voice notes",
+            "Record what you'd rather say than type.",
+            listOf(
+                "Hold New note and choose Voice note.",
+                "The microphone is asked for the first time only. Tap Stop to finish; the recording stays in the note.",
+            ),
+            HelpTry.VOICE, "record audio microphone dictate",
+        ),
+        HelpGuide(
+            "share-in", CAPTURING, "Share into Rhylotic",
+            "Send text, links and pictures from other apps.",
+            listOf(
+                "In another app, choose Share and pick Rhylotic.",
+                "Capture opens with what you shared; save it as a note.",
+            ),
+            null, "share sheet send link from browser",
+        ),
+
+        // ---------------------------------------------------------------- Collections and manuscripts
+        HelpGuide(
+            "collections", BOOKS, "Collections",
+            "A folder of notes with fields, like books with Author and Status.",
+            listOf(
+                "Open a folder and tap Make a collection; pick a starter (Books, Recipes and more).",
+                "Each item is a note with fields; New item is at the bottom.",
+                "Switch views (Gallery, Board, Table, List, Calendar); sort and filter by the fields from the collection's menu.",
+            ),
+            null, "database fields properties board table gallery",
+        ),
+        HelpGuide(
+            "manuscripts", BOOKS, "Manuscripts",
+            "Write a book in chapters and scenes, then compile it.",
+            listOf(
+                "Open a folder and tap Make a manuscript. Folders inside it are chapters; their notes are scenes.",
+                "New chapter and New scene are at the bottom; the Binder and the Corkboard show the shape of the book.",
+                "Hold a chapter or scene and drag it to reorder.",
+                "Compile makes a PDF, an EPUB e-book or a Word document.",
+            ),
+            null, "book novel chapter scene compile epub docx pdf",
+        ),
+
+        // ---------------------------------------------------------------- Keeping notes safe
+        HelpGuide(
+            "backups", SAFE, "Backups and restore",
+            "Your notes live only on this phone. Back them up.",
+            listOf(
+                "Settings → Backups: choose a backup folder, then Back up now.",
+                "Back up every day keeps the last 7 days in that folder; a password can protect them.",
+                "Restore… opens a backup, shows what's in it and replaces your notes; Undo restore puts them back.",
+            ),
+            HelpTry.SETTINGS, "backup restore export save copy",
+        ),
+        HelpGuide(
+            "locks", SAFE, "Locked notes",
+            "Seal a note with a password, so it can't be read without it.",
+            listOf(
+                "In a note, More options → Lock note…. The first time, choose a lock password and keep the recovery key.",
+                "Locked notes don't show their text in the list, search or exports.",
+                "Settings → Locks: fingerprint unlock, a new password, Lock now, and Lock Rhylotic to lock the whole app.",
+            ),
+            HelpTry.SETTINGS, "password pin encrypt private fingerprint",
+        ),
+        HelpGuide(
+            "import", SAFE, "Bring notes in",
+            "From Libraries 2, from Markdown folders and Obsidian vaults.",
+            listOf(
+                "Settings → Libraries 2 → Import from Libraries 2… opens a backup or Markdown export.",
+                "Settings → Markdown and Obsidian → Import a vault or folder… opens a zip.",
+                "Importing again never makes copies of notes already brought in.",
+            ),
+            HelpTry.SETTINGS, "import obsidian markdown libraries 2 zip",
+        ),
+        HelpGuide(
+            "attachments", SAFE, "Attachments and storage",
+            "See every picture and file your notes hold.",
+            listOf(
+                "Settings → Storage → Attachments lists them with their size and the notes that use them.",
+                "Rename one in place, or delete one (with Undo). Find unused attachments clears the ones no note uses.",
+                "In a note, More options → Attachments shows just that note's.",
+            ),
+            HelpTry.ATTACHMENTS, "files pictures storage space unused",
+        ),
+        HelpGuide(
+            "statistics", SAFE, "Statistics",
+            "How the writing is going.",
+            listOf(
+                "In the notes list, More → Statistics.",
+                "Words this week and today, your current and longest streak, and words per day; tap a day to read it.",
+                "Totals per folder (with its subfolders) and per manuscript, against its word target.",
+            ),
+            HelpTry.STATISTICS, "words streak count progress",
+        ),
+        HelpGuide(
+            "activity", SAFE, "Activity",
+            "What happened to your notes, and when.",
+            listOf(
+                "Settings → Activity lists notes made, edited, trashed and restored, imports and backups, by day.",
+                "Tap an entry to open its note. The list stays on this phone, never in backups.",
+            ),
+            HelpTry.ACTIVITY, "history log events",
+        ),
+        HelpGuide(
+            "problems", SAFE, "If something goes wrong",
+            "Rhylotic keeps no analytics; problems stay on the phone until you share them.",
+            listOf(
+                "After a crash, the next launch offers Share the report; it never holds your notes' words.",
+                "Settings → About → Send feedback makes a file with the app version, the phone and the recent log.",
+                "Settings → Updates checks for a new version.",
+            ),
+            HelpTry.SETTINGS, "crash bug report feedback update version",
+        ),
+
+        // ---------------------------------------------------------------- Making it yours
+        HelpGuide(
+            "themes", YOURS, "Themes, accents and fonts",
+            "Eight themes, each drawn on its own, and an accent colour for each.",
+            listOf(
+                "Settings → Appearance: Paper, Ink, Lamplight, Sepia, Slate, Forest, Midnight, High contrast, or Follow system.",
+                "Accent offers a few colours chosen for the theme you're using; every one stays readable.",
+                "Reading font sets the note text: Serif, Sans or Mono.",
+                "App icon changes how Rhylotic looks on your home screen.",
+            ),
+            HelpTry.SETTINGS, "dark mode light colour color font icon appearance",
+        ),
+        HelpGuide(
+            "customise", YOURS, "Customise",
+            "Arrange the app's controls the way you work.",
+            listOf(
+                "Settings → Customise.",
+                "Swipe on a note: choose what swiping right and left does: Pin, Move, Trash or Nothing.",
+                "Dock: move the places along the bottom; New note stays in the middle.",
+                "Editor toolbar: reorder the tools and hide the ones you don't use.",
+            ),
+            HelpTry.CUSTOMISE, "swipe dock toolbar order arrange",
+        ),
+        HelpGuide(
+            "shortcuts", YOURS, "Keyboard shortcuts",
+            "With a keyboard attached, most things have a shortcut.",
+            listOf(
+                "Ctrl / in the notes list shows them all.",
+                "Ctrl N a new note, Ctrl P go to a note, Ctrl D today's note, Ctrl F search.",
+                "In a note: Ctrl B bold, Ctrl I italic, Ctrl K link, Ctrl Z undo, Ctrl E Read, Ctrl O outline.",
+            ),
+            null, "keyboard hotkeys ctrl",
+        ),
+        HelpGuide(
+            "tips", YOURS, "Tips the first time",
+            "A short tip shows the first time you meet some features.",
+            listOf(
+                "Dismiss a tip and it won't show again.",
+                "Show tips again, at the top of Help, brings them all back.",
+            ),
+            null, "hints onboarding",
+        ),
+    )
+
+    /**
+     * Guides matching every word of [query] in their title, summary, steps or keywords (case and
+     * accents ignored), best first: title matches, then summary, then the rest. Blank: all of them.
+     */
+    fun search(query: String): List<HelpGuide> {
+        val words = fold(query).split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty()) return all
+        return all.mapNotNull { g ->
+            val title = fold(g.title); val summary = fold(g.summary)
+            val rest = fold(g.steps.joinToString(" ") + " " + g.keywords + " " + g.area)
+            if (!words.all { w -> w in title || w in summary || w in rest }) return@mapNotNull null
+            val score = words.sumOf { w -> when { w in title -> 3; w in summary -> 2; else -> 1 }.toInt() }
+            g to score
+        }.sortedByDescending { it.second }.map { it.first }
+    }
+
+    fun byId(id: String): HelpGuide? = all.firstOrNull { it.id == id }
+
+    private fun fold(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+}

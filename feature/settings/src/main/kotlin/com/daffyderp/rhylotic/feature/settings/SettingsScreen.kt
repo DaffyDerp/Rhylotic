@@ -46,6 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.data.DataContainerOwner
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.family
+import com.daffyderp.rhylotic.core.designsystem.palette
+import com.daffyderp.rhylotic.core.designsystem.palettes
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.testTag
 import com.daffyderp.rhylotic.core.model.FontChoice
 import com.daffyderp.rhylotic.core.model.ThemeChoice
 import com.daffyderp.rhylotic.core.model.UserSettings
@@ -61,6 +65,10 @@ fun SettingsScreen(
     versionName: String,
     onBack: (() -> Unit)?,
     extraSections: @Composable () -> Unit = {},
+    /** Under the fonts in Appearance: the app icon picker (the app owns the icons). */
+    appearanceExtra: @Composable () -> Unit = {},
+    /** Above Appearance: Help and Customise. */
+    leadingSections: @Composable () -> Unit = {},
 ) {
     val data = (LocalContext.current.applicationContext as DataContainerOwner).data
     val settings by data.settings.settings.collectAsState(initial = UserSettings())
@@ -72,7 +80,10 @@ fun SettingsScreen(
         onBack = onBack,
         onTheme = { t -> scope.launch { data.settings.setTheme(t) } },
         onFont = { f -> scope.launch { data.settings.setFont(f) } },
+        onAccent = { theme, accent -> scope.launch { data.settings.setAccent(theme, accent) } },
         extraSections = extraSections,
+        appearanceExtra = appearanceExtra,
+        leadingSections = leadingSections,
     )
 }
 
@@ -84,7 +95,11 @@ fun SettingsContent(
     onBack: (() -> Unit)? = {},
     onTheme: (ThemeChoice) -> Unit = {},
     onFont: (FontChoice) -> Unit = {},
+    /** A theme (its palette's name) and the accent chosen for it. */
+    onAccent: (theme: String, accent: String) -> Unit = { _, _ -> },
     extraSections: @Composable () -> Unit = {},
+    appearanceExtra: @Composable () -> Unit = {},
+    leadingSections: @Composable () -> Unit = {},
 ) {
     val s = Rhy.spacing
     RhyScaffold(
@@ -99,19 +114,25 @@ fun SettingsContent(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.gutter, vertical = s.md),
             verticalArrangement = Arrangement.spacedBy(s.xl),
         ) {
+            leadingSections()
             com.daffyderp.rhylotic.core.designsystem.SettingsCard("Appearance") {
+                Text("Theme", style = MaterialTheme.typography.titleSmall)
                 Text("Each theme is drawn on its own, not inverted. Follow system uses Paper by day and Ink at night.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
-                // Four abreast; at large text, two by two so each name fits on its own line.
-                val perRow = if (com.daffyderp.rhylotic.core.designsystem.largeText()) 2 else 4
-                // Each swatch at most a phone's size: on a tablet the four keep together at the start.
-                val gridMax = SwatchMaxWidth * 4 + s.sm * 3
-                Column(Modifier.widthIn(max = gridMax), verticalArrangement = Arrangement.spacedBy(s.md)) {
+                // Three abreast (each a live miniature of its theme); at large text, two by two so each name fits.
+                val perRow = if (com.daffyderp.rhylotic.core.designsystem.largeText()) 2 else 3
+                // Each swatch at most a phone's size: on a tablet the grid keeps together at the start.
+                val gridMax = SwatchMaxWidth * 3 + s.sm * 2
+                Column(Modifier.widthIn(max = gridMax).testTag("theme-grid"), verticalArrangement = Arrangement.spacedBy(s.md)) {
                     ThemeChoice.entries.chunked(perRow).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.fillMaxWidth()) {
-                            row.forEach { t -> ThemeSwatch(t, selected = settings.theme == t, onClick = { onTheme(t) }, modifier = Modifier.weight(1f)) }
+                            row.forEach { t -> ThemeSwatch(t, selected = settings.theme == t, accents = settings.custom.accents, onClick = { onTheme(t) }, modifier = Modifier.weight(1f)) }
+                            // A short last row keeps its swatches the size of the others.
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
+                Spacer(Modifier.height(s.sm))
+                AccentPicker(settings, onAccent)
                 Spacer(Modifier.height(s.sm))
                 Text("Reading font", style = MaterialTheme.typography.titleSmall)
                 Text("For note text. Headings always use Literata.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
@@ -120,6 +141,7 @@ fun SettingsContent(
                         FontSpecimen(f, selected = settings.font == f, onClick = { onFont(f) }, modifier = Modifier.weight(1f))
                     }
                 }
+                appearanceExtra()
             }
             extraSections()
             // The colophon, as at the back of a book.
@@ -151,17 +173,13 @@ fun Section(title: String, subtitle: String? = null, content: @Composable () -> 
 
 /** A miniature of a theme: its ground, a note card with two lines of text and an accent, its name. */
 @Composable
-private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, accents: Map<String, String> = emptyMap(), onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ui = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
-    val palettes = when (theme) {
-        ThemeChoice.LIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.PaperPalette)
-        ThemeChoice.DARK -> listOf(com.daffyderp.rhylotic.core.designsystem.InkPalette)
-        ThemeChoice.NIGHT -> listOf(com.daffyderp.rhylotic.core.designsystem.LamplightPalette)
-        ThemeChoice.SYSTEM -> listOf(com.daffyderp.rhylotic.core.designsystem.PaperPalette, com.daffyderp.rhylotic.core.designsystem.InkPalette)
-    }
+    // A live preview: the theme's own ground, card, type and the accent chosen for it.
+    val palettes = theme.palettes().map { it.withAccent(accents[it.name]) }
     val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
     Column(
-        modifier.selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { haptics.tick(); onClick() },
+        modifier.selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { haptics.tick(); onClick() }.testTag("theme-${theme.name}"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -178,16 +196,61 @@ private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, onClick: () -> Un
                 }
                 clipPath(clip) {
                     drawRect(p.canvas)
+                    // The theme's atmosphere, as its windows have it: a lamp's pool of light, a vignette.
+                    if (p.glow > 0f) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(p.glowColor.copy(alpha = p.glow), androidx.compose.ui.graphics.Color.Transparent), center = androidx.compose.ui.geometry.Offset(w / 2, 0f), radius = w))
+                    if (p.vignette > 0f) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(0.55f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = p.vignette * 0.8f), center = androidx.compose.ui.geometry.Offset(w / 2, h * 0.45f), radius = maxOf(w, h) * 0.75f))
                     val card = androidx.compose.ui.geometry.Rect(w * 0.12f, h * 0.18f, w * 0.88f, h * 0.62f)
                     drawRoundRect(p.raised, card.topLeft, card.size, androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
                     drawRoundRect(p.ink, androidx.compose.ui.geometry.Offset(card.left + w * 0.08f, card.top + h * 0.07f), androidx.compose.ui.geometry.Size(card.width * 0.6f, h * 0.035f), androidx.compose.ui.geometry.CornerRadius(4f))
                     drawRoundRect(p.inkSoft.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(card.left + w * 0.08f, card.top + h * 0.15f), androidx.compose.ui.geometry.Size(card.width * 0.8f, h * 0.025f), androidx.compose.ui.geometry.CornerRadius(4f))
                     drawRoundRect(p.inkSoft.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(card.left + w * 0.08f, card.top + h * 0.21f), androidx.compose.ui.geometry.Size(card.width * 0.55f, h * 0.025f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    // A selected row's wash under the card, then the accent's primary pill.
+                    drawRoundRect(p.accentWash, androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.74f), androidx.compose.ui.geometry.Size(w * 0.30f, h * 0.12f), androidx.compose.ui.geometry.CornerRadius(h))
                     drawRoundRect(p.accent, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.74f), androidx.compose.ui.geometry.Size(w * 0.38f, h * 0.12f), androidx.compose.ui.geometry.CornerRadius(h))
                 }
             }
         }
         Text(theme.label, style = MaterialTheme.typography.labelMedium, color = if (selected) ui.accent else ui.ink, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/**
+ * The current theme's curated accents as ink-well dots, its own first; the chosen one ringed and
+ * named. Follow system offers the accents of the theme it shows now. Each accent is contrast-checked
+ * against its theme (PaletteContrastTest), so any choice keeps text and buttons readable.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccentPicker(settings: UserSettings, onAccent: (String, String) -> Unit) {
+    val ui = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val base = settings.theme.palette(androidx.compose.foundation.isSystemInDarkTheme())
+    val chosen = settings.custom.accents[base.name] ?: base.accentName
+    val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
+    Text("Accent", style = MaterialTheme.typography.titleSmall)
+    Text("For ${base.name}: the colour of the one main action and of what's chosen. Now ${chosen}.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = ui.inkSoft)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), modifier = Modifier.testTag("accent-picker")) {
+        base.accents.forEach { a ->
+            val on = a.name == chosen
+            Column(
+                Modifier.widthIn(min = 64.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { haptics.tick(); onAccent(base.name, a.name) }
+                    .padding(vertical = 6.dp, horizontal = 4.dp)
+                    .testTag("accent-${a.name}"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // The accent drawn on the theme's own page, as it will be seen: a ring when chosen.
+                androidx.compose.foundation.Canvas(Modifier.size(40.dp)) {
+                    val r = size.minDimension / 2
+                    drawCircle(base.page, r)
+                    drawCircle(a.accent, r * 0.62f)
+                    if (on) drawCircle(ui.ink, r - 1.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                    else drawCircle(ui.inkFaint.copy(alpha = 0.5f), r - 0.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                }
+                Text(a.name, style = MaterialTheme.typography.labelMedium, color = if (on) ui.ink else ui.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
     }
 }
 

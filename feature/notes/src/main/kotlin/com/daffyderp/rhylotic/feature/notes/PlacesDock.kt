@@ -152,10 +152,13 @@ fun PlacesDock(
     primary: DockPrimary? = null,
     /** For previews and tests: start with the primary's fan open. */
     initialFanOpen: Boolean = false,
+    /** False for a dock drawn inside a page (Settings → Customise's preview): no gesture-bar inset under it. */
+    withInsets: Boolean = true,
 ) {
     val fan = remember { DockFanState(initialFanOpen) }
-    DockSurface(modifier.testTag("places-dock")) {
-        val places = Place.entries
+    DockSurface(modifier.testTag("places-dock"), withInsets = withInsets) {
+        // In the order the person chose (Settings → Customise), New note always in the middle.
+        val places = LocalDockOrder.current
         DockLayout(
             labels = places.map { it.label },
             centre = primary?.let { pr -> { m, stacked, style -> DockPrimaryButton(pr, fan, stacked, style, m) } },
@@ -189,7 +192,7 @@ private fun Place.icon(): ImageVector = when (this) {
 
 /** The dock's paper: page colour, grain, a hairline on top, the gesture-bar inset below. */
 @Composable
-internal fun DockSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun DockSurface(modifier: Modifier = Modifier, withInsets: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val p = Rhy.palette
     val rule = p.inkFaint.copy(alpha = if (p.dark) 0.30f else 0.26f)
     Column(
@@ -198,7 +201,7 @@ internal fun DockSurface(modifier: Modifier = Modifier, content: @Composable Col
             .background(p.page)
             .paperGrain(p, vignette = false)
             .drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx()) }
-            .windowInsetsPadding(WindowInsets.navigationBars),
+            .then(if (withInsets) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier),
         content = content,
     )
 }

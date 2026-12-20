@@ -40,6 +40,8 @@ import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.core.designsystem.isDark
 import com.daffyderp.rhylotic.core.model.UserSettings
 import com.daffyderp.rhylotic.feature.notes.EditorScreen
+import com.daffyderp.rhylotic.feature.notes.swipeActions
+import com.daffyderp.rhylotic.feature.notes.toolbarLayout
 import com.daffyderp.rhylotic.feature.notes.PendingRenameCheck
 import com.daffyderp.rhylotic.feature.notes.NotesListScreen
 import com.daffyderp.rhylotic.feature.notes.TrashScreen
@@ -123,7 +125,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            RhyloticTheme(theme = settings.theme, font = settings.font) {
+            RhyloticTheme(theme = settings.theme, font = settings.font, accents = settings.custom.accents) {
+              // The person's arrangement (Settings → Customise), read by the note cards, the dock and the editor's toolbar;
+              // and the first-time hints, each shown until it's dismissed (only once settings are read, so none flashes).
+              val hintScope = androidx.compose.runtime.rememberCoroutineScope()
+              val seen = settings.custom.hintsSeen
+              val hints = remember(seen, loaded != null) {
+                  com.daffyderp.rhylotic.core.designsystem.Hints(seen, enabled = loaded != null) { id -> hintScope.launch { data.settings.markHintSeen(id) } }
+              }
+              androidx.compose.runtime.CompositionLocalProvider(
+                com.daffyderp.rhylotic.core.designsystem.LocalHints provides hints,
+                com.daffyderp.rhylotic.feature.notes.LocalSwipeActions provides settings.custom.swipeActions(),
+                com.daffyderp.rhylotic.feature.notes.LocalDockOrder provides com.daffyderp.rhylotic.feature.notes.dockOrder(settings.custom.dockOrder),
+                com.daffyderp.rhylotic.feature.notes.LocalToolbarLayout provides settings.custom.toolbarLayout(),
+              ) {
                 // Test tags double as resource ids, so UI Automator (benchmarks) can find the list and the Web.
                 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
                 Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
@@ -135,6 +150,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     }
                     com.daffyderp.rhylotic.feature.notes.RecoveryKeyPrompt()
                 }
+              }
             }
         }
     }
@@ -272,6 +288,9 @@ private object Routes {
     const val TASKS = "tasks"
     const val ACTIVITY = "activity"
     const val STATISTICS = "statistics"
+    const val CUSTOMISE = "customise"
+    const val HELP = "help?guide={guide}"
+    fun help(guide: String? = null) = if (guide == null) "help" else "help?guide=$guide"
     const val ATTACHMENTS = "attachments?note={note}"
     fun attachments(note: String? = null) = if (note == null) "attachments" else "attachments?note=" + android.net.Uri.encode(note)
     const val CAPTURE = "capture?start={start}"
@@ -464,6 +483,34 @@ private fun RhyloticNavHost() {
                 onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }, noteId = entry.arguments?.getString("note"),
             )
         }
+        rhyComposable(Routes.HELP, arguments = listOf(navArgument("guide") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            val helpScope = androidx.compose.runtime.rememberCoroutineScope { kotlinx.coroutines.Dispatchers.Main.immediate }
+            com.daffyderp.rhylotic.feature.notes.HelpScreen(
+                onBack = { nav.popBackStack() },
+                guide = entry.arguments?.getString("guide"),
+                onTry = { t ->
+                    // Each guide's Try it goes where the feature is, as a person would get there.
+                    when (t) {
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.NEW_NOTE -> helpScope.launch { val id = switcherApp.data.notes.createNote(); nav.navigate(Routes.editor(id, isNew = true)) }
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.SEARCH -> { searchPreset = null; nav.goPlace(Place.Notes); searchRequest++ }
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.QUICK_SWITCHER -> switcherOpen = true
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.TODAY -> helpScope.launch { val id = switcherApp.data.notes.dailyNote(java.time.LocalDate.now()); nav.navigate(Routes.editor(id)) }
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.TEMPLATES -> openTemplates()
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.TASKS -> nav.goPlace(Place.Tasks)
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.WEB -> nav.goPlace(Place.Web)
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.CAPTURE -> nav.navigate(Routes.capture("TYPE"))
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.VOICE -> nav.navigate(Routes.capture("VOICE"))
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.TRASH -> nav.navigate(Routes.TRASH)
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.STATISTICS -> nav.navigate(Routes.STATISTICS)
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.ATTACHMENTS -> nav.navigate(Routes.attachments())
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.ACTIVITY -> nav.navigate(Routes.ACTIVITY)
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.SETTINGS -> nav.goPlace(Place.Settings)
+                        com.daffyderp.rhylotic.feature.notes.HelpTry.CUSTOMISE -> nav.navigate(Routes.CUSTOMISE)
+                    }
+                },
+            )
+        }
+        rhyComposable(Routes.CUSTOMISE) { com.daffyderp.rhylotic.feature.notes.CustomiseScreen(onBack = { nav.popBackStack() }) }
         rhyComposable(Routes.STATISTICS) { com.daffyderp.rhylotic.feature.notes.StatisticsScreen(onBack = { nav.popBackStack() }) }
         rhyComposable(Routes.ACTIVITY) {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
@@ -529,6 +576,10 @@ private fun RhyloticNavHost() {
                 SettingsScreen(
                     versionName = BuildConfig.VERSION_NAME,
                     onBack = null,
+                    leadingSections = {
+                        com.daffyderp.rhylotic.feature.notes.HelpAndCustomiseSection(onHelp = { nav.navigate(Routes.help()) }, onCustomise = { nav.navigate(Routes.CUSTOMISE) })
+                    },
+                    appearanceExtra = { AppIconSection() },
                     extraSections = {
                         BackupSection((context.applicationContext as RhyloticApplication).backupManager)
                         ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)

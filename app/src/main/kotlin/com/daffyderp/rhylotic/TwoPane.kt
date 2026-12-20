@@ -49,7 +49,7 @@ fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?
                 if (detail != null) detail()
                 // While notes are being chosen New note has stepped aside, so don't offer it.
                 else if (choosing) MessageState(RhyIcons.Book, "Choosing notes", "Tap notes on the left to add them, or press Back when you're done.")
-                else MessageState(RhyIcons.Book, "No note open", "Pick a note on the left, or start a new one.")
+                else MessageState(RhyIcons.Book, "No note open", "Pick a note on the left, or start a new one.", tip = "With a keyboard: Ctrl N starts a note, Ctrl P goes to any note by name.")
             }
         }
     }

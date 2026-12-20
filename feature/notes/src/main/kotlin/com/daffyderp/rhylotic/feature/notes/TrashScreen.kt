@@ -123,6 +123,7 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                 RhyIcons.Delete, "Trash is empty",
                 "Notes you move to the trash wait here until you restore them or delete them for good.",
                 modifier = Modifier.padding(padding),
+                tip = trashTip(LocalSwipeActions.current),
             )
             else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = s.xxl)) {
                 item {
@@ -240,4 +241,14 @@ fun trashedWhen(
     val pattern = runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton) }.getOrNull()
         ?: if (thisYear) "MMM d" else "MMM d, y"
     return java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(day)
+}
+
+/** How notes get here, in words that match what swipes do now (Settings → Customise). */
+internal fun trashTip(sw: SwipeActions): String {
+    val t = com.daffyderp.rhylotic.core.model.SwipeAction.TRASH
+    return when {
+        sw.left == t -> "Swipe a note left in the list to move it here, or hold it and choose Move to trash."
+        sw.right == t -> "Swipe a note right in the list to move it here, or hold it and choose Move to trash."
+        else -> "Hold a note in the list and choose Move to trash. Undo brings it straight back."
+    }
 }
