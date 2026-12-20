@@ -593,7 +593,8 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Title" },
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline)) // faint-ok: placeholder
+                // The title field's only label, so inkSoft (4.5:1), not a faint mark.
+                if (value.isEmpty()) Text("Title", style = style.copy(color = Rhy.palette.inkSoft))
                 inner()
             }
         },
@@ -710,7 +711,7 @@ internal fun FindBar(query: String, matches: Int, current: Int, onQuery: (String
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
             modifier = Modifier.weight(1f).padding(horizontal = Rhy.spacing.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } }, // faint-ok: placeholder
+            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
         )
         Text(
             when { query.isBlank() -> ""; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },

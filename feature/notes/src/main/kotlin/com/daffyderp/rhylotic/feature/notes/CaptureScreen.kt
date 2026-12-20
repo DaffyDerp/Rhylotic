@@ -375,7 +375,7 @@ private fun RuledSheet(text: String, onText: (String) -> Unit, placeholder: Stri
                     }
                     .padding(start = 48.dp, end = 18.dp, top = 18.dp + 4.dp, bottom = 14.dp),
             ) {
-                if (text.isEmpty()) Text(placeholder, style = Rhy.type.caption.copy(fontSize = style.fontSize, lineHeight = style.lineHeight), color = p.inkFaint) // faint-ok: placeholder
+                if (text.isEmpty()) Text(placeholder, style = Rhy.type.caption.copy(fontSize = style.fontSize, lineHeight = style.lineHeight), color = p.inkSoft) // the field's only label: inkSoft, 4.5:1
                 inner()
             }
         },

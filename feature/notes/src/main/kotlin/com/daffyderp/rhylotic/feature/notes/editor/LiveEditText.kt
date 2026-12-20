@@ -139,7 +139,7 @@ class LiveEditText(context: Context) : EditText(context) {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.textSize)
         typeface = t.face(400, false, LiveTheme.Role.Body)
         setTextColor(t.ink)
-        setHintTextColor(t.inkFaint) // faint-ok: placeholder
+        setHintTextColor(t.inkSoft) // the body's hint is its only label: inkSoft, 4.5:1
         highlightColor = t.accentWash
         setLineSpacing(0f, t.lineHeight)
         if (t.fontFeatures.isNotEmpty()) fontFeatureSettings = t.fontFeatures

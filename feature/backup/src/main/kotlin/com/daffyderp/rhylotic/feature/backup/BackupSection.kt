@@ -33,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -142,7 +144,8 @@ fun BackupSectionContent(settings: BackupSettings, status: String?, busy: Boolea
                 RhySecondaryButton(onClick = restore, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore…") }
             }
         }
-        if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        // A status line, not an action: inkSoft (DESIGN.md §3, "One accent": the accent is Back up now's alone).
+        if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = Rhy.palette.inkSoft, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 
         SettingRow(
             title = "Backup folder",
@@ -185,7 +188,8 @@ private fun SettingRow(title: String, value: String, action: String, onAction: (
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+        // A secondary action, so ink: the card's one accent is Back up now.
+        RhyTextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp), contentColor = Rhy.palette.ink) { Text(action) }
     }
 }
 

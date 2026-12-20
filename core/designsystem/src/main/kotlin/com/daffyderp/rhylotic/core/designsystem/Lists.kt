@@ -246,7 +246,7 @@ fun RhyCardAction(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = if (danger) p.danger else p.accent, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

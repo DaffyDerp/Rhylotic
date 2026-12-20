@@ -71,9 +71,11 @@ class DropCapLayoutTest {
             font = choice
             compose.waitForIdle()
             val px = paragraphPixels(capitals)
-            if (!hasAccent(px)) {
-                // At 2.0 a phone's column is too narrow for a real line beside the cap: set plainly.
-                println("$choice at $scale: no drop cap")
+            if (!hasAccent(px)) { problems += "$choice at $scale: no initial at all"; continue }
+            if (isRaised(px)) {
+                // At 2.0 a phone's column is too narrow for a real line beside the cap: a raised initial
+                // (checked in raisedInitialStandsOnLineOneAtDoubleTextSize).
+                println("$choice at $scale: raised initial")
                 if (scale < 2f) problems += "$choice at $scale: no drop cap"
                 continue
             }
@@ -100,6 +102,25 @@ class DropCapLayoutTest {
     /** Paper's oxblood accent: red well above green, unlike the near-black ink or the ivory page. */
     private fun accentLike(c: Int) = ((c shr 16) and 0xFF) - ((c shr 8) and 0xFF) > 45
     private fun hasAccent(px: Array<IntArray>) = px.any { row -> row.any(::accentLike) }
+
+    /** The rows holding ink that isn't the accent, right of the initial, grouped into lines. */
+    private fun inkBands(px: Array<IntArray>, fromX: Int): List<IntRange> {
+        val bg = px[0][px[0].size - 1]
+        fun lum(c: Int) = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+        val rows = px.indices.filter { y -> (fromX until px[y].size).any { x -> !accentLike(px[y][x]) && lum(bg) - lum(px[y][x]) > 80 } }
+        val bands = mutableListOf<IntRange>()
+        for (y in rows) if (bands.isNotEmpty() && bands.last().last >= y - 2) bands[bands.size - 1] = bands.last().first..y else bands += y..y
+        return bands
+    }
+
+    private fun accentRows(px: Array<IntArray>) = px.indices.filter { y -> px[y].any(::accentLike) }
+    private fun accentRight(px: Array<IntArray>) = px[0].indices.last { x -> px.any { row -> accentLike(row[x]) } }
+
+    /** A raised initial: the accent ends on line 1's bottom instead of reaching down to line 3. */
+    private fun isRaised(px: Array<IntArray>): Boolean {
+        val bands = inkBands(px, accentRight(px) + 2)
+        return bands.isNotEmpty() && abs(accentRows(px).last() - bands[0].last) <= 1
+    }
 
     private data class Ink(val capTop: Int, val capBottom: Int, val line1Top: Int, val line3Bottom: Int, val gap: Int)
 
@@ -129,8 +150,11 @@ class DropCapLayoutTest {
         return Ink(capRows.first(), capRows.last(), bands[0].first, bands[2].last, sideLeft - capRight - 1)
     }
 
-    /** The review's case: font scale 2.0 on a 360dp phone, where the cap left "oved the / foxgloves / to the shade". */
-    @Test fun atTheLargestTextOnASmallPhoneTheParagraphIsSetWithoutARaggedCap() {
+    /**
+     * The review's case: font scale 2.0 on a 360dp phone, where the cap left "oved the / foxgloves / to
+     * the shade". Now the paragraph opens with a raised initial: no column, line 2 at the text edge.
+     */
+    @Test fun atTheLargestTextOnASmallPhoneTheParagraphOpensWithARaisedInitialNotARaggedCap() {
         val para = "Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, " +
             "staked against the wind that comes over the field in March. The soil there is heavy, so each hole got a spadeful of grit."
         var font by mutableStateOf(FontChoice.SERIF)
@@ -151,23 +175,78 @@ class DropCapLayoutTest {
             font = choice
             compose.waitForIdle()
             val px = paragraphPixels(para)
+            assertTrue("$choice at $scale: an initial", hasAccent(px))
+            val bands = inkBands(px, accentRight(px) + 2)
+            val rows = accentRows(px)
+            val beside = bands.count { b -> b.first <= rows.last() }
             if (scale == 1f) {
-                // At normal size the small phone has room: the cap is there.
-                assertTrue("$choice at 1.0 should have a drop cap", hasAccent(px))
+                // At normal size the small phone has room: the three-line cap is there.
+                assertTrue("$choice at 1.0: the cap spans three lines ($beside beside it)", beside >= 3)
             } else {
-                assertTrue("$choice at 2.0 on a small phone should be set plainly", !hasAccent(px))
-                // Plain: the first line's ink starts at the text edge (give or take a side bearing), not beside a cap.
+                assertTrue("$choice at 2.0: a raised initial, one line beside it ($beside)", beside == 1)
+                // No wrapped column: line 2's ink starts at the text edge (give or take a side bearing).
                 val bg = px[0][px[0].size - 1]
                 fun lum(c: Int) = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
-                val inkRows = px.indices.filter { y -> px[y].any { lum(bg) - lum(it) > 80 } }
-                val firstLine = inkRows.takeWhile { it - inkRows.first() < 20 }
-                val left = px[0].indices.first { x -> firstLine.any { y -> lum(bg) - lum(px[y][x]) > 80 } }
-                assertTrue("$choice at 2.0: first line starts at x=$left", left <= 10)
+                val left = px[0].indices.first { x -> bands[1].any { y -> lum(bg) - lum(px[y][x]) > 80 } }
+                assertTrue("$choice at 2.0: line 2 starts at x=$left", left <= 10)
             }
         }
     }
 
-    @Test fun anOpeningQuoteHangsAsFarAsTheMarginAllows() {
+    /**
+     * At 2.0 on 360dp and 411dp phones: the first letter set larger, in the accent, its baseline on
+     * line 1's (capitals only, so ink bottoms are baselines), rising above line 1's capitals.
+     */
+    @Test fun raisedInitialStandsOnLineOneAtDoubleTextSize() {
+        var font by mutableStateOf(FontChoice.SERIF)
+        var screen by mutableStateOf(360)
+        val app = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val density = Density(app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { fontScale = 2f }))
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides density) {
+                RhyloticTheme(font = font) {
+                    Surface(Modifier.width(screen.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
+                        EditorContent(note(capitals), emptyList(), emptyList(), EditorActions())
+                    }
+                }
+            }
+        }
+        val problems = mutableListOf<String>()
+        var raised = 0
+        for (w in listOf(360, 411)) for (choice in FontChoice.entries) {
+            screen = w; font = choice
+            compose.waitForIdle()
+            val px = paragraphPixels(capitals)
+            val label = "$choice at 2.0 on ${w}dp"
+            if (!hasAccent(px)) { problems += "$label: no initial"; continue }
+            if (!isRaised(px)) {
+                // Where the drop cap's own threshold still passes (Work Sans on the wider phone) it stays: three lines beside it.
+                val beside = inkBands(px, accentRight(px) + 2).count { b -> b.first <= accentRows(px).last() }
+                println("$label: drop cap beside $beside lines")
+                if (w == 360 || beside < 3) problems += "$label: neither a raised initial nor a three-line cap"
+                continue
+            }
+            raised++
+            val rows = accentRows(px)
+            val right = accentRight(px)
+            val bands = inkBands(px, right + 2)
+            val line1 = bands[0]
+            val initialHeight = rows.last() - rows.first() + 1
+            val capHeight = line1.last - line1.first + 1
+            println("$label: initial rows ${rows.first()}..${rows.last()}, line 1 ${line1.first}..${line1.last}")
+            if (abs(rows.last() - line1.last) > 1) problems += "$label: initial baseline ${rows.last()} vs line 1 ${line1.last}"
+            if (initialHeight < 1.8f * capHeight || initialHeight > 2.6f * capHeight) problems += "$label: initial $initialHeight px tall vs capitals $capHeight px"
+            // In the accent: the letter's pixels are the theme's accent, not ink.
+            if (rows.size < initialHeight - 1) problems += "$label: the initial isn't solid accent"
+            // Line 2 runs from the text edge, under the initial.
+            val left2 = px[0].indices.firstOrNull { x -> bands.getOrNull(1)?.any { y -> !accentLike(px[y][x]) && (px[y][x] and 0xFF) < 120 } == true }
+            if (left2 == null || left2 > 10) problems += "$label: line 2 starts at $left2"
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+        assertTrue("raised initials checked: $raised", raised >= FontChoice.entries.size + 1)
+    }
+
+    @Test fun anOpeningQuoteHangsInTheMarginAndTheLetterKeepsTheTextEdge() {
         val quoted = "\u201C" + capitals
         var font by mutableStateOf(FontChoice.SERIF)
         compose.setContent {
@@ -195,13 +274,12 @@ class DropCapLayoutTest {
             val label = "$choice: quote x ${quoteCols.firstOrNull()}..${quoteCols.lastOrNull()}, letter from $letterLeft, text edge $margin"
             println(label)
             assertTrue(label, quoteCols.isNotEmpty())
-            // The quote hangs into the margin as far as it can while keeping 12dp off the screen's
-            // edge; what doesn't fit steps the letter in, by no more than the part that couldn't hang.
+            // The letter never steps in: its ink is on the text edge. The quote hangs wholly in the
+            // margin, keeping 12dp off the screen's edge.
             val clearance = with(compose.density) { 12.dp.toPx() }.toInt()
+            assertTrue("$label: the letter's ink is on the text edge", abs(letterLeft - margin) <= 1)
             assertTrue("$label: the quote keeps 12dp off the edge", quoteCols.first() >= clearance - 1)
-            assertTrue("$label: the quote hangs", quoteCols.first() < margin)
-            assertTrue("$label: the letter is on the text edge or stepped in", letterLeft >= margin - 1)
-            assertTrue("$label: stepped in by no more than the overflow", letterLeft - margin <= (quoteCols.last() - quoteCols.first() + 1) - (margin - clearance) + with(compose.density) { 6.dp.toPx() }.toInt())
+            assertTrue("$label: the quote hangs in the margin", quoteCols.last() < margin)
             assertTrue(label, quoteCols.last() < letterLeft)
             // Top-aligned with the cap.
             val quoteTop = accentRows.first { y -> quoteCols.any { x -> accentLike(px[y][x]) } }

@@ -58,6 +58,17 @@ font isn't available, the static cuts are used with tighter tracking at display 
 - **Typography:** curly quotes and apostrophes, en dashes for ranges, em dashes for breaks, proper
   ellipses (`…`), non-breaking spaces before units. Rendered views apply smart punctuation.
 - **Hanging punctuation:** opening quotes in block quotes and pull quotes hang into the margin.
+- **Opening initial:** a note's first paragraph (three lines or more) opens with a three-line drop
+  cap in the reading family's display cut, in the accent: its top on line 1's capitals, its
+  baseline on line 3's, the text a fifth of an em from its ink. The column beside it must hold a
+  real line (18 average characters, no line under 60% full); where it can't (font scale 2.0 on
+  most phones) the paragraph opens with a **raised initial** instead: the letter at 2.2× the body,
+  in the accent and the cap face, standing on line 1's baseline and rising above it, with no
+  wrapped column. The letter's ink always sits on the text edge. An opening quote hangs left of it
+  in the margin, top-aligned with the cap, never nearer the screen's edge than 12 dp; it shrinks to
+  fit the hang room (gutter − 12 dp, so 8 dp on phones) down to body size, closing up to the
+  letter last. Only a margin too narrow for even a body-size quote (Plex Mono at 1.3× on a phone)
+  sets it inline at body size before the letter. A raised initial carries its quote inline.
 - **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
   counts (`tnum lnum`).
 - No ALL CAPS sentences; no underlines except links (thin, offset, accent-tinted).
@@ -80,7 +91,7 @@ and glowing (brown-black under an amber lamp, cream type, a deep vignette).
 | `sunken` (wells, fields) | #EAE1D1 | #060910 | #0C0804 |
 | `ink` (primary text) | #1D1A15 | #E6ECF4 ice white | #F1E4C9 cream |
 | `inkSoft` (secondary) | #5E554A | #9AA7BA | #BCA682 |
-| `inkFaint` (marks, rules, placeholders; never text) | #887E71 | #5E6A7E | #7A6749 |
+| `inkFaint` (marks, rules; never text) | #887E71 | #5E6A7E | #7A6749 |
 | `accent` | #7B2C30 oxblood | #86AEF0 fountain-pen blue | #F0A445 lamp amber |
 | `onAccent` | #FCF3EC | #07122A | #221303 |
 | `accentWash` (selection, highlight) | #F0DCD6 | #1C2B47 | #3E2A12 |
@@ -94,12 +105,15 @@ in every theme.
 - **Text that carries information** (body, meta, dates, captions, previews, totals, weekday letters,
   checked-off tasks) reaches **4.5:1** against its surface: `ink` or `inkSoft`, never `inkFaint`.
   `inkSoft` measures 5.6–7.1:1 on Paper, 6.9–8.2:1 on Ink, 7.3–8.5:1 on Lamplight.
-- **3:1** is enough only for large text (18sp, or 14sp bold), placeholders of empty fields, and marks
-  that are not text.
+- **Placeholders are text** (WCAG 1.4.3): a placeholder is often a field's only label ("Add a task",
+  "Title", "Find in note"), so it is `inkSoft` in italics (to tell it from typed text), 4.5:1 on the
+  well. Only the placeholder of a field that also has a visible label may stay `inkFaint`.
+- **3:1** is enough only for large text (18sp, or 14sp bold) and marks that are not text.
 - **`inkFaint` is for marks:** rules, hairlines, grips, chevrons, Markdown's syntax ghosts, ornaments
-  (the `⁂`), and empty-field placeholders. It measures at least 3:1 on every surface (Paper 3.07–3.89,
+  (the `⁂`), and placeholders of labelled fields. It measures at least 3:1 on every surface (Paper 3.07–3.89,
   Ink 3.05–3.31, Lamplight 3.14–3.67). The focus-mode fade is a deliberate exception. Lines that use it
-  near text say why with a `// faint-ok:` note; `InkFaintUsageTest` fails on any other use as a text colour.
+  near text say why with a `// faint-ok:` note; `InkFaintUsageTest` fails on any other use as a text colour,
+  and on a `faint-ok: placeholder` whose field has no visible label.
 - `accent` on page and `onAccent` on accent reach 4.5:1 (accent is used for text); so do `accentDeep`
   on `accentWash` (selected chips) and the danger pill's text (`onDanger`: white on Paper, the dark
   ground on Ink and Lamplight).
@@ -109,8 +123,9 @@ in every theme.
 The accent marks **the one primary action** on a screen (the dock's primary button, a dialog's confirm
 pill, Save, Add) **or the current selection** (a selected chip's wash, today in a calendar, the
 selected theme). Everything else speaks in ink:
-- Secondary actions (Restore, Empty trash, Clear, Move to today, Scan text, a dialog's Cancel) are
-  `ink`; destructive ones are `danger`. `RhyTextButton` is accent by default, so secondary uses pass
+- Secondary actions (Restore, Empty trash, Clear, Move to today, Scan text, Change, a dialog's Cancel)
+  are `ink`; destructive ones are `danger`. Status lines ("Saved …") are `inkSoft`; a Settings card's
+  action icons are `ink`. Switches that are on are `gilt`, not the accent. `RhyTextButton` is accent by default, so secondary uses pass
   `contentColor = ink`; in a dialog's dismiss slot it is ink by itself.
 - Metadata is `inkSoft`: dates are `inkSoft` small caps (`Rhy.type.meta`), `danger` only when overdue.
   Priority flags: high `danger`, medium `inkSoft`, low `inkFaint`. Activity icons and calendar dots
@@ -221,9 +236,15 @@ All live in `core:designsystem` and are the only versions used.
 - **Checkbox:** a rounded square drawn in ink; ticking draws an **ink tick** stroke (path trim
   0 → 1 over a spring) with a tiny blot at the end, plus a light haptic.
 - **Switch:** a brass-and-ivory toggle: track `sunken`, thumb `raised` with shadow; on, the track
-  fills with accent from the thumb outward.
+  fills with `gilt` (the brass) from the thumb outward: a setting, not the screen's primary action, so
+  never the accent. Gilt reaches 3:1 against the off track and the card in every theme; on the dark
+  themes the thumb turns to the page's dark when on, so it stands out from the pale brass.
 - **Text fields:** no outlined boxes. A `sunken` well with 12 dp radius; label above in small caps;
-  focused: the well brightens and a 2 dp accent underline grows from the centre.
+  placeholder in `inkSoft` italics; focused: the well brightens and a 2 dp accent underline grows
+  from the centre.
+- **Chip rows** wrap onto a second line rather than scroll or clip, so every chip is whole at 2.0.
+- **Task rows:** the checkbox (and priority flag) is centred on the title's first line, halfway up
+  its capitals, so a wrapped title keeps its box beside line 1.
 - **Tables (book style):** no grid or boxes. Header in small caps over a single 1 dp `inkFaint`
   rule; rows separated by space; numbers tabular, right-aligned; frozen first column with a soft
   fade where content scrolls beneath it.

@@ -21,8 +21,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The reading view's opening: a three-line drop cap in each reading font, theme and text size,
- * and the title heading shown once. Images go to app/build/outputs/roborazzi/DropCap/.
+ * The reading view's opening: a three-line drop cap in each reading font, theme and text size (a
+ * raised initial where the column beside a cap would be too narrow), and the title heading shown once. Images go to app/build/outputs/roborazzi/DropCap/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -88,14 +88,19 @@ class DropCapScreenshotTest {
         shoot("smallphone-light-serif-2.0", Size.SmallPhone, scale = 2f)
         shoot("smallphone-ink-sans-2.0", Size.SmallPhone, ThemeChoice.DARK, FontChoice.SANS, scale = 2f)
         shoot("phone-light-mono-2.0", Size.Phone, font = FontChoice.MONO, scale = 2f)
-        // Room for a real line beside the cap only on a wide page: phones set the paragraph plainly.
+        // Room for a real line beside the cap only on a wide page: phones open with a raised initial.
         shoot("phone-light-serif-2.0", Size.Phone, scale = 2f)
+        shoot("phone-ink-serif-2.0", Size.Phone, ThemeChoice.DARK, scale = 2f)
+        shoot("phone-night-serif-2.0", Size.Phone, ThemeChoice.NIGHT, scale = 2f)
+        shoot("smallphone-night-serif-quote-2.0", Size.SmallPhone, ThemeChoice.NIGHT, scale = 2f, body = quoted)
         shoot("tablet-light-serif-2.0", Size.Tablet, scale = 2f)
     }
 
     @Test fun openingQuoteAndShortParagraph() {
         // The quote hangs in the margin; the letter keeps the text edge.
         shoot("phone-light-serif-quote", Size.Phone, body = quoted)
+        shoot("phone-ink-serif-quote", Size.Phone, ThemeChoice.DARK, body = quoted)
+        shoot("smallphone-light-serif-quote", Size.SmallPhone, body = quoted)
         shoot("phone-night-serif-quote", Size.Phone, ThemeChoice.NIGHT, body = quoted)
         shoot("phone-light-sans-quote", Size.Phone, font = FontChoice.SANS, body = quoted)
         shoot("phone-light-mono-quote", Size.Phone, font = FontChoice.MONO, body = quoted)

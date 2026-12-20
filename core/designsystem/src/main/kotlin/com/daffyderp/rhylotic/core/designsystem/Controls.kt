@@ -300,7 +300,12 @@ fun RhyCheckbox(
     }
 }
 
-/** A brass-and-ivory toggle: the accent fills the track from the thumb outward. */
+/**
+ * A brass-and-ivory toggle: on, gilt (the brass) fills the track from the thumb outward. Not the
+ * accent: a switch is a setting, and the accent is kept for the screen's one primary action
+ * (DESIGN.md §3, "One accent"). Gilt reaches 3:1 against the off track and the card in every theme;
+ * the thumb reaches 3:1 against the lit track ([switchThumbColor]).
+ */
 @Composable
 fun RhySwitch(
     checked: Boolean,
@@ -320,12 +325,25 @@ fun RhySwitch(
                 val h = size.height
                 drawRoundRect(p.sunken, cornerRadius = CornerRadius(h / 2))
                 val x = h / 2 + (size.width - h) * t
-                if (t > 0.01f) drawRoundRect(p.accent.copy(alpha = t), size = Size(x + h / 2, h), cornerRadius = CornerRadius(h / 2))
+                if (t > 0.01f) drawRoundRect(switchOnColor(p).copy(alpha = t), size = Size(x + h / 2, h), cornerRadius = CornerRadius(h / 2))
                 drawCircle(Color.Black.copy(alpha = if (p.dark) 0.35f else 0.14f), radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2 + 1.dp.toPx()))
-                drawCircle(if (p.dark) lerp(p.ink, p.raised, 0.15f) else p.raised, radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2))
+                drawCircle(lerp(switchThumbColor(p, false), switchThumbColor(p, true), t), radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2))
             },
         )
     }
+}
+
+/** The colour of a switch's track when on. */
+fun switchOnColor(p: RhyPalette): Color = p.gilt
+
+/**
+ * The thumb: ivory, except on a dark theme's lit gilt track, where an ivory thumb would melt into
+ * the pale brass; there it turns to the page's dark, so "on" reads at a glance (3:1 or more).
+ */
+fun switchThumbColor(p: RhyPalette, on: Boolean): Color = when {
+    !p.dark -> p.raised
+    on -> p.page
+    else -> lerp(p.ink, p.raised, 0.15f)
 }
 
 /** A radio dot in ink: an outline ring, with the accent dot springing in when chosen. */
