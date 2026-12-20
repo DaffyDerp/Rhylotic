@@ -175,7 +175,8 @@ fun SessionSummary(record: WritingSession.Record, onDone: () -> Unit, onAnother:
     ) {
         Text("Session done", style = Rhy.type.meta, color = p.inkSoft)
         Text(
-            "${WritingSession.words(record.words)} in ${WritingSession.duration(record.durationMs)}",
+            // Each figure holds to its unit ("25 min" never breaks), so a line breaks only at "in".
+            "${WritingSession.words(record.words).replace(' ', '\u00A0')} in ${WritingSession.duration(record.durationMs).replace(' ', '\u00A0')}",
             style = MaterialTheme.typography.headlineSmall, color = p.ink, modifier = Modifier.padding(top = 2.dp, end = s.sm).testTag("session-summary-title"),
         )
         DotLine(summaryParts(record), style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = p.inkSoft, modifier = Modifier.padding(top = 4.dp, end = s.sm))

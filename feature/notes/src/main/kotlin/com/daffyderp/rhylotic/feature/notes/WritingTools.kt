@@ -257,11 +257,8 @@ fun LongSentencesBar(count: Int, over: Int, current: Int, settled: Boolean, onPr
     val p = Rhy.palette
     val s = Rhy.spacing
     Box(Modifier.readingColumn().padding(horizontal = s.md, vertical = s.xs).testTag("long-sentences-slip")) {
-        Row(
-            Modifier.fillMaxWidth().raisedSurface(p, RhyShapes.control).clip(RhyShapes.control).padding(start = s.lg, end = s.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        val words: @Composable (Modifier) -> Unit = { m ->
+            Column(m.padding(vertical = 8.dp)) {
                 Text("Long sentences", style = Rhy.type.meta, color = p.inkSoft)
                 Text(
                     when {
@@ -273,9 +270,20 @@ fun LongSentencesBar(count: Int, over: Int, current: Int, settled: Boolean, onPr
                     modifier = Modifier.testTag("long-sentences-where").semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+        }
+        val buttons: @Composable () -> Unit = {
             IconButton(onClick = onPrevious, enabled = count > 0) { Icon(RhyIcons.ChevronUp, contentDescription = "Previous long sentence") }
             IconButton(onClick = onNext, enabled = count > 0) { Icon(RhyIcons.ChevronDown, contentDescription = "Next long sentence") }
             IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Stop highlighting", modifier = Modifier.size(22.dp)) }
+        }
+        val surface = Modifier.fillMaxWidth().raisedSurface(p, RhyShapes.control).clip(RhyShapes.control).padding(start = s.lg, end = s.xs)
+        // At large text the words take the width and the way through sits under them, so neither squeezes.
+        if (com.daffyderp.rhylotic.core.designsystem.largeText()) Column(surface) {
+            words(Modifier.fillMaxWidth().padding(end = s.sm))
+            Row(Modifier.align(Alignment.End)) { buttons() }
+        } else Row(surface, verticalAlignment = Alignment.CenterVertically) {
+            words(Modifier.weight(1f))
+            buttons()
         }
     }
 }
