@@ -21,6 +21,11 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -99,6 +104,42 @@ fun Modifier.raisedSurface(
             shape = shape,
         )
 }
+
+/**
+ * A raised card lying on other cards (the New note fan's hand): [raisedSurface]'s look, plus what a
+ * card overlapping a card needs to read as its own. A fine edge all round (warm brown in light
+ * themes, never grey; the luminous top edge in dark ones) and a soft shadow drawn into the canvas
+ * under it, so it shows on a tilted layer and in every renderer, where an elevation shadow can be
+ * lost. Light themes get the drawn shadow instead of the elevation one, not on top of it.
+ */
+fun Modifier.stackedCardSurface(
+    palette: RhyPalette,
+    shape: Shape = RhyShapes.card,
+    color: Color = palette.raised,
+): Modifier {
+    val shadowed = this.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }.asAndroidPath()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color.toArgb()
+            val shade = if (palette.dark) palette.shadow.copy(alpha = 0.55f) else palette.shadow.copy(alpha = 0.26f)
+            setShadowLayer(StackedShadowBlur.toPx(), 0f, StackedShadowDrop.toPx(), shade.toArgb())
+        }
+        onDrawBehind { drawIntoCanvas { it.nativeCanvas.drawPath(path, paint) } }
+    }
+    return if (!palette.dark) {
+        shadowed
+            .background(color, shape)
+            .border(StackedEdge, palette.shadow.copy(alpha = 0.24f), shape)
+    } else {
+        shadowed.raisedSurface(palette, shape, color, lifted = true)
+    }
+}
+
+/** A stacked card's edge, its shadow's softness and how far the shadow falls. */
+private val StackedEdge = 0.75.dp
+private val StackedShadowBlur = 9.dp
+private val StackedShadowDrop = 2.dp
 
 /** A recessed well for fields, tracks and unselected chips. */
 fun Modifier.sunkenSurface(palette: RhyPalette, shape: Shape = RhyShapes.control): Modifier =

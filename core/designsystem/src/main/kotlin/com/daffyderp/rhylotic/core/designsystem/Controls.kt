@@ -301,10 +301,10 @@ fun RhyCheckbox(
 }
 
 /**
- * A brass-and-ivory toggle: on, gilt (the brass) fills the track from the thumb outward. Not the
- * accent: a switch is a setting, and the accent is kept for the screen's one primary action
- * (DESIGN.md §3, "One accent"). Gilt reaches 3:1 against the off track and the card in every theme;
- * the thumb reaches 3:1 against the lit track ([switchThumbColor]).
+ * An ink-and-ivory toggle: on, ink fills the recessed track from the thumb outward ([switchOnColor]).
+ * Not the accent: a switch is a setting, and the accent is kept for the screen's one primary action
+ * (DESIGN.md §3, "One accent"). The ink track reaches 3:1 against the off track and the card in every
+ * theme; the thumb reaches 3:1 against the lit track ([switchThumbColor]).
  */
 @Composable
 fun RhySwitch(

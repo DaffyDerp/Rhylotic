@@ -1,8 +1,8 @@
 package com.daffyderp.rhylotic.feature.notes
 
 /**
- * The title repeated as the body's opening heading (`# The north bed` under the title
- * "The north bed") is shown once in reading mode: the heading is dropped from what is drawn.
+ * The title repeated as the body's opening heading (`# The crossing` under the title
+ * "The crossing") is shown once in reading mode: the heading is dropped from what is drawn.
  * The stored body is never changed, so raw mode still shows it.
  */
 

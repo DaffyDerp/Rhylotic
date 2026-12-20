@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
  * composition finds them ready. Safe to skip: anything not warmed loads as before.
  */
 object RhyWarmup {
-    private const val SAMPLE = "The north bed · Letters to send · 2h ago · Seed list 0123456789 “quoted” — fi fl"
+    private const val SAMPLE = "The crossing · Letters to send · 2h ago · Tide tables 0123456789 “quoted” — fi fl"
 
     @Volatile private var started = false
 

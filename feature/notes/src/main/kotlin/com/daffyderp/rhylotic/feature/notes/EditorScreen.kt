@@ -431,8 +431,11 @@ fun EditorContent(
                 title = state.title, error = state.lockError, fingerprint = actions.vault().third,
                 onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
             )
-            else -> Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
                 val pageScroll = rememberScrollState()
+                // The real margin beside the text: the gutter, plus half of what the reading column
+                // leaves on a wide screen. An opening quote may hang into it.
+                val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
                 Column(
                     Modifier
                         .widthIn(max = s.readingWidth)
@@ -487,13 +490,15 @@ fun EditorContent(
                                 modifier = Modifier.heightIn(min = 48.dp).clickable { actions.onFormatted(false) },
                             )
                         } else {
-                            MarkdownView(
-                                md = state.body,
-                                onWikiLink = actions.onWikiLink,
-                                onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
-                                dropCap = reading.dropCap,
-                                title = state.title,
-                            )
+                            androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin) {
+                                MarkdownView(
+                                    md = state.body,
+                                    onWikiLink = actions.onWikiLink,
+                                    onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
+                                    dropCap = reading.dropCap,
+                                    title = state.title,
+                                )
+                            }
                         }
                         if (backlinks.isNotEmpty()) {
                             Spacer(Modifier.height(s.xxl))

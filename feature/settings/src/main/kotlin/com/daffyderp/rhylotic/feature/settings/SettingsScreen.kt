@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.paddingFromBaseline
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,7 +103,9 @@ fun SettingsContent(
                 Text("Each theme is drawn on its own, not inverted. Follow system uses Paper by day and Ink at night.", style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft)
                 // Four abreast; at large text, two by two so each name fits on its own line.
                 val perRow = if (com.daffyderp.rhylotic.core.designsystem.largeText()) 2 else 4
-                Column(verticalArrangement = Arrangement.spacedBy(s.md)) {
+                // Each swatch at most a phone's size: on a tablet the four keep together at the start.
+                val gridMax = SwatchMaxWidth * 4 + s.sm * 3
+                Column(Modifier.widthIn(max = gridMax), verticalArrangement = Arrangement.spacedBy(s.md)) {
                     ThemeChoice.entries.chunked(perRow).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.fillMaxWidth()) {
                             row.forEach { t -> ThemeSwatch(t, selected = settings.theme == t, onClick = { onTheme(t) }, modifier = Modifier.weight(1f)) }
@@ -187,6 +191,13 @@ private fun ThemeSwatch(theme: ThemeChoice, selected: Boolean, onClick: () -> Un
     }
 }
 
+/** Where a specimen's "Aa" baseline sits below the card's padding, and the room kept under it (deeper than any face's descent). */
+private val SpecimenBaseline = 32.dp
+private val SpecimenDescent = 10.dp
+
+/** A theme swatch is never wider than on a phone: a tablet's wide card would blow the miniatures up. */
+private val SwatchMaxWidth = 84.dp
+
 /** A font as a specimen: "Aa" set in it, and its name. */
 @Composable
 private fun FontSpecimen(font: FontChoice, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -204,7 +215,12 @@ private fun FontSpecimen(font: FontChoice, selected: Boolean, onClick: () -> Uni
         // The specimen is a picture of the face: it stays its size; the name below grows with text.
         val d = androidx.compose.ui.platform.LocalDensity.current
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1f)) {
-            Text("Aa", fontFamily = font.family(), fontSize = 28.sp, lineHeight = 34.sp, color = ui.ink)
+            // Each face sits differently in its line box, so the box is set from the baseline: every
+            // card's "Aa" on one baseline, and every name below on one baseline too.
+            Text(
+                "Aa", fontFamily = font.family(), fontSize = 28.sp, lineHeight = 34.sp, color = ui.ink,
+                modifier = Modifier.paddingFromBaseline(top = SpecimenBaseline, bottom = SpecimenDescent),
+            )
         }
         Text(font.label, style = MaterialTheme.typography.labelMedium, color = if (selected) ui.accent else ui.inkSoft)
     }

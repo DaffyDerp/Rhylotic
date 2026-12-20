@@ -10,7 +10,7 @@ object Highlight {
     private const val START = '\u0001'
     private const val END = '\u0002'
 
-    /** Ranges where any word starts with one of [terms] (search uses prefix matching, so "gar" marks "garden"). */
+    /** Ranges where any word starts with one of [terms] (search uses prefix matching, so "chap" marks "chapter"). */
     fun termRanges(text: String, terms: List<String>): List<IntRange> {
         if (terms.isEmpty()) return emptyList()
         val out = mutableListOf<IntRange>()

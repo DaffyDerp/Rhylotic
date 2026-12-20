@@ -35,18 +35,7 @@ class DropCapScreenshotTest {
         Tablet("w1024dp-h768dp-large-notlong-notround-land-mdpi"),
     }
 
-    /** A chapter opening; the body repeats the title as its first heading, as imported notes often do. */
-    private val chapter = """
-        # The crossing
-
-        Mara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail while the harbour lights went out one by one behind her. The deck was wet, so she kept to the lee of the wheelhouse until the bell rang for the open water. See [[Character notes]] for who else was aboard.
-
-        By midnight the wind had gone round to the east and the boat was pitching again, which is what the old pilots warned her about. Next draft, Tom Calloway meets her on the quay instead.
-
-        ## To do
-        - [ ] Rename *Calloway* in chapter 2
-        - [ ] Check the March tide tables
-    """.trimIndent()
+    private val chapter = DropCapSamples.chapter
 
     private val quoted = chapter.replace("Mara took the night ferry", "\u201CTake the night ferry,\u201D he said, so Mara took the night ferry")
 
@@ -99,7 +88,7 @@ class DropCapScreenshotTest {
     }
 
     /** A chapter opening with an epigraph: its large mark top-aligned with line 1's capitals. */
-    private val epigraph = chapter.replace("# The north bed\n\n", "# The north bed\n\n> Gardens are not made by singing \u201COh, how beautiful,\u201D and sitting in the shade.\n\n")
+    private val epigraph = DropCapSamples.epigraph
 
     @Test fun openingQuoteAndShortParagraph() {
         // A phone's margin can't take a quote at a real size beside the cap: it stands inline at the
@@ -115,7 +104,45 @@ class DropCapScreenshotTest {
         shoot("phone-light-serif-short", Size.Phone, body = short)
         shoot("phone-night-mono-quote", Size.Phone, ThemeChoice.NIGHT, font = FontChoice.MONO, body = quoted)
         shoot("tablet-light-sans-quote", Size.Tablet, font = FontChoice.SANS, body = quoted)
+    }
+
+    /** The epigraph in every theme, in Plex Mono, at large text and on a tablet (DropCapLayoutTest checks it is really drawn). */
+    @Test fun epigraph() {
+        check(epigraph.contains("\n> ${DropCapSamples.EPIGRAPH}\n")) { "no epigraph in the body" }
         shoot("phone-light-serif-epigraph", Size.Phone, body = epigraph)
+        shoot("phone-ink-serif-epigraph", Size.Phone, ThemeChoice.DARK, body = epigraph)
+        shoot("phone-night-serif-epigraph", Size.Phone, ThemeChoice.NIGHT, body = epigraph)
+        shoot("phone-light-mono-epigraph", Size.Phone, font = FontChoice.MONO, body = epigraph)
         shoot("phone-night-serif-epigraph-2.0", Size.Phone, ThemeChoice.NIGHT, scale = 2f, body = epigraph)
+        shoot("tablet-light-serif-epigraph", Size.Tablet, body = epigraph)
+    }
+}
+
+/** The chapter the DropCap shots open, shared with DropCapLayoutTest so the two can't drift apart. */
+internal object DropCapSamples {
+    /** A chapter opening; the body repeats the title as its first heading, as imported notes often do. */
+    val chapter = """
+        # The crossing
+
+        Mara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail while the harbour lights went out one by one behind her. The deck was wet, so she kept to the lee of the wheelhouse until the bell rang for the open water. See [[Character notes]] for who else was aboard.
+
+        By midnight the wind had gone round to the east and the boat was pitching again, which is what the old pilots warned her about. Next draft, Tom Calloway meets her on the quay instead.
+
+        ## To do
+        - [ ] Rename *Calloway* in chapter 2
+        - [ ] Check the March tide tables
+    """.trimIndent()
+
+    /** An epigraph on the sea (Conrad, The Mirror of the Sea, 1906). */
+    const val EPIGRAPH = "The sea has never been friendly to man. At most it has been the accomplice of human restlessness. \u2014 Joseph Conrad"
+
+    /** [chapter] with [EPIGRAPH] set as a block quote straight after its first heading, whatever that heading says. */
+    val epigraph: String = withEpigraph(chapter)
+
+    fun withEpigraph(body: String): String {
+        val lines = body.lines()
+        val heading = lines.indexOfFirst { it.startsWith("#") }
+        require(heading >= 0) { "the chapter has no heading to set an epigraph under" }
+        return (lines.take(heading + 1) + listOf("", "> $EPIGRAPH") + lines.drop(heading + 1)).joinToString("\n")
     }
 }
