@@ -1,0 +1,251 @@
+package com.daffyderp.rhylotic.feature.notes
+
+import java.io.ByteArrayOutputStream
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** A manuscript ready to compile: chapters in order, each a run of scenes (notes) in order. */
+data class Manuscript(val title: String, val author: String, val chapters: List<ManuscriptChapter>)
+data class ManuscriptChapter(val title: String, val scenes: List<ManuscriptScene>)
+data class ManuscriptScene(val title: String, val body: String)
+
+/** How a manuscript compiles. */
+data class CompileOptions(
+    /** Scene titles printed as subheadings (a draft for editing) or left out (a reading copy). */
+    val sceneTitles: Boolean = false,
+    /** Set between scenes of a chapter; an asterism by default, as in most novels. */
+    val sceneBreak: String = "⁂",
+    /** A first page with the title and the author. */
+    val titlePage: Boolean = true,
+)
+
+/**
+ * Compiles a [Manuscript] three ways from the same Markdown parser the editor and Read use:
+ * print-ready HTML (the system's print dialog turns it into a PDF), EPUB 3 and Word (.docx).
+ * Front matter is left out; each chapter starts a new page; scenes are separated by
+ * [CompileOptions.sceneBreak]; the first paragraph of a chapter or scene is set flush, the rest
+ * indented, as books are.
+ */
+object ManuscriptExport {
+    // ---------- HTML (for PDF) ----------
+
+    fun html(m: Manuscript, o: CompileOptions = CompileOptions()): String {
+        val out = StringBuilder()
+        out.append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").append(NoteHtml.escape(m.title)).append("</title><style>").append(BOOK_CSS).append("</style></head><body>")
+        if (o.titlePage) out.append(titlePageHtml(m))
+        m.chapters.forEach { out.append(chapterHtml(it, o)) }
+        return out.append("</body></html>").toString()
+    }
+
+    private fun titlePageHtml(m: Manuscript) =
+        "<section class=\"titlepage\"><h1 class=\"booktitle\">${NoteHtml.escape(m.title)}</h1>" +
+            (if (m.author.isNotBlank()) "<p class=\"author\">${NoteHtml.escape(m.author)}</p>" else "") + "</section>"
+
+    /** One chapter as an HTML section (also the body of its EPUB page). */
+    fun chapterHtml(c: ManuscriptChapter, o: CompileOptions): String {
+        val out = StringBuilder("<section class=\"chapter\"><h2 class=\"chapter\">").append(NoteHtml.escape(c.title)).append("</h2>")
+        c.scenes.forEachIndexed { i, scene ->
+            if (i > 0) out.append("<p class=\"break\">").append(NoteHtml.escape(o.sceneBreak)).append("</p>")
+            if (o.sceneTitles && scene.title.isNotBlank()) out.append("<h3 class=\"scene\">").append(NoteHtml.escape(scene.title)).append("</h3>")
+            out.append(NoteHtml.bodyHtml(withoutFrontMatter(scene.body), headingShift = 2))
+        }
+        return out.append("</section>").toString()
+    }
+
+    // ---------- EPUB 3 ----------
+
+    /**
+     * An EPUB 3 book: `mimetype` first and stored (as readers require), the container, a package
+     * document, a navigation document and one XHTML page per chapter. Pictures are not carried yet
+     * (they show as their caption in brackets).
+     */
+    fun epub(m: Manuscript, o: CompileOptions = CompileOptions(), id: String, modified: String): ByteArray {
+        val files = linkedMapOf<String, String>()
+        files["META-INF/container.xml"] = """<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
+        val pages = buildList {
+            if (o.titlePage) add("title" to xhtml(m.title, titlePageHtml(m)))
+            m.chapters.forEachIndexed { i, c -> add("ch${i + 1}" to xhtml(c.title, chapterHtml(c, o))) }
+        }
+        pages.forEach { (name, body) -> files["OEBPS/$name.xhtml"] = body }
+        files["OEBPS/book.css"] = BOOK_CSS
+        files["OEBPS/nav.xhtml"] = xhtml("Contents", "<nav epub:type=\"toc\" id=\"toc\"><h1>Contents</h1><ol>" +
+            m.chapters.mapIndexed { i, c -> "<li><a href=\"ch${i + 1}.xhtml\">${x(c.title)}</a></li>" }.joinToString("") + "</ol></nav>")
+        files["OEBPS/content.opf"] = buildString {
+            append("""<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">""")
+            append("<dc:identifier id=\"bookid\">urn:uuid:${x(id)}</dc:identifier><dc:title>${x(m.title)}</dc:title><dc:language>en</dc:language>")
+            if (m.author.isNotBlank()) append("<dc:creator>${x(m.author)}</dc:creator>")
+            append("<meta property=\"dcterms:modified\">${x(modified)}</meta></metadata><manifest>")
+            append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"css\" href=\"book.css\" media-type=\"text/css\"/>")
+            pages.forEach { (name, _) -> append("<item id=\"$name\" href=\"$name.xhtml\" media-type=\"application/xhtml+xml\"/>") }
+            append("</manifest><spine>")
+            pages.forEach { (name, _) -> append("<itemref idref=\"$name\"/>") }
+            append("</spine></package>")
+        }
+        return zip(files, storedFirst = "mimetype" to "application/epub+zip")
+    }
+
+    private fun xhtml(title: String, body: String) =
+        """<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><meta charset="utf-8"/><title>${x(title)}</title><link rel="stylesheet" type="text/css" href="book.css"/></head><body>${toXhtml(body)}</body></html>"""
+
+    /** HTML void elements closed for XML (`<br>` → `<br/>`), so a page parses as XHTML. */
+    internal fun toXhtml(html: String): String = html.replace(Regex("<(br|hr|img)(\\s[^>]*?)?\\s*/?>")) { "<${it.groupValues[1]}${it.groupValues[2]}/>" }
+
+    // ---------- Word (.docx) ----------
+
+    /** A Word document: title page, chapters on new pages (Heading 1), scenes split by the break. */
+    fun docx(m: Manuscript, o: CompileOptions = CompileOptions()): ByteArray {
+        val body = StringBuilder()
+        if (o.titlePage) {
+            body.append(para("Title", m.title))
+            if (m.author.isNotBlank()) body.append(para("Subtitle", m.author))
+        }
+        m.chapters.forEachIndexed { ci, c ->
+            body.append(para("Heading1", c.title, pageBreakBefore = o.titlePage || ci > 0))
+            c.scenes.forEachIndexed { si, scene ->
+                if (si > 0) body.append(para("SceneBreak", o.sceneBreak))
+                if (o.sceneTitles && scene.title.isNotBlank()) body.append(para("Heading2", scene.title))
+                var first = true
+                for (b in parseBlocks(withoutFrontMatter(scene.body))) {
+                    body.append(blockXml(b, first))
+                    first = b is MdBlock.Heading || b is MdBlock.Rule
+                }
+            }
+        }
+        val files = linkedMapOf(
+            "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>""",
+            "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
+            "word/_rels/document.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
+            "word/styles.xml" to DOCX_STYLES,
+            "word/document.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>$body<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>""",
+        )
+        return zip(files)
+    }
+
+    private fun blockXml(b: MdBlock, first: Boolean): String = when (b) {
+        is MdBlock.Heading -> para(if (b.level <= 1) "Heading2" else "Heading3", runs(b.text))
+        is MdBlock.Paragraph -> para(if (first) "FirstParagraph" else "BodyText", runs(b.text))
+        is MdBlock.ListItem -> para("ListParagraph", run(listPrefix(b)) + runs(b.text), indentTwips = 360 * (b.depth + 1))
+        is MdBlock.Quote -> b.text.split("\n\n").joinToString("") { para("Quote", runs(it)) }
+        is MdBlock.Callout -> para("Quote", run(b.title, bold = true) + (if (b.text.isNotBlank()) run(" ") + runs(b.text) else ""))
+        is MdBlock.Code -> b.text.lines().joinToString("") { para("Code", run(it)) }
+        is MdBlock.Table -> table(b.rows)
+        is MdBlock.Footnotes -> para("Heading3", "Notes".let(::run)) + b.notes.joinToString("") { (n, _, t) -> para("FootnoteText", run("$n. ") + runs(t)) }
+        is MdBlock.Embed -> para("BodyText", run("↳ " + b.title + (b.heading?.let { " › $it" } ?: ""), italic = true))
+        is MdBlock.Image -> para("Caption", run("[" + b.alt.ifBlank { "Picture" } + "]", italic = true))
+        MdBlock.Rule -> para("SceneBreak", run("⁂"))
+    }
+
+    private fun listPrefix(b: MdBlock.ListItem) = when (b.checked) { true -> "☑ "; false -> "☐ "; null -> if (b.marker.first().isDigit()) "${b.marker} " else "• " }
+
+    private fun table(rows: List<List<String>>): String = buildString {
+        append("<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>")
+        rows.forEachIndexed { i, row ->
+            append("<w:tr>")
+            row.forEach { cell -> append("<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/></w:tcPr>").append(para("TableText", if (i == 0) run(cell, bold = true) else runs(cell))).append("</w:tc>") }
+            append("</w:tr>")
+        }
+        append("</w:tbl>")
+    }
+
+    /** A paragraph in [style] holding [content] (runs), or plain text when it holds no `<w:r>`. */
+    private fun para(style: String, content: String, pageBreakBefore: Boolean = false, indentTwips: Int = 0): String {
+        val runsXml = if (content.startsWith("<w:r>")) content else run(content)
+        return "<w:p><w:pPr><w:pStyle w:val=\"$style\"/>" + (if (pageBreakBefore) "<w:pageBreakBefore/>" else "") +
+            (if (indentTwips > 0) "<w:ind w:left=\"$indentTwips\"/>" else "") + "</w:pPr>$runsXml</w:p>"
+    }
+
+    private fun run(text: String, bold: Boolean = false, italic: Boolean = false, mono: Boolean = false, strike: Boolean = false, highlight: Boolean = false, superscript: Boolean = false): String {
+        if (text.isEmpty()) return ""
+        val pr = buildString {
+            if (bold) append("<w:b/>"); if (italic) append("<w:i/>"); if (strike) append("<w:strike/>")
+            if (mono) append("<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/>")
+            if (highlight) append("<w:highlight w:val=\"yellow\"/>"); if (superscript) append("<w:vertAlign w:val=\"superscript\"/>")
+        }
+        return "<w:r>" + (if (pr.isNotEmpty()) "<w:rPr>$pr</w:rPr>" else "") + "<w:t xml:space=\"preserve\">${x(text)}</w:t></w:r>"
+    }
+
+    /** Inline Markdown as Word runs, read from the same inline HTML the reading view's printout uses. */
+    internal fun runs(markdown: String): String {
+        val html = NoteHtml.inline(markdown)
+        val out = StringBuilder()
+        var b = 0; var i = 0; var c = 0; var s = 0; var h = 0; var sup = 0
+        var last = 0
+        for (t in Regex("<(/?)(strong|em|code|s|mark|sup|span|a)\\b[^>]*>").findAll(html)) {
+            out.append(run(unescape(html.substring(last, t.range.first)), b > 0, i > 0, c > 0, s > 0, h > 0, sup > 0))
+            val d = if (t.groupValues[1] == "/") -1 else 1
+            when (t.groupValues[2]) { "strong" -> b += d; "em" -> i += d; "code" -> c += d; "s" -> s += d; "mark" -> h += d; "sup" -> sup += d }
+            last = t.range.last + 1
+        }
+        out.append(run(unescape(html.substring(last)), b > 0, i > 0, c > 0, s > 0, h > 0, sup > 0))
+        return out.toString()
+    }
+
+    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
+
+    // ---------- shared ----------
+
+    /** The text without a leading `---` front-matter block. */
+    internal fun withoutFrontMatter(body: String): String {
+        if (!body.startsWith("---\n")) return body
+        val end = body.indexOf("\n---", 4).takeIf { it >= 0 } ?: return body
+        return body.substring((body.indexOf('\n', end + 1).takeIf { it >= 0 } ?: body.length)).trimStart('\n')
+    }
+
+    private fun x(s: String) = NoteHtml.escape(s).replace("'", "&apos;")
+
+    private fun zip(files: Map<String, String>, storedFirst: Pair<String, String>? = null): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { z ->
+            storedFirst?.let { (name, text) ->
+                val data = text.toByteArray(Charsets.US_ASCII)
+                val e = ZipEntry(name).apply { method = ZipEntry.STORED; size = data.size.toLong(); compressedSize = data.size.toLong(); crc = CRC32().apply { update(data) }.value }
+                z.putNextEntry(e); z.write(data); z.closeEntry()
+            }
+            for ((name, text) in files) { z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray(Charsets.UTF_8)); z.closeEntry() }
+        }
+        return bytes.toByteArray()
+    }
+
+    /** A book page: serif, justified with hyphens, flush first paragraphs, indents after, chapters on new pages. */
+    private const val BOOK_CSS = """
+body{font-family:Georgia,'Times New Roman',serif;font-size:12pt;line-height:1.5;color:#1a1a1a;margin:0}
+section.titlepage{text-align:center;padding-top:30%;page-break-after:always}
+h1.booktitle{font-size:28pt;font-weight:normal;margin:0 0 1em}
+p.author{font-size:14pt;font-style:italic}
+section.chapter{page-break-before:always}
+h2.chapter{font-size:20pt;font-weight:normal;text-align:center;margin:3em 0 2em}
+h3,h4,h5,h6{font-weight:normal;font-style:italic;margin:1.5em 0 .5em}
+p{margin:0;text-indent:1.5em;text-align:justify;hyphens:auto}
+h2+p,h3+p,h4+p,p.break+p,p.break+h3+p,blockquote+p{text-indent:0}
+p.break{text-align:center;text-indent:0;margin:1em 0;letter-spacing:.5em}
+blockquote{margin:1em 2em;font-style:italic}
+pre{font-family:'Courier New',monospace;font-size:10pt;white-space:pre-wrap}
+table{border-collapse:collapse;margin:1em 0}td,th{border-bottom:1px solid #999;padding:.2em .6em;text-align:left}
+sup.fn{font-size:.7em}mark{background:#fff3a0}ol.notes{font-size:10pt}hr.fn{width:30%;margin:2em 0 .5em 0}
+"""
+
+    private val DOCX_STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">""" +
+        """<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>""" +
+        style("Normal", "Normal", "") +
+        style("BodyText", "Body Text", "<w:ind w:firstLine=\"425\"/><w:jc w:val=\"both\"/>") +
+        style("FirstParagraph", "First Paragraph", "<w:jc w:val=\"both\"/>") +
+        style("Title", "Title", "<w:jc w:val=\"center\"/><w:spacing w:before=\"4000\" w:after=\"480\"/>", "<w:sz w:val=\"56\"/>") +
+        style("Subtitle", "Subtitle", "<w:jc w:val=\"center\"/>", "<w:i/><w:sz w:val=\"28\"/>") +
+        style("Heading1", "heading 1", "<w:keepNext/><w:jc w:val=\"center\"/><w:spacing w:before=\"1440\" w:after=\"720\"/><w:outlineLvl w:val=\"0\"/>", "<w:sz w:val=\"40\"/>") +
+        style("Heading2", "heading 2", "<w:keepNext/><w:spacing w:before=\"360\" w:after=\"120\"/><w:outlineLvl w:val=\"1\"/>", "<w:i/><w:sz w:val=\"28\"/>") +
+        style("Heading3", "heading 3", "<w:keepNext/><w:spacing w:before=\"240\" w:after=\"60\"/><w:outlineLvl w:val=\"2\"/>", "<w:i/>") +
+        style("SceneBreak", "Scene Break", "<w:jc w:val=\"center\"/><w:spacing w:before=\"240\" w:after=\"240\"/>") +
+        style("Quote", "Quote", "<w:ind w:left=\"720\" w:right=\"720\"/><w:spacing w:before=\"120\" w:after=\"120\"/>", "<w:i/>") +
+        style("ListParagraph", "List Paragraph", "") +
+        style("Code", "Code", "", "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/><w:sz w:val=\"20\"/>") +
+        style("Caption", "Caption", "<w:jc w:val=\"center\"/>", "<w:i/>") +
+        style("FootnoteText", "Footnote Text", "", "<w:sz w:val=\"20\"/>") +
+        style("TableText", "Table Text", "") +
+        """<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders><w:bottom w:val="single" w:sz="4" w:space="0" w:color="999999"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="999999"/></w:tblBorders></w:tblPr></w:style>""" +
+        "</w:styles>"
+
+    private fun style(id: String, name: String, pPr: String, rPr: String = "") =
+        "<w:style w:type=\"paragraph\" w:styleId=\"$id\"><w:name w:val=\"$name\"/>" + (if (id != "Normal") "<w:basedOn w:val=\"Normal\"/>" else "") +
+            (if (pPr.isNotEmpty()) "<w:pPr>$pPr</w:pPr>" else "") + (if (rPr.isNotEmpty()) "<w:rPr>$rPr</w:rPr>" else "") + "</w:style>"
+}

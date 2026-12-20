@@ -32,6 +32,16 @@ object NoteHtml {
         val out = StringBuilder()
         out.append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").append(escape(title.ifBlank { "Untitled" })).append("</title><style>").append(CSS).append("</style></head><body>")
         out.append("<h1 class=\"title\">").append(escape(title.ifBlank { "Untitled" })).append("</h1>")
+        out.append(bodyHtml(body, image))
+        return out.append("</body></html>").toString()
+    }
+
+    /**
+     * A note's text as HTML blocks (no page, no title), for [render] and for compiled manuscripts.
+     * [headingShift] moves headings down (a chapter's `#` becomes `<h3>` under the chapter's `<h2>`).
+     */
+    fun bodyHtml(body: String, image: (String) -> String? = { null }, headingShift: Int = 1): String {
+        val out = StringBuilder()
         var list: String? = null
         fun closeList() { list?.let { out.append("</$it>") }; list = null }
         val notes = footnoteNumbers(body)
@@ -39,7 +49,7 @@ object NoteHtml {
         for (b in parseBlocks(body)) {
             if (b !is MdBlock.ListItem) closeList()
             when (b) {
-                is MdBlock.Heading -> out.append("<h${b.level + 1}>").append(inline(b.text)).append("</h${b.level + 1}>")
+                is MdBlock.Heading -> (b.level + headingShift).coerceAtMost(6).let { h -> out.append("<h$h>").append(inline(b.text)).append("</h$h>") }
                 is MdBlock.Paragraph -> out.append("<p>").append(inline(b.text)).append("</p>")
                 is MdBlock.ListItem -> {
                     val tag = if (b.checked == null && b.marker.first().isDigit()) "ol" else "ul"
@@ -74,7 +84,7 @@ object NoteHtml {
             }
         }
         closeList()
-        return out.append("</body></html>").toString()
+        return out.toString()
     }
 
     /** Paper-like and plain: serif text, moss accents, nothing that wastes ink. */
