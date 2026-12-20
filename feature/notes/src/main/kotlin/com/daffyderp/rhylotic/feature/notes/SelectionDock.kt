@@ -2,6 +2,7 @@ package com.daffyderp.rhylotic.feature.notes
 
 import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,10 +52,11 @@ internal fun SelectionTopBar(
 ) {
     val p = Rhy.palette
     var more by remember { mutableStateOf(false) }
+    val roomyText = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
+    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
     Row(
         Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars)
             .heightIn(min = 64.dp)
             .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .testTag("selection-top-bar"),
@@ -70,7 +72,9 @@ internal fun SelectionTopBar(
                 .padding(start = 8.dp)
                 .semantics { heading(); liveRegion = LiveRegionMode.Polite },
         )
-        if (onSelectAll != null) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onSelectAll, contentColor = p.ink) {
+        // At the largest text sizes "Select all" moves under the count, so "2 selected" keeps its words whole.
+        val roomy = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
+        if (roomy && onSelectAll != null) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onSelectAll, contentColor = p.ink) {
             Text("Select all", maxLines = 1, softWrap = false)
         }
         if (onDuplicate != null || onExport != null || onLock != null || onFavorite != null || onArchive != null) Box {
@@ -88,6 +92,10 @@ internal fun SelectionTopBar(
                     leading = { Icon(RhyIcons.Lock, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
             }
         }
+    }
+    if (!roomyText && onSelectAll != null) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onSelectAll, contentColor = p.ink, modifier = Modifier.padding(start = 52.dp)) {
+        Text("Select all")
+    }
     }
 }
 

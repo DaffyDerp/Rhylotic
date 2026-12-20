@@ -43,7 +43,7 @@ class NotesListThroughAppTest {
         val letters = app.db { app.data.notes.folderList.first() }.single { it.name == "Letters" }
 
         app.tapText("Letters")
-        app.settle("inside Letters") { app.described("Up one folder") && app.shows("1920s") && app.shows("No notes in this folder yet.") }
+        app.settle("inside Letters") { app.described("Up one folder") && app.shows("1920s") && app.shows("No notes in this folder yet", substring = true) }
         // New note from the dock, inside the folder: filed there.
         app.tapDesc("New note")
         app.settle("a new note") { app.described("Note text") }
@@ -51,7 +51,7 @@ class NotesListThroughAppTest {
         app.tapDesc("Back to notes")
         app.settle("back in Letters") { app.described("Up one folder") }
         app.tapText("1920s")
-        app.settle("in the subfolder") { app.shows("No notes in this folder yet.") }
+        app.settle("in the subfolder") { app.shows("No notes in this folder yet", substring = true) }
         app.tapDesc("Up one folder")
         app.settle("in Letters again") { app.shows("1920s") }
         app.tapDesc("Up one folder")

@@ -141,7 +141,7 @@ class FeelThroughAppTest {
         compose.onAllNodes(hasText("Letters") and androidx.compose.ui.test.hasClickAction())[0].performClick()
         settle("the empty folder") { has(hasTestTag("empty-folder")) }
         assertTrue(has(hasText("Tap New note while you're here and it's written in this folder.")))
-        assertTrue(has(hasText("To bring a note in, hold it in its folder and choose Move to folder…")))
+        assertTrue(has(hasText("To bring a note in, hold it in its folder to choose it, then tap Move.")))
         // The Trash says how notes get there, as swipes are set now: right trashes.
         compose.onNode(hasContentDescription("More")).performClick()
         settle("the menu") { has(hasText("Trash")) }

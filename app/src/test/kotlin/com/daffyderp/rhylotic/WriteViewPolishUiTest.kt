@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -56,7 +57,8 @@ class WriteViewPolishUiTest {
         assertEquals(Role.Button, row.config[SemanticsProperties.Role])
         with(compose.density) { assertTrue("a 48 dp row", row.size.height >= 48.dp.roundToPx()) }
         compose.onNodeWithText("Focus mode").assertExists()
-        compose.onNodeWithText("Move to trash").performClick()
+        // The last row: the menu scrolls to it, as a finger would.
+        compose.onNodeWithText("Move to trash").performScrollTo().performClick()
         assertEquals(1, trashed)
     }
 

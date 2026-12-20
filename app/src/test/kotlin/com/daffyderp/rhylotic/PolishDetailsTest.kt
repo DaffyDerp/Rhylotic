@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getAlignmentLinePosition
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
@@ -59,6 +60,8 @@ class PolishDetailsTest {
 
     @Test fun theFontSpecimensAndTheirNamesEachSitOnOneBaseline() {
         settings()
+        // Appearance has grown (eight themes, accents, app icons): the fonts are below the fold.
+        compose.onNode(hasText("Mono") and androidx.compose.ui.test.isSelectable(), useUnmergedTree = false).performScrollTo()
         val aa = baselines("Aa")
         assertTrue("three specimens: $aa", aa.size == 3)
         // Within a device pixel (each baseline is rounded to one).
@@ -72,17 +75,18 @@ class PolishDetailsTest {
         compose.onNode(hasText("Paper") and androidx.compose.ui.test.isSelectable()).fetchSemanticsNode().boundsInWindow.width.toDp().value
     }
 
+    /** Nine choices, three abreast (DESIGN.md §6): on a phone each fills a third of the row, at most 104 dp. */
     @Test fun onAPhoneTheSwatchesFillTheirRow() {
         settings()
         val w = swatchWidthDp()
-        assertTrue("a phone's swatch is $w dp", w in 70f..84.5f)
+        assertTrue("a phone's swatch is $w dp", w in 90f..104.5f)
     }
 
     @Test @Config(qualifiers = "w1024dp-h768dp-mdpi")
     fun onATabletTheSwatchesAreNoLargerThanOnAPhone() {
         settings()
         val w = swatchWidthDp()
-        assertTrue("a tablet's swatch is $w dp, over a phone's 84", w <= 84.5f)
+        assertTrue("a tablet's swatch is $w dp, over a phone's 104", w <= 104.5f)
     }
 
     @Test fun everyLocksActionStartsOnOneEdge() {

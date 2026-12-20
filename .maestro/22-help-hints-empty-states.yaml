@@ -26,7 +26,7 @@ tags: [journey]
 - tapOn: "Create"
 - tapOn: "Letters"
 - assertVisible: "No notes in this folder yet"
-- assertVisible: ".*hold it in its folder and choose Move to folder.*"
+- assertVisible: ".*hold it in its folder to choose it, then tap Move.*"
 - tapOn: "Up one folder"
 
 # The swipe hint: dismissed once, gone for good.

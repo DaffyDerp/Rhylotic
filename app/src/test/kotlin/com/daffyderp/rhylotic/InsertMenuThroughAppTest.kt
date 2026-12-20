@@ -110,6 +110,7 @@ class InsertMenuThroughAppTest {
 
     /** What the menu writes reads as it should: the toggle folded until tapped, the maths typeset. */
     @Test fun readFoldsTheToggleAndSetsTheMaths() {
+        foldHome(compose.activity) // the list's own card, not the home's copy
         runBlocking {
             app.data.settings.setOnboarded(true)
             app.data.notes.createNote(title = "Blocks", body = "> [!toggle]- Section\n> Hidden words.\n\n\$\$\nx^2\n\$\$")

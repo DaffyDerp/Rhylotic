@@ -212,6 +212,26 @@ object HelpGuides {
             ),
             null, "cover picture reminder notification pdf print template",
         ),
+        HelpGuide(
+            "share-out", WRITING, "Share a note",
+            "Send a note to another app as text, a Markdown file, a PDF or a picture.",
+            listOf(
+                "In a note, open More options and choose Share….",
+                "Pick Text, Markdown file, PDF or Picture; the phone's share sheet opens.",
+                "To send several notes, choose them in the list and use Export as Markdown… under More.",
+            ),
+            null, "send export pdf markdown image picture",
+        ),
+        HelpGuide(
+            "looks", WRITING, "Icon, colour, status and appearance",
+            "Make a note easy to spot, mark where it stands, and set how it reads.",
+            listOf(
+                "More options → Icon and colour… marks the note's card with an icon and a colour.",
+                "More options → Status… labels it Idea, Draft, Revising, Done or your own word; Filter by status… in the list finds them.",
+                "More options → Appearance… sets this note's font, size and page width.",
+            ),
+            null, "status label draft icon colour color font size width",
+        ),
 
         // ---------------------------------------------------------------- Organising
         HelpGuide(
@@ -220,16 +240,16 @@ object HelpGuides {
             listOf(
                 "Tap New folder in the row of folders above your notes.",
                 "Tap a folder to open it; the back arrow goes up one folder.",
-                "Hold a folder for Rename or Delete folder (its notes are kept).",
+                "Hold a folder for Rename, Move to folder…, Icon and colour… or Delete folder (its notes are kept, and Undo brings it back).",
                 "A new note made inside a folder goes into it.",
             ),
             null, "subfolder nest directory",
         ),
         HelpGuide(
             "move-pin", ORGANISING, "Move, pin and duplicate",
-            "Hold a note in the list for what you can do with it.",
+            "Pin, move or copy a note from the list.",
             listOf(
-                "Hold a note: Pin to top, Duplicate, Move to folder… or Move to trash.",
+                "Hold a note to choose it; the bar at the bottom then pins, moves, tags or trashes it, and More at the top duplicates it.",
                 "Pinned notes wear a ribbon and stay at the top.",
                 "Swipe a note right to pin it and left to move it to the trash, unless you've changed swipes in Settings → Customise.",
             ),
@@ -239,20 +259,50 @@ object HelpGuides {
             "select-many", ORGANISING, "Choose several notes",
             "Act on many notes at once.",
             listOf(
-                "Hold a note and choose Select; then tap other notes to add them.",
-                "The bar at the bottom pins, moves, tags or trashes all of them.",
-                "Back, or the cross at the top, stops choosing.",
+                "Hold a note to choose it, then tap other notes to add them; Select all takes every note here.",
+                "The bar at the bottom pins, moves, tags or trashes them all; More at the top duplicates, exports as Markdown, stars, archives or locks them.",
+                "Every change offers Undo. Back, or the cross at the top, stops choosing.",
             ),
-            null, "multi select bulk batch",
+            null, "multi select bulk batch export zip",
         ),
         HelpGuide(
-            "sort", ORGANISING, "Sort the list",
-            "Choose how the notes list is ordered.",
+            "sort", ORGANISING, "Sort and view",
+            "Choose how each folder is ordered and how its notes look.",
             listOf(
-                "Tap Sort above the notes.",
-                "Choose Last edited, Date created or Title.",
+                "Tap Sort above the notes: Last edited, Date created, Title or Word count (and Manuscript order in a manuscript).",
+                "Tap View: List, Compact (one line a note) or Cards (with each note's cover or first picture).",
+                "Each folder remembers its own choice.",
             ),
-            null, "order alphabetical date",
+            null, "order alphabetical date compact cards grid view",
+        ),
+        HelpGuide(
+            "home", ORGANISING, "The home",
+            "The top of your library: today's note, words and streak, tasks due, pinned and recent notes, and your places.",
+            listOf(
+                "Tap a section's name to fold it; hold it to move it up or down.",
+                "Notes → More → Hide the home puts the list first; Show the home brings it back.",
+            ),
+            null, "dashboard today pinned recent",
+        ),
+        HelpGuide(
+            "favourites-archive", ORGANISING, "Favourites and Archive",
+            "Star the notes you return to; archive the ones you're done with without losing them.",
+            listOf(
+                "More options → Add to favourites, or choose notes and use More at the top.",
+                "Archive takes a note out of the list and search (with Undo); is:archived finds it again.",
+                "Favourites and Archive are places on the home; Unarchive brings a note back.",
+            ),
+            null, "star favorite archive hide done",
+        ),
+        HelpGuide(
+            "smart-folders", ORGANISING, "Smart folders",
+            "A saved search that stays up to date: by words, tags, status, date or favourites.",
+            listOf(
+                "On the home, under Places, tap New smart folder.",
+                "Choose what it finds; it shows how many notes match as you go.",
+                "Open it from the home like any place; edit or delete it from there.",
+            ),
+            null, "saved search filter rule",
         ),
         HelpGuide(
             "trash", ORGANISING, "Trash and Undo",

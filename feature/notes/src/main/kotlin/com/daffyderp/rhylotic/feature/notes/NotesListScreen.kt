@@ -1092,7 +1092,7 @@ private fun NoteList(
                     Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.xl).testTag("empty-folder"), verticalArrangement = Arrangement.spacedBy(s.sm)) {
                         Text("No notes in this folder yet", style = MaterialTheme.typography.titleMedium, color = Rhy.palette.ink, modifier = Modifier.semantics { heading() })
                         Text("Tap New note while you're here and it's written in this folder.", style = MaterialTheme.typography.bodyMedium, color = Rhy.palette.inkSoft)
-                        com.daffyderp.rhylotic.core.designsystem.RhyTip("To bring a note in, hold it in its folder and choose Move to folder…")
+                        com.daffyderp.rhylotic.core.designsystem.RhyTip("To bring a note in, hold it in its folder to choose it, then tap Move.")
                     }
                 }
             }

@@ -37,7 +37,9 @@ class WritingMenuUiTest {
 
     /** The menu's rows, top to bottom. */
     private fun rows(): List<String> = compose.onAllNodes(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup()))
-        .fetchSemanticsNodes().sortedBy { it.boundsInWindow.top }
+        // In the menu's own order (the tree's): the menu is longer than a phone and scrolls, so rows
+        // out of view have no meaningful place on screen.
+        .fetchSemanticsNodes()
         .map { it.config[SemanticsProperties.Text].joinToString() }
 
     @Test fun theWritingToolsComeFirst() {
