@@ -108,5 +108,10 @@ internal class LabelPlacer(private val capacity: Int) {
         return dx * dx + dy * dy < radius * radius
     }
 
-    private companion object { const val MAX_KEPT = 8 }
+    /**
+     * Room for every control over the chart (each chip reports its own box) plus a full ring of
+     * lonely stars (at most [com.daffyderp.rhylotic.core.data.NotesRepository.WEB_MAX_LONELY]):
+     * with 8, active filter chips used them up and names landed under controls and on the selected star.
+     */
+    private companion object { const val MAX_KEPT = 400 }
 }

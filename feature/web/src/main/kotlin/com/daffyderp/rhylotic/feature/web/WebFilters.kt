@@ -167,7 +167,7 @@ fun WebFilterSheetContent(
             if (filter.isActive) RhyTextButton(onClick = { onFilter(WebFilter()) }) { Text("Clear") }
         }
         Spacer(Modifier.size(s.md))
-        LazyColumn(Modifier.heightIn(max = 520.dp).testTag("web-filter-list")) {
+        LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 520.dp).testTag("web-filter-list")) {
             if (folders.isNotEmpty()) {
                 item(key = "folders") { RhySectionLabel("Folders", Modifier.padding(vertical = s.sm)) }
                 items(folders, key = { "f:" + it.folder.id }) { row ->

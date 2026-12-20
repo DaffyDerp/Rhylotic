@@ -414,7 +414,19 @@ internal fun WebChart(
             // A dimmed or fading name never drops below 3:1 on its plate (style.labelDimAlpha).
             placer.clear()
             placer.clearKept()
+            // The selected and previewed stars first, so no other name ever covers them.
+            selectedIndex?.let { i -> val r = radii[i] + 6f * px; placer.keepClear(sx[i] - r, sy[i] - r, sx[i] + r, sy[i] + r) }
+            preview?.let { i -> if (i < sx.size) { val r = radii[i] + 6f * px; placer.keepClear(sx[i] - r, sy[i] - r, sx[i] + r, sy[i] + r) } }
             for (k in keepClear.indices) { val r = keepClear[k]; placer.keepClear(r.left, r.top, r.right, r.bottom) }
+            // Lonely stars on the ring are not names' obstacles otherwise (they're not in byDegree):
+            // keep linked notes' names off the ones on screen.
+            if (scene.ringShown) for (i in n until n + scene.ringCount) {
+                if (i >= sx.size) break
+                val x = sx[i]; val y = sy[i]
+                if (x < 0 || y < 0 || x > w || y > h) continue
+                val r = radii[i] + 2f * px
+                placer.keepClear(x - r, y - r, x + r, y + r)
+            }
             val budget = labelBudget(scale, initial.first)
             val probe = webLabelProbe
             val probed = if (probe != null) ArrayList<String>() else null
@@ -437,8 +449,6 @@ internal fun WebChart(
                 if (f > 0.05f) label(selectedIndex, 1f)
                 // No other name covers the selected star and its ring (at 2.0x a lonely note's
                 // star sat under "Character notes").
-                val x = sx[selectedIndex]; val y = sy[selectedIndex]; val r = radii[selectedIndex] + 6f * px
-                placer.keepClear(x - r, y - r, x + r, y + r)
                 if (f > 0.05f && selectedIndex < n) for (nb in neighbours[selectedIndex]) label(nb, f)
             }
             for (k in byDegree.indices) {

@@ -111,6 +111,13 @@ fun layoutWithin(full: WebGraph, fullLayout: ForceLayout, sub: WebGraph): ForceL
     }
 }
 
+/** For tests: told which thread lays out each filter or neighbourhood. */
+@androidx.annotation.VisibleForTesting
+var webLayoutProbe: ((Thread) -> Unit)? = null
+
+/** Up to this many notes a filter or neighbourhood is laid out at once; above it, off the main thread. */
+const val WEB_SYNC_LAYOUT_MAX = 300
+
 /** The filter survives rotation and process death as a flat list ("f:" folder ids, "t:" tags). */
 val WebFilterSaver = androidx.compose.runtime.saveable.listSaver<WebFilter, String>(
     save = { f -> f.folderIds.map { "f:$it" } + f.tags.map { "t:$it" } },
@@ -175,15 +182,31 @@ fun WebContent(
             filter.tags.filterTo(HashSet()) { t -> tagRows.any { it.first.equals(t, ignoreCase = true) } },
         )
     }
-    // Filtered once per change of filter or reach, never per frame.
-    val shown: Pair<WebGraph, ForceLayout>? = remember(loaded, aroundOnly, focusInGraph, depth, active) {
-        when {
-            loaded == null -> null
-            aroundOnly && focusInGraph -> loaded.graph.neighbourhood(focusId!!, depth).filtered(active, keep = focusId).let { g -> g to layoutFor(g).apply { settle(400) } }
-            active.isActive -> loaded.graph.filtered(active).let { g -> g to layoutWithin(loaded.graph, loaded.layout, g) }
-            else -> loaded.graph to loaded.layout
+    // Filtered once per change of filter or reach, never per frame, and off the main thread: a
+    // neighbourhood or filter lays out up to the whole graph (hundreds of steps at 2,000 notes). The
+    // chart keeps the last one until the new one is ready, and quick taps replace each other.
+    fun shownFor(l: WebLoad.Loaded): Pair<WebGraph, ForceLayout> {
+        val laidOut = aroundOnly && focusInGraph || active.isActive
+        if (laidOut) webLayoutProbe?.invoke(Thread.currentThread())
+        return when {
+            aroundOnly && focusInGraph -> l.graph.neighbourhood(focusId!!, depth).filtered(active, keep = focusId).let { g -> g to layoutFor(g).apply { settle(400) } }
+            active.isActive -> l.graph.filtered(active).let { g -> g to layoutWithin(l.graph, l.layout, g) }
+            else -> l.graph to l.layout
         }
     }
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    val wholeWeb = loaded != null && !(aroundOnly && focusInGraph) && !active.isActive
+    val firstShown = remember { if (loaded != null && (inspecting || wholeWeb || loaded.graph.nodes.size <= WEB_SYNC_LAYOUT_MAX)) shownFor(loaded) else null }
+    val shownState: Pair<WebGraph, ForceLayout>? by androidx.compose.runtime.produceState(firstShown, loaded, aroundOnly, focusInGraph, depth, active) {
+        value = when {
+            loaded == null -> null
+            wholeWeb -> loaded.graph to loaded.layout // nothing to work out
+            // Previews and screenshots draw it at once, and so does a small Web (cheap, and no flash).
+            inspecting || loaded.graph.nodes.size <= WEB_SYNC_LAYOUT_MAX -> shownFor(loaded)
+            else -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { shownFor(loaded) }
+        }
+    }
+    val shown = shownState
     val focusTitle = loaded?.graph?.nodes?.firstOrNull { it.id == focusId }?.title
     // The ring belongs to the whole Web: "Around this note" has no lonely notes in it.
     val lonely = if (loaded != null && !(aroundOnly && focusInGraph)) loaded.lonely else emptyList()
