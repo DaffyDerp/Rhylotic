@@ -159,6 +159,8 @@ class LongNoteTypingBenchmark {
             TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Max, label = "keystroke"),
             TraceSectionMetric("live.setMarkdown", TraceSectionMetric.Mode.Max, label = "open"),
             TraceSectionMetric("live.onMeasure", TraceSectionMetric.Mode.Max, label = "open"),
+            TraceSectionMetric("live.followWindow", TraceSectionMetric.Mode.Max, label = "windowMove"),
+            TraceSectionMetric("live.followWindow", TraceSectionMetric.Mode.Count, label = "windowMove"),
             TraceSectionMetric("Choreographer#doFrame%", TraceSectionMetric.Mode.Max, label = "longestFrame"),
         ),
         iterations = 3,
@@ -176,11 +178,11 @@ class LongNoteTypingBenchmark {
         android.util.Log.i("RhyBench", "editor found ${SystemClock.elapsedRealtime() - t0} ms after tapping Write")
         val editor = need("editor")
         editor.click()
-        // Type a sentence, then scroll through some of the manuscript and type again.
+        // Type a sentence, then scroll back through the manuscript (earlier chapters come into the
+        // writing view's window as they near the screen) and type again there.
         device.executeShellCommand("input text Another%sline%sfor%sthe%sbenchmark%sof%styping.")
         editor.setGestureMargin(device.displayWidth / 6)
-        editor.swipe(Direction.UP, 0.8f, 2500)
-        editor.swipe(Direction.UP, 0.8f, 2500)
+        repeat(4) { editor.swipe(Direction.DOWN, 0.8f, 1500) }
         editor.click()
         device.executeShellCommand("input text More%swords%sin%sthe%smiddle%sof%sthe%schapter.")
         SystemClock.sleep(500)

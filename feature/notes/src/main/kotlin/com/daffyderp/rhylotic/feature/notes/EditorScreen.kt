@@ -559,7 +559,7 @@ fun EditorContent(
         com.daffyderp.rhylotic.core.model.CommentAnchor.quoteFor(field.text, field.selection.start, field.selection.end)?.let { q ->
             // The words are captured; let the selection (and its toolbar) go before the dialog takes focus.
             field = field.copy(selection = TextRange(q.second + q.first.length))
-            liveView.value?.let { v -> if (v.hasSelection()) v.setSelection(q.second + q.first.length) }
+            liveView.value?.let { v -> if (v.hasSelection()) v.setDocSelection(q.second + q.first.length) }
             commentDraft = q
         }
     }
@@ -633,7 +633,7 @@ fun EditorContent(
         val ime = v?.context?.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
         if (researchSheetUp) {
             if (v != null && v.hasFocus()) {
-                resumeAt = TextRange(v.selectionStart.coerceAtLeast(0), v.selectionEnd.coerceAtLeast(0))
+                resumeAt = TextRange(v.docSelectionStart.coerceAtLeast(0), v.docSelectionEnd.coerceAtLeast(0))
                 ime?.hideSoftInputFromWindow(v.windowToken, 0)
                 v.clearFocus()
             }
@@ -641,7 +641,7 @@ fun EditorContent(
             resumeAt = null
             if (v == null) return@let
             v.requestFocus()
-            if (r.max <= v.length()) v.setSelection(r.start, r.end)
+            if (r.max <= v.docLength) v.setDocSelection(r.start, r.end)
             ime?.showSoftInput(v, 0)
         }
     }

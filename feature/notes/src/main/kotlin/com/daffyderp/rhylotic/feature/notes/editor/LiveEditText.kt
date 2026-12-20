@@ -132,7 +132,7 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun report() {
         val a = selectionStart; val b = selectionEnd
         reportedVersion = textVersion; reportedStart = a; reportedEnd = b
-        onChange?.invoke(textString(), a, b)
+        onChange?.invoke(textString(), if (a < 0) a else a + winStart, if (b < 0) b else b + winStart)
         historyChanged()
     }
 
@@ -165,9 +165,10 @@ class LiveEditText(context: Context) : EditText(context) {
     private val viewportHeight: Int get() = scrollHost?.height ?: height
     private fun scrollViewportTo(y: Int) { val h = scrollHost; if (h != null) h.scrollTo(0, (y + offsetInHost()).coerceAtLeast(0)) else scrollTo(0, y.coerceAtLeast(0)) }
 
-    /** The parent scrolled: move the styled window along. */
+    /** The parent scrolled: move the styled window along (and, in a long note, the window onto it). */
     fun onViewportScrolled() {
         if (!followingViewport) { followingViewport = true; try { followViewport() } finally { followingViewport = false } }
+        scheduleFollowDoc()
     }
 
     /** Smart quotes, dashes and the ellipsis as you type. */
@@ -182,6 +183,44 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** The line folded as the title's echo, or -1. */
     private var echoLine = -1
+
+    /**
+     * A long note is written a window at a time (see [NoteWindow]): the view holds the paragraphs
+     * around the cursor and what is on screen, and the text before and after them waits here as
+     * plain text. Short notes keep both empty, so the view holds them whole, as it always did.
+     *
+     * Everything this view says to the outside (the text it reports, selections, edits, undo
+     * steps, find's and comments' ranges, offsets to reveal) is in offsets of the whole note;
+     * inside, the text, its lines, spans and layout are the window's.
+     */
+    private var head: String
+        get() = headText ?: ""
+        set(value) { headText = value }
+    private var tail: String
+        get() = tailText ?: ""
+        set(value) { tailText = value }
+    // Nullable underneath: the platform's constructor calls into this view before its fields are set.
+    private var headText: String? = null
+    private var tailText: String? = null
+    /** Where the window starts in the whole note. */
+    private val winStart: Int get() = head.length
+    /** Whether part of the note is held outside the view. */
+    private val windowed: Boolean get() = head.isNotEmpty() || tail.isNotEmpty()
+    /** The whole note's length. */
+    val docLength: Int get() = head.length + length() + tail.length
+    /** The selection in the whole note's offsets (negative, as the view's, when there is none). */
+    val docSelectionStart: Int get() = selectionStart.let { if (it < 0) it else it + winStart }
+    val docSelectionEnd: Int get() = selectionEnd.let { if (it < 0) it else it + winStart }
+    /** Window moves are under way: the view's text changes, the note's doesn't. */
+    private var shifting = false
+    /** "Select all" chose the whole note (the window shows only part of it). */
+    private var allSelected = false
+    /** A long note was opened: once laid out, the cursor's line is brought into view. */
+    private var revealCaretOnLayout = false
+    private var followDocPosted = false
+
+    /** For tests: the part of the note the view holds now, in the note's offsets. */
+    internal val windowForTest: IntRange get() = winStart until winStart + length()
 
     private val parsed = LiveMarkdown.Incremental()
     /**
@@ -237,13 +276,29 @@ class LiveEditText(context: Context) : EditText(context) {
         }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
-                snapshot = null
+                snapshot = null; windowSnapshot = null
+                if (shifting) return
                 removedBefore = s.subSequence(start, start + count).toString()
-                selBefore = selectionStart.coerceAtLeast(0)
+                selBefore = selectionStart.coerceAtLeast(0) + winStart
+                // Everything was selected and is being replaced: in a long note that is the whole note, not just the window.
+                replacingAll = allSelected && windowed && start == 0 && count == s.length
             }
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
-                snapshot = null
+                snapshot = null; windowSnapshot = null
                 textVersion++
+                if (shifting) return
+                if (replacingAll) {
+                    replacingAll = false; allSelected = false
+                    val ins = s.subSequence(start, start + count).toString()
+                    val whole = head + removedBefore + tail
+                    head = ""; tail = ""
+                    lastEdit = Triple(start, removedBefore, ins)
+                    edits += TextEdit(0, whole.length, ins.length)
+                    matchEdits += TextEdit(0, whole.length, ins.length)
+                    if (!applyingHistory) history.record(0, whole, ins, selBefore, ins.length, System.currentTimeMillis())
+                    return
+                }
+                val ws = winStart
                 val inserted = s.subSequence(start, start + count).toString()
                 // Keyboards re-send the whole word while composing; record only what really changed.
                 var p = 0
@@ -255,14 +310,14 @@ class LiveEditText(context: Context) : EditText(context) {
                 val at = start + p
                 lastEdit = Triple(at, rem, ins)
                 if (rem.isNotEmpty() || ins.isNotEmpty()) {
-                    edits += TextEdit(at, rem.length, ins.length)
-                    matchEdits += TextEdit(at, rem.length, ins.length)
+                    edits += TextEdit(at + ws, rem.length, ins.length)
+                    matchEdits += TextEdit(at + ws, rem.length, ins.length)
                 }
                 if (applyingHistory) return
                 if (internal > 0) {
                     // The editor's own fix-up after a keystroke: part of that keystroke's undo step.
                     val g = group
-                    if (g != null) g.add(at, rem, ins) else history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
+                    if (g != null) g.add(at, rem, ins) else history.record(at + ws, rem, ins, selBefore, at + ws + ins.length, System.currentTimeMillis())
                     return
                 }
                 val smart = lastSmart
@@ -289,9 +344,10 @@ class LiveEditText(context: Context) : EditText(context) {
                 }
                 // A fix-up follows: gather it with this keystroke into one step; otherwise record the keystroke.
                 if (pending != null) group = UndoHistory.Group(selBefore).also { it.add(at, rem, ins) }
-                else history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
+                else history.record(at + ws, rem, ins, selBefore, at + ws + ins.length, System.currentTimeMillis())
             }
             override fun afterTextChanged(s: Editable) {
+                if (shifting) return
                 android.os.Trace.beginSection("live.afterTextChanged")
                 try { afterChange(s) } finally { android.os.Trace.endSection() }
                 linesMoved()
@@ -302,7 +358,8 @@ class LiveEditText(context: Context) : EditText(context) {
                 group?.let { g ->
                     group = null
                     val net = g.net(s, selectionStart.coerceAtLeast(0), System.currentTimeMillis())
-                    if (net != null) history.record(net.start, net.removed, net.inserted, net.selBefore, net.selAfter, net.at)
+                    // Worked out in the window's offsets (its selection before was the note's already).
+                    if (net != null) history.record(net.start + winStart, net.removed, net.inserted, net.selBefore, net.selAfter + winStart, net.at)
                     // The parse follows the keystroke's net change too (it saw neither the key nor the fix-up).
                     lastEdit = net?.let { Triple(it.start, it.removed, it.inserted) }
                 }
@@ -331,17 +388,31 @@ class LiveEditText(context: Context) : EditText(context) {
         }
     }
 
-    /** The text as a String, copied once per change (a long note is not copied again for every reader). */
+    /** The note as a String, copied once per change (a long note is not copied again for every reader). */
     private var snapshot: String? = null
+    /** The window's text as a String, likewise. */
+    private var windowSnapshot: String? = null
+    private var replacingAll = false
 
     /**
-     * The text now as a String. The copy is made once after each change and shared: a keystroke in
-     * a 100,000-word note copies the text once, not once per listener, cursor move or recomposition.
+     * The whole note now as a String. The copy is made once after each change and shared: a
+     * keystroke in a 100,000-word note copies the text once, not once per listener, cursor move or
+     * recomposition.
      */
     fun textString(): String {
-        snapshot?.let { if (it.length == length()) return it }
-        return text.toString().also { snapshot = it }
+        snapshot?.let { if (it.length == docLength) return it }
+        if (!windowed) return windowString().also { snapshot = it }
+        return (head + windowString() + tail).also { snapshot = it }
     }
+
+    /** The text the view holds (the window) as a String. */
+    private fun windowString(): String {
+        windowSnapshot?.let { if (it.length == length()) return it }
+        return text.toString().also { windowSnapshot = it }
+    }
+
+    /** The note's text before and after the window changed (not through the view). */
+    private fun outsideChanged() { snapshot = null; textVersion++ }
 
     /** Replaces [start, end) with [text] and moves the cursor, as one recorded edit. */
     private fun edit(start: Int, end: Int, text: String, cursor: Int) {
@@ -350,21 +421,75 @@ class LiveEditText(context: Context) : EditText(context) {
         setSelection(cursor.coerceIn(0, e.length))
     }
 
-    /** Sets the whole text (opening a note). Restores nothing; the history stays as given. */
+    /**
+     * Sets the whole text (opening a note). Restores nothing; the history stays as given. A long
+     * note goes in a window around the selection, and is scrolled to it once laid out.
+     */
     fun setMarkdown(text: String, selStart: Int = text.length, selEnd: Int = selStart) = traced("live.setMarkdown", 0) {
         val a = selStart.coerceIn(0, text.length); val b = selEnd.coerceIn(0, text.length)
+        val (ws, we) = if (text.length > NoteWindow.WINDOWED_ABOVE) NoteWindow.around(text, a, b) else 0 to text.length
+        head = text.substring(0, ws); tail = text.substring(we)
+        snapshot = null
+        loadWindow(if (ws == 0 && we == text.length) text else text.substring(ws, we), a - ws, b - ws)
+        // Opened partway through: show where the cursor is (the window's first lines aren't the note's).
+        revealCaretOnLayout = head.isNotEmpty()
+    }
+
+    /** Puts [w] (the window's text) in the view, styled, with the selection [a]..[b] in it. */
+    private fun loadWindow(w: String, a: Int, b: Int) {
         // Styled before it is attached: setting spans on text the layout already holds would reflow
         // it once per span, which for a long note is tens of thousands of reflows.
-        val styled = traced("live.styledCopy", 0) { styledCopy(text, a, b) }
+        val styled = traced("live.styledCopy", 0) { styledCopy(w, a, b) }
         applyingHistory = true
         internal++
         try { traced("live.setText", 0) { setText(styled, BufferType.EDITABLE) } } finally { internal--; applyingHistory = false }
         // A new text altogether: nothing to carry marks through.
         edits.clear(); matchEdits.clear()
-        setSelection(a, b)
+        allSelected = false
+        setSelection(a.coerceIn(0, w.length), b.coerceIn(0, w.length))
         overlays.clear()
+        placeMarks()
         updateFocus()
         historyChanged()
+    }
+
+    /**
+     * Moves the window onto [a]..[b] of the note [doc] (the note now: it may just have changed),
+     * keeping what was on screen where it was if it is still in the window, else bringing the
+     * cursor into view. Changes nothing in the note.
+     */
+    private fun reloadWindow(doc: String, a: Int, b: Int, anchorShift: (Int) -> Int = { it }) {
+        val l = layout
+        // What is on screen: the first visible character, in the note, and how far down it is.
+        val anchor = if (l != null && height > 0) {
+            val line = l.getLineForVertical((viewportTop - totalPaddingTop).coerceAtLeast(0))
+            anchorShift(l.getLineStart(line) + winStart) to (l.getLineTop(line) - viewportTop)
+        } else null
+        val x = a.coerceIn(0, doc.length); val y = b.coerceIn(0, doc.length)
+        val (ws, we) = NoteWindow.around(doc, x, y)
+        head = doc.substring(0, ws); tail = doc.substring(we)
+        snapshot = null
+        loadWindow(doc.substring(ws, we), x - ws, y - ws)
+        val l2 = layout ?: return
+        settleHost()
+        if (anchor != null && anchor.first in ws..we) {
+            scrollViewportTo(l2.getLineTop(l2.getLineForOffset(anchor.first - ws)) - anchor.second)
+        } else keepCursorCentred(animate = false)
+        scheduleFollowDoc()
+    }
+
+    /**
+     * Sets the selection, in the note's offsets. In a long note, a selection outside the window
+     * moves the window onto it first.
+     */
+    fun setDocSelection(start: Int, end: Int = start) {
+        allSelected = false
+        val n = docLength
+        val a = start.coerceIn(0, n); val b = end.coerceIn(0, n)
+        val ws = winStart; val we = ws + length()
+        if (minOf(a, b) >= ws && maxOf(a, b) <= we) { setSelection(a - ws, b - ws); scheduleFollowDoc(); return }
+        reloadWindow(textString(), a, b)
+        report()
     }
 
     /** [text] with all live-preview spans applied, for lines [a]..[b] being edited. */
@@ -391,13 +516,53 @@ class LiveEditText(context: Context) : EditText(context) {
     fun replaceWith(target: String, selStart: Int, selEnd: Int = selStart) {
         edits.clear()
         val cur = textString()
-        if (cur == target) { setSelection(selStart.coerceIn(0, cur.length), selEnd.coerceIn(0, cur.length)); return }
+        if (cur == target) { setDocSelection(selStart.coerceIn(0, cur.length), selEnd.coerceIn(0, cur.length)); return }
         var p = 0
         while (p < cur.length && p < target.length && cur[p] == target[p]) p++
         var q = 0
         while (q < cur.length - p && q < target.length - p && cur[cur.length - 1 - q] == target[target.length - 1 - q]) q++
-        editableText.replace(p, cur.length - q, target.substring(p, target.length - q))
-        setSelection(selStart.coerceIn(0, target.length), selEnd.coerceIn(0, target.length))
+        val a = p; val b = cur.length - q
+        val ins = target.substring(p, target.length - q)
+        val ws = winStart; val we = ws + length()
+        val selA = selStart.coerceIn(0, target.length); val selB = selEnd.coerceIn(0, target.length)
+        when {
+            // In the window (always, for a short note): through the view, so it keeps its spans and scroll.
+            a >= ws && b <= we -> {
+                editableText.replace(a - ws, b - ws, ins)
+                setDocSelection(selA, selB)
+            }
+            // Wholly before the window (its last newline kept) or after it (its first kept): the
+            // window's text and layout don't change, only where it sits in the note.
+            b < ws && !NoteWindow.fenceOpenAt(target, a + ins.length + (ws - b)) -> {
+                changeOutside(cur, a, b, ins) { head = target.substring(0, a + ins.length + (ws - b)) }
+                setDocSelection(selA, selB)
+                report()
+            }
+            a > we -> {
+                changeOutside(cur, a, b, ins) { tail = target.substring(we) }
+                setDocSelection(selA, selB)
+                report()
+            }
+            // Across the window's edge (an outline move, Replace all): a new window on the new text.
+            else -> {
+                changeOutside(cur, a, b, ins) {}
+                reloadWindow(target, selA, selB) { o -> if (o <= a) o else if (o >= b) o + ins.length - (b - a) else a }
+                report()
+            }
+        }
+    }
+
+    /**
+     * A change to the note that isn't made through the view: recorded as one undo step (unless it
+     * is an undo or redo itself), and find's highlights moved by it. [apply] updates what is held outside.
+     */
+    private inline fun changeOutside(cur: String, a: Int, b: Int, ins: String, apply: () -> Unit) {
+        val selBefore = docSelectionStart.coerceAtLeast(0)
+        apply()
+        outsideChanged()
+        if (!applyingHistory) history.record(a, cur.substring(a, b), ins, selBefore, a + ins.length, System.currentTimeMillis())
+        matchEdits += TextEdit(a, b - a, ins.length)
+        shiftMatches()
     }
 
     fun undo(): Boolean = applyHistory(history.undo(textString(), System.currentTimeMillis()))
@@ -424,7 +589,7 @@ class LiveEditText(context: Context) : EditText(context) {
             val k = parsed.lineAt(edit.first)
             Triple(k, parsed.line(k), edit.first - parsed.lineStart(k))
         } else null
-        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(textString())
+        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(windowString())
         val oldEcho = echoLine
         echoLine = titleEchoLine()
         if (oldEcho != echoLine) { if (oldEcho >= 0) restyle(oldEcho..oldEcho); if (echoLine >= 0) restyle(echoLine..echoLine) }
@@ -436,15 +601,20 @@ class LiveEditText(context: Context) : EditText(context) {
         // Lines added or removed move the window's lines; keep it anchored and covering the cursor.
         if (!window.isEmpty()) window = window.first.coerceAtMost(parsed.lineCount - 1).coerceAtLeast(0)..window.last.coerceAtMost(parsed.lineCount - 1)
         refreshCursorLines(force = false)
-        // Find's highlights move with the edit (those it touched go) until the next result arrives.
+        shiftMatches()
+        updateFocus()
+        if (parsed.lineCount > 2 * WINDOW_MARGIN) post { followViewport() } else followViewport()
+        scheduleFollowDoc()
+    }
+
+    /** Find's highlights move with the edits made since the last result (those an edit touched go) until the next result arrives. */
+    private fun shiftMatches() {
         if (matches.isNotEmpty() && matchEdits.isNotEmpty()) {
             var moved = matches
             for (e in matchEdits) moved = com.daffyderp.rhylotic.core.model.TextFind.shifted(moved, e.at, e.removed, e.inserted)
             setMatches(moved, currentMatch.takeIf { it < moved.size } ?: -1)
         }
         matchEdits.clear()
-        updateFocus()
-        if (parsed.lineCount > 2 * WINDOW_MARGIN) post { followViewport() } else followViewport()
     }
 
     /** Restyles everything (a new theme): rebuilt off-layout and swapped in, keeping selection, scroll and history. */
@@ -452,13 +622,14 @@ class LiveEditText(context: Context) : EditText(context) {
         val e = editableText ?: return
         if (e.isEmpty() && parsed.lineCount <= 1) { parsed.update(""); return }
         val a = selectionStart.coerceAtLeast(0); val b = selectionEnd.coerceAtLeast(0); val y = viewportTop
-        val styled = styledCopy(textString(), a, b)
+        val styled = styledCopy(windowString(), a, b)
         applyingHistory = true
         internal++
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
         setSelection(a.coerceAtMost(styled.length), b.coerceAtMost(styled.length))
         scrollViewportTo(y)
         overlays.clear()
+        placeMarks()
         updateFocus()
         linesMoved()
     }
@@ -501,8 +672,12 @@ class LiveEditText(context: Context) : EditText(context) {
         }
     }
 
-    /** Runs [change] (which may change the height of lines above the viewport) keeping the first visible character where it is. */
-    private inline fun keepingViewport(change: () -> Unit) {
+    /**
+     * Runs [change] (which may change the height of lines above the viewport) keeping the first
+     * visible character where it is. [shift] is how far that character moves in the text (text
+     * put in or taken out above it, as the window moves).
+     */
+    private inline fun keepingViewport(shift: Int = 0, change: () -> Unit) {
         val l = layout
         if (l == null) { change(); return }
         val top = viewportTop
@@ -511,8 +686,185 @@ class LiveEditText(context: Context) : EditText(context) {
         val anchorDy = l.getLineTop(firstVisibleLayoutLine) - top
         change()
         val l2 = layout ?: return
-        val newTop = l2.getLineTop(l2.getLineForOffset(anchor))
+        val newTop = l2.getLineTop(l2.getLineForOffset((anchor + shift).coerceIn(0, length())))
         if (newTop - anchorDy != top) scrollViewportTo(newTop - anchorDy)
+    }
+
+    // ----- the window onto a long note -----
+
+    /** Checks the window after the next message (scrolling and typing call this often; it runs once). */
+    private fun scheduleFollowDoc() {
+        if (!windowed || followDocPosted) return
+        followDocPosted = true
+        post { followDocPosted = false; followDoc() }
+    }
+
+    /**
+     * Grows the window towards what is on screen and the cursor when either nears its edge, and
+     * trims it back (away from both) once it is larger than [NoteWindow.MAX]. Never during a
+     * keystroke. Each step moves about [NoteWindow.CHUNK] characters, laid out on their own.
+     */
+    internal fun followDoc() {
+        if (!windowed || internal > 0 || pending != null || group != null || shifting) return
+        layout ?: return
+        val before = winStart to length()
+        traced("live.followWindow") {
+            val screen = viewportHeight.coerceAtLeast(1)
+            val edge = (screen * 3) / 2
+            // Bring in what is above while the top of the window is less than a screen and a half above the viewport.
+            var steps = 0
+            while (head.isNotEmpty() && steps < 4) {
+                val top = viewportTop - totalPaddingTop
+                val selA = minOf(selectionStart, selectionEnd).coerceAtLeast(0)
+                if (top > edge && selA > EDGE_CHARS) break
+                prepend(); steps++
+            }
+            steps = 0
+            while (tail.isNotEmpty() && steps < 4) {
+                val l2 = layout ?: break
+                val below = l2.height - (viewportTop - totalPaddingTop + screen)
+                val selB = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
+                if (below > edge && length() - selB > EDGE_CHARS) break
+                append(); steps++
+            }
+            if (length() > NoteWindow.MAX) trim()
+        }
+        if (before != (winStart to length())) linesMoved()
+    }
+
+    /** The window's text from [protectFrom] to [protectTo] (what is on screen and the selection) stays; the rest beyond MAX goes. */
+    private fun trim() {
+        val l = layout ?: return
+        val top = (viewportTop - totalPaddingTop).coerceAtLeast(0)
+        val visA = l.getLineStart(l.getLineForVertical(top))
+        val visB = l.getLineEnd(l.getLineForVertical(top + viewportHeight))
+        val selA = minOf(selectionStart, selectionEnd).coerceAtLeast(0); val selB = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
+        var keepFrom = (minOf(visA, selA) - NoteWindow.CHUNK).coerceAtLeast(0)
+        var keepTo = (maxOf(visB, selB) + NoteWindow.CHUNK).coerceAtMost(length())
+        if (keepTo - keepFrom > NoteWindow.MAX) {
+            // Scrolled far from the cursor: keep what is on screen, and the cursor comes to the top of it.
+            keepFrom = (visA - NoteWindow.CHUNK).coerceAtLeast(0); keepTo = (visB + NoteWindow.CHUNK).coerceAtMost(length())
+            if (selA < keepFrom || selB > keepTo) setSelection(visA)
+        }
+        val excess = length() - NoteWindow.MAX
+        if (excess <= 0) return
+        // The far side first: whichever has more to spare.
+        val topSpare = keepFrom; val bottomSpare = length() - keepTo
+        if (topSpare >= bottomSpare) {
+            trimTop(minOf(keepFrom, excess))
+            if (length() > NoteWindow.MAX) trimBottom(length() - minOf(length() - keepTo, length() - NoteWindow.MAX))
+        } else {
+            trimBottom(length() - minOf(length() - keepTo, excess))
+            if (length() > NoteWindow.MAX) trimTop(minOf(keepFrom, length() - NoteWindow.MAX))
+        }
+    }
+
+    /** Runs a window move: the view's text changes but the note doesn't, so nothing is recorded or reported. */
+    private inline fun shiftWindow(change: () -> Unit) {
+        val selA = selectionStart; val selB = selectionEnd
+        val before = length()
+        val version = textVersion
+        internal++; shifting = true
+        try { change() } finally { shifting = false; internal-- }
+        // The selection moved with its text; what was reported (in the note's offsets) still holds.
+        if (reportedVersion == version) {
+            reportedVersion = textVersion
+            if (selA >= 0) { reportedStart += selectionStart - selA; reportedEnd += selectionEnd - selB }
+        }
+        if (length() != before) { placeMarks(); updateFocus() }
+    }
+
+    /** Takes about a chunk from the end of the text before the window into the window's start. */
+    private fun prepend() {
+        val cut = NoteWindow.startAtOrBefore(head, head.length - NoteWindow.CHUNK)
+        val chunk = head.substring(cut)
+        if (chunk.isEmpty()) return
+        val e = editableText ?: return
+        val firstLine = if (parsed.lineCount > 0) parsed.lineText(0).length else 0
+        shiftWindow {
+            // The old first line is restyled below, as it now has a line before it.
+            LiveStyler.clear(e, 0, firstLine)
+            keepingViewport(shift = chunk.length) {
+                e.insert(0, chunk)
+                head = head.substring(0, cut)
+                settleHost()
+            }
+        }
+        val added = chunk.count { it == '\n' }
+        parsed.applyEdit(0, 0, chunk, text)
+        window = if (window.isEmpty()) IntRange.EMPTY else (window.first + added)..(window.last + added)
+        if (!cursorLines.isEmpty()) cursorLines = (cursorLines.first + added)..(cursorLines.last + added)
+        if (!cursorBlock.isEmpty()) cursorBlock = (cursorBlock.first + added)..(cursorBlock.last + added)
+        echoLine = titleEchoLine()
+        keepingViewport { restyle(added..added); if (echoLine >= 0) restyle(echoLine..echoLine) }
+    }
+
+    /** Takes about a chunk from the start of the text after the window onto the window's end. */
+    private fun append() {
+        val cut = NoteWindow.endAtOrAfter(tail, NoteWindow.CHUNK)
+        val chunk = tail.substring(0, cut)
+        if (chunk.isEmpty()) return
+        val e = editableText ?: return
+        val at = e.length
+        val oldLast = parsed.lineCount - 1
+        shiftWindow {
+            e.insert(at, chunk)
+            tail = tail.substring(cut)
+            settleHost()
+        }
+        parsed.applyEdit(at, 0, chunk, text)
+        // The old last line now has a line after it.
+        if (oldLast >= 0) restyle(oldLast..oldLast)
+    }
+
+    /** Hands the window's first [upTo] characters (to a paragraph start) back to the text before it. */
+    private fun trimTop(upTo: Int) {
+        if (upTo <= 0) return
+        val w = windowString()
+        val cut = NoteWindow.startAtOrBefore(w, upTo)
+        if (cut <= 0) return
+        val e = editableText ?: return
+        val removedLines = parsed.lineAt(cut)
+        shiftWindow {
+            keepingViewport(shift = -cut) {
+                e.delete(0, cut)
+                head += w.substring(0, cut)
+                settleHost()
+            }
+        }
+        parsed.applyEdit(0, cut, "", text)
+        fun moved(r: IntRange): IntRange = if (r.isEmpty() || r.last < removedLines) IntRange.EMPTY else (r.first - removedLines).coerceAtLeast(0)..(r.last - removedLines)
+        window = moved(window); cursorLines = moved(cursorLines); cursorBlock = moved(cursorBlock)
+        echoLine = titleEchoLine()
+    }
+
+    /** Hands the window's text from [from] (a line's end) on back to the text after it. */
+    private fun trimBottom(from: Int) {
+        if (from >= length()) return
+        val w = windowString()
+        val cut = NoteWindow.endAtOrAfter(w, from)
+        if (cut >= w.length) return
+        val e = editableText ?: return
+        shiftWindow {
+            e.delete(cut, w.length)
+            tail = w.substring(cut) + tail
+            settleHost()
+        }
+        parsed.applyEdit(cut, w.length - cut, "", text)
+        val last = parsed.lineCount - 1
+        fun clip(r: IntRange): IntRange = if (r.isEmpty() || r.first > last) IntRange.EMPTY else r.first..minOf(r.last, last)
+        window = clip(window); cursorLines = clip(cursorLines); cursorBlock = clip(cursorBlock)
+    }
+
+    /**
+     * Lays the scroll host out now, after the text's height changed a lot (a window move), so a
+     * scroll to keep the viewport isn't cut short by the height it had before.
+     */
+    private fun settleHost() {
+        val h = scrollHost ?: return
+        if (h.width <= 0 || h.height <= 0) return
+        h.measure(android.view.View.MeasureSpec.makeMeasureSpec(h.width, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h.height, android.view.View.MeasureSpec.EXACTLY))
+        h.layout(h.left, h.top, h.right, h.bottom)
     }
 
     override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
@@ -570,6 +922,8 @@ class LiveEditText(context: Context) : EditText(context) {
      */
     private fun titleEchoLine(): Int {
         val t = title?.takeIf { it.isNotBlank() } ?: return -1
+        // Only the note's own first lines can echo the title, and the window doesn't start there.
+        if (head.isNotEmpty()) return -1
         val n = parsed.lineCount
         if (n == 0) return -1
         var k = 0
@@ -710,6 +1064,8 @@ class LiveEditText(context: Context) : EditText(context) {
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
         if (internal > 0 || pending != null) return
+        if (allSelected && (minOf(selStart, selEnd) != 0 || maxOf(selStart, selEnd) != length())) allSelected = false
+        scheduleFollowDoc()
         if (theme == null) return
         // A keystroke moves the cursor along with the text: the change was just reported, with this
         // selection, and its cursor lines and focus paragraph redone. Don't do it all a second time.
@@ -723,8 +1079,10 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
-        super.onFocusChanged(focused, direction, previouslyFocusedRect)
-        if (theme != null) refreshCursorLines(force = false)
+        traced("live.onFocusChanged") {
+            super.onFocusChanged(focused, direction, previouslyFocusedRect)
+            if (theme != null) refreshCursorLines(force = false)
+        }
     }
 
     private fun inCode(at: Int): Boolean {
@@ -740,28 +1098,53 @@ class LiveEditText(context: Context) : EditText(context) {
 
     // ----- find and focus -----
 
-    /** Paints find matches; [current] gets the stronger colour. */
+    /** Paints find matches (ranges in the note); [current] gets the stronger colour. */
     fun setMatches(ranges: List<IntRange>, current: Int) {
-        val t = theme ?: return
-        val s = editableText ?: return
+        theme ?: return
+        editableText ?: return
         if (ranges == matches && current == currentMatch && (ranges.isEmpty() || matchSpans.isNotEmpty())) return
-        matchSpans.forEach { s.removeSpan(it) }; matchSpans.clear()
         matches = ranges; currentMatch = current
-        ranges.forEachIndexed { i, r ->
-            if (r.last < s.length) MatchSpan(if (i == current) t.matchCurrent else t.match).also { m -> matchSpans += m; s.setSpan(m, r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        }
-        ranges.getOrNull(current)?.let { r -> post { bringPointIntoView(r.first) } }
+        paintMatches()
+        ranges.getOrNull(current)?.let { r -> post { (r.first - winStart).takeIf { it in 0..length() }?.let { bringPointIntoView(it) } } }
     }
 
-    /** Margin comments: each (id, range) gets a wash over its words and a mark in the margin by its first line. */
-    fun setComments(list: List<Pair<Long, IntRange>>) {
+    /** Find's matches that fall in the window, painted. */
+    private fun paintMatches() {
         val t = theme ?: return
         val s = editableText ?: return
+        matchSpans.forEach { s.removeSpan(it) }; matchSpans.clear()
+        val ws = winStart; val n = s.length
+        matches.forEachIndexed { i, r ->
+            val a = r.first - ws; val b = r.last + 1 - ws
+            if (a >= 0 && b <= n && a < b) MatchSpan(if (i == currentMatch) t.matchCurrent else t.match).also { m -> matchSpans += m; s.setSpan(m, a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        }
+    }
+
+    /** Margin comments: each (id, range in the note) gets a wash over its words and a mark in the margin by its first line. */
+    fun setComments(list: List<Pair<Long, IntRange>>) {
+        theme ?: return
+        editableText ?: return
         if (list == comments && (list.isEmpty() || commentSpans.isNotEmpty())) return
-        commentSpans.forEach { s.removeSpan(it) }; commentSpans.clear()
         comments = list
-        for ((_, r) in list) if (r.last < s.length) CommentSpan(t.comment).also { c -> commentSpans += c; s.setSpan(c, r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        paintComments()
         invalidate()
+    }
+
+    private fun paintComments() {
+        val t = theme ?: return
+        val s = editableText ?: return
+        commentSpans.forEach { s.removeSpan(it) }; commentSpans.clear()
+        val ws = winStart; val n = s.length
+        for ((_, r) in comments) {
+            val a = r.first - ws; val b = r.last + 1 - ws
+            if (a >= 0 && b <= n && a < b) CommentSpan(t.comment).also { c -> commentSpans += c; s.setSpan(c, a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        }
+    }
+
+    /** Find's and comments' marks painted afresh (the window's text was replaced or moved). */
+    private fun placeMarks() {
+        if (matches.isNotEmpty() || matchSpans.isNotEmpty()) paintMatches()
+        if (comments.isNotEmpty() || commentSpans.isNotEmpty()) paintComments()
     }
 
     private var roomSpan: RoomBelowSpan? = null
@@ -770,8 +1153,9 @@ class LiveEditText(context: Context) : EditText(context) {
      * Keeps [px] of room under the paragraph holding [at] (null: none), for a row of controls the
      * parent draws there ([roomTop]); the room moves with the text as it is edited.
      */
-    fun setRoomBelow(at: Int?, px: Int) {
+    fun setRoomBelow(atInNote: Int?, px: Int) {
         val s = editableText ?: return
+        val at = atInNote?.let { it - winStart }?.takeIf { it >= 0 }
         val old = roomSpan
         if (at == null || px <= 0 || at > s.length) {
             if (old != null) { s.removeSpan(old); roomSpan = null }
@@ -811,9 +1195,11 @@ class LiveEditText(context: Context) : EditText(context) {
         markPaint.color = t.commentMark
         val d = resources.displayMetrics.density
         val x = totalPaddingLeft - 10f * d
+        val ws = winStart
         for ((_, r) in comments) {
-            if (r.first > text.length) continue
-            val line = l.getLineForOffset(r.first)
+            val first = r.first - ws
+            if (first < 0 || first > text.length) continue
+            val line = l.getLineForOffset(first)
             val top = l.getLineTop(line) + totalPaddingTop
             val bottom = l.getLineBottom(line) + totalPaddingTop
             val h = (bottom - top).toFloat()
@@ -825,8 +1211,9 @@ class LiveEditText(context: Context) : EditText(context) {
     internal fun commentAtMargin(y: Float): Long? {
         val l = layout ?: return null
         for ((id, r) in comments) {
-            if (r.first > text.length) continue
-            val line = l.getLineForOffset(r.first)
+            val first = r.first - winStart
+            if (first < 0 || first > text.length) continue
+            val line = l.getLineForOffset(first)
             if (y >= l.getLineTop(line) + totalPaddingTop && y <= l.getLineBottom(line) + totalPaddingTop) return id
         }
         return null
@@ -858,7 +1245,7 @@ class LiveEditText(context: Context) : EditText(context) {
      * set to a guessed width. A new width redraws them to fit.
      */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
+        traced("live.onSizeChanged") { super.onSizeChanged(w, h, oldw, oldh) }
         if (preview && typewriter) post { keepCursorCentred(animate = false) }
         if (w == oldw) return
         val e = editableText ?: return
@@ -911,6 +1298,10 @@ class LiveEditText(context: Context) : EditText(context) {
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         traced("live.onLayout") { super.onLayout(changed, left, top, right, bottom) }
+        if (revealCaretOnLayout && layout != null && width > 0) {
+            revealCaretOnLayout = false
+            post { keepCursorCentred(animate = false); if (scrollHost != null) onViewportScrolled() else scheduleFollowDoc() }
+        }
         val place = readingPlace ?: return
         // Measured for a width it didn't take: nothing moved. Else once laid out (after any pictures are refitted).
         if (pageWidth() == place.third) readingPlace = null else post { keepReadingPlace() }
@@ -947,13 +1338,13 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     /**
-     * Glides the line holding [offset] to just under the top of the view (outline jumps). Only
+     * Glides the line holding [offset] (in the note) to just under the top of the view (outline jumps). Only
      * scrolls: the caller sets the selection through the editor's value, so a selection change
      * here can never race an edit that is still on its way in.
      */
     fun revealNearTop(offset: Int) {
         post {
-            val at = offset.coerceIn(0, text.length)
+            val at = (offset - winStart).coerceIn(0, text.length)
             val l = layout ?: return@post
             val line = l.getLineForOffset(at)
             val target = (l.getLineTop(line) + totalPaddingTop - (viewportHeight * 0.12f).toInt()).coerceAtLeast(if (scrollHost != null) -offsetInHost() else 0)
@@ -1070,13 +1461,34 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); attached += this }
+    /**
+     * "Select all", Copy and Cut in a long note: the window holds only part of it, so select all
+     * selects the window and remembers that the whole note was meant; copying copies the whole
+     * note, and cutting (or typing over it) replaces the whole note.
+     */
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        if (!windowed) return super.onTextContextMenuItem(id)
+        when (id) {
+            android.R.id.selectAll -> { setSelection(0, length()); allSelected = true; return true }
+            android.R.id.copy, android.R.id.cut -> if (allSelected && minOf(selectionStart, selectionEnd) == 0 && maxOf(selectionStart, selectionEnd) == length()) {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(android.content.ClipData.newPlainText(null, textString()))
+                if (id == android.R.id.cut) editableText.replace(0, length(), "")
+                return true
+            }
+        }
+        return super.onTextContextMenuItem(id)
+    }
+
+    override fun onAttachedToWindow() { traced("live.onAttached") { super.onAttachedToWindow() }; attached += this }
     override fun onDetachedFromWindow() { attached -= this; super.onDetachedFromWindow() }
 
     companion object {
         private const val COMMENT_ITEM = 0x52_43
         /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
         private const val WINDOW_MARGIN = 160
+        /** The window grows when the cursor comes within this many characters of its edge. */
+        private const val EDGE_CHARS = 2_000
         /** The widest a picture's stand-in is drawn at before it is decoded (it is stretched to the page). */
         private const val PLACEHOLDER_PX = 256
         /** Where typewriter scrolling keeps the line being written: this far down the visible height. */
