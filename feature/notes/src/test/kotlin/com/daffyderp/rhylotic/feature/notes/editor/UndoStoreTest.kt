@@ -47,4 +47,35 @@ class UndoStoreTest {
         store.keepOnly(emptyList())
         assertTrue(File(context.filesDir, "undo").listFiles().orEmpty().isEmpty())
     }
+
+    private fun history(text: String) = UndoHistory().apply { record(0, "", text, 0, text.length, 1) }
+
+    @Test fun aLockedNotesHistoryIsDeletedAndLaterSavesAreRefused() {
+        val store = UndoStore(context)
+        store.save("locked-1", history("sapphire"), "sapphire")
+        assertTrue(store.load("locked-1", "sapphire").canUndo)
+        store.refuse("locked-1")
+        assertFalse("deleted on lock", store.load("locked-1", "sapphire").canUndo)
+        // The editor's save on leaving was queued off the main thread before the lock: it lands after.
+        val late = Thread { UndoStore(context).save("locked-1", history("sapphire"), "sapphire") }
+        late.start(); late.join()
+        assertFalse("a save queued before the lock writes nothing", store.load("locked-1", "sapphire").canUndo)
+        assertTrue(File(context.filesDir, "undo").listFiles().orEmpty().none { it.readText().contains("sapphire") })
+        // Unlocked again: its history may be kept.
+        store.allow("locked-1")
+        store.save("locked-1", history("sapphire"), "sapphire")
+        assertTrue(store.load("locked-1", "sapphire").canUndo)
+        store.delete("locked-1")
+    }
+
+    @Test fun theStartupSweepKeepsOnlyUnlockedNotes() {
+        val store = UndoStore(context)
+        store.save("keep", history("kept"), "kept")
+        store.save("was-locked-by-an-older-build", history("sapphire"), "sapphire")
+        File(context.filesDir, "undo/half-written.json.tmp").writeText("sapphire")
+        store.keepOnly(listOf("keep"))
+        assertTrue(store.load("keep", "kept").canUndo)
+        assertEquals(1, File(context.filesDir, "undo").listFiles().orEmpty().size)
+        store.delete("keep")
+    }
 }

@@ -39,6 +39,12 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
         }
         appScope.launch {
             kotlinx.coroutines.delay(STARTUP_QUIET_MS)
+            // Undo files of notes since locked or deleted (one left by a crash, or by an older build
+            // that could save after a lock) go: a locked note's text must not sit on disk in the clear.
+            runCatching { com.daffyderp.rhylotic.feature.notes.editor.UndoStore(this@RhyloticApplication).keepOnly(data.notes.unlockedIds()) }
+        }
+        appScope.launch {
+            kotlinx.coroutines.delay(STARTUP_QUIET_MS)
             // The Notes widget follows edits (after a pause in typing) and the Lock Rhylotic setting.
             kotlinx.coroutines.flow.combine(data.notes.widgetStamp, data.settings.settings.map { it.appLock }) { a, b -> a to b }
                 .debounce(2_000)

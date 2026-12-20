@@ -139,6 +139,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
      * too, at the top level, the first time). An existing note with that title anywhere is used
      * as it is, so a journal imported from elsewhere is picked up rather than doubled.
      */
+    /** Ids of notes that aren't locked (trashed included): the only notes whose undo history may stay on disk. */
+    suspend fun unlockedIds(): List<String> = notes.unlockedIds()
+
     suspend fun dailyNote(date: java.time.LocalDate, now: Long = System.currentTimeMillis()): String {
         val title = com.daffyderp.rhylotic.core.model.DailyNotes.title(date)
         notes.idByTitle(title)?.let { return it }

@@ -383,7 +383,10 @@ fun EditorContent(
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val undoStore = remember { com.daffyderp.rhylotic.feature.notes.editor.UndoStore(appContext) }
     // A locked note's text must not sit in an undo file.
-    LaunchedEffect(state.isLocked, state.note?.id) { val id = state.note?.id; if (state.isLocked && id != null) undoStore.delete(id) }
+    // Refused before the editor's own save on leaving runs (that save is queued off the main thread).
+    val lockedId = state.note?.id?.takeIf { state.isLocked }
+    if (lockedId != null) remember(lockedId) { undoStore.refuse(lockedId) }
+    LaunchedEffect(state.isLocked, state.note?.id) { val id = state.note?.id ?: return@LaunchedEffect; if (state.isLocked) undoStore.refuse(id) else undoStore.allow(id) }
     LaunchedEffect(state.body) {
         // Undo, redo, restoring a version or ticking a box changes the text from outside.
         if (state.body != field.text) {

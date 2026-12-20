@@ -216,8 +216,11 @@ fun LiveMarkdownEditor(
     }
 }
 
-/** Undo histories are written one at a time, in order, off the main thread, and outlive the screen that asked. */
-internal object HistoryWrites {
+/**
+ * Undo histories are written one at a time, in order, off the main thread, and outlive the screen
+ * that asked. Public only so tests can hold the queue (to land a write after a lock, say).
+ */
+object HistoryWrites {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 }
 
