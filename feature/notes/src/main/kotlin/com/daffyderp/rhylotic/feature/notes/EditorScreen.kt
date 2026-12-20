@@ -4,8 +4,6 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
-import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
-import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
 import com.daffyderp.rhylotic.core.designsystem.RhySheet
@@ -1011,71 +1009,73 @@ fun EditorContent(
                     }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
-                        RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            // The writing tools first, in the order a draft needs them; the note's own
-                            // housekeeping (pin, cover, sharing, lock, trash) after them.
-                            RhyMenuItem("Find and replace", onClick = { menu = false; if (state.formatted) actions.onFormatted(false); replaceOpen = true; findOpen = true })
-                            if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
-                            if (canResearch) RhyMenuItem(if (showResearch) "Hide research" else "Research", onClick = { menu = false; researchOpen = !showResearch })
-                            if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
-                            RhyMenuItem("Writing tools", onClick = { menu = false; toolsOpen = true })
-                            if (sessionHere != null) RhyMenuItem("End writing session", onClick = { menu = false; endSession() })
-                            else if (!state.isLocked) RhyMenuItem("Writing session…", onClick = { menu = false; sessionDone = null; sessionSlip = true })
-                            if (state.formatted) RhyMenuItem("Drop cap", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
-                                onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
-                            ) else {
-                                RhyMenuItem("Focus mode", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(focusOn, null) },
-                                    onClick = { menu = false; reading.chooseFocus(!focusOn); focusPreview = false },
+                        // More options: a sheet of the note's actions in sections (NoteActionsSheet.kt).
+                        if (menu) NoteActionsSheet(
+                            state = remember {
+                                NoteActionsState(
+                                    writing = writing, reading = state.formatted,
+                                    pinned = state.note?.pinned == true, favourite = state.note?.favorite == true, archived = state.note?.archived == true,
+                                    locked = state.isLocked, canShare = actions.onShare != null,
+                                    canResearch = canResearch, showingResearch = showResearch,
+                                    sessionRunning = sessionHere != null,
+                                    focusMode = focusOn, typewriter = reading.typewriter, dropCap = reading.dropCap,
+                                    // Only words to comment on (the selection, or the word at the cursor).
+                                    commentable = com.daffyderp.rhylotic.core.model.CommentAnchor.quoteFor(field.text, field.selection.start, field.selection.end) != null,
+                                    canComment = canComment, openComments = comments.count { it.resolvedAt == null },
+                                    inTable = tableHere != null,
+                                    // Only with the cursor in a paragraph: on a blank line there's nothing to link to.
+                                    canLinkParagraph = state.title.isNotBlank() && com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start) != null,
+                                    hasCover = cover != null,
+                                    hasAttachments = field.text.contains("att:"),
+                                    isTemplate = state.note?.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID,
+                                    canOpenBeside = actions.onOpenBeside != null,
                                 )
-                                RhyMenuItem("Typewriter scrolling", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.typewriter, null) },
-                                    onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
-                                )
-                            }
-                            if (writing) RhyMenuItem("Full screen", onClick = { menu = false; fullScreen = true })
-                            RhyMenuItem("Version history", onClick = { menu = false; historyOpen = true })
-                            // Offered only when there are words to comment on (the selection, or the word at the cursor):
-                            // in an empty note, or with the cursor between words, the row would do nothing.
-                            val commentable = writing && canComment && com.daffyderp.rhylotic.core.model.CommentAnchor.quoteFor(field.text, field.selection.start, field.selection.end) != null
-                            if (commentable) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
-                            if (canComment) RhyMenuItem(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments",
-                                onClick = { menu = false; commentFocus = null; commentsOpen = true },
-                            )
-                            if (writing) RhyMenuItem(if (tableHere != null) "Edit table" else "Insert table",
-                                onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
-                            )
-                            // Only with the cursor in a paragraph: on a blank line (or in an empty note) there's nothing to link to.
-                            if (writing && state.title.isNotBlank() && !state.isLocked && com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start) != null) RhyMenuItem("Copy link to this paragraph",
-                                onClick = {
-                                    menu = false
-                                    com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start)?.let { m ->
+                            },
+                            onDismiss = { menu = false },
+                            onAction = { a ->
+                                menu = false
+                                when (a) {
+                                    NoteAction.PIN -> actions.onTogglePin()
+                                    NoteAction.FAVOURITE -> actions.onFavorite(state.note?.favorite != true)
+                                    NoteAction.SHARE -> shareOpen = true
+                                    NoteAction.INFO -> infoOpen = true
+                                    NoteAction.FIND_REPLACE -> { if (state.formatted) actions.onFormatted(false); replaceOpen = true; findOpen = true }
+                                    NoteAction.OUTLINE -> outlineOpen = true
+                                    NoteAction.RESEARCH -> researchOpen = !showResearch
+                                    NoteAction.EDIT_TABLE -> tableEditing = tableHere?.let { it.table to (it.start..it.end) }
+                                    NoteAction.COMMENT_ON_SELECTION -> requestComment()
+                                    NoteAction.COMMENTS -> { commentFocus = null; commentsOpen = true }
+                                    NoteAction.COPY_PARAGRAPH_LINK -> com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start)?.let { m ->
                                         if (m.body != field.text) applyEdit(Edit(m.body, field.selection.start, field.selection.end))
                                         clipboard.setText(androidx.compose.ui.text.AnnotatedString("[[${state.title}#^${m.id}]]"))
                                     }
-                                },
-                            )
-                            RhyMenuItem("Note info", onClick = { menu = false; infoOpen = true })
-                            RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
-                                onClick = { menu = false; actions.onTogglePin() },
-                            )
-                            if (!state.isLocked && !state.lockedClosed) RhyMenuItem("Remind me…", onClick = { menu = false; reminderOpen = true })
-                            DepthMenuItems(state, onSlip = { menu = false; namingVersion = null; depthSlip = it }, onFavorite = { menu = false; actions.onFavorite(it) }, onArchive = { menu = false; actions.onArchive(it) })
-                            val hasCover = cover != null
-                            RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
-                            if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
-                            RhyMenuItem("Show in Web", onClick = { menu = false; actions.onShowInWeb() })
-                            // Read once as the menu opens, never per keystroke.
-                            if (!state.lockedClosed && remember { field.text.contains("att:") }) RhyMenuItem("Attachments", onClick = { menu = false; actions.onOpenAttachments() })
-                            RhyMenuItem("Print or save as PDF", onClick = { menu = false; actions.onPrint() })
-                            if (state.isLocked) RhyMenuItem("Remove lock", onClick = { menu = false; actions.onRemoveLock() })
-                            else if (!state.lockedClosed) RhyMenuItem("Lock note…", onClick = { menu = false; lockDialog = true })
-                            // Not for locked notes: a template is an ordinary note, so it would expose the text.
-                            if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
-                                RhyMenuItem("Save as template", onClick = { menu = false; actions.onSaveAsTemplate() })
-                            }
-                            if (actions.onShare != null && !state.lockedClosed) RhyMenuItem("Share…", onClick = { menu = false; shareOpen = true })
-                            actions.onOpenBeside?.let { beside -> RhyMenuItem("Open beside…", onClick = { menu = false; beside() }) }
-                            RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; actions.onTrash() })
-                        }
+                                    NoteAction.WRITING_SESSION -> { sessionDone = null; sessionSlip = true }
+                                    NoteAction.END_WRITING_SESSION -> endSession()
+                                    NoteAction.WORD_GOAL -> goalDialog = true
+                                    NoteAction.FOCUS_MODE -> { reading.chooseFocus(!focusOn); focusPreview = false }
+                                    NoteAction.TYPEWRITER -> reading.chooseTypewriter(!reading.typewriter)
+                                    NoteAction.FULL_SCREEN -> fullScreen = true
+                                    NoteAction.DROP_CAP -> reading.chooseDropCap(!reading.dropCap)
+                                    NoteAction.LOOKS -> { namingVersion = null; depthSlip = DepthSlip.LOOKS }
+                                    NoteAction.STATUS -> { namingVersion = null; depthSlip = DepthSlip.STATUS }
+                                    NoteAction.APPEARANCE -> { namingVersion = null; depthSlip = DepthSlip.APPEARANCE }
+                                    NoteAction.SNAPSHOT -> { namingVersion = null; depthSlip = DepthSlip.SNAPSHOT }
+                                    NoteAction.COVER -> actions.onPickCover()
+                                    NoteAction.REMOVE_COVER -> actions.onRemoveCover()
+                                    NoteAction.VERSION_HISTORY -> historyOpen = true
+                                    NoteAction.REMIND -> reminderOpen = true
+                                    NoteAction.WRITING_TOOLS -> toolsOpen = true
+                                    NoteAction.SHOW_IN_WEB -> actions.onShowInWeb()
+                                    NoteAction.ATTACHMENTS -> actions.onOpenAttachments()
+                                    NoteAction.OPEN_BESIDE -> actions.onOpenBeside?.invoke()
+                                    NoteAction.SAVE_AS_TEMPLATE -> actions.onSaveAsTemplate()
+                                    NoteAction.LOCK -> lockDialog = true
+                                    NoteAction.REMOVE_LOCK -> actions.onRemoveLock()
+                                    NoteAction.ARCHIVE -> actions.onArchive(state.note?.archived != true)
+                                    NoteAction.TRASH -> actions.onTrash()
+                                }
+                            },
+                        )
                     }
                 },
 )
@@ -1651,7 +1651,7 @@ fun EditorContent(
             )
         } ?: androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp))
     }
-    if (shareOpen) ShareNoteSheet(onPick = { f -> shareOpen = false; actions.onShare?.invoke(f) }, onDismiss = { shareOpen = false })
+    if (shareOpen) ShareNoteSheet(onPick = { f -> shareOpen = false; if (f == ShareFormat.PRINT) actions.onPrint() else actions.onShare?.invoke(f) }, onDismiss = { shareOpen = false })
     if (toolsOpen && state.note != null) RhySheet(onDismissRequest = { toolsOpen = false }) {
         // Worked out off the main thread, once per opening (and again if the line changes nothing: it is the same text).
         val analysis by androidx.compose.runtime.produceState<com.daffyderp.rhylotic.core.model.WritingAnalysis.Result?>(null, field.text) {

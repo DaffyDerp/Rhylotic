@@ -106,7 +106,7 @@ class ResearchPaneUiTest {
         compose.waitForIdle()
         assertTrue(exists(pane))
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Hide research").performClick()
+        compose.onNodeWithText("Hide research").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         assertFalse(exists(pane))
     }
@@ -127,7 +127,7 @@ class ResearchPaneUiTest {
         val caret = v.selectionStart
         assertEquals("$scene Mara", compose.noteText())
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Research").performClick()
+        compose.onNodeWithText("Research").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         assertTrue(exists(pane))
         assertFalse("not a sheet over the text", exists(sheet))
@@ -165,7 +165,7 @@ class ResearchPaneUiTest {
         val v = compose.liveEditor()
         compose.runOnUiThread { v.setSelection(4, 9) } // "ferry" chosen
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Research").performClick()
+        compose.onNodeWithText("Research").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         assertTrue(exists(sheet))
         assertFalse("no side pane on a phone", exists(pane))

@@ -82,7 +82,7 @@ class VersionRestoreUndoUiTest {
         val typed = "$now More."
         assertEquals(typed, compose.noteText())
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Version history").performClick()
+        compose.onNodeWithText("Version history").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithTag("version-7").performSemanticsAction(SemanticsActions.OnClick)
         return typed
     }
@@ -112,7 +112,7 @@ class VersionRestoreUndoUiTest {
             RhyloticTheme { EditorContent(state, emptyList(), listOf(version), EditorActions(onTitle = vm::setTitle, onBody = vm::setBody, onFormatted = vm::setFormatted, onRestoreVersion = vm::restoreVersion)) }
         }
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Version history").performClick()
+        compose.onNodeWithText("Version history").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithTag("version-7").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Restore the whole version")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Restore the whole version").performSemanticsAction(SemanticsActions.OnClick)

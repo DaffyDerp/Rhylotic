@@ -122,7 +122,7 @@ class EditorThroughAppTest {
         app.settle("Write") { app.described("Note text") }
     }
 
-    /** The menu's writing tools: Find and replace, Outline, Word goal…, Focus mode, Typewriter scrolling, Full screen, Version history, Insert table. */
+    /** The menu's writing tools: Find and replace, Outline, Word goal…, Focus mode, Typewriter scrolling, Full screen, Version history; the format bar's Table. */
     @Test fun theMenusWritingTools() {
         app.start { data.notes.createNote(title = "Crossing", body = "# One\n\nThe ferry left late.\n\n# Two\n\nThe island was dark.") }
         open("Crossing")
@@ -168,13 +168,14 @@ class EditorThroughAppTest {
         app.settle("history closed") { !app.has(hasText("Version history") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
 
         caretAt(compose.noteText().length)
-        menu("Insert table")
+        // Insert table lives on the format bar and in Insert (More options keeps only Edit table).
+        app.tapDesc("Table")
         app.settle("the table editor") { app.shows("Tap a cell to type in it.", substring = true) }
         app.tapText("Cancel")
         app.settle("closed, the note untouched") { !app.shows("Tap a cell to type in it.", substring = true) && !compose.noteText().contains("|") }
     }
 
-    /** The note's housekeeping rows: Copy link to this paragraph, Pin to top/Unpin, Show in Web, Save as template, Move to trash. */
+    /** The note's housekeeping rows: Copy link to this paragraph, Pin (on and off), Show in Web, Save as template, Move to trash. */
     @Test fun theMenusNoteRows() {
         app.start { data.notes.createNote(title = "Crossing", body = "The ferry left late.\n\nThe island was dark.") }
         val id = app.db { app.data.notes.activeNotes.first() }.single().id
@@ -187,9 +188,10 @@ class EditorThroughAppTest {
         val clip = (compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
         assertTrue("the link is on the clipboard: $clip", clip.matches(Regex("""\[\[Crossing#\^[a-z0-9]+]]""")))
 
-        menu("Pin to top")
+        // Pin is a toggle along the sheet's top: on, then off again.
+        menu("Pin")
         app.settle("pinned") { app.db { app.data.notes.getNote(id)!!.pinned } }
-        menu("Unpin")
+        menu("Pin")
         app.settle("unpinned") { !app.db { app.data.notes.getNote(id)!!.pinned } }
 
         menu("Show in Web")
@@ -250,7 +252,7 @@ class EditorThroughAppTest {
         assertTrue(menuOffers("Copy link to this paragraph"))
     }
 
-    /** Read: Drop cap; a [[link]] opens its note; Linked from and Mentioned in (with Link) under the text; a tag chip comes off with a tap. */
+    /** Read: Drop cap in Read; a [[link]] opens its note; Linked from and Mentioned in (with Link) under the text; a tag chip comes off with a tap. */
     @Test fun readLinksBacklinksMentionsAndTags() {
         app.start {
             data.notes.createNote(title = "Harbour", body = "Boats rest here. See [[Lighthouse]].").let { h -> data.notes.save(data.notes.getNote(h)!!.copy(tags = listOf("coast"))) }
@@ -261,7 +263,7 @@ class EditorThroughAppTest {
         open("Lighthouse")
         app.settle("linked from and mentioned in") { app.shows("LINKED FROM") && app.shows("MENTIONED IN", substring = true) }
         val dropCap = prefs.getBoolean("dropCap", true)
-        menu("Drop cap")
+        menu("Drop cap in Read")
         app.settle("drop cap switched") { prefs.getBoolean("dropCap", true) != dropCap }
 
         app.tap(hasText("Link") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))

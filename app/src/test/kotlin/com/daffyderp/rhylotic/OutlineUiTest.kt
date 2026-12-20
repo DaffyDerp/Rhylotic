@@ -36,7 +36,7 @@ class OutlineUiTest {
         val state = SampleData.editorFormatted.copy(formatted = false, body = doc)
         compose.setContent { RhyloticTheme { EditorContent(state, emptyList(), emptyList(), EditorActions()) } }
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Outline").performClick()
+        compose.onNodeWithText("Outline").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 

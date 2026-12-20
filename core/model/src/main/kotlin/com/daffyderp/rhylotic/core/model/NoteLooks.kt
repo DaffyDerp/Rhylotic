@@ -10,6 +10,8 @@ package com.daffyderp.rhylotic.core.model
  *     font: sans            per-note appearance: serif, sans or mono
  *     font-size: 115        per cent of the reading size
  *     width: narrow         narrow, normal or wide page
+ *     line-height: airy     tight, normal or airy lines
+ *     paper: laid           a texture behind the page: none, laid or cotton
  */
 object NoteLooks {
     const val ICON = "icon"
@@ -18,6 +20,8 @@ object NoteLooks {
     const val FONT = "font"
     const val SIZE = "font-size"
     const val WIDTH = "width"
+    const val LINE_HEIGHT = "line-height"
+    const val PAPER = "paper"
 
     /** The looks and status, read from [md]'s front matter (cheap: only the leading block is read). */
     data class Looks(val icon: String? = null, val color: String? = null, val status: String? = null)
@@ -49,19 +53,30 @@ object NoteLooks {
             font = one(FONT)?.let { f -> FontChoice.entries.firstOrNull { it.name.equals(f, true) || it.label.equals(f, true) } },
             sizePercent = one(SIZE)?.removeSuffix("%")?.trim()?.toIntOrNull()?.takeIf { it in NoteAppearance.SIZES.first()..NoteAppearance.SIZES.last() },
             width = one(WIDTH)?.let { w -> PageWidth.entries.firstOrNull { it.key == w } },
+            lineSpacing = one(LINE_HEIGHT)?.let { l -> LineSpacing.entries.firstOrNull { it.key == l } },
+            paper = one(PAPER)?.let { k -> NotePaper.entries.firstOrNull { it.key == k } },
         )
     }
 
     fun setAppearance(md: String, a: NoteAppearance): String {
         var out = write(md, FONT, a.font?.name?.lowercase())
         out = write(out, SIZE, a.sizePercent?.takeIf { it != 100 }?.toString())
-        return write(out, WIDTH, a.width?.takeIf { it != PageWidth.NORMAL }?.key)
+        out = write(out, WIDTH, a.width?.takeIf { it != PageWidth.NORMAL }?.key)
+        out = write(out, LINE_HEIGHT, a.lineSpacing?.takeIf { it != LineSpacing.NORMAL }?.key)
+        return write(out, PAPER, a.paper?.takeIf { it != NotePaper.NONE }?.key)
     }
 }
 
-/** A note's own font, size and page width, over the app's choices; null means "as the app is set". */
-data class NoteAppearance(val font: FontChoice? = null, val sizePercent: Int? = null, val width: PageWidth? = null) {
-    val isDefault: Boolean get() = font == null && (sizePercent == null || sizePercent == 100) && (width == null || width == PageWidth.NORMAL)
+/** A note's own font, size, page width, line spacing and paper, over the app's choices; null means "as the app is set". */
+data class NoteAppearance(
+    val font: FontChoice? = null,
+    val sizePercent: Int? = null,
+    val width: PageWidth? = null,
+    val lineSpacing: LineSpacing? = null,
+    val paper: NotePaper? = null,
+) {
+    val isDefault: Boolean get() = font == null && (sizePercent == null || sizePercent == 100) && (width == null || width == PageWidth.NORMAL) &&
+        (lineSpacing == null || lineSpacing == LineSpacing.NORMAL) && (paper == null || paper == NotePaper.NONE)
     val scale: Float get() = (sizePercent ?: 100) / 100f
 
     companion object {
@@ -76,6 +91,24 @@ enum class PageWidth(val key: String, val label: String, val factor: Float) {
     NARROW("narrow", "Narrow", 0.8f),
     NORMAL("normal", "Normal", 1f),
     WIDE("wide", "Wide", 1.3f),
+}
+
+/** How far apart a note's lines sit, as a share of the reading line height (1.55 em at Normal). */
+enum class LineSpacing(val key: String, val label: String, val factor: Float) {
+    TIGHT("tight", "Tight", 0.88f),
+    NORMAL("normal", "Normal", 1f),
+    AIRY("airy", "Airy", 1.18f),
+}
+
+/**
+ * A texture drawn behind a note's page, under its words: Laid (the fine ribs and wider chain lines
+ * of laid writing paper) or Cotton (soft mottling and stray fibres of rag paper). Kept faint enough
+ * that every theme's text keeps its contrast.
+ */
+enum class NotePaper(val key: String, val label: String) {
+    NONE("none", "None"),
+    LAID("laid", "Laid"),
+    COTTON("cotton", "Cotton"),
 }
 
 /** Status labels: four offered, any other word kept as the writer typed it. */

@@ -102,9 +102,10 @@ fun StatusPill(status: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * One note's own appearance over the app's (More → Appearance): its reading face and size, and
- * how wide its page is. Read and Write both draw their words from [Rhy.type]`.reading` and
- * [Rhy.spacing]`.readingWidth`, so providing them here changes both.
+ * One note's own appearance over the app's (More → Appearance): its reading face, size and line
+ * spacing, how wide its page is, and the paper under it. Read and Write both draw their words from
+ * [Rhy.type]`.reading` and [Rhy.spacing]`.readingWidth`, and the note's [RhyScaffold] draws
+ * [LocalNotePaper], so providing them here changes both.
  */
 @Composable
 fun NoteAppearanceScope(appearance: NoteAppearance, content: @Composable () -> Unit) {
@@ -116,7 +117,8 @@ fun NoteAppearanceScope(appearance: NoteAppearance, content: @Composable () -> U
         if (appearance.isDefault) return@remember baseType
         val t = appearance.font?.let { rhyType(it.family()) } ?: baseType
         val k = appearance.scale
-        t.copy(reading = t.reading.copy(fontSize = t.reading.fontSize * k, lineHeight = t.reading.lineHeight * k))
+        val lines = appearance.lineSpacing?.factor ?: 1f
+        t.copy(reading = t.reading.copy(fontSize = t.reading.fontSize * k, lineHeight = t.reading.lineHeight * k * lines))
     }
     // Narrow narrows the page on a phone too (where the measure is the screen): to 84% of the window.
     val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
@@ -126,5 +128,5 @@ fun NoteAppearanceScope(appearance: NoteAppearance, content: @Composable () -> U
         val measure = if (w == com.daffyderp.rhylotic.core.model.PageWidth.NARROW) minOf(baseSpacing.readingWidth * w.factor, screen * 0.84f) else baseSpacing.readingWidth * w.factor
         baseSpacing.copy(readingWidth = measure)
     }
-    CompositionLocalProvider(LocalRhyType provides type, LocalSpacing provides spacing, content = content)
+    CompositionLocalProvider(LocalRhyType provides type, LocalSpacing provides spacing, LocalNotePaper provides (appearance.paper ?: com.daffyderp.rhylotic.core.model.NotePaper.NONE), content = content)
 }

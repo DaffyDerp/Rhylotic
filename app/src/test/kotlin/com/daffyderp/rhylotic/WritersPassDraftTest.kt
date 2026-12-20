@@ -79,7 +79,7 @@ class WritersPassDraftTest {
     private fun menu(item: String) {
         tap(hasContentDescription("More options"))
         settle("the menu item $item") { has(hasText(item)) }
-        compose.onNodeWithText(item).performClick(); taps++
+        compose.onNodeWithText(item).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); taps++
         idle()
     }
 

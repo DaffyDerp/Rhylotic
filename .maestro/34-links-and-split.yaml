@@ -36,6 +36,9 @@ tags: [journey]
 
 # Split view.
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Open beside…"
+    direction: DOWN
 - tapOn: "Open beside…"
 - extendedWaitUntil:
     visible: "Open beside: a note’s title"

@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,7 +33,7 @@ class BlockRefUiTest {
         compose.runOnUiThread { compose.liveEditor().setSelection(body.indexOf("ferry")) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Copy link to this paragraph").performClick()
+        compose.onNodeWithText("Copy link to this paragraph").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         val text = compose.noteText()
         val id = Regex("""\^([a-z0-9]+)$""").find(text)!!.groupValues[1]

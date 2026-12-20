@@ -16,6 +16,9 @@ tags: [journey, writing-tools]
 - inputText: "The harbour was quiet. Boats lay still. When the harbour master finally came down the long stone steps to the water with his lamp and his ledger and his old grey dog we had already been waiting for an hour in the rain. We went to the harbour office."
 - hideKeyboard
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Writing tools"
+    direction: DOWN
 - tapOn: "Writing tools"
 - extendedWaitUntil:
     visible:
@@ -40,6 +43,9 @@ tags: [journey, writing-tools]
     id: "long-sentences-slip"
 # The most used word finds itself.
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Writing tools"
+    direction: DOWN
 - tapOn: "Writing tools"
 - scrollUntilVisible:
     element:

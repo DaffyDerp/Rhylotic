@@ -121,6 +121,9 @@ object RhyIcons {
     val SmartFolder: ImageVector by lazy { build("SmartFolder", false, SmartFolder_PARTS) }
     val Palette: ImageVector by lazy { build("Palette", false, Palette_PARTS) }
     val TextSize: ImageVector by lazy { build("TextSize", false, TextSize_PARTS) }
+    val Share: ImageVector by lazy { build("Share", false, Share_PARTS) }
+    val Expand: ImageVector by lazy { build("Expand", false, Expand_PARTS) }
+    val Comment: ImageVector by lazy { build("Comment", false, Comment_PARTS) }
 
     private val Close_PARTS = listOf(P(false, "M6.5 6.5Q11.8 11.7 17.5 17.5", 1.5f), P(false, "M17.5 6.5Q12.2 11.9 6.5 17.5", 1.5f))
     private val Add_PARTS = listOf(P(false, "M12 5v14", 1.75f), P(false, "M5 12h14", 1.35f))
@@ -229,6 +232,9 @@ object RhyIcons {
     private val SmartFolder_PARTS = listOf(P(false, "M12.6 19.5H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2A1.7 1.7 0 0 1 5.2 5.5h4l2 2h7.6a1.7 1.7 0 0 1 1.7 1.7v3", 1.5f), P(false, "M3.8 10.2h16.4", 1.0499999999999998f), P(true, "M17.4 12.4c.3 2.1.9 2.7 3 3-2.1.3-2.7.9-3 3-.3-2.1-.9-2.7-3-3 2.1-.3 2.7-.9 3-3z", 0f))
     private val Palette_PARTS = listOf(P(false, "M12 4C7.3 4 4 7.4 4 11.6 4 15.8 7.4 20 11.3 20c1.3 0 1.9-.8 1.9-1.7 0-1.2-1-1.5-1-2.6 0-.9.7-1.5 1.7-1.5h2.2c2.3 0 3.9-1.6 3.9-3.9C20 6.9 16.4 4 12 4z", 1.5f), P(true, "M6.95 11.2a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(true, "M9.15 7.9a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(true, "M12.95 7.9a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(true, "M15.15 10.9a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f))
     private val TextSize_PARTS = listOf(P(false, "M3.8 18.6 8.4 6l4.6 12.6", 1.5f), P(false, "M5.6 14.2h5.6", 1.35f), P(false, "M14.4 15.8a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0z", 1.5f), P(false, "M19.8 12.8v5.8", 1.75f))
+    private val Share_PARTS = listOf(P(false, "M8.6 8.4L12 5l3.4 3.4", 1.5f), P(false, "M12 5.4v9.4", 1.75f), P(false, "M8.2 10.6H6.6A1.6 1.6 0 0 0 5 12.2v6.2A1.6 1.6 0 0 0 6.6 20h10.8a1.6 1.6 0 0 0 1.6-1.6v-6.2a1.6 1.6 0 0 0-1.6-1.6h-1.6", 1.5f))
+    private val Expand_PARTS = listOf(P(false, "M4.6 9.2V4.6h4.6", 1.5f), P(false, "M14.8 4.6h4.6v4.6", 1.5f), P(false, "M19.4 14.8v4.6h-4.6", 1.5f), P(false, "M9.2 19.4H4.6v-4.6", 1.5f), P(false, "M5 5l4 4", 1.15f), P(false, "M19 5l-4 4", 1.15f), P(false, "M19 19l-4-4", 1.15f), P(false, "M5 19l4-4", 1.15f))
+    private val Comment_PARTS = listOf(P(false, "M5.6 4.8h12.8a1.6 1.6 0 0 1 1.6 1.6v8.2a1.6 1.6 0 0 1-1.6 1.6h-7.2l-4.4 3.4v-3.4H5.6A1.6 1.6 0 0 1 4 14.6V6.4a1.6 1.6 0 0 1 1.6-1.6z", 1.5f), P(false, "M8 9.2h8", 1.15f), P(false, "M8 12.2h5.2", 1.15f))
 
     private class P(val fill: Boolean, val d: String, val w: Float)
 

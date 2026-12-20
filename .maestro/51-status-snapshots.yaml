@@ -57,6 +57,9 @@ tags: [journey, depth]
 - tapOn:
     id: "snapshot-save"
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Version history"
+    direction: DOWN
 - tapOn: "Version history"
 - extendedWaitUntil:
     visible: "before the big rewrite"

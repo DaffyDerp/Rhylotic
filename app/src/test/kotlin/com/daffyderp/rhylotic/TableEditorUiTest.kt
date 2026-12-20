@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -36,7 +37,7 @@ class TableEditorUiTest {
         compose.runOnUiThread { compose.liveEditor().setSelection(body.indexOf("3200")) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Edit table").performClick()
+        compose.onNodeWithText("Edit table").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Row 1, column 2").performTextReplacement("3,450")
         compose.onNodeWithText("Add row below").performScrollTo().performClick()
@@ -55,8 +56,8 @@ class TableEditorUiTest {
         open("Notes for the chapter.")
         compose.runOnUiThread { compose.liveEditor().setSelection("Notes for the chapter.".length) }
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Insert table").performClick()
+        // The format bar's Table (More options no longer repeats it).
+        compose.onNodeWithContentDescription("Table").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Insert table").performScrollTo().performClick()
         compose.waitForIdle()
@@ -70,7 +71,7 @@ class TableEditorUiTest {
         compose.runOnUiThread { compose.liveEditor().setSelection(body.indexOf("One")) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Edit table").performClick()
+        compose.onNodeWithText("Edit table").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithContentDescription("Row 1, column 1").performTextReplacement("Changed")
         compose.onNodeWithText("Cancel").performScrollTo().performClick()
         compose.waitForIdle()

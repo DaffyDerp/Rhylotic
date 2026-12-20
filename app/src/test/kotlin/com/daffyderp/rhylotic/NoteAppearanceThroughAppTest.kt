@@ -84,4 +84,41 @@ class NoteAppearanceThroughAppTest {
         assertEquals(before, runBlocking { app.data.notes.getNote(id)!!.body })
         assertEquals(FontChoice.SANS, NoteLooks.appearance(compose.noteText()).font)
     }
+
+    /** Line spacing and paper, through the same slip: the writing view's lines open up, the paper is drawn behind Write and Read. */
+    @Test fun aNoteCarriesItsOwnLineSpacingAndPaper() {
+        foldHome(compose.activity)
+        val id = runBlocking { app.data.settings.setOnboarded(true); app.data.notes.createNote(title = "Salt road", body = "The carts went down to the pans at first light.") }
+        app.settle("the list") { app.hasMerged(hasText("Salt road", substring = true) and hasClickAction()) }
+        app.tap(hasText("Salt road", substring = true) and hasClickAction())
+        app.settle("the note") { app.has(hasContentDescription("More options")) }
+        if (!app.has(hasContentDescription("Note text"))) app.write()
+        val lines0 = compose.liveEditor().lineSpacingMultiplier
+        assertTrue("no paper yet", !app.has(hasTestTag("note-paper-laid")))
+        app.menu("Appearance…")
+        app.settle("the slip") { app.has(hasTestTag("appearance-slip")) }
+        chooseText("Airy")
+        chooseText("Laid")
+        app.settle("airier lines and laid paper behind the slip") { compose.liveEditor().lineSpacingMultiplier > lines0 * 1.1f && app.has(hasTestTag("note-paper-laid")) }
+        app.tap(hasTestTag("appearance-done"))
+        app.settle("kept in the front matter") {
+            runBlocking { app.data.notes.getNote(id)!!.body }.let { "line-height: airy" in it && "paper: laid" in it }
+        }
+        assertEquals(com.daffyderp.rhylotic.core.model.LineSpacing.AIRY, NoteLooks.appearance(compose.noteText()).lineSpacing)
+        // Read is on the same paper.
+        app.read()
+        app.settle("the read page") { app.has(hasTestTag("read-page")) }
+        assertTrue("laid paper behind Read", app.has(hasTestTag("note-paper-laid")))
+        // Tight and no paper take the keys away again.
+        app.write()
+        app.menu("Appearance…")
+        app.settle("the slip again") { app.has(hasTestTag("appearance-slip")) }
+        chooseText("Tight")
+        chooseText("None")
+        app.tap(hasTestTag("appearance-done"))
+        app.settle("tight, and the paper gone") {
+            runBlocking { app.data.notes.getNote(id)!!.body }.let { "line-height: tight" in it && "paper:" !in it } && !app.has(hasTestTag("note-paper-laid"))
+        }
+        assertTrue("tighter than at first", compose.liveEditor().lineSpacingMultiplier < lines0)
+    }
 }
