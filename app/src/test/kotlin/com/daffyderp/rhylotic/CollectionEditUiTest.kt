@@ -111,7 +111,7 @@ class CollectionEditUiTest {
         // The table now shows only what's being read, with the filter as a removable chip.
         compose.onNodeWithText("Status is Reading").assertExists()
         compose.onNodeWithText("Piranesi").assertExists()
-        assertTrue(compose.onAllNodes(hasText("The Overstory")).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText("Middlemarch")).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithContentDescription("Remove filter").performClick()
         assertTrue(c().views.first { it.id == c().view }.filters.isEmpty())
     }
@@ -129,8 +129,8 @@ class CollectionEditUiTest {
     @Test fun dragACardOntoAnotherColumn() {
         var moved: Triple<String, CollectionField, PropValue?>? = null
         compose.setContent { RhyloticTheme { CollectionContent(SampleData.collection(ViewType.BOARD), CollectionActions(onSetValue = { id, f, v -> moved = Triple(id, f, v) }), today) } }
-        // The Overstory is in "Want to read", the first column; carry it right into "Reading".
-        compose.onNodeWithText("The Overstory").performTouchInput {
+        // Middlemarch is in "Want to read", the first column; carry it right into "Reading".
+        compose.onNodeWithText("Middlemarch").performTouchInput {
             down(center)
             moveBy(Offset.Zero, delayMillis = viewConfiguration.longPressTimeoutMillis + 100)
             repeat(9) { moveBy(Offset(20.dp.toPx(), 0f), delayMillis = 16) } // 180dp: into the next column, short of the scrolling edge

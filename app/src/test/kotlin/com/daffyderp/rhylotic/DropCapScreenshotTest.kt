@@ -37,25 +37,25 @@ class DropCapScreenshotTest {
 
     /** A chapter opening; the body repeats the title as its first heading, as imported notes often do. */
     private val chapter = """
-        # The north bed
+        # The crossing
 
-        Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, staked against the wind that comes over the field in March. The soil there is heavy, so each hole got a spadeful of grit and a little leaf mould before planting. See [[Seed list]] for what is left to sow.
+        Mara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail while the harbour lights went out one by one behind her. The deck was wet, so she kept to the lee of the wheelhouse until the bell rang for the open water. See [[Character notes]] for who else was aboard.
 
-        By noon the light had gone round to the gate and the bed was in shadow again, which is what they want. Next year the sweet peas go on the south fence instead.
+        By midnight the wind had gone round to the east and the boat was pitching again, which is what the old pilots warned her about. Next draft, Tom Calloway meets her on the quay instead.
 
         ## To do
-        - [ ] Order *Digitalis* seed
-        - [ ] Mend the gate
+        - [ ] Rename *Calloway* in chapter 2
+        - [ ] Check the March tide tables
     """.trimIndent()
 
-    private val quoted = chapter.replace("Moved the foxgloves", "\u201CMove the foxgloves,\u201D she said, so I moved the foxgloves")
+    private val quoted = chapter.replace("Mara took the night ferry", "\u201CTake the night ferry,\u201D he said, so Mara took the night ferry")
 
-    private val short = "# The north bed\n\nMoved the foxgloves to the shade.\n\nThe rest of the bed stays as it is until the frost has passed and the soil is dry enough to work."
+    private val short = "# The crossing\n\nMara took the night ferry.\n\nThe rest of the chapter stays as it is until the island scenes are drafted and the timeline is fixed."
 
     private fun shoot(name: String, size: Size, theme: ThemeChoice = ThemeChoice.LIGHT, font: FontChoice = FontChoice.SERIF, scale: Float = 1f, body: String = chapter) {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         RuntimeEnvironment.setFontScale(scale)
-        val state = SampleData.editorFormatted.copy(title = "The north bed", body = body)
+        val state = SampleData.editorFormatted.copy(title = "The crossing", body = body)
         captureRoboImage("build/outputs/roborazzi/DropCap/$name.png") {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 RhyloticTheme(theme = theme, font = font) {

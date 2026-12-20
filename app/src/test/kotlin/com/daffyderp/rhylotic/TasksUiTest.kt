@@ -44,8 +44,8 @@ class TasksUiTest {
         var ticked: TaskItem? = null
         var added: Pair<String, TaskLine.When?>? = null
         compose.setContent { RhyloticTheme { TasksContent(TasksUi.Ready(SampleData.tasks), TasksActions(onToggle = { ticked = it }, onAdd = { t, d -> added = t to d }), today, now = LocalTime.of(9, 0)) } }
-        compose.onNodeWithContentDescription("Water the ferns").performClick()
-        assertEquals("fern01", ticked!!.id)
+        compose.onNodeWithContentDescription("Back up the manuscript").performClick()
+        assertEquals("backup", ticked!!.id)
         compose.onNode(hasSetTextAction() and hasText("Add a task")).performTextInput("Hone the cleaver")
         compose.onAllNodes(hasText("Tomorrow"))[0].performClick() // the chip, above the task rows
         compose.onNodeWithContentDescription("Add task").performClick()
@@ -54,7 +54,7 @@ class TasksUiTest {
 
     @Test fun timedTaskLaterTodayIsNotOverdueButEarlierOneIs() {
         compose.setContent { RhyloticTheme { TasksContent(TasksUi.Ready(SampleData.tasks), today = today, now = LocalTime.of(9, 0)) } }
-        // At 9:00 the 8:30 ferns are late (with Wednesday's knife); the 2:00 PM whetstone is still today.
+        // At 9:00 the 8:30 backup is late (with Wednesday's knife); the 2:00 PM whetstone is still today.
         compose.onNodeWithText("Overdue  ·  2").assertExists()
         compose.onNodeWithText("Today  ·  1").assertExists()
     }
@@ -69,8 +69,8 @@ class TasksUiTest {
 
     @Test fun sheetRejectsRepeatsItCantReadAndSavesOnesItCan() {
         var saved: Map<String, String?>? = null
-        val fern = SampleData.tasks.first { it.id == "fern01" }
-        compose.setContent { RhyloticTheme { TaskSheetContent(fern, today, TasksActions(onUpdate = { _, ch, _ -> saved = ch }), onDone = {}) } }
+        val backup = SampleData.tasks.first { it.id == "backup" }
+        compose.setContent { RhyloticTheme { TaskSheetContent(backup, today, TasksActions(onUpdate = { _, ch, _ -> saved = ch }), onDone = {}) } }
         compose.onNode(hasSetTextAction() and hasText("every 3 days")).performTextReplacement("whenever")
         compose.onNodeWithText("Not a repeat I understand yet.").assertExists()
         compose.onNode(hasText("Done") and hasClickAction()).assertIsNotEnabled()

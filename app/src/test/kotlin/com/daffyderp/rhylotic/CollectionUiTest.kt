@@ -31,13 +31,13 @@ class CollectionUiTest {
     @Test fun boardCardMovesToAnotherColumn() {
         var moved: Triple<String, CollectionField, PropValue?>? = null
         compose.setContent { RhyloticTheme { CollectionContent(SampleData.collection(ViewType.BOARD), CollectionActions(onSetValue = { id, f, v -> moved = Triple(id, f, v) }), today) } }
-        compose.onNodeWithContentDescription("Move The Overstory").performClick()
+        compose.onNodeWithContentDescription("Move Middlemarch").performClick()
         compose.onNode(hasText("Reading") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals("b2", moved!!.first)
         assertEquals("status", moved!!.second.key)
         assertEquals(PropValue.One("Reading"), moved!!.third)
         // TalkBack hears where it went.
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("Moved The Overstory to Reading")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Moved Middlemarch to Reading")).assertExists()
     }
 
     @Test fun tableRowsOpenTheirNote() {

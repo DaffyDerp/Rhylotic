@@ -73,34 +73,34 @@ class ScreenshotTest {
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
         "editor-find" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "the") },
-        "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/seeds/heirloom-tomatoes", {}, {}) } },
+        "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/tides/harbour-1962", {}, {}) } },
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         "editor-image" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
                 EditorContent(
-                    SampleData.editorFormatted.copy(body = "Pressed this one in October.\n\n![A fern frond](att:fern)\n\nThe frond is about 30 cm."),
+                    SampleData.editorFormatted.copy(body = "Drew this at the quay in October.\n\n![Harbour sketch](att:harbour)\n\nThe view from the ferry's rail, for chapter 3."),
                     emptyList(), emptyList(), EditorActions(),
                 )
             }
         },
         "editor-link-autocomplete" to {
-            val body = "Moved the foxgloves. See [[Se"
+            val body = "Mara takes the night ferry. See [[Ch"
             EditorContent(
                 SampleData.editorRaw.copy(body = body),
                 emptyList(), emptyList(),
-                EditorActions(suggestTitles = { listOf("Seed list", "Seed swap 2026", "Sweet pea trial") }),
+                EditorActions(suggestTitles = { listOf("Character notes", "Chapter outline", "Chapter 3 draft") }),
                 initialCursor = body.length,
             )
         },
         "editor-embed" to {
             CompositionLocalProvider(
                 LocalNoteLookup provides com.daffyderp.rhylotic.feature.notes.NoteLookup { t ->
-                    if (t == "Seed list") com.daffyderp.rhylotic.feature.notes.EmbeddedNoteText("Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium") else null
+                    if (t == "Character notes") com.daffyderp.rhylotic.feature.notes.EmbeddedNoteText("Character notes", "- Mara Quinn\n- Tom Calloway\n- Edie") else null
                 },
             ) {
                 EditorContent(
-                    SampleData.editorFormatted.copy(body = "Sowing this weekend:\n\n![[Seed list]]\n\nAnd the plan:\n\n![[Spring plan]]"),
+                    SampleData.editorFormatted.copy(body = "Who is on the ferry:\n\n![[Character notes]]\n\nAnd the plan:\n\n![[Chapter outline]]"),
                     emptyList(), emptyList(), EditorActions(),
                 )
             }
@@ -108,7 +108,7 @@ class ScreenshotTest {
         "editor-cover" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
                 EditorContent(
-                    SampleData.editorFormatted.copy(body = "---\ncover: att:fern\n---\nPressed in October; the frond is about 30 cm.\n\n## Where\nNorth bed, by the wall."),
+                    SampleData.editorFormatted.copy(body = "---\ncover: att:harbour\n---\nDrawn at the quay in October, the morning the ferry was late.\n\n## Where\nThe harbour wall, looking east."),
                     emptyList(), emptyList(), EditorActions(),
                 )
             }
@@ -157,7 +157,7 @@ class ScreenshotTest {
         "tasks-calendar" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), initialCalendar = true, now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         "tasks-empty" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(emptyList()), today = java.time.LocalDate.of(2026, 12, 18), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         "tasks-loading" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Loading, actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
-        "task-sheet" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.TaskSheetContent(SampleData.tasks.first { it.id == "fern01" }, java.time.LocalDate.of(2026, 12, 18), com.daffyderp.rhylotic.feature.notes.TasksActions(), onDone = {}) } },
+        "task-sheet" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.TaskSheetContent(SampleData.tasks.first { it.id == "backup" }, java.time.LocalDate.of(2026, 12, 18), com.daffyderp.rhylotic.feature.notes.TasksActions(), onDone = {}) } },
         "capture" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Knife intake\nMrs. Ortiz, paring knife, chipped tip", false, listOf(com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Photo 1.jpg", "image/jpeg"), com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Voice note.m4a", "audio/mp4", 42_000)), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-recording" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("", false, emptyList(), 17_000, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-task" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Call the supplier about whetstones", true, emptyList(), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
@@ -167,7 +167,7 @@ class ScreenshotTest {
             com.daffyderp.rhylotic.feature.notes.ActivityContent(
                 listOf(
                     com.daffyderp.rhylotic.core.data.ActivityEntry(7, base + 5 * h, com.daffyderp.rhylotic.core.data.ActivityKind.BACKED_UP, null, "Rhylotic backup 2026-12-18.sealed", null),
-                    com.daffyderp.rhylotic.core.data.ActivityEntry(6, base + 4 * h, com.daffyderp.rhylotic.core.data.ActivityKind.EDITED, "n1", "The north bed", null),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(6, base + 4 * h, com.daffyderp.rhylotic.core.data.ActivityKind.EDITED, "n1", "The crossing", null),
                     com.daffyderp.rhylotic.core.data.ActivityEntry(5, base + 2 * h, com.daffyderp.rhylotic.core.data.ActivityKind.TRASHED, "n2", "Old idea", null),
                     com.daffyderp.rhylotic.core.data.ActivityEntry(4, base + h, com.daffyderp.rhylotic.core.data.ActivityKind.CREATED, "n3", "Knife intake", null),
                     com.daffyderp.rhylotic.core.data.ActivityEntry(3, base - 20 * h, com.daffyderp.rhylotic.core.data.ActivityKind.IMPORTED, null, "410 new, 0 updated", "57 attachments"),
@@ -281,9 +281,9 @@ object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolv
             val x = 200f + i * 42f; val y = 460f - i * 40f
             c.drawLine(x, y, x - 60f, y - 70f, stem); c.drawLine(x, y, x + 70f, y + 40f, stem)
         }
-        java.io.File.createTempFile("fern", ".png").apply { outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        java.io.File.createTempFile("harbour", ".png").apply { outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
-    override fun file(id: String) = if (id == "fern") file else null
+    override fun file(id: String) = if (id == "harbour") file else null
     override fun open(id: String) {}
 }
 
