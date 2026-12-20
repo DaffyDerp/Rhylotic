@@ -227,10 +227,11 @@ internal fun inline(
         val g = m.groupValues
         when {
             g[1].isNotEmpty() -> {
-                val target = g[1].substringBefore('#').trim()
-                withLink(LinkAnnotation.Clickable("wiki:$target", linkStyle) { onWikiLink(target) }) {
-                    append(g[2].ifEmpty { g[1] })
-                }
+                // The whole target goes to the handler (a #heading or #^block anchor included); the
+                // words shown are the alias, or the title with a heading after a ›.
+                val target = g[1].trim()
+                val shown = g[2].ifEmpty { target.substringBefore("#^").replace("#", " › ") }
+                withLink(LinkAnnotation.Clickable("wiki:$target", linkStyle) { onWikiLink(target) }) { append(shown) }
             }
             g[4].isNotEmpty() -> {
                 val url = g[4]
@@ -494,6 +495,8 @@ const val MAX_EMBED_DEPTH = 2
 
 /** Just the part of [md] under [heading], down to the next heading of the same or a higher level. */
 internal fun sectionOf(md: String, heading: String): String? {
+    // `^id` names one block rather than a heading's section.
+    if (heading.startsWith("^")) return com.daffyderp.rhylotic.core.model.BlockRefs.block(md, heading.drop(1))
     val lines = sourceLines(md)
     val start = lines.indexOfFirst { l -> headingRe.find(l.trim())?.groupValues?.get(2)?.trim().equals(heading.trim(), ignoreCase = true) }
     if (start < 0) return null

@@ -151,6 +151,8 @@ fun EditorScreen(
     /** Ctrl+Shift+F: search every note. */
     onSearchAll: () -> Unit = {},
     onQuickSwitch: () -> Unit = {},
+    /** Opens a note showing [find] (a linked heading or block). */
+    onOpenNoteAt: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
@@ -167,6 +169,20 @@ fun EditorScreen(
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
+    /**
+     * Follows `[[Title]]`, `[[Title#Heading]]` or `[[Title#^block]]`: a missing note is made (by its
+     * title, never with the anchor in it); an anchor opens the note at those words.
+     */
+    suspend fun openLink(target: String) {
+        val title = target.substringBefore('#').trim()
+        val anchor = target.substringAfter('#', "").trim()
+        val id = vm.resolveLink(title)
+        if (anchor.isEmpty()) { onOpenNote(id); return }
+        val body = data.notes.getNote(id)?.body.orEmpty()
+        val words = if (anchor.startsWith("^")) com.daffyderp.rhylotic.core.model.BlockRefs.block(body, anchor.drop(1)) else anchor
+        val find = words?.let { w -> Markdown.preview(w, 400).split(Regex("\\s+")).filter { it.isNotBlank() }.take(6).joinToString(" ") }
+        if (find.isNullOrBlank()) onOpenNote(id) else onOpenNoteAt(id, find)
+    }
 
     DisposableEffect(Unit) { onDispose { vm.flush() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
@@ -245,7 +261,7 @@ fun EditorScreen(
                 onRedo = vm::redo,
                 onTogglePin = { scope.launch { vm.togglePin() } },
                 onTrash = { scope.launch { vm.trash(); onBack() } },
-                onWikiLink = { title -> scope.launch { onOpenNote(vm.resolveLink(title)) } },
+                onWikiLink = { target -> scope.launch { openLink(target) } },
                 onOpenNote = onOpenNote,
                 onRestoreVersion = vm::restoreVersion,
                 onAddTag = vm::addTag,
@@ -383,6 +399,7 @@ fun EditorContent(
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
     var outlineOpen by remember { mutableStateOf(false) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     /** The table being edited as a grid, and where it is in the text (null range: a new one). */
     var tableEditing by remember { mutableStateOf<Pair<com.daffyderp.rhylotic.core.model.MarkdownTable, IntRange?>?>(null) }
     val tableHere = remember(field.text, field.selection.start) { com.daffyderp.rhylotic.core.model.MarkdownTable.at(field.text, field.selection.start) }
@@ -506,6 +523,16 @@ fun EditorContent(
                                 )
                             }
                             if (writing) DropdownMenuItem(text = { Text("Outline") }, onClick = { menu = false; outlineOpen = true })
+                            if (writing && state.title.isNotBlank() && !state.isLocked) DropdownMenuItem(
+                                text = { Text("Copy link to this paragraph") },
+                                onClick = {
+                                    menu = false
+                                    com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start)?.let { m ->
+                                        if (m.body != field.text) applyEdit(Edit(m.body, field.selection.start, field.selection.end))
+                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString("[[${state.title}#^${m.id}]]"))
+                                    }
+                                },
+                            )
                             if (writing) DropdownMenuItem(
                                 text = { Text(if (tableHere != null) "Edit table" else "Insert table") },
                                 onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
