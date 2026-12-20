@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyFeatures
 import com.daffyderp.rhylotic.core.designsystem.RhyFonts
+import com.daffyderp.rhylotic.core.designsystem.highlightWash
 
 /**
  * The live-preview Markdown editor as a composable, speaking [TextFieldValue] so screens can use
@@ -85,6 +86,10 @@ fun LiveMarkdownEditor(
     /** The note's title: an opening heading that repeats it is folded off the cursor line. */
     title: String? = null,
     onView: (LiveEditText) -> Unit = {},
+    /** Esc on a hardware keyboard: true if it put something away. */
+    onEscape: (() -> Boolean)? = null,
+    /** The selection menu's writing tools; null leaves the menu as the platform's (and Comment). */
+    onSelectionAction: ((action: SelectionAction, start: Int, end: Int) -> Unit)? = null,
 ) {
     val theme = rememberLiveTheme()
     val latestChange = rememberUpdatedState(onValueChange)
@@ -96,6 +101,8 @@ fun LiveMarkdownEditor(
     val latestCommentRequest = rememberUpdatedState(onCommentRequest)
     val latestSave = rememberUpdatedState(saveHistory)
     val latestHistoryState = rememberUpdatedState(onHistoryState)
+    val latestEscape = rememberUpdatedState(onEscape)
+    val latestSelectionAction = rememberUpdatedState(onSelectionAction)
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
@@ -135,6 +142,8 @@ fun LiveMarkdownEditor(
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
                 v.onCommentTap = { id -> latestCommentTap.value?.invoke(id) }
                 v.onHistoryState = { u, r -> latestHistoryState.value?.invoke(u, r) }
+                v.onEscape = { latestEscape.value?.invoke() == true }
+                if (onSelectionAction != null) v.onSelectionAction = { a, s, e -> latestSelectionAction.value?.invoke(a, s, e) }
                 onView(v)
             }
             if (header == null) return@traced v
@@ -270,7 +279,7 @@ fun rememberLiveTheme(): LiveTheme {
         LiveTheme(
             ink = p.ink.toArgb(), inkSoft = p.inkSoft.toArgb(), inkFaint = p.inkFaint.toArgb(),
             accent = p.accent.toArgb(), onAccent = p.onAccent.toArgb(), accentWash = p.accentWash.toArgb(),
-            highlight = p.giltWash.toArgb(), codeWell = p.sunken.toArgb(),
+            highlight = p.highlightWash("yellow").toArgb(), codeWell = p.sunken.toArgb(),
             match = p.giltWash.toArgb(), matchCurrent = p.gilt.copy(alpha = 0.55f).toArgb(),
             comment = p.giltWash.copy(alpha = 0.7f).toArgb(), commentMark = p.gilt.toArgb(),
             calloutNote = p.accentWash.copy(alpha = 0.6f).toArgb(), calloutWarning = p.dangerWash.toArgb(), calloutTip = p.forestWash.toArgb(),
@@ -278,6 +287,7 @@ fun rememberLiveTheme(): LiveTheme {
             face = ::face,
             fontFeatures = RhyFeatures.READING,
             imageBrightness = p.imageBrightness,
+            highlights = com.daffyderp.rhylotic.core.model.Highlights.NAMES.associateWith { p.highlightWash(it).toArgb() },
         )
     }
 }

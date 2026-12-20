@@ -276,6 +276,7 @@ object ManuscriptExport {
         is MdBlock.Quote -> b.text.split("\n\n").joinToString("") { para("Quote", runs(it)) }
         is MdBlock.Callout -> para("Quote", run(b.title, bold = true) + (if (b.text.isNotBlank()) run(" ") + runs(b.text) else ""))
         is MdBlock.Code -> b.text.lines().joinToString("") { para("Code", run(it)) }
+        is MdBlock.Math -> para("Code", run(MathText.typeset(b.source)?.text ?: b.source))
         is MdBlock.Table -> table(b.rows)
         is MdBlock.Footnotes -> para("Heading3", "Notes".let(::run)) + b.notes.joinToString("") { (n, _, t) -> para("FootnoteText", run("$n. ") + runs(t)) }
         is MdBlock.Embed -> para("BodyText", run("↳ " + b.title + (b.heading?.let { " › $it" } ?: ""), italic = true))

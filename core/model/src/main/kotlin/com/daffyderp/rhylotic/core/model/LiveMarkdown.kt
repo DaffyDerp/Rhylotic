@@ -15,7 +15,11 @@ package com.daffyderp.rhylotic.core.model
 object LiveMarkdown {
 
     enum class Kind {
-        Heading, Bold, Italic, Strike, Code, Highlight,
+        Heading, Bold, Italic, Strike, Code,
+        /** `==marked==` or `<mark class="green">marked</mark>`: [Span.extra] is the colour's name ("" for the default). */
+        Highlight,
+        /** `<u>underlined</u>`. */
+        Underline,
         /** `[[Target|alias]]`: the visible label (alias if given, else the target). */
         WikiLink,
         /** `[text](url)`: the text. */
@@ -63,7 +67,7 @@ object LiveMarkdown {
     private val bullet = Regex("""^([ \t]*)([-*+][ \t]+)""")
     private val ordered = Regex("""^([ \t]*)(\d{1,9}[.)][ \t]+)""")
     private val rule = Regex("""^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$""")
-    private val fence = Regex("""^[ \t]*(```|~~~)""")
+    private val fence = Regex("""^[ \t]*(```|~~~)|^[ \t]*\$\$[ \t]*$""")
     private val footDef = Regex("""^(\[\^[^\]\s]+\]:)[ \t]?""")
     private val tableRow = Regex("""^[ \t]*\|.*\|[ \t]*$""")
 
@@ -206,6 +210,8 @@ object LiveMarkdown {
             }
             i++
         }
+        // `<u>…</u>` and `<mark class="colour">…</mark>`: the HTML other Markdown apps understand.
+        htmlPairs(s, from, to, spans, syntax, ::free, ::claim)
         // Delimited emphasis, longest delimiters first so *** wins over ** and *.
         delimited(s, from, to, "***", Kind.Bold, spans, syntax, ::free, ::claim, alsoItalic = true)
         delimited(s, from, to, "___", Kind.Bold, spans, syntax, ::free, ::claim, alsoItalic = true, wordBound = true)
@@ -225,6 +231,29 @@ object LiveMarkdown {
                 i = e; continue
             }
             i++
+        }
+    }
+
+    private val htmlOpen = Regex("""<(u|mark)(?:\s+class\s*=\s*"([A-Za-z]+)")?\s*>""")
+
+    /** `<u>words</u>` and `<mark class="green">words</mark>` on one line; the tags are syntax. */
+    private fun htmlPairs(
+        s: String, from: Int, to: Int, spans: MutableList<Span>, syntax: MutableList<IntRange>,
+        free: (Int, Int) -> Boolean, claim: (Int, Int) -> Unit,
+    ) {
+        var i = s.indexOf('<', from)
+        while (i in from until to) {
+            val m = htmlOpen.matchAt(s, i)
+            if (m == null || m.range.last + 1 > to || !free(i, m.range.last + 1)) { i = s.indexOf('<', i + 1); continue }
+            val tag = m.groupValues[1]
+            val close = "</$tag>"
+            val c = s.indexOf(close, m.range.last + 1).takeIf { it >= 0 && it + close.length <= to }
+            if (c == null || c == m.range.last + 1 || !free(c, c + close.length)) { i = s.indexOf('<', i + 1); continue }
+            val a = m.range.last + 1
+            spans += if (tag == "u") Span(Kind.Underline, a, c) else Span(Kind.Highlight, a, c, extra = m.groupValues[2].lowercase())
+            syntax += i..m.range.last; syntax += c until c + close.length
+            claim(i, a); claim(c, c + close.length)
+            i = s.indexOf('<', c + close.length)
         }
     }
 

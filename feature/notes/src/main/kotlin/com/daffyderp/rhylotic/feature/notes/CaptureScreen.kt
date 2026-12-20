@@ -333,7 +333,7 @@ private fun readUri(context: Context, uri: Uri): Captured? = runCatching {
 }.getOrNull()
 
 /** AAC voice notes through MediaRecorder, kept small (mono, 64 kbit/s). */
-private class VoiceRecorder(private val context: Context, private val file: File) {
+internal class VoiceRecorder(private val context: Context, private val file: File) {
     private var rec: MediaRecorder? = null
     private var startedAt = 0L
     fun start(): Boolean = runCatching {

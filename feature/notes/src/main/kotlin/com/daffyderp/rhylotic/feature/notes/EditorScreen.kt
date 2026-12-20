@@ -99,6 +99,7 @@ import com.daffyderp.rhylotic.core.model.Note
 import com.daffyderp.rhylotic.core.model.NoteVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.text.DateFormat
 import java.util.Date
 
@@ -146,6 +147,20 @@ class EditorActions(
     val vault: () -> Triple<Boolean, Boolean, Boolean> = { Triple(false, false, false) },
     val onPickFieldPicture: (com.daffyderp.rhylotic.core.model.CollectionField) -> Unit = {},
     val onRemoveCover: () -> Unit = {},
+    /**
+     * The Insert menu's picture, photo and file: opens the system's picker (or camera), keeps what
+     * comes back as an attachment and hands back the Markdown for it. Null where there is no
+     * storage (previews), and those items are not offered.
+     */
+    val onPick: ((kind: PickKind, done: (markdown: String) -> Unit) -> Unit)? = null,
+    /** Keeps bytes as an attachment under [id] (a recording, a sketch and its strokes). */
+    val storeAttachment: (suspend (id: String, name: String, mime: String, bytes: ByteArray) -> Unit)? = null,
+    /** The templates a snippet can come from: yours, then the starters. */
+    val templates: suspend () -> List<com.daffyderp.rhylotic.core.model.NoteTemplate> = { emptyList() },
+    /** The note info panel's folder path and attachment details. */
+    val whereabouts: suspend (folderId: String?, attachmentIds: List<String>) -> NoteWhereabouts = { _, _ -> NoteWhereabouts(emptyList(), emptyList()) },
+    /** "Search for it" in the selection menu: search every note for these words. */
+    val onSearchFor: (String) -> Unit = {},
     /** Titles for `[[` autocomplete. */
     val suggestTitles: suspend (String) -> List<String> = { emptyList() },
     /** The note is being left (or the app stopped): whether it was being written, and where its cursor was. */
@@ -172,6 +187,8 @@ fun EditorScreen(
     onQuickSwitch: () -> Unit = {},
     /** Opens a note showing [find] (a linked heading or block). */
     onOpenNoteAt: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
+    /** Search every note for these words (the selection menu's "Search for it"). */
+    onSearchFor: (String) -> Unit = { onSearchAll() },
 ) {
     val data = dataContainer()
     val placeContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -256,6 +273,34 @@ fun EditorScreen(
             vm.setBody(if (forField != null) com.daffyderp.rhylotic.core.model.Props.write(body, forField.key, com.daffyderp.rhylotic.core.model.PropValue.One("att:$id")) else Markdown.setCover(body, "att:$id"))
         }
     }
+    // The Insert menu's picture, photo and file: each kept as an attachment, its Markdown handed back.
+    var pickDone by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    fun keep(uri: android.net.Uri?, kind: PickKind) {
+        val done = pickDone.also { pickDone = null }
+        if (uri == null || done == null) return
+        scope.launch {
+            val picked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val cr = context.contentResolver
+                    val bytes = cr.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
+                    val mime = cr.getType(uri) ?: if (kind == PickKind.FILE) "application/octet-stream" else "image/jpeg"
+                    val name = runCatching { cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()
+                        ?: uri.lastPathSegment?.substringAfterLast('/') ?: "File"
+                    Triple(name, mime, bytes)
+                }.getOrNull()
+            } ?: return@launch
+            val (name, mime, bytes) = picked
+            val id = java.util.UUID.randomUUID().toString()
+            data.attachments.put(id, name, mime, System.currentTimeMillis(), bytes)
+            done(InsertMarkdown.attachment(kind, name, mime, id))
+        }
+    }
+    val pickImage = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { keep(it, PickKind.IMAGE) }
+    val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { keep(it, PickKind.FILE) }
+    val photoFile = remember { java.io.File(context.cacheDir, "exports/insert-photo.jpg") }
+    val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        if (ok && photoFile.length() > 0) keep(android.net.Uri.fromFile(photoFile), PickKind.CAMERA) else pickDone = null
+    }
     val lookup = remember(data) {
         // A locked note embeds as a locked card: its text stays sealed even when shown inside another note.
         NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, if (it.locked) "🔒 This note is locked." else it.body) } }
@@ -334,6 +379,27 @@ fun EditorScreen(
                 },
                 onPickCover = { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onRemoveCover = { vm.setBody(Markdown.setCover(state.body, null)) },
+                onPick = { kind, done ->
+                    pickDone = done
+                    runCatching {
+                        when (kind) {
+                            PickKind.IMAGE -> pickImage.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            PickKind.FILE -> pickFile.launch(arrayOf("*/*"))
+                            PickKind.CAMERA -> {
+                                photoFile.parentFile?.mkdirs()
+                                takePhoto.launch(androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", photoFile))
+                            }
+                        }
+                    }.onFailure { pickDone = null }
+                },
+                storeAttachment = { id, name, mime, bytes -> data.attachments.put(id, name, mime, System.currentTimeMillis(), bytes) },
+                templates = { data.templates.yours.first() + data.templates.starters },
+                onSearchFor = onSearchFor,
+                whereabouts = { folderId, ids ->
+                    val folders = data.notes.folderList.first().associateBy { it.id }
+                    val path = generateSequence(folderId?.let { folders[it] }) { f -> f.parentId?.let { folders[it] } }.take(32).map { it.name }.toList().reversed()
+                    NoteWhereabouts(path, ids.mapNotNull { id -> data.attachments.get(id)?.let { AttachmentRow(it.id, it.name, it.mime, it.size) } })
+                },
             ),
         )
     }
@@ -403,6 +469,14 @@ fun EditorContent(
     initialGoalOpen: Boolean = false,
     /** For previews/screenshots: open setting a reminder. */
     initialReminderOpen: Boolean = false,
+    /** For previews/screenshots: the format bar's highlight colours showing. */
+    initialHighlightOpen: Boolean = false,
+    /** For previews/screenshots: the Insert menu open (from +). */
+    initialInsertOpen: Boolean = false,
+    /** For previews/screenshots: the selection menu's Format slip showing. */
+    initialFormatSlip: Boolean = false,
+    /** For previews/screenshots: the sketch sheet open on these strokes. */
+    initialSketch: com.daffyderp.rhylotic.core.model.Sketch? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -464,6 +538,18 @@ fun EditorContent(
     fun applyEdit(e: Edit, keepVersion: Boolean = false) {
         field = TextFieldValue(e.text, TextRange(e.start, e.end))
         if (keepVersion) actions.onBodyKeepingVersion(e.text) else actions.onBody(e.text)
+    }
+    /** The picture line holding attachment [id], if any: (start, end, the image). */
+    fun pictureLine(id: String): Triple<Int, Int, com.daffyderp.rhylotic.core.model.ImageMarkup.Image>? {
+        val t = field.text
+        var at = t.indexOf("att:$id")
+        while (at >= 0) {
+            val a = t.lastIndexOf('\n', at - 1) + 1
+            val b = t.indexOf('\n', at).let { if (it < 0) t.length else it }
+            com.daffyderp.rhylotic.core.model.ImageMarkup.parseLine(t.substring(a, b))?.takeIf { it.target == "att:$id" }?.let { return Triple(a, b, it) }
+            at = t.indexOf("att:$id", at + 1)
+        }
+        return null
     }
     var findOptions by remember { mutableStateOf(com.daffyderp.rhylotic.core.model.TextFind.Options()) }
     var replacement by remember { mutableStateOf("") }
@@ -531,6 +617,31 @@ fun EditorContent(
     }
     val currentEdit = Edit(field.text, field.selection.min, field.selection.max)
     val linkQuery = if (state.formatted) null else MarkdownEditing.linkQuery(currentEdit)
+    // ---- The Insert menu: the + button, or "/" typed at the start of a line (filtering as you type).
+    /** The text and selection now (state read at the moment, not the value composed with). */
+    fun editNow() = Edit(field.text, field.selection.min, field.selection.max)
+    var insertOpen by remember { mutableStateOf(initialInsertOpen) }
+    var insertPage by remember { mutableStateOf(InsertPage.MENU) }
+    /** The line whose slash command was put away (Esc, Back, ×): its menu stays shut until the slash goes. */
+    var slashDismissedAt by remember { mutableStateOf<Int?>(null) }
+    val slash = if (state.formatted || state.note == null || state.lockedClosed) null else slashCommand(currentEdit)
+    LaunchedEffect(slash == null) { if (slash == null) slashDismissedAt = null }
+    val slashShown = slash != null && slash.lineStart != slashDismissedAt
+    val insertShowing = !state.formatted && state.note != null && (insertOpen || slashShown)
+    fun closeInsert() {
+        insertOpen = false; insertPage = InsertPage.MENU
+        slashCommand(editNow())?.let { slashDismissedAt = it.lineStart }
+    }
+    /** The sketch being drawn: a new one, or the one in the picture line it came from. */
+    var sketching by remember { mutableStateOf<SketchTarget?>(initialSketch?.let { SketchTarget(it, null) }) }
+    val insertScope = rememberCoroutineScope()
+    val insertItems = InsertItem.entries.filter { item ->
+        when (item) {
+            InsertItem.IMAGE, InsertItem.CAMERA, InsertItem.FILE -> actions.onPick != null
+            InsertItem.AUDIO, InsertItem.SKETCH -> actions.storeAttachment != null
+            else -> true
+        }
+    }
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
     /** A version put back from Read, applied once the writing view (whose Undo takes it out) is up. */
@@ -543,6 +654,16 @@ fun EditorContent(
         r()
     }
     var outlineOpen by remember { mutableStateOf(false) }
+    // A picture's sketch, opened from Read: the writing view opens first, then its sketch sheet.
+    // (Not state: it is set again at every composition, and Read reads it through a stable lambda.)
+    val openSketchHolder = remember { arrayOfNulls<(String) -> Unit>(1) }
+    val openSketch = remember { androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>({ id: String -> openSketchHolder[0]?.invoke(id); Unit }) }
+    /** The note info panel (More → Note info). */
+    var infoOpen by remember { mutableStateOf(false) }
+    /** The selection menu's Format: its slip of emphasis shows over the format bar. */
+    var formatSlip by remember { mutableStateOf(initialFormatSlip) }
+    /** The format bar's highlight colours are showing. */
+    var highlightOpen by remember { mutableStateOf(initialHighlightOpen) }
     // Research beside the writing (or over it on a phone). The editor stays where it is under it:
     // same view, same caret, same scroll, same undo history.
     var researchOpen by remember { mutableStateOf(initialResearch != null) }
@@ -559,6 +680,45 @@ fun EditorContent(
     val frontMatter = remember(state.body) { Markdown.frontMatterBlock(state.body) }
     val cover = remember(frontMatter) { Markdown.coverOf(frontMatter) }
     val attachments = LocalAttachments.current
+    /** The note's text with the slash command being typed taken out (the item replaces it), or as it is. */
+    fun withoutSlash(): Edit {
+        val e = editNow()
+        val sl = slashCommand(e)?.takeIf { insertShowing && !insertOpen }
+        return if (sl != null) Edit(e.text.removeRange(sl.lineStart, e.start), sl.lineStart) else e
+    }
+    /** An item chosen from the Insert menu: one edit for what is written at once; a sheet, picker or page for the rest. */
+    fun pickInsert(item: InsertItem) {
+        val b = withoutSlash()
+        val fromSlash = b.text != field.text
+        insertOpen = false; insertPage = InsertPage.MENU
+        fun clearSlash() { if (fromSlash) applyEdit(b) }
+        when (item) {
+            InsertItem.IMAGE, InsertItem.CAMERA, InsertItem.FILE -> {
+                clearSlash()
+                val kind = when (item) { InsertItem.IMAGE -> PickKind.IMAGE; InsertItem.CAMERA -> PickKind.CAMERA; else -> PickKind.FILE }
+                actions.onPick?.invoke(kind) { md -> applyEdit(MarkdownEditing.insertBlock(editNow(), md)) }
+            }
+            InsertItem.AUDIO -> { clearSlash(); insertPage = InsertPage.RECORD; insertOpen = true }
+            InsertItem.SKETCH -> { clearSlash(); sketching = SketchTarget(null, null) }
+            InsertItem.TABLE -> { clearSlash(); tableEditing = com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null }
+            InsertItem.CALLOUT -> applyEdit(MarkdownEditing.callout(b))
+            InsertItem.TOGGLE -> applyEdit(MarkdownEditing.callout(b, kind = "toggle", title = "Section", fold = "-"))
+            InsertItem.DIVIDER -> applyEdit(MarkdownEditing.divider(b))
+            InsertItem.MATH -> applyEdit(MarkdownEditing.mathBlock(b))
+            InsertItem.DATE -> applyEdit(MarkdownEditing.todaysDate(b))
+            // `![[` and the link suggestions take it from there.
+            InsertItem.EMBED -> applyEdit(MarkdownEditing.insertBlock(b, "![[]]", 3))
+            InsertItem.LINK_CARD -> { clearSlash(); insertPage = InsertPage.LINK; insertOpen = true }
+            InsertItem.TEMPLATE -> { clearSlash(); insertPage = InsertPage.TEMPLATES; insertOpen = true }
+        }
+    }
+    /** Opens the sketch sheet on the picture with attachment [id], if its strokes were kept. */
+    fun editSketch(id: String) {
+        val strokes = attachments?.file(id + com.daffyderp.rhylotic.core.model.Sketch.STROKES) ?: return
+        val sketch = runCatching { com.daffyderp.rhylotic.core.model.Sketch.decode(strokes.readText()) }.getOrNull() ?: return
+        sketching = SketchTarget(sketch, id)
+    }
+    openSketchHolder[0] = { id -> if (state.formatted) { actions.onFormatted(false) }; editSketch(id) }
     /** The image line under the cursor, if any: (line start, line end, the image). */
     val imageHere = remember(field.text, field.selection.start) {
         val t = field.text; val c = field.selection.start.coerceIn(0, t.length)
@@ -820,6 +980,7 @@ fun EditorContent(
                                     }
                                 },
                             )
+                            RhyMenuItem("Note info", onClick = { menu = false; infoOpen = true })
                             RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
@@ -929,7 +1090,8 @@ fun EditorContent(
           }
         },
         bottomBar = {
-            if (state.note != null && !state.formatted && !inFullScreen) {
+            // (Not while a sketch is drawn over the page: its own controls are the only ones then.)
+            if (state.note != null && !state.formatted && !inFullScreen && sketching == null) {
                 // Docked, not floating: one opaque paper strip under a hairline, from the text's end
                 // down through the gesture bar (or to the keyboard), so no line shows around it.
                 val dockRule = Rhy.palette.inkFaint.copy(alpha = if (Rhy.palette.dark) 0.30f else 0.26f)
@@ -940,6 +1102,61 @@ fun EditorContent(
                 ) {
                     if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                         TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
+                    }
+                    if (formatSlip) {
+                        androidx.activity.compose.BackHandler { formatSlip = false }
+                        FormatSlip(
+                            onAction = { a ->
+                                if (a == ToolbarAction.HIGHLIGHT) { formatSlip = false; highlightOpen = true }
+                                else a.apply(editNow())?.let { applyEdit(it) }
+                            },
+                            onClose = { formatSlip = false },
+                        )
+                        com.daffyderp.rhylotic.core.designsystem.RhyRule()
+                    }
+                    if (insertShowing) {
+                        androidx.activity.compose.BackHandler { closeInsert() }
+                        when (insertPage) {
+                            InsertPage.MENU -> InsertMenu(
+                                items = insertItems.filter { it in InsertItem.matching(if (insertOpen) "" else slash?.query.orEmpty()) },
+                                query = if (insertOpen) null else slash?.query,
+                                onPick = ::pickInsert, onClose = ::closeInsert,
+                            )
+                            InsertPage.LINK -> LinkCardSlip(
+                                onBack = { insertPage = InsertPage.MENU },
+                                onAdd = { url, done ->
+                                    insertScope.launch {
+                                        val preview = LinkPreview.fetch(url)
+                                        applyEdit(MarkdownEditing.insertBlock(editNow(), LinkPreview.card(url, preview)))
+                                        done(); closeInsert()
+                                    }
+                                },
+                            )
+                            InsertPage.TEMPLATES -> TemplateSnippets(
+                                load = actions.templates,
+                                onBack = { insertPage = InsertPage.MENU },
+                                onPick = { t ->
+                                    val x = com.daffyderp.rhylotic.core.model.TemplateEngine.expand(t.body, title = state.title)
+                                    val e = editNow()
+                                    val at = x.cursor?.let { x.text.length - it } ?: 0
+                                    applyEdit(MarkdownEditing.insert(e, x.text, caretFromEnd = at))
+                                    closeInsert()
+                                },
+                            )
+                            InsertPage.RECORD -> RecordingSlip(
+                                onCancel = ::closeInsert,
+                                onDone = { bytes, ms ->
+                                    val store = actions.storeAttachment
+                                    if (store != null) insertScope.launch {
+                                        val id = java.util.UUID.randomUUID().toString()
+                                        store(id, "Voice recording.m4a", "audio/mp4", bytes)
+                                        applyEdit(MarkdownEditing.insertBlock(editNow(), InsertMarkdown.recording(id, ms)))
+                                    }
+                                    closeInsert()
+                                },
+                            )
+                        }
+                        com.daffyderp.rhylotic.core.designsystem.RhyRule()
                     }
                     pastedLink?.let { r ->
                         if (r.last < field.text.length) PasteLinkBar(
@@ -952,7 +1169,18 @@ fun EditorContent(
                         linkQuery = linkQuery,
                         suggestions = suggestions,
                         onPickSuggestion = { title -> applyEdit(MarkdownEditing.completeLink(currentEdit, title)) },
-                        onAction = { a -> applyEdit(a.apply(currentEdit)) },
+                        onAction = { a ->
+                            when (a) {
+                                // The table editor over the page: the table under the cursor, or a new one.
+                                ToolbarAction.TABLE -> tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null)
+                                ToolbarAction.HIGHLIGHT -> highlightOpen = !highlightOpen
+                                else -> a.apply(currentEdit)?.let { applyEdit(it) }
+                            }
+                        },
+                        highlightOpen = highlightOpen,
+                        onHighlight = { name -> applyEdit(MarkdownEditing.highlight(currentEdit, name)); highlightOpen = false },
+                        onInsert = { if (insertShowing) closeInsert() else { insertPage = InsertPage.MENU; insertOpen = true; highlightOpen = false } },
+                        insertOpen = insertShowing,
                     )
                 }
             }
@@ -1070,7 +1298,7 @@ fun EditorContent(
                             readAnchor = Triple(readList.firstVisibleItemIndex, readList.firstVisibleItemScrollOffset, at to y)
                             readFrom = null
                         }
-                        androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin, LocalSketchOpener provides openSketch.value) {
                         LazyColumn(
                             Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("read-page"),
                             state = readList,
@@ -1136,7 +1364,27 @@ fun EditorContent(
                                 historyKey = state.note?.takeIf { !state.isLocked }?.id,
                                 loadHistory = undoStore::load,
                                 saveHistory = undoStore::save,
-                                onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
+                                onLinkTap = { target, wiki ->
+                                    when {
+                                        wiki -> actions.onWikiLink(target)
+                                        // A file or recording kept with the note opens in the phone's own viewer or player.
+                                        target.startsWith("att:") -> attachments?.open(target.removePrefix("att:"))
+                                        else -> runCatching { uri.openUri(target) }
+                                    }
+                                },
+                                onEscape = { if (insertShowing) { closeInsert(); true } else if (highlightOpen || formatSlip) { highlightOpen = false; formatSlip = false; true } else false },
+                                onSelectionAction = { action, a, b ->
+                                    val e = Edit(field.text, a.coerceIn(0, field.text.length), b.coerceIn(0, field.text.length))
+                                    when (action) {
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.FORMAT -> { formatSlip = true; insertOpen = false; highlightOpen = false }
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.LINK -> applyEdit(MarkdownEditing.link(e))
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.TASK -> applyEdit(MarkdownEditing.makeTasks(e))
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.COPY_MARKDOWN ->
+                                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(MarkdownEditing.markdownOf(e.text, e.start, e.end)))
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.SEARCH ->
+                                            e.text.substring(e.start, e.end).replace(Regex("\\s+"), " ").trim().take(100).takeIf { it.isNotEmpty() }?.let(actions.onSearchFor)
+                                    }
+                                },
                                 // Room after the last line: with typewriter scrolling, enough (58% of what is visible,
                                 // so it follows the keyboard opening and closing) for the line being written at the end
                                 // of a note to sit where every other line does, 42% down, rather than low on the page.
@@ -1149,7 +1397,8 @@ fun EditorContent(
                                 accessoryAt = imageHere?.first,
                                 accessory = imageHere?.let { (a, b, img) ->
                                     {
-                                        ImageSizeSlip(img.width, Modifier.padding(horizontal = readingMargin)) { w ->
+                                        val sketchId = img.target.removePrefix("att:").takeIf { img.target.startsWith("att:") && attachments?.file(it + com.daffyderp.rhylotic.core.model.Sketch.STROKES) != null }
+                                        ImageSizeSlip(img.width, Modifier.padding(horizontal = readingMargin), onEditSketch = sketchId?.let { id -> { editSketch(id) } }) { w ->
                                             com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
                                                 val t = field.text.replaceRange(a, b, line)
                                                 applyEdit(Edit(t, a + line.length, a + line.length))
@@ -1185,6 +1434,30 @@ fun EditorContent(
                             DisposableEffect(Unit) { onDispose { liveView.value = null; canUndo = false; canRedo = false } }
                             // The table editor lies over the page in the same window; the note's editor
                             // stays alive under it, so writing the table back is one step Undo can take.
+                            sketching?.let { target ->
+                                androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(Rhy.palette.page)) {
+                                    SketchEditor(
+                                        initial = target.sketch,
+                                        onCancel = { sketching = null },
+                                        onDone = { sketch, png ->
+                                            val store = actions.storeAttachment
+                                            if (store != null) insertScope.launch {
+                                                // A new picture each time (so no cached copy of the old one shows), its strokes beside it.
+                                                val id = java.util.UUID.randomUUID().toString()
+                                                store(id, "Sketch.png", "image/png", png)
+                                                store(id + com.daffyderp.rhylotic.core.model.Sketch.STROKES, "Sketch.strokes", "text/plain", sketch.encode().toByteArray())
+                                                val old = target.pictureId?.let { pictureLine(it) }
+                                                if (old != null) {
+                                                    val (a, b, img) = old
+                                                    val line = field.text.substring(a, b).replace(img.target, "att:$id")
+                                                    applyEdit(Edit(field.text.replaceRange(a, b, line), a + line.length))
+                                                } else applyEdit(MarkdownEditing.insertBlock(editNow(), InsertMarkdown.picture(id)))
+                                                sketching = null
+                                            } else sketching = null
+                                        },
+                                    )
+                                }
+                            }
                             tableEditing?.let { (t, at) ->
                                 androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(Rhy.palette.page)) {
                                     TableEditor(
@@ -1249,6 +1522,26 @@ fun EditorContent(
             onMoveUp = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveUp(field.text, i)) },
             onMoveDown = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveDown(field.text, i)) },
         )
+    }
+    if (infoOpen && state.note != null) RhySheet(onDismissRequest = { infoOpen = false }) {
+        val note = state.note
+        // Worked out off the main thread (a long note's counts and links), once per opening and text.
+        val facts by androidx.compose.runtime.produceState<NoteFacts?>(null, field.text, note.tags) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { NoteFacts.of(field.text, note.tags) }
+        }
+        val where by androidx.compose.runtime.produceState<NoteWhereabouts?>(null, note.folderId, facts?.attachmentIds) {
+            facts?.let { f -> value = actions.whereabouts(note.folderId, f.attachmentIds) }
+        }
+        facts?.let { f ->
+            NoteInfoPanel(
+                title = state.title, createdAt = note.createdAt, updatedAt = note.updatedAt, facts = f, whereabouts = where,
+                backlinks = backlinks.map { it.id to it.displayTitle }, versions = versions.size,
+                onOpenLink = { t -> infoOpen = false; actions.onWikiLink(t) },
+                onOpenNote = { id -> infoOpen = false; actions.onOpenNote(id) },
+                onOpenAttachment = { id -> attachments?.open(id) },
+                onVersions = { infoOpen = false; historyOpen = true },
+            )
+        } ?: androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp))
     }
     if (lockDialog) {
         val (setUp, open, _) = actions.vault()
@@ -1665,7 +1958,7 @@ fun ShortcutsSheet() {
  * large text they go two and two, never three and one alone.
  */
 @Composable
-internal fun ImageSizeSlip(width: Int?, modifier: Modifier = Modifier, onWidth: (Int?) -> Unit) {
+internal fun ImageSizeSlip(width: Int?, modifier: Modifier = Modifier, onEditSketch: (() -> Unit)? = null, onWidth: (Int?) -> Unit) {
     val s = Rhy.spacing
     val pal = Rhy.palette
     val sizes = listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full")
@@ -1677,6 +1970,14 @@ internal fun ImageSizeSlip(width: Int?, modifier: Modifier = Modifier, onWidth: 
         val widest = with(androidx.compose.ui.platform.LocalDensity.current) { sizes.maxOf { measurer.measure(it.second, label, maxLines = 1, softWrap = false).size.width }.toDp() }
         val perRow = if ((widest + SIZE_SEGMENT_PAD * 2) * sizes.size + SIZE_TRACK_PAD * 2 <= maxWidth) sizes.size else 2
         Column(verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            // A sketch opens again for drawing from its line.
+            if (onEditSketch != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onEditSketch, contentColor = pal.ink, modifier = Modifier.testTag("edit-sketch")) {
+                    Icon(RhyIcons.Sketch, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Edit sketch")
+                }
+            }
             for (line in sizes.chunked(perRow)) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp).background(track, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)

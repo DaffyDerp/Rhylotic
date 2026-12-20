@@ -1,0 +1,114 @@
+# Editor tools 2: the Insert menu. "/" at the start of a line opens it and filters as you type,
+# Back puts it away; + opens it too. A callout, a toggle section and maths go in; a sketch is
+# drawn, kept and shown inline, and opens again from its line; a link card is made (on CI the
+# emulator may be offline: then the card is titled from its address, which the flow accepts);
+# Read folds the toggle, sets the maths and shows the card.
+appId: com.daffyderp.rhylotic
+name: "17 Insert menu: slash command, +, toggle, maths, sketch, link card"
+tags: [journey, editor-tools]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Insert menu"
+- tapOn:
+    id: "editor"
+# The slash command: the menu, filtered as typed.
+- inputText: "/"
+- extendedWaitUntil:
+    visible:
+      id: "insert-menu"
+    timeout: 5000
+- inputText: "tog"
+- assertVisible:
+    id: "insert-toggle"
+- assertNotVisible:
+    id: "insert-table"
+# Back puts it away, the typed command stays.
+- back
+- assertNotVisible:
+    id: "insert-menu"
+- assertVisible: "(?s)/tog.*"
+# Deleting it and typing a slash again brings it back; pick the toggle.
+- eraseText: 4
+- inputText: "/toggle"
+- tapOn:
+    id: "insert-toggle"
+- assertVisible: "(?s)> \\[!toggle\\]- Section.*"
+- inputText: "Packing list"
+- pressKey: Enter
+- inputText: "Rope and two lamps."
+- pressKey: Enter
+- pressKey: Enter
+# Maths from the slash command.
+- inputText: "/math"
+- tapOn:
+    id: "insert-math"
+- inputText: "x^2 + y^2 = r^2"
+- assertVisible: "(?s).*\\$\\$\nx\\^2 \\+ y\\^2 = r\\^2\n\\$\\$.*"
+# A sketch from the + button: one stroke, Done.
+- tapOn: "Insert"
+- extendedWaitUntil:
+    visible:
+      id: "insert-menu"
+    timeout: 5000
+- tapOn:
+    id: "insert-sketch"
+- extendedWaitUntil:
+    visible:
+      id: "sketch-canvas"
+    timeout: 5000
+- swipe:
+    from:
+      id: "sketch-canvas"
+    direction: RIGHT
+    duration: 600
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible:
+      id: "sketch-editor"
+    timeout: 10000
+- assertVisible: "(?s).*!\\[\\]\\(att:.*"
+- takeScreenshot: 17-sketch-inline
+# The picture's line offers Edit sketch.
+- assertVisible:
+    id: "edit-sketch"
+- tapOn:
+    id: "edit-sketch"
+- assertVisible:
+    id: "sketch-canvas"
+- tapOn: "Cancel"
+# A link card through +.
+- tapOn: "Insert"
+- scrollUntilVisible:
+    element:
+      id: "insert-link_card"
+    direction: DOWN
+- tapOn:
+    id: "insert-link_card"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "example.org"
+- tapOn: "Add card"
+- extendedWaitUntil:
+    visible: "(?s).*> \\[!link\\] \\[.*\\]\\(https://example\\.org\\).*"
+    timeout: 15000
+- takeScreenshot: 17-write
+# Read: the toggle folded (its words hidden until tapped), the maths set, the card.
+- hideKeyboard
+- tapOn: "Read"
+- extendedWaitUntil:
+    visible:
+      id: "read-page"
+    timeout: 5000
+- assertNotVisible: "Rope and two lamps."
+- tapOn: "Packing list"
+- assertVisible: "Rope and two lamps."
+- assertVisible:
+    id: "read-math"
+- scrollUntilVisible:
+    element:
+      id: "read-link-card"
+    direction: DOWN
+- takeScreenshot: 17-read

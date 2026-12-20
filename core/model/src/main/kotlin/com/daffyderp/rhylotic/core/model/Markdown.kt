@@ -65,6 +65,8 @@ object Markdown {
             }
             .replace(wikiLink) { it.groupValues[1] }
             .replace(Regex("""!?\[([^\]]*)]\([^)]*\)"""), "$1")
+            .replace(Regex("""</?(?:u|mark)(?:\s[^>]*)?>"""), "")
+            .replace("==", "")
             .replace(Regex("[*_~`]"), "")
         return if (text.length <= max) text else text.take(max - 1).trimEnd() + "…"
     }

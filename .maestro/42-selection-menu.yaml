@@ -1,0 +1,54 @@
+# Editor tools 3: the text selection menu. A long press selects a word and the floating menu
+# offers the writing tools beside Cut, Copy and Paste: Format (its slip over the format bar),
+# Link to a note, Make it a task, Comment, Copy as Markdown, Search for it.
+# Weakest point: the floating toolbar puts items that don't fit behind its own overflow (⋮),
+# whose look differs between Android versions; the flow opens it when an item isn't showing.
+appId: com.daffyderp.rhylotic
+name: "18 Selection menu: format, link, task, copy as Markdown, search"
+tags: [journey, editor-tools]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Errands"
+- tapOn:
+    id: "editor"
+- inputText: "Call the harbour master"
+- hideKeyboard
+# Select a word: the menu with the writing tools.
+- longPressOn: "(?s).*harbour.*"
+- runFlow:
+    when:
+      notVisible: "Format"
+    commands:
+      - tapOn: "More options"
+- tapOn: "Format"
+- extendedWaitUntil:
+    visible:
+      id: "format-slip"
+    timeout: 5000
+- tapOn: "Underline"
+- assertVisible: "(?s).*<u>\\w+</u>.*"
+- tapOn: "Undo"
+# Make the line a task.
+- longPressOn: "(?s).*harbour.*"
+- runFlow:
+    when:
+      notVisible: "Make it a task"
+    commands:
+      - tapOn: "More options"
+- tapOn: "Make it a task"
+- assertVisible: "(?s)- \\[ \\] Call the harbour master.*"
+# Search every note for a word.
+- longPressOn: "(?s).*master.*"
+- runFlow:
+    when:
+      notVisible: "Search for it"
+    commands:
+      - tapOn: "More options"
+- tapOn: "Search for it"
+- extendedWaitUntil:
+    visible: "Errands.*"
+    timeout: 10000
+- takeScreenshot: 18-search

@@ -1,0 +1,40 @@
+# Editor tools 4: the note info panel. More → Note info: the dates, the folder path, the tags,
+# the length and reading time, links out and in, attachments and versions; a link opens its note.
+appId: com.daffyderp.rhylotic
+name: "19 Note info: dates, folder, tags, length, links, attachments, versions"
+tags: [journey, editor-tools]
+---
+- runFlow: common/start-fresh.yaml
+# A note to link to, then the note itself, with a tag and a link.
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Tides"
+      BODY: "High water at noon."
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Moorings"
+- tapOn:
+    id: "editor"
+- inputText: "Check the buoys before [[Tides]] turn. #harbour"
+- hideKeyboard
+- tapOn: "More options"
+- tapOn: "Note info"
+- extendedWaitUntil:
+    visible:
+      id: "note-info"
+    timeout: 5000
+- assertVisible: "CREATED"
+- assertVisible: "EDITED"
+- assertVisible: "Not in a folder"
+- assertVisible: ".*#harbour.*"
+- assertVisible: ".*words.*min to read.*"
+- scrollUntilVisible:
+    element: "LINKS OUT.*"
+    direction: DOWN
+- takeScreenshot: 43-note-info
+- tapOn: "Tides"
+- extendedWaitUntil:
+    visible: "(?s).*High water at noon\\..*"
+    timeout: 10000

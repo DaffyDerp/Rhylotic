@@ -156,7 +156,7 @@ Status counts are at the end.
 | Tag | Writes `#` | Works | app: ED `theFormatToolbar` |
 | `[[` suggestions row (chips) | Completes the link | Works | app: `NoteSafetyUiTest.typingDoubleBracketSuggestsNotesAndCompletesTheLink` |
 | Template bar (in a template): Date, Time, Title, Cursor, Question… | Inserts placeholders | Works | screen: `TablesAndColumnUiTest.theTemplatePlaceholdersFadeAtTheEdge`; unit: `TemplateEngineTest` |
-| More tools (heading levels, underline, highlight, code, quote, numbered list, indent, divider, table, callout, footnote, date stamp) | | Missing (section 4b) | read only |
+| Format bar: 24 tools (H1–H3, bold, italic, underline, strike, highlight in five colours, code; quote, lists, checklist, indent/outdent; note and web links, divider, table, callout, code block, footnote, date, tag) | Each one Undo step | Works | **app:** `FormatBarThroughAppTest`; unit: `FormatBarEditingTest`, `HighlightContrastTest`; flow 40 |
 
 ## Editor: the More menu
 
@@ -341,7 +341,7 @@ Listed so nothing above looks finished when it isn't; each is a later section of
 dead control (none of these has a button today).
 
 - Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, cover thumbnails, smart folders, favourites, archive; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
-- Editor: Insert menu and `/` command (image, camera, file, audio, callout, toggle, link card, math, embed, sketch block), a selection menu beyond Comment, per-note appearance, a note info panel, named snapshots.
+- Editor: per-note appearance, named snapshots.
 - Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability, status labels.
 - Share a note out, split view.
 - Help.
@@ -355,6 +355,10 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | Settings → Markdown and Obsidian → Import a vault or folder… | A .zip becomes a folder; links, tags, pictures kept; a report of Added / Updated / Skipped / Read with care | Works | **app:** `MarkdownImportThroughAppTest`; unit: `MarkdownVaultImportTest`; flow 16 |
 | Settings → Storage → Attachments; a note's More → Attachments | Filters, Open, Rename, Delete with Undo, Used in | Works | **app:** `AttachmentsThroughAppTest`; flow 17 |
 | Notes → More → Statistics | This week, today, streaks, 30 days, totals per folder and manuscript | Works | **app:** `StatisticsThroughAppTest`; flow 18 |
+| Insert menu: + on the bar or `/` at a line's start (image, camera, file, audio, table, callout, divider, date, toggle, maths, link card, embed, template, sketch) | Filters as you type; one edit | Works | **app:** `InsertMenuThroughAppTest`; unit: `InsertPartsTest`, `SketchTest`; flow 41 |
+| Sketch sheet: pen, pencil, highlighter, eraser, five inks, pressure, undo/redo; Edit sketch | Saved as a picture plus strokes | Works | **app:** `InsertMenuThroughAppTest`; unit: `SketchTest`; flow 41 (no stylus pressure in Maestro) |
+| Selection menu: Format, Link to a note, Make it a task, Comment, Copy as Markdown, Search for it | Keeps the selection | Works | **app:** `SelectionMenuThroughAppTest`; flow 42 |
+| More → Note info | Dates, folder, tags, length, reading time, links both ways, attachments, versions | Works | **app:** `NoteInfoThroughAppTest`; flow 43 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
 ## Counts
