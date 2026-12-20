@@ -188,6 +188,9 @@ class ManuscriptExportTest {
         java.io.File(dir, "book.docx").writeBytes(ManuscriptExport.docx(illustrated, images = pictures))
         java.io.File(dir, "book.epub").writeBytes(ManuscriptExport.epub(illustrated, id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z", images = pictures))
         java.io.File(dir, "wall.png").writeBytes(wall)
+        java.io.File(dir, "dirty.docx").writeBytes(ManuscriptExport.docx(dirty, CompileOptions(sceneTitles = true)))
+        java.io.File(dir, "dirty.epub").writeBytes(ManuscriptExport.epub(dirty, id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z", language = "pt-BR"))
+        java.io.File(dir, "empty.epub").writeBytes(ManuscriptExport.epub(Manuscript("Nothing yet", "", emptyList()), CompileOptions(titlePage = false), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z"))
         val script = java.io.File(dir, "check.py").apply { writeText(PY_CHECK) }
         val p = ProcessBuilder("python3", "-I", script.path, dir.path).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
@@ -220,8 +223,123 @@ assert hrefs['images/pic1.png'] == 'image/png' and hrefs['images/pic2.jpeg'] == 
 ch = xml.dom.minidom.parseString(z.read('OEBPS/ch1.xhtml'))
 img = ch.getElementsByTagName('img')[0]
 assert img.getAttribute('src') == 'images/pic1.png' and img.getAttribute('alt') == 'The harbour wall'
+dirty = docx.Document(d + '/dirty.docx')
+texts = [p.text for p in dirty.paragraphs]
+assert 'The Crossing' in texts and 'Jade Ledbetter' in texts, texts
+for name in ('dirty.epub', 'empty.epub'):
+    z = zipfile.ZipFile(d + '/' + name)
+    root = xml.dom.minidom.parseString(z.read('META-INF/container.xml')).getElementsByTagName('rootfile')[0].getAttribute('full-path')
+    opf = xml.dom.minidom.parseString(z.read(root))
+    spine = [i.getAttribute('idref') for i in opf.getElementsByTagName('itemref')]
+    items = {i.getAttribute('id'): i.getAttribute('href') for i in opf.getElementsByTagName('item')}
+    assert spine and all(s in items for s in spine), (name, spine)
+    for i, href in items.items():
+        if href.endswith('.xhtml'):
+            page = xml.dom.minidom.parseString(z.read('OEBPS/' + href))
+            lang = page.documentElement.getAttribute('xml:lang')
+            assert lang == ('pt-BR' if name == 'dirty.epub' else 'en'), (name, href, lang)
+    nav = xml.dom.minidom.parseString(z.read('OEBPS/nav.xhtml'))
+    assert nav.getElementsByTagName('li'), name
 print('ok')
 """
+
+    // ---------- every book valid ----------
+
+    private fun dom(bytes: ByteArray): org.w3c.dom.Document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
+    private fun org.w3c.dom.NodeList.elements() = (0 until length).map { item(it) as org.w3c.dom.Element }
+
+    /**
+     * What epubcheck would look at first, read as a reader does: mimetype first and stored; the
+     * container names the package; every manifest item is in the book; the spine isn't empty and
+     * names only manifest items; the contents list has at least one entry pointing at a page in the
+     * book; every page parses as XHTML with the book's language; dc:language matches.
+     */
+    private fun assertValidEpub(bytes: ByteArray, language: String = "en") {
+        val entries = mutableListOf<ZipEntry>()
+        val files = linkedMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { z -> while (true) { val e = z.nextEntry ?: break; entries += e; files[e.name] = z.readBytes() } }
+        assertEquals("mimetype", entries.first().name)
+        assertEquals(ZipEntry.STORED, entries.first().method)
+        val rootfile = dom(files.getValue("META-INF/container.xml")).getElementsByTagName("rootfile").elements().single().getAttribute("full-path")
+        val opfBytes = files[rootfile] ?: throw AssertionError("the container names $rootfile, which isn't in the book")
+        val opf = dom(opfBytes)
+        val base = rootfile.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val items = opf.getElementsByTagName("item").elements().associate { it.getAttribute("id") to it }
+        items.values.forEach { assertTrue("manifest item ${it.getAttribute("href")} is in the book", files.containsKey(base + it.getAttribute("href"))) }
+        val spine = opf.getElementsByTagName("itemref").elements().map { it.getAttribute("idref") }
+        assertTrue("the spine isn't empty", spine.isNotEmpty())
+        spine.forEach { assertTrue("spine item $it is in the manifest", it in items) }
+        assertEquals(language, opf.getElementsByTagNameNS("http://purl.org/dc/elements/1.1/", "language").item(0).textContent)
+        assertTrue("a title", opf.getElementsByTagNameNS("http://purl.org/dc/elements/1.1/", "title").item(0).textContent.isNotBlank())
+        val navItem = items.values.single { it.getAttribute("properties").split(' ').contains("nav") }
+        val nav = dom(files.getValue(base + navItem.getAttribute("href")))
+        val links = nav.getElementsByTagName("ol").elements().first().getElementsByTagName("a").elements().map { it.getAttribute("href") }
+        assertTrue("the contents list isn't empty", links.isNotEmpty())
+        links.forEach { assertTrue("contents entry $it is in the book", files.containsKey(base + it.substringBefore('#'))) }
+        items.values.filter { it.getAttribute("media-type") == "application/xhtml+xml" }.forEach { item ->
+            val name = base + item.getAttribute("href")
+            val text = String(files.getValue(name))
+            wellFormed(name, text)
+            val html = dom(files.getValue(name)).documentElement
+            assertEquals("$name xml:lang", language, html.getAttributeNS("http://www.w3.org/XML/1998/namespace", "lang"))
+            assertEquals("$name lang", language, html.getAttribute("lang"))
+            assertTrue("$name has a title", html.getElementsByTagName("title").item(0).textContent.isNotBlank())
+        }
+    }
+
+    @Test fun everyEpubIsValidHoweverItIsSet() {
+        val empty = Manuscript("The Crossing", "", emptyList())
+        for (titlePage in listOf(true, false)) for (m in listOf(book, empty, Manuscript("", "", listOf(ManuscriptChapter("", emptyList()))))) {
+            val bytes = ManuscriptExport.epub(m, CompileOptions(titlePage = titlePage), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z")
+            try { assertValidEpub(bytes) } catch (e: AssertionError) { throw AssertionError("titlePage=$titlePage, ${m.chapters.size} chapters: ${e.message}", e) }
+        }
+        // With no chapters and the title page off, the title page is still there: the one page.
+        val files = unzip(ManuscriptExport.epub(empty, CompileOptions(titlePage = false), id = "x", modified = "2026-12-19T12:00:00Z")).associate { it.first.name to it.second }
+        assertTrue(files.getValue("OEBPS/content.opf").contains("<itemref idref=\"title\"/>"))
+        assertTrue(files.getValue("OEBPS/title.xhtml").contains("The Crossing"))
+        // With chapters, off means off.
+        assertFalse(unzip(ManuscriptExport.epub(book, CompileOptions(titlePage = false), id = "x", modified = "2026-12-19T12:00:00Z")).any { it.first.name == "OEBPS/title.xhtml" })
+    }
+
+    @Test fun theBooksLanguageIsTheAppsNotAlwaysEnglish() {
+        val bytes = ManuscriptExport.epub(book, id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z", language = "pt-BR")
+        assertValidEpub(bytes, "pt-BR")
+        val doc = unzip(ManuscriptExport.docx(book, language = "pt-BR")).associate { it.first.name to it.second }
+        assertTrue("Word proofs it in the book's language", doc.getValue("word/styles.xml").contains("<w:lang w:val=\"pt-BR\"/>"))
+        assertTrue("the PDF page hyphenates in it", ManuscriptExport.html(book, language = "pt-BR").contains("<html lang=\"pt-BR\">"))
+        assertEquals("pt-BR", ManuscriptExport.languageTag(java.util.Locale.forLanguageTag("pt-BR")))
+        assertEquals("de", ManuscriptExport.languageTag(java.util.Locale.GERMAN))
+        assertEquals("sr-Latn-RS", ManuscriptExport.languageTag(java.util.Locale.forLanguageTag("sr-Latn-RS")))
+        assertEquals("extensions dropped", "ar-EG", ManuscriptExport.languageTag(java.util.Locale.forLanguageTag("ar-EG-u-nu-arab")))
+        assertEquals("no language: English", "en", ManuscriptExport.languageTag(java.util.Locale.ROOT))
+        assertEquals("en", ManuscriptExport.languageTag(null))
+    }
+
+    /** Pasted text with control characters (a form feed, a vertical tab, NUL, U+FFFF) in titles and scenes. */
+    private val dirty = Manuscript(
+        "The Cross\u000Cing", "Jade\u0000 Ledbetter",
+        listOf(ManuscriptChapter("One\u000B: the ferry", listOf(
+            ManuscriptScene("Dep\u0007arture", "The ferry\u0008 left **la\u001Bte**.\tTabs stay.\n\nMara\uFFFF counted\uFFFE the lamps.\u0001"),
+            ManuscriptScene("On deck", "- [x] eg\u0002gs\n\n| Who\u0003 | Where |\n|--|--|\n| Ada | quay\u0004 |"),
+        ))),
+    )
+
+    @Test fun controlCharactersNeverReachTheXml() {
+        val bad = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\uFFFE\\uFFFF]")
+        val epub = unzip(ManuscriptExport.epub(dirty, CompileOptions(sceneTitles = true), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z"))
+        assertValidEpub(ManuscriptExport.epub(dirty, CompileOptions(sceneTitles = true), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z"))
+        epub.forEach { (e, text) -> assertFalse("${e.name} holds a control character", bad.containsMatchIn(text)) }
+        val ch1 = epub.first { it.first.name == "OEBPS/ch1.xhtml" }.second
+        assertTrue("the words around them stay", ch1.contains("<strong>late</strong>") && ch1.contains("Mara counted the lamps.") && ch1.contains("Departure"))
+        assertTrue("tabs and line breaks are kept", ch1.contains("\tTabs stay."))
+        val docx = unzip(ManuscriptExport.docx(dirty, CompileOptions(sceneTitles = true)))
+        docx.forEach { (e, text) -> wellFormed(e.name, text); assertFalse("${e.name} holds a control character", bad.containsMatchIn(text)) }
+        val doc = docx.first { it.first.name == "word/document.xml" }.second
+        assertTrue(doc.contains(">The Crossing<") && doc.contains(">Jade Ledbetter<") && doc.contains(">eggs<"))
+        assertEquals("abc\t\n\rd", ManuscriptExport.xmlSafe("a\u0000b\u001Fc\t\n\r\uFFFEd\uFFFF"))
+        val clean = "Nothing to take out — “quotes”, emoji \uD83D\uDE00, and ⁂."
+        assertTrue("untouched text is the same string", ManuscriptExport.xmlSafe(clean) === clean)
+    }
 
     /** With EXPORT_DIR set, writes the three files out so outside tools (epubcheck, python-docx) can check them. */
     @Test fun writeFilesForOutsideChecks() {
@@ -230,5 +348,10 @@ print('ok')
         java.io.File(dir, "crossing.epub").writeBytes(ManuscriptExport.epub(book, id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z"))
         java.io.File(dir, "crossing.docx").writeBytes(ManuscriptExport.docx(book))
         java.io.File(dir, "crossing.html").writeText(ManuscriptExport.html(book))
+        // The cases that used to make an invalid book: no chapters with the title page off, control characters, another language.
+        java.io.File(dir, "empty-no-title.epub").writeBytes(ManuscriptExport.epub(Manuscript("Nothing yet", "", emptyList()), CompileOptions(titlePage = false), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z"))
+        java.io.File(dir, "dirty-pt.epub").writeBytes(ManuscriptExport.epub(dirty, CompileOptions(sceneTitles = true), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z", language = "pt-BR"))
+        java.io.File(dir, "dirty.docx").writeBytes(ManuscriptExport.docx(dirty, CompileOptions(sceneTitles = true), language = "pt-BR"))
+        java.io.File(dir, "illustrated.epub").writeBytes(ManuscriptExport.epub(illustrated, CompileOptions(titlePage = false), id = "0a1b2c3d-1111-2222-3333-444455556666", modified = "2026-12-19T12:00:00Z", images = pictures))
     }
 }

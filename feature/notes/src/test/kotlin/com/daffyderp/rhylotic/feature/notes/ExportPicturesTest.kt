@@ -50,4 +50,21 @@ class ExportPicturesTest {
         assertNull(exportImage(java.io.File(dir.root, "gone.png")))
         assertNull(exportImage(dir.newFile("note.txt").apply { writeText("not a picture") }))
     }
+
+    /** The PDF's pictures: scaled as EPUB and Word scale them, not the full photo inlined. */
+    @Test fun thePdfSetsAHugePictureAtTheExportSize() {
+        val big = file("harbour.png", 3000, 750, Bitmap.CompressFormat.PNG)
+        val glass = file("glass.webp", 120, 80, Bitmap.CompressFormat.WEBP, alpha = true)
+        val m = Manuscript("The Crossing", "", listOf(ManuscriptChapter("One", listOf(ManuscriptScene("Quay", "The quay.\n\n![The harbour|60](att:big)\n\n![Glass](att:glass)\n\n![Gone](att:gone)")))))
+        val html = printableBook(m, CompileOptions(), "en") { id -> when (id) { "big" -> big; "glass" -> glass; else -> null } }
+        val uris = Regex("<img src=\"data:([a-z/]+);base64,([A-Za-z0-9+/=]+)\"").findAll(html).map { it.groupValues[1] to java.util.Base64.getDecoder().decode(it.groupValues[2]) }.toList()
+        assertEquals(2, uris.size)
+        val (mime, bytes) = uris[0]
+        val img = ExportImage.sniff(bytes)!!
+        assertEquals("the data URI names the picture's own type", img.mime, mime)
+        assertEquals("scaled to the export size, not 3000 px across", EXPORT_MAX_PX to EXPORT_MAX_PX / 4, img.width to img.height)
+        assertEquals("a transparent picture stays a PNG (not a JPEG on black)", "image/png", uris[1].first)
+        assertTrue("a picture that can't be read leaves its caption", html.contains("<p class=\"missing\">[Gone]</p>"))
+        assertTrue("the caption and size are kept", html.contains("alt=\"The harbour\" style=\"width:60%\""))
+    }
 }

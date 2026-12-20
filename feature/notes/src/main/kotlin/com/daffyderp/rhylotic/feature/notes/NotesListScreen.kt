@@ -222,7 +222,7 @@ fun NotesListScreen(
             onNewFromTemplate = { templates.show() },
             onOpenCollection = onOpenCollection,
             onOpenManuscript = onOpenManuscript,
-            onMakeManuscript = { fid -> scope.launch { data.manuscripts.make(fid); onOpenManuscript(fid) } },
+            onMakeManuscript = { fid -> scope.launch { if (data.manuscripts.make(fid)) onOpenManuscript(fid) } },
             onMakeCollection = { makingCollection = it },
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
@@ -282,7 +282,7 @@ fun NotesListScreen(
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -308,6 +308,8 @@ fun NotesListContent(
     folderCollection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
     /** The open folder is laid out as a manuscript. */
     folderIsManuscript: Boolean = false,
+    /** The manuscript the open folder belongs to (as a chapter or its research), if any: no book inside a book. */
+    folderManuscript: String? = null,
     /** A reminder line at the top of All notes (the app's backup nudge). */
     banner: @Composable (notes: Int) -> Unit = {},
     /** For previews and tests: start in selection mode with these notes chosen. */
@@ -504,10 +506,11 @@ fun NotesListContent(
                         folderExtra = {
                             val fid = state.folderId ?: return@NoteList
                             Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
-                            // A folder of chapters is a manuscript: open it as one, or make it one.
+                            // A folder of chapters is a manuscript: open it as one, or make it one. A
+                            // manuscript's own chapter or research folder offers its manuscript instead.
                             RhyActionChip(
-                                onClick = { if (folderIsManuscript) actions.onOpenManuscript(fid) else actions.onMakeManuscript(fid) },
-                                label = { Text(if (folderIsManuscript) "Open as manuscript" else "Make a manuscript") },
+                                onClick = { when { folderIsManuscript -> actions.onOpenManuscript(fid); folderManuscript != null -> actions.onOpenManuscript(folderManuscript); else -> actions.onMakeManuscript(fid) } },
+                                label = { Text(when { folderIsManuscript -> "Open as manuscript"; folderManuscript != null -> "Open the manuscript"; else -> "Make a manuscript" }) },
                                 leadingIcon = { Icon(RhyIcons.Book, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             )
@@ -1294,3 +1297,7 @@ private fun TagManyDialog(count: Int, onTag: (String) -> Unit, onDismiss: () -> 
         dismissButton = { RhyTextButton(onClick = onDismiss) { Text("Cancel") } },
 )
 }
+
+/** The manuscript folder [folderId] is a chapter or the research folder of (its parent, when that is a manuscript), or null. */
+fun manuscriptAround(folderId: String?, folders: List<Folder>, manuscripts: Set<String>): String? =
+    folders.firstOrNull { it.id == folderId }?.parentId?.takeIf { it in manuscripts && it != folderId }

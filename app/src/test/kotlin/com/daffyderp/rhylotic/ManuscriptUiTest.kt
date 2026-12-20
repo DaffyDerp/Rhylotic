@@ -2,7 +2,9 @@ package com.daffyderp.rhylotic
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -62,15 +64,162 @@ class ManuscriptUiTest {
         assertEquals(listOf("Move chapter down"), first)
     }
 
-    @Test fun researchIsListedApartAndTheBarMakesChaptersAndScenes() {
+    @Test fun researchIsListedApartAndTheBarMakesChapters() {
         var chapters = 0; val scenes = mutableListOf<String>()
         show(ManuscriptActions(onNewChapter = { chapters++ }, onNewScene = { scenes += it }))
         compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Museum interview"))
         compose.onNodeWithText("RESEARCH · Research").assertExists()
         compose.onNodeWithText("New chapter").performClick()
-        compose.onNodeWithText("New scene").performClick()
         assertEquals(1, chapters)
-        assertEquals("a new scene goes in the last chapter folder", listOf("c3"), scenes)
+        assertEquals("the bar makes chapters; scenes are made in their chapter", emptyList<String>(), scenes)
+        assertTrue("no research scene", !exists("new-scene-res"))
+    }
+
+    // ---------- New scene in any chapter ----------
+
+    @Test fun everyChapterFolderTakesANewSceneInTheBinder() {
+        val scenes = mutableListOf<String>()
+        show(ManuscriptActions(onNewScene = { scenes += it }))
+        val list = compose.onNode(androidx.compose.ui.test.hasScrollAction())
+        // The first chapter, not only the last: right under its scenes.
+        compose.onNode(hasTestTag("new-scene-c1")).performClick()
+        assertTrue("under the chapter's last scene", bounds("new-scene-c1").top >= bounds("scene-s2").bottom - 1f && bounds("new-scene-c1").bottom <= bounds("chapter-c2").top + 1f)
+        list.performScrollToNode(hasTestTag("new-scene-c2"))
+        compose.onNode(hasTestTag("new-scene-c2")).performSemanticsAction(SemanticsActions.OnClick)
+        list.performScrollToNode(hasTestTag("new-scene-c3"))
+        compose.onNode(hasTestTag("new-scene-c3")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("c1", "c2", "c3"), scenes)
+        assertTrue("a one-note chapter is a note, not a folder: it takes none", !exists("new-scene-pro"))
+        val node = compose.onNode(hasTestTag("new-scene-c1")).fetchSemanticsNode()
+        assertEquals("TalkBack hears which chapter", "Add a scene to One: The night boat", node.config[SemanticsActions.OnClick].label)
+    }
+
+    @Test fun everyChapterFolderTakesANewSceneOnTheCorkboard() {
+        val scenes = mutableListOf<String>()
+        show(ManuscriptActions(onNewScene = { scenes += it }), ManuscriptMode.Corkboard)
+        compose.onNode(hasTestTag("new-card-c1"), useUnmergedTree = true).performClick()
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(hasTestTag("new-card-c2"))
+        compose.onNode(hasTestTag("new-card-c2")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("c1", "c2"), scenes)
+        assertTrue(!exists("new-card-pro"))
+    }
+
+    @Test fun aChapterWithNoScenesYetStillTakesOne() {
+        val scenes = mutableListOf<String>()
+        val st = SampleManuscript.state
+        val empty = st.copy(planned = st.planned.copy(chapters = st.planned.chapters.map { if (it.id == "c1") it.copy(scenes = emptyList()) else it }))
+        compose.setContent { RhyloticTheme { ManuscriptContent(ManuscriptUi.Ready(empty), ManuscriptActions(onNewScene = { scenes += it })) } }
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("new-scene-c1")).performClick()
+        assertEquals(listOf("c1"), scenes)
+    }
+
+    // ---------- author and target ----------
+
+    private fun field(tag: String) = compose.onNode(hasTestTag(tag))
+    private fun fieldText(tag: String) = field(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    @Test fun authorAndTargetAreSetOnASlipFromTheMenu() {
+        val got = mutableListOf<Pair<String, Int>>()
+        show(ManuscriptActions(onSetAuthorAndTarget = { a, t -> got += a to t }))
+        assertTrue("closed at first", !exists("manuscript-details-slip"))
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("More options")).performClick()
+        compose.onNodeWithText("Author and target…").performClick()
+        compose.waitForIdle()
+        assertTrue("a slip in the window, at the top of the binder", exists("manuscript-details-slip") && bounds("manuscript-details-slip").bottom <= bounds("manuscript-progress").top)
+        assertEquals("Jade Ledbetter", fieldText("manuscript-author-field"))
+        assertEquals("90,000", fieldText("manuscript-target-field"))
+        field("manuscript-author-field").performTextReplacement("J. Ledbetter")
+        field("manuscript-target-field").performTextReplacement("lots")
+        compose.onNodeWithText("Words as a whole number, up to 10,000,000", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        field("manuscript-target-field").performTextReplacement("120 000")
+        // The slip shows the progress the target would read.
+        compose.onNodeWithText("% of 120,000", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf("J. Ledbetter" to 120_000), got)
+        assertTrue("closed once saved", !exists("manuscript-details-slip"))
+    }
+
+    @Test fun cancellingTheSlipChangesNothing() {
+        val got = mutableListOf<Pair<String, Int>>()
+        compose.setContent { RhyloticTheme { ManuscriptContent(ManuscriptUi.Ready(SampleManuscript.state), ManuscriptActions(onSetAuthorAndTarget = { a, t -> got += a to t }), initialDetailsOpen = true) } }
+        compose.waitForIdle()
+        field("manuscript-target-field").performTextReplacement("")
+        compose.onNodeWithText("Empty: no target", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<Pair<String, Int>>(), got)
+        assertTrue(!exists("manuscript-details-slip"))
+    }
+
+    @Test fun withNoTargetTheHeaderOffersOne() {
+        val st = SampleManuscript.state
+        val bare = st.copy(plan = st.plan.copy(target = 0, author = ""))
+        val got = mutableListOf<Pair<String, Int>>()
+        compose.setContent { RhyloticTheme { ManuscriptContent(ManuscriptUi.Ready(bare), ManuscriptActions(onSetAuthorAndTarget = { a, t -> got += a to t })) } }
+        compose.waitForIdle()
+        assertTrue("no rule without a target", !exists("manuscript-progress-rule"))
+        compose.onNodeWithText("Set a word target").performClick()
+        assertEquals("", fieldText("manuscript-target-field"))
+        field("manuscript-target-field").performTextReplacement("80000")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf("" to 80_000), got)
+    }
+
+    // ---------- compile ----------
+
+    private fun withLocked(vararg ids: String) = SampleManuscript.state.let { st ->
+        st.copy(planned = st.planned.copy(chapters = st.planned.chapters.map { c -> c.copy(scenes = c.scenes.map { if (it.id in ids) it.copy(locked = true, words = 0) else it }) }))
+    }
+    private fun compileSheet(state: com.daffyderp.rhylotic.core.data.ManuscriptState, onCompile: (com.daffyderp.rhylotic.feature.notes.CompileFormat, com.daffyderp.rhylotic.feature.notes.CompileOptions) -> Unit) {
+        compose.setContent { RhyloticTheme { ManuscriptContent(ManuscriptUi.Ready(state), ManuscriptActions(onCompile = onCompile), initialCompileOpen = true) } }
+        compose.waitForIdle()
+    }
+    private fun tap(label: String) { compose.onNodeWithText(label).performSemanticsAction(SemanticsActions.OnClick); compose.waitForIdle() }
+
+    @Test fun lockedScenesAreWarnedAboutBeforeCompiling() {
+        val got = mutableListOf<com.daffyderp.rhylotic.feature.notes.CompileFormat>()
+        compileSheet(withLocked("s1", "s2")) { f, _ -> got += f }
+        compose.onNodeWithText("· 2\u00A0locked", substring = true).assertExists()
+        tap("Print or save as PDF")
+        assertEquals("not compiled yet: it asks first", emptyList<com.daffyderp.rhylotic.feature.notes.CompileFormat>(), got)
+        compose.onNodeWithText("2 locked scenes will be left out: The last ferry and On deck. Unlock them to include their text.").assertExists()
+        // Changing their mind: back to the button, nothing compiled.
+        tap("Don't compile")
+        assertTrue(!exists("compile-locked"))
+        assertEquals(emptyList<com.daffyderp.rhylotic.feature.notes.CompileFormat>(), got)
+        // And continuing.
+        tap("Print or save as PDF")
+        tap("Compile anyway")
+        assertEquals(listOf(com.daffyderp.rhylotic.feature.notes.CompileFormat.Pdf), got)
+    }
+
+    @Test fun withNothingLockedCompileGoesStraightThrough() {
+        val got = mutableListOf<com.daffyderp.rhylotic.feature.notes.CompileFormat>()
+        compileSheet(SampleManuscript.state) { f, _ -> got += f }
+        tap("Print or save as PDF")
+        assertEquals(listOf(com.daffyderp.rhylotic.feature.notes.CompileFormat.Pdf), got)
+        assertTrue(!exists("compile-locked"))
+    }
+
+    @Test fun theSheetOpensWithTheLastCompilesChoices() {
+        var got: Pair<com.daffyderp.rhylotic.feature.notes.CompileFormat, com.daffyderp.rhylotic.feature.notes.CompileOptions>? = null
+        val st = SampleManuscript.state
+        compileSheet(st.copy(plan = st.plan.copy(compileFormat = "docx", titlePage = false, sceneTitles = true, sceneBreak = "§"))) { f, o -> got = f to o }
+        // Straight to Compile: the remembered choices go out as they are.
+        tap("Save Word file")
+        assertEquals(com.daffyderp.rhylotic.feature.notes.CompileFormat.Docx, got?.first)
+        assertEquals(com.daffyderp.rhylotic.feature.notes.CompileOptions(sceneTitles = true, sceneBreak = "§", titlePage = false), got?.second)
+    }
+
+    @Test fun anEmptyManuscriptCantBeCompiledAndSaysWhy() {
+        var got = 0
+        val st = SampleManuscript.state
+        compileSheet(st.copy(planned = st.planned.copy(chapters = emptyList()))) { _, _ -> got++ }
+        compose.onNodeWithText("Nothing to compile yet: add a chapter first.").assertExists()
+        assertTrue("the binder behind says so too, without crashing", exists("manuscript-empty"))
+        compose.onNode(hasTestTag("compile-go")).assertIsNotEnabled()
+        assertEquals(0, got)
     }
 
     @Test fun corkboardCardsShowSynopsisAndStatus() {

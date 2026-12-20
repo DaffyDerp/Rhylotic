@@ -33,6 +33,11 @@ object SampleManuscript {
         ManuscriptState(Folder("book", "The Crossing", null, 0, 0), plan, planned, bodies)
     }
 
+    /** The same book with two scenes locked (their text sealed, so compiling leaves them out). */
+    val locked: ManuscriptState by lazy {
+        state.copy(planned = state.planned.copy(chapters = state.planned.chapters.map { c -> c.copy(scenes = c.scenes.map { if (it.id == "s2" || it.id == "s4") it.copy(locked = true, words = 0) else it }) }))
+    }
+
     /** The research notes written out more fully, as the research pane reads them. */
     val researchPages = mapOf(
         "r1" to "Tide tables for March 1962, from the harbour office ledger.\n\n| Day | High | Low |\n|---|---|---|\n| 14 March | 06:10 | 12:24 |\n| 15 March | 06:52 | 13:05 |\n| 16 March | 07:31 | 13:47 |\n\nSpring tides on the 16th: the night boat would have crossed on a full flood, with the wind against it.",

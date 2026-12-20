@@ -21,10 +21,13 @@ data class ManuscriptPlan(
     val target: Int = 0,
     val sceneTitles: Boolean = false,
     val sceneBreak: String = "⁂",
+    /** The compile sheet's last choices: a title page, and the format ("pdf", "epub", "docx"; empty: PDF). */
+    val titlePage: Boolean = true,
+    val compileFormat: String = "",
 )
 
-/** A piece of the manuscript as the plan arranges it. */
-data class PlanNote(val id: String, val title: String, val words: Int, val createdAt: Long)
+/** A piece of the manuscript as the plan arranges it; a [locked] one's text is sealed (not counted, not compiled). */
+data class PlanNote(val id: String, val title: String, val words: Int, val createdAt: Long, val locked: Boolean = false)
 data class PlanFolder(val id: String, val name: String, val createdAt: Long)
 
 /** A chapter: a folder of scenes, or one note standing alone. */
@@ -35,6 +38,8 @@ data class PlannedChapter(val id: String, val title: String, val isFolder: Boole
 data class PlannedManuscript(val chapters: List<PlannedChapter>, val research: PlanFolder?, val researchNotes: List<PlanNote>) {
     val words: Int get() = chapters.sumOf { it.words }
     val sceneCount: Int get() = chapters.sumOf { it.scenes.size }
+    /** The locked scenes of the draft (research apart), in reading order: compiling leaves them out. */
+    val lockedScenes: List<PlanNote> get() = chapters.flatMap { c -> c.scenes.filter { it.locked } }
 }
 
 object Manuscripts {
@@ -93,6 +98,20 @@ object Manuscripts {
         val joined = dst.scenes.map { it.id }.filter { it != id }.toMutableList().apply { add(to.coerceIn(0, size), id) }
         return plan.copy(scenes = plan.scenes + (from to left) + (into to joined))
     }
+
+    /**
+     * A word target as typed: digits with any grouping ("90,000", "90 000", "90.000"); blank is no
+     * target (0). Null when it isn't a whole number of words, or is past [MAX_TARGET].
+     */
+    fun parseTarget(text: String): Int? {
+        val digits = text.trim().replace(Regex("[\\s,.'\u00A0\u202F_]"), "")
+        if (digits.isEmpty()) return 0
+        if (!digits.all { it in '0'..'9' } || digits.length > 9) return null
+        return digits.toInt().takeIf { it <= MAX_TARGET }
+    }
+
+    /** The largest word target taken: far past any book. */
+    const val MAX_TARGET = 10_000_000
 
     /** Words → a reading line for the binder: "84,200 words · 60% of 140,000". */
     fun progress(words: Int, target: Int): String =
