@@ -75,4 +75,30 @@ class LabelPlacerTest {
         p.clear()
         assertEquals(0, p.count)
     }
+
+    /** A control over the chart (the "Around this note" chip) is kept clear: the name takes another spot, and the kept area isn't a placed name. */
+    @Test fun aNameKeepsOutOfAKeptClearArea() {
+        val p = placer()
+        val sx = floatArrayOf(200f); val sy = floatArrayOf(300f); val r = floatArrayOf(5f)
+        // The chip covers the spot under the star.
+        p.keepClear(100f, 305f, 300f, 340f)
+        assertTrue(p.place(200f, 300f, 5f, 80f, 16f, 0, intArrayOf(0), 1, sx, sy, r, areaW, areaH, margin, 2f, 3f))
+        assertEquals("the kept area is not a name", 1, p.count)
+        assertTrue("above its star instead (${p.top(0)}..${p.bottom(0)})", p.bottom(0) <= 305f)
+        // Cleared each frame with the names? No: clear() keeps it; clearKept() drops it.
+        p.clear()
+        assertTrue(p.place(200f, 300f, 5f, 80f, 16f, 0, intArrayOf(0), 1, sx, sy, r, areaW, areaH, margin, 2f, 3f))
+        assertTrue("still kept clear after clear()", p.bottom(0) <= 305f)
+        p.clear(); p.clearKept()
+        assertTrue(p.place(200f, 300f, 5f, 80f, 16f, 0, intArrayOf(0), 1, sx, sy, r, areaW, areaH, margin, 2f, 3f))
+        assertTrue("under its star again", p.top(0) > 300f)
+    }
+
+    @Test fun aNameWithEverySpotUnderAKeptAreaIsSkipped() {
+        val p = placer()
+        val sx = floatArrayOf(200f); val sy = floatArrayOf(300f); val r = floatArrayOf(5f)
+        p.keepClear(0f, 0f, areaW, areaH)
+        assertFalse(p.place(200f, 300f, 5f, 80f, 16f, 0, intArrayOf(0), 1, sx, sy, r, areaW, areaH, margin, 2f, 3f))
+        assertEquals(0, p.count)
+    }
 }

@@ -6,7 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +60,10 @@ fun ImportSectionContent(onImport: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        RhySecondaryButton(onClick = onImport, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import from Libraries 2…") }
+        // The card is titled Libraries 2, so the button needn't repeat it: "Import from Libraries 2…"
+        // wrapped at 2.0x with "2…" alone on a line. Full width, it grows with its text if it ever wraps.
+        RhySecondaryButton(onClick = onImport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import-libraries2")) {
+            Text("Import notes…", textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+        }
     }
 }

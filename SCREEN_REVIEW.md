@@ -54,7 +54,7 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 | Welcome | 4 | 9.5 | A title page: inkwell engraving, wordmark, asterism, three promises with Rhylotic Line icons. |
 | Template picker | 4 | 9 | Templates are index cards: a red head rule, faint ruling, the name in Literata and the use in italic. (Pass 4.) |
 | Dialogs (restore, import, recovery, locks) | 4 | 9 | Every dialog's confirming action is an inked pill, red when it deletes; the rest stay as text. (Pass 4.) |
-| Large text (all) | 5 | 9 | Display type caps at 1.3x; the dock stays one row with 1.3x labels (New note drops its label, keeps its name); chips wrap; ledgers move times inline; shot in all three themes. (Pass 6.) |
+| Large text (all) | 5 | 9 | Display type caps at 1.3x; the dock stays one row with 1.3x labels (New note keeps its label at every size); chips wrap; ledgers move times inline; shot in all three themes. (Pass 6.) |
 | Tablet two-pane | 4 | 9 | One dock across the whole window, its contents centred in 480dp, so the tabs sit where they do on every place (tested at 1280dp); the note is a raised sheet beside the list. (Pass 6.) |
 
 ## Next iteration
