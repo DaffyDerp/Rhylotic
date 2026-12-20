@@ -1,0 +1,93 @@
+# Depth 4: favourites and the archive. A card's Archive takes the note out of the list and search
+# (Undo brings it back); the home's Archive holds it, Unarchive returns it; a star puts a note in
+# Favourites; a note archived from its own More closes, with Undo on the list.
+appId: com.daffyderp.rhylotic
+name: "53 Favourites and the archive, with Undo"
+tags: [journey, depth]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Ferry times"
+      BODY: "the ferry leaves at noon"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Old ferry"
+      BODY: "the ferry of last year"
+- longPressOn: "Old ferry.*"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    visible: "Archived “Old ferry”"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Old ferry.*"
+    timeout: 5000
+- longPressOn: "Old ferry.*"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    notVisible: "Archived “Old ferry”"
+    timeout: 15000
+# Search leaves it out, unless asked.
+- tapOn: "Search notes"
+- inputText: "ferry"
+- extendedWaitUntil:
+    visible: "Ferry times.*"
+    timeout: 5000
+- assertNotVisible: "Old ferry.*"
+- eraseText: 10
+- inputText: "ferry is:archived"
+- extendedWaitUntil:
+    visible: "Old ferry.*"
+    timeout: 5000
+- tapOn: "Close search"
+# The Archive place on the home.
+- scrollUntilVisible:
+    element:
+      id: "place-archive"
+    direction: DOWN
+- tapOn:
+    id: "place-archive"
+- extendedWaitUntil:
+    visible: "Old ferry.*"
+    timeout: 5000
+- takeScreenshot: 53-archive
+- longPressOn: "Old ferry.*"
+- tapOn: "Unarchive"
+- extendedWaitUntil:
+    visible: ".*is back in your notes"
+    timeout: 5000
+- tapOn: "Back"
+# A star, then Favourites.
+- scrollUntilVisible:
+    element: "Ferry times.*"
+    direction: DOWN
+- longPressOn: "Ferry times.*"
+- tapOn: "Add to favourites"
+- scrollUntilVisible:
+    element:
+      id: "place-favourites"
+    direction: DOWN
+- tapOn:
+    id: "place-favourites"
+- extendedWaitUntil:
+    visible: "Ferry times.*"
+    timeout: 5000
+- takeScreenshot: 53-favourites
+# Archived from its own More: Undo on the list.
+- tapOn: "Ferry times.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Archive"
+    direction: DOWN
+- tapOn: "Archive"
+- extendedWaitUntil:
+    visible: "Archived “Ferry times”"
+    timeout: 10000
+- tapOn: "Undo"

@@ -752,6 +752,56 @@ All live in `core:designsystem` and are the only versions used.
   (channel "Reminders", shared with tasks) is titled with the note, opens it, and offers Done: a
   repeating reminder moves to its next time still to come, a one-off is taken away.
 
+### Depth (section 4b)
+- **Icons and colours:** a note or folder can wear one of 30 Rhylotic Line icons and one of nine
+  curated colours (Oxblood, Rust, Gold, Sage, Teal, Sky, Plum, Rose, Slate). A colour is a hue; its
+  shade in each theme is worked out (`NoteTint.shade`: darkened on light themes, lightened on dark
+  ones) just far enough to reach 3:1 on page, raised and canvas, so it is a mark, never text; a wash
+  of it (15% on light, 24% on dark, over raised) keeps ink text at 4.5:1 (`NoteTintContrastTest`, on
+  every palette). The mark (`LookMark`) is the icon in its colour (ink-soft with no colour), or a
+  dot of the colour with no icon; on a note card it stands before the title (20 dp), on a folder chip
+  it replaces the portfolio glyph. Chosen in a slip under the editor's bar (note) or a sheet (folder
+  chip's long press): ICON AND COLOUR in small caps, a 44 dp preview well with the choice in words,
+  then ICON and COLOUR grids of 48 dp targets, the chosen one on an accent wash ringed in ink.
+  Notes keep `icon:` and `color:` in their front matter; folders in their own record.
+- **Status labels:** `status:` in the front matter: Idea (gold), Draft (sky), Revising (plum), Done
+  (sage), or any word of the writer's own (its colour picked from its letters). Shown as a pill:
+  small caps in ink on the colour's wash, a 6 dp dot of the colour first, in the card's colophon after
+  the star and before the date, and on manuscript index cards. The slip offers the labels as chips
+  (each with its dot), one's own label in a field, Clear status. Notes → More → Filter by status…
+  lists them with counts and searches `status:`.
+- **Favourites:** a gilt star (14 dp) leads a starred note's colophon.
+- **Archive:** archived notes leave every list, the home and search (search finds them with
+  `is:archived`); Archive is a place on the home. Archiving offers Undo in an ink-slip snackbar.
+- **Places (Favourites, Archive, a smart folder):** a top bar with the name and a back arrow, one
+  caption under it saying what the place is (a smart folder its rule in words: "Notes that match:
+  #novel · Draft or Revising · edited in the last 7 days"), then raised cards (the mark, title, two
+  lines of preview, a colophon of star, status, when, folder). Empty, each teaches with an engraving
+  and one sentence on how notes get there.
+- **Smart folder editor:** a full screen (not a dialog): Cancel (×) and a filled Save in the top bar,
+  then NAME, WORDS, TAGS and STATUS as chips, EDITED (Any time, Today, Last 7 days, Last 30 days,
+  Between… with From and Before fields), Only favourites (a switch row), ICON AND COLOUR (the same
+  chooser), and at the foot "Finds 3 notes now", counted as it is set.
+- **The home:** above the notes at the library's top (under the folder chips). Sections, each with
+  a 48 dp head of its name in small caps, a quiet hint (today's date, the pinned count) and a faint
+  chevron: tap folds or opens it; hold offers Move up / Move down (TalkBack actions too); both kept
+  on the phone. TODAY: a raised card for today's note (calendar glyph, "Today's note", its first
+  words or "Not started. Tap to begin the day's page."), three figure tiles (Today, Streak, This week:
+  small-caps label, Title 2 figure in lining figures, unit in caption) that open Statistics, and a
+  card of tasks due today and overdue (overdue in danger), at most four, with All tasks. PINNED and
+  RECENT: compact cards (no preview). PLACES: one raised card of 52 dp rows (Favourites and Archive
+  with counts, each smart folder with its mark, New smart folder in ink-soft) and, with no smart
+  folders, a caption saying what one is.
+- **One note's appearance:** More → Appearance… (a slip): FONT (As the app, Serif, Sans, Mono, each
+  chip set in its face), SIZE (two 48 dp "A" steps around the percentage, 85–140%), PAGE WIDTH
+  (Narrow, Normal, Wide; Narrow takes the page to 84% of a phone's width, Wide shows on wider
+  screens). Each choice shows on the note at once; Done keeps `font:`, `font-size:`, `width:` in its
+  front matter. Write and Read both draw from it (`NoteAppearanceScope`).
+- **Named snapshots:** More → Keep a snapshot… (a slip with a name field) and, in Version history,
+  "Keep a snapshot of now…" under the caption and "Name this version…" in a version's compare view.
+  A named version leads its row with a small gilt flag and its name in medium weight, the date and
+  "kept for good" in small caps under it; named versions are never pruned.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

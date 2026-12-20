@@ -1,6 +1,7 @@
 package com.daffyderp.rhylotic
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -39,6 +40,13 @@ class DepthScreenshotTest {
     private val raw = SampleData.editorFormatted.copy(formatted = false)
 
     val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
+        "depth-home" to { NotesListContent(SampleDepth.list, SampleData.paged(SampleDepth.summaries.filter { it.folderId == null }), NotesListActions(), home = { com.daffyderp.rhylotic.feature.notes.HomeContent(SampleDepth.home) }) },
+        "depth-home-whole" to { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) { com.daffyderp.rhylotic.feature.notes.HomeContent(SampleDepth.home) } },
+        "depth-home-empty" to { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) { com.daffyderp.rhylotic.feature.notes.HomeContent(SampleDepth.emptyHome, collapsed = setOf(com.daffyderp.rhylotic.feature.notes.HomeSection.RECENT)) } },
+        "depth-place-favourites" to { com.daffyderp.rhylotic.feature.notes.PlaceListContent(com.daffyderp.rhylotic.feature.notes.PlaceKind.FAVOURITES, null, SampleData.paged(SampleDepth.summaries.filter { it.favorite }), SampleDepth.folders, com.daffyderp.rhylotic.feature.notes.PlaceActions()) },
+        "depth-place-archive-empty" to { com.daffyderp.rhylotic.feature.notes.PlaceListContent(com.daffyderp.rhylotic.feature.notes.PlaceKind.ARCHIVE, null, SampleData.paged(emptyList()), SampleDepth.folders, com.daffyderp.rhylotic.feature.notes.PlaceActions()) },
+        "depth-place-smart" to { com.daffyderp.rhylotic.feature.notes.PlaceListContent(com.daffyderp.rhylotic.feature.notes.PlaceKind.SMART, SampleDepth.smart[0], SampleData.paged(SampleDepth.summaries.filter { it.status == "Draft" || it.status == "Revising" }), SampleDepth.folders, com.daffyderp.rhylotic.feature.notes.PlaceActions()) },
+        "depth-smart-editor" to { com.daffyderp.rhylotic.feature.notes.SmartFolderEditorContent(SampleDepth.smart[0], listOf("novel", "reading", "people", "research"), com.daffyderp.rhylotic.core.model.NoteStatus.BUILT_IN, count = { 2 }, onBack = {}, onSave = {}) },
         "depth-cards" to { NotesListContent(SampleDepth.list, SampleData.paged(SampleDepth.summaries), NotesListActions()) },
         "depth-status-slip" to { EditorContent(raw.copy(body = SampleDepth.withLooks(raw.body)), SampleData.backlinks, emptyList(), EditorActions(), initialDepthSlip = DepthSlip.STATUS) },
         "depth-snapshot-slip" to { EditorContent(raw, SampleData.backlinks, emptyList(), EditorActions(), initialDepthSlip = DepthSlip.SNAPSHOT) },
@@ -100,6 +108,28 @@ object SampleDepth {
         }
     }
     val list = SampleData.list.copy(folders = folders)
+
+    val smart = listOf(
+        com.daffyderp.rhylotic.core.data.SmartFolder("s1", "Drafts this week", "#novel status:Draft status:Revising after:7d", icon = "quill", color = "sky"),
+        com.daffyderp.rhylotic.core.data.SmartFolder("s2", "Garden", "#garden", icon = "sprout", color = "sage"),
+    )
+    private val today = java.time.LocalDate.of(2026, 12, 19)
+    private fun task(text: String, note: String, due: java.time.LocalDate) = com.daffyderp.rhylotic.core.model.TaskItem(
+        "t-$text", note, null, 0, text, false, com.daffyderp.rhylotic.core.model.TaskLine.When(due, null), null, null, null, "", "", null, null, 0, 0, 0,
+    )
+    val home = com.daffyderp.rhylotic.feature.notes.HomeData(
+        today = today,
+        daily = com.daffyderp.rhylotic.feature.notes.HomeDaily("d19", "Fog on the estuary until ten; the ferry ran late."),
+        tasksDue = listOf(task("Check the March tide tables", "The crossing", today.minusDays(2)), task("Write to Aunt May about the move", "Letters to send", today)),
+        wordsToday = 412, streak = 6, thisWeek = 2_318,
+        pinned = summaries.filter { it.pinned },
+        recent = summaries.filter { !it.pinned }.take(3),
+        favourites = 2, archived = 5, smart = smart, folders = folders,
+    )
+    val emptyHome = com.daffyderp.rhylotic.feature.notes.HomeData(
+        today = today, daily = com.daffyderp.rhylotic.feature.notes.HomeDaily(null, ""), tasksDue = emptyList(),
+        wordsToday = 0, streak = 0, thisWeek = 0, pinned = emptyList(), recent = emptyList(), favourites = 0, archived = 0, smart = emptyList(),
+    )
 
     /** The sample note set in Sans at 115%, on a narrow page. */
     fun withAppearance(body: String) = "---\nfont: sans\nfont-size: 115\nwidth: narrow\n---\n$body"

@@ -1,0 +1,68 @@
+# Depth 6: the home at the library's top. Today's note started from it, a task due today opening
+# its note, pinned and recent notes from a folder, the writing tiles opening Statistics, Recent
+# folded and Places moved up (both kept after a restart).
+appId: com.daffyderp.rhylotic
+name: "55 The home: today, tasks, pinned, recent, writing, places"
+tags: [journey, depth]
+---
+- runFlow: common/start-fresh.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home"
+    timeout: 10000
+- assertVisible: ".*Not started.*"
+- takeScreenshot: 55-home-empty
+- tapOn:
+    id: "home-daily"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- inputText: "Fog on the estuary until ten."
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: ".*Fog on the estuary.*"
+    timeout: 10000
+# A task due today, written in a note.
+- tapOn: "Tasks"
+- extendedWaitUntil:
+    visible: "Add a task"
+    timeout: 10000
+- tapOn: "Add a task"
+- inputText: "Call the boatyard"
+- tapOn: "Today"
+- tapOn: "Add task"
+- tapOn: "Notes"
+- extendedWaitUntil:
+    visible: ".*Call the boatyard.*"
+    timeout: 10000
+- takeScreenshot: 55-home
+- tapOn:
+    id: "home-words"
+- extendedWaitUntil:
+    visible:
+      id: "statistics"
+    timeout: 5000
+- tapOn: "Back"
+- scrollUntilVisible:
+    element:
+      id: "home-recent"
+    direction: DOWN
+- tapOn:
+    id: "home-recent"
+- scrollUntilVisible:
+    element:
+      id: "home-places"
+    direction: DOWN
+- longPressOn:
+    id: "home-places"
+- tapOn: "Move up"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home"
+    timeout: 10000
+- takeScreenshot: 55-home-after-restart

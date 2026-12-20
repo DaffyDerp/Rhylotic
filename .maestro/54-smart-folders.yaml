@@ -1,0 +1,70 @@
+# Depth 5: smart folders. From the home's New smart folder: a name, #novel and Draft, the live count,
+# Save; its place lists only the matching note; Edit adds Done; Delete, then Undo on the home.
+appId: com.daffyderp.rhylotic
+name: "54 Smart folders: make, edit, delete with Undo"
+tags: [journey, depth]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Chapter one"
+      BODY: "The quay at dawn. #novel"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Chapter two"
+      BODY: "The crossing. #novel"
+- tapOn: "Chapter one.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Status…"
+    direction: DOWN
+- tapOn: "Status…"
+- tapOn: "Draft"
+- tapOn: "Back to notes"
+- scrollUntilVisible:
+    element:
+      id: "place-new-smart"
+    direction: DOWN
+- tapOn:
+    id: "place-new-smart"
+- tapOn:
+    id: "smart-name"
+- inputText: "Novel drafts"
+- hideKeyboard
+- tapOn: "#novel"
+- tapOn: "Draft"
+- extendedWaitUntil:
+    visible: "Finds 1 note now"
+    timeout: 5000
+- takeScreenshot: 54-editor
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Chapter one.*"
+    timeout: 5000
+- assertNotVisible: "Chapter two.*"
+- takeScreenshot: 54-place
+- tapOn: "Smart folder options"
+- tapOn: "Edit smart folder…"
+- scrollUntilVisible:
+    element: "Done"
+    direction: DOWN
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Finds 1 note now"
+    timeout: 5000
+- tapOn: "Save"
+- tapOn: "Smart folder options"
+- tapOn: "Delete smart folder"
+- extendedWaitUntil:
+    visible: "Deleted the smart folder “Novel drafts”"
+    timeout: 5000
+- tapOn: "Undo"
+- scrollUntilVisible:
+    element: "Novel drafts"
+    direction: DOWN

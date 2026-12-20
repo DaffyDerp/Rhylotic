@@ -340,9 +340,9 @@ Status counts are at the end.
 Listed so nothing above looks finished when it isn't; each is a later section of the brief, not a
 dead control (none of these has a button today).
 
-- Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, cover thumbnails, smart folders, favourites, archive; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
-- Editor: per-note appearance, named snapshots.
-- Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability, status labels.
+- Notes list: cover thumbnails; "notes without tags/links"; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
+- Editor: per-note line spacing and paper texture (font, size and width are in: see Depth below).
+- Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability.
 - Share a note out, split view.
 - Help.
 
@@ -378,6 +378,13 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Note More → Keep a snapshot… | A slip with a name field; keeps the note as it is now under that name, never pruned | Works | **app:** `StatusAndSnapshotsThroughAppTest.aNamedSnapshotIsKeptAndAVersionCanBeNamed`; unit: `DepthRepositoryTest.namedSnapshotsAreNeverPruned`; flow 51 |
 | Version history: named versions; Keep a snapshot of now…; Name / Rename this version… (compare view) | Named ones lead with their name and say "kept for good"; naming an automatic version keeps it | Works | **app:** as above |
 | Note More → Appearance… | A slip: font (as the app, Serif, Sans, Mono), size (85–140%, two 48 dp steps), page width (Narrow, Normal, Wide); shown on the note while chosen; Done keeps `font:`/`font-size:`/`width:`, Cancel puts it back; applied in Write and Read | Works | **app:** `NoteAppearanceThroughAppTest`; flow 52 |
+| The home (the library's top, above the notes not in a folder) | TODAY (today's note: its first words or "Not started", opens or makes it; Today, Streak, This week tiles open Statistics; tasks due today and overdue, each opening its note, All tasks), PINNED, RECENT (from every folder; a locked note shows only that it is locked), PLACES; each section folds (tap its head) and moves (hold its head: Move up / Move down), remembered; every empty section says how to fill it | Works | **app:** `HomeThroughAppTest`; screen: `DepthScreenshotTest` `depth-home*`; flow 55 |
+| Home → Places → Favourites | Starred notes, newest first; a card's hold: Open, Remove from favourites, Archive | Works | **app:** `DepthPlacesThroughAppTest.archiveWithUndoTheArchivePlaceAndFavourites`; flow 53 |
+| Card (list, home, places) → Add to / Remove from favourites; note More → Add to favourites | Stars the note (a gilt star on its card) | Works | **app:** as above |
+| Card → Archive; note More → Archive | Out of lists, the home and search (unless `is:archived`); Undo in the snackbar (on the list, when archived from inside the note) | Works | **app:** as above; unit: `DepthRepositoryTest.archivedNotesLeaveListsAndSearchButStayFindable`; flow 53 |
+| Home → Places → Archive; its cards → Unarchive; note More → Unarchive | The archived notes; Unarchive brings one back (with Undo) | Works | **app:** as above; flow 53 |
+| Home → Places → New smart folder (the editor) | Name, words, tags, status, edited (any time, today, 7 or 30 days, between two days), only favourites, icon and colour; a live "Finds N notes now"; Save opens it | Works | **app:** `DepthPlacesThroughAppTest.aSmartFolderFromTheHomeFindsItsNotesAndCanBeEditedAndDeleted`; unit: `DepthRepositoryTest.smartFolderRulesWriteASearchAndReadBack`, `aSmartFolderFindsWhatItsRuleSays`; flow 54 |
+| A smart folder's place → Edit smart folder… / Delete smart folder | Edits its rule; deletes it, with Undo on the home | Works | **app:** as above; flow 54 |
 
 ## Counts
 

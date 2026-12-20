@@ -280,6 +280,10 @@ private object Routes {
     fun collection(folder: String) = "collection/$folder"
     const val MANUSCRIPT = "manuscript/{folder}"
     fun manuscript(folder: String) = "manuscript/$folder"
+    const val PLACE = "place/{kind}?id={id}"
+    fun place(kind: com.daffyderp.rhylotic.feature.notes.PlaceKind, id: String? = null) = "place/${kind.key}" + (id?.let { "?id=" + android.net.Uri.encode(it) } ?: "")
+    const val SMART_EDIT = "smart-folder?id={id}"
+    fun smartEdit(id: String? = null) = "smart-folder" + (id?.let { "?id=" + android.net.Uri.encode(it) } ?: "")
     const val WEB = "web?focus={focus}"
     fun web(focus: String? = null) = if (focus == null) "web" else "web?focus=$focus"
     fun editor(id: String, isNew: Boolean = false, cursor: Int? = null, find: String? = null) = "note/$id?new=$isNew" + (cursor?.let { "&cursor=$it" } ?: "") +
@@ -408,6 +412,11 @@ private fun RhyloticNavHost() {
                     onSelectingChanged = onSelectingChanged,
                     templateRequest = templateRequest,
                     onOpenStatistics = { nav.navigate(Routes.STATISTICS) },
+                    home = { actions ->
+                        com.daffyderp.rhylotic.feature.notes.HomeDashboard(
+                            actions, onOpenPlace = { kind, id -> nav.navigate(Routes.place(kind, id)) }, onNewSmartFolder = { nav.navigate(Routes.smartEdit()) },
+                        )
+                    },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
                         // After a crash its notice stands in for the backup nudge: one notice at a time.
@@ -463,6 +472,20 @@ private fun RhyloticNavHost() {
         rhyComposable(Routes.ATTACHMENTS, arguments = listOf(navArgument("note") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
             com.daffyderp.rhylotic.feature.notes.AttachmentsScreen(
                 onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }, noteId = entry.arguments?.getString("note"),
+            )
+        }
+        rhyComposable(Routes.PLACE, arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            com.daffyderp.rhylotic.feature.notes.PlaceListScreen(
+                kind = com.daffyderp.rhylotic.feature.notes.PlaceKind.of(entry.arguments?.getString("kind")), smartId = entry.arguments?.getString("id"),
+                onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }, onEditSmart = { nav.navigate(Routes.smartEdit(it)) },
+            )
+        }
+        rhyComposable(Routes.SMART_EDIT, arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            val editing = entry.arguments?.getString("id")
+            com.daffyderp.rhylotic.feature.notes.SmartFolderEditorScreen(
+                id = editing, onBack = { nav.popBackStack() },
+                // A new one opens as its place; an edited one goes back to it.
+                onSaved = { id -> nav.popBackStack(); if (editing == null) nav.navigate(Routes.place(com.daffyderp.rhylotic.feature.notes.PlaceKind.SMART, id)) },
             )
         }
         rhyComposable(Routes.STATISTICS) { com.daffyderp.rhylotic.feature.notes.StatisticsScreen(onBack = { nav.popBackStack() }) }
