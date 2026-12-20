@@ -61,6 +61,9 @@ data class PendingRenameEntity(
     val createdAt: Long,
 )
 
+/** A note that may carry a reminder in its front matter. */
+data class ReminderRow(val id: String, val title: String, val body: String)
+
 /** List projection: everything a list row needs, nothing more. */
 data class NoteListRow(
     val id: String,

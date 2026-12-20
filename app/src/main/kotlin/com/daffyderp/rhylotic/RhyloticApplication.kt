@@ -30,10 +30,14 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
             // Reading every note for its tasks competes with the first screen for the database and
             // the CPU, so it waits until launch is over. Reminders already set stay set meanwhile.
             kotlinx.coroutines.delay(STARTUP_QUIET_MS)
-            data.tasks.tasks
+            // Tasks' reminders and notes' own (front matter `remind:`), together.
+            kotlinx.coroutines.flow.combine(data.tasks.tasks, data.notes.noteReminders) { tasks, notes -> tasks to notes }
                 // Typing autosaves often; wait for a pause before working out reminders.
                 .debounce(2_000)
-                .map { list -> com.daffyderp.rhylotic.core.model.Reminders.upcoming(list, java.time.LocalDateTime.now()).map { it.key to it.at } }
+                .map { (list, notes) ->
+                    com.daffyderp.rhylotic.core.model.Reminders.upcoming(list, java.time.LocalDateTime.now()).map { it.key to it.at } +
+                        notes.map { (id, v) -> "note:$id" to v.second.at }
+                }
                 .distinctUntilChanged()
                 .collect { runCatching { com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.sync(this@RhyloticApplication) } }
         }

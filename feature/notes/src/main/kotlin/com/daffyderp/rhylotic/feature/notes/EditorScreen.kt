@@ -401,6 +401,8 @@ fun EditorContent(
     focusTitle: Boolean = false,
     /** For previews/screenshots: open setting the word goal. */
     initialGoalOpen: Boolean = false,
+    /** For previews/screenshots: open setting a reminder. */
+    initialReminderOpen: Boolean = false,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -413,6 +415,7 @@ fun EditorContent(
     /** A bare web address just pasted, offered as a Markdown link until the next edit. */
     var pastedLink by remember { mutableStateOf<IntRange?>(null) }
     var goalDialog by remember { mutableStateOf(initialGoalOpen) }
+    var reminderOpen by remember { mutableStateOf(initialReminderOpen) }
     var shortcutsOpen by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
@@ -816,6 +819,7 @@ fun EditorContent(
                             RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
+                            if (!state.isLocked && !state.lockedClosed) RhyMenuItem("Remind me…", onClick = { menu = false; reminderOpen = true })
                             val hasCover = cover != null
                             RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
@@ -855,6 +859,20 @@ fun EditorContent(
                         val b = com.daffyderp.rhylotic.core.model.WordGoal.set(field.text, n)
                         applyEdit(Edit(b, shiftedCaret(field.text, b, field.selection.start), shiftedCaret(field.text, b, field.selection.end)))
                         backToWriting()
+                    },
+                )
+            }
+            // A reminder, in a slip under the bar as the goal is: kept in the front matter, the cursor moving with its words.
+            if (reminderOpen && state.note != null && !state.lockedClosed) {
+                val askToNotify = rememberAskToNotify()
+                ReminderSlip(
+                    current = remember { com.daffyderp.rhylotic.core.model.NoteReminders.read(field.text) },
+                    onCancel = { reminderOpen = false; liveView.value?.requestFocus() },
+                    onSet = { r ->
+                        val b = com.daffyderp.rhylotic.core.model.NoteReminders.write(field.text, r)
+                        applyEdit(Edit(b, shiftedCaret(field.text, b, field.selection.start), shiftedCaret(field.text, b, field.selection.end)))
+                        reminderOpen = false
+                        if (r != null) askToNotify()
                     },
                 )
             }
@@ -994,6 +1012,10 @@ fun EditorContent(
                     // The goal is read from the front matter as you type; the words are the count taken when typing pauses.
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text) }
                         ?.let { GoalLine(com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords), onEdit = { goalDialog = true }) }
+                    // The reminder, read from the front matter alone (never the whole note per keystroke).
+                    val frontMatter = com.daffyderp.rhylotic.core.model.Markdown.frontMatterBlock(field.text)
+                    remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.NoteReminders.read(frontMatter + "\n") }
+                        ?.let { ReminderLine(it, onEdit = { reminderOpen = true }) }
                     TagRow(
                         explicit = state.tags,
                         inline = inlineTags,

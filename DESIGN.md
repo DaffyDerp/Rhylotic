@@ -628,6 +628,24 @@ All live in `core:designsystem` and are the only versions used.
   (the same rows, "65% of 90,000" and the line toward the target). Words per day are the words added
   while writing, as the session line counts them; totals are counted off the main thread.
 
+- **Reminders on any note:** "Remind me…" in a note's More (after Pin; not for a locked note), or a
+  tap on the reminder line, opens a slip under the bar in the window (as the word goal's, never a
+  dialog over the writing view): REMIND ME in small caps; one-tap chips ("This evening" while there
+  is still one, "Tomorrow morning", "Next week": 6 PM, 9 AM, the coming Monday at 9, never tomorrow
+  twice); the daily notes' week strip to choose the day (the day chosen filled with the accent, days
+  past not taken); the time in a `RhyTextField` labelled TIME taking it as people type it ("8:30 am",
+  "18:00", "noon"), a quarter of an hour back and on beside it; REPEAT as chips (Once, Daily, Weekly,
+  Monthly, Yearly); then the reminder in words in caption ("Tomorrow 9:00 AM · every week", or in
+  danger "That time has passed"); Remove reminder (when there is one) and Cancel in ink, Set reminder
+  in the accent, wrapping under each other at large text. The slip scrolls within 72% of the window.
+  It is kept in the front matter (`remind: 2026-12-21 09:00`, `remind-repeat: week`). Under the title,
+  beside the word goal, a 48 dp line: a bell (Rhylotic Line, a brass desk bell) by the first line and
+  "Reminder · Tomorrow 9:00 AM · every week" as a `DotLine` in small caps `inkSoft`, "Reminder passed"
+  and the line in danger once its time has gone. On a note card the colophon carries the bell and the
+  time in small caps (danger when passed), wrapping at large text rather than cut. The notification
+  (channel "Reminders", shared with tasks) is titled with the note, opens it, and offers Done: a
+  repeating reminder moves to its next time still to come, a one-off is taken away.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

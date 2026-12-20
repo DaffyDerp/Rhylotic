@@ -40,6 +40,20 @@ class NotesRepository(private val db: RhyloticDatabase) {
     fun note(id: String): Flow<Note?> = notes.observe(id).map { it?.toModel() }
     suspend fun getNote(id: String): Note? = notes.get(id)?.toModel()
 
+    /** Reminders set on notes (front matter `remind:`), by note id, with the note's title. */
+    val noteReminders: Flow<Map<String, Pair<String, com.daffyderp.rhylotic.core.model.NoteReminder>>> = notes.observeWithReminders().map { rows ->
+        rows.mapNotNull { r -> com.daffyderp.rhylotic.core.model.NoteReminders.read(r.body)?.let { r.id to (r.title.ifBlank { "Untitled" } to it) } }.toMap()
+    }
+
+    /** Sets (or with null, removes) a note's reminder: an ordinary edit of its front matter. False if the note is gone or locked. */
+    suspend fun setReminder(id: String, reminder: com.daffyderp.rhylotic.core.model.NoteReminder?, now: Long = System.currentTimeMillis()): Boolean {
+        val n = getNote(id) ?: return false
+        if (n.locked) return false
+        val body = com.daffyderp.rhylotic.core.model.NoteReminders.write(n.body, reminder)
+        if (body != n.body) saveEdit(n.copy(body = body), now = now)
+        return true
+    }
+
     /** The bodies of notes (out of the trash) titled [title], whatever the case: to tell a note that is already here. */
     suspend fun bodiesTitled(title: String): List<String> = notes.withTitle(title).map { it.body }
 

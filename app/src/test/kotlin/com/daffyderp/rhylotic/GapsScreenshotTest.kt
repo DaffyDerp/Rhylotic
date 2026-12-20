@@ -70,6 +70,13 @@ class GapsScreenshotTest {
         "gaps-statistics" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(SampleGaps.statistics) },
         "gaps-statistics-day" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(SampleGaps.statistics, initialSelected = SampleGaps.today.minusDays(9)) },
         "gaps-statistics-empty" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(com.daffyderp.rhylotic.feature.notes.Statistics.from(com.daffyderp.rhylotic.feature.notes.editor.WritingStats(), SampleGaps.today, emptyList(), emptyList(), emptyList())) },
+        "gaps-reminder-slip" to { com.daffyderp.rhylotic.feature.notes.EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), com.daffyderp.rhylotic.feature.notes.EditorActions(), initialReminderOpen = true) },
+        "gaps-reminder-header" to { com.daffyderp.rhylotic.feature.notes.EditorContent(SampleData.editorFormatted.copy(body = SampleGaps.reminderBody(SampleData.editorFormatted.body)), SampleData.backlinks, emptyList(), com.daffyderp.rhylotic.feature.notes.EditorActions()) },
+        "gaps-reminder-card" to {
+            androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalNoteReminders provides SampleGaps.cardReminders()) {
+                com.daffyderp.rhylotic.feature.notes.NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), com.daffyderp.rhylotic.feature.notes.NotesListActions())
+            }
+        },
     )
 
     @Test fun screens() {
@@ -149,6 +156,12 @@ object SampleGaps {
         lockedUnchecked = 0,
     )
     val today: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 19)
+    /** Reminders relative to the real clock (the header and cards read "Tomorrow" from now). */
+    fun reminderBody(body: String) = com.daffyderp.rhylotic.core.model.NoteReminders.write(body, com.daffyderp.rhylotic.core.model.NoteReminder(java.time.LocalDate.now().plusDays(1).atTime(9, 0), com.daffyderp.rhylotic.core.model.ReminderRepeat.WEEK))
+    fun cardReminders() = mapOf(
+        SampleData.summaries[0].id to com.daffyderp.rhylotic.core.model.NoteReminder(java.time.LocalDate.now().plusDays(1).atTime(9, 0)),
+        SampleData.summaries[2].id to com.daffyderp.rhylotic.core.model.NoteReminder(java.time.LocalDate.now().minusDays(1).atTime(18, 0)),
+    )
     val statistics: com.daffyderp.rhylotic.feature.notes.Statistics by lazy {
         val w = com.daffyderp.rhylotic.feature.notes.editor.WritingStats()
         val pattern = listOf(420, 610, 0, 380, 905, 1210, 260, 0, 0, 540, 720, 330, 1480, 0, 610, 250, 0, 390, 860, 1020, 640, 0, 120, 700, 950, 0, 430, 880, 560, 312)

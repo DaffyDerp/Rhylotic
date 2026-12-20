@@ -28,6 +28,10 @@ interface NoteDao {
 
     /** Notes that may hold tasks (a task line always has an inline `[field:: value]`). */
     @Transaction
+    /** Notes whose front matter may hold a reminder (`remind:`): only those, so the list never reads every body. */
+    @Query("SELECT id, title, body FROM notes WHERE trashedAt IS NULL AND lockPayload IS NULL AND body LIKE '---%' AND instr(substr(body, 1, 16384), char(10) || 'remind:') > 0")
+    fun observeWithReminders(): Flow<List<ReminderRow>>
+
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND body LIKE '%::%'")
     fun observeWithFields(): Flow<List<NoteWithTags>>
 

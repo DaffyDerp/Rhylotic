@@ -292,11 +292,15 @@ private fun RhyloticNavHost() {
         val key = com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN
         when (intent.getStringExtra(key)) {
             com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_TASKS -> nav.navigate(Routes.TASKS)
+            // A note's reminder opens that note.
+            com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_NOTE ->
+                intent.getStringExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_NOTE)?.let { nav.navigate(Routes.editor(it)) }
             CaptureWidget.OPEN_CAPTURE -> nav.navigate(Routes.capture("TYPE"))
             CaptureWidget.OPEN_CAPTURE_VOICE -> nav.navigate(Routes.capture("VOICE"))
             CaptureWidget.OPEN_CAPTURE_PHOTO -> nav.navigate(Routes.capture("PHOTO"))
         }
         intent.removeExtra(key)
+        intent.removeExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_NOTE)
         // Benchmark builds only: open a screen directly for measuring.
         if (BuildConfig.BENCHMARK) when (intent.getStringExtra("benchRoute")) {
             "web" -> nav.navigate(Routes.web())

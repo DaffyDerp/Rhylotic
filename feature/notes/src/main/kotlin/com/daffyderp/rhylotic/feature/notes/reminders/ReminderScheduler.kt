@@ -39,6 +39,9 @@ object ReminderScheduler {
     const val CHANNEL = "task-reminders"
     const val EXTRA_OPEN = "rhylotic.open"
     const val OPEN_TASKS = "tasks"
+    /** A note's reminder was tapped: open that note ([EXTRA_NOTE]). */
+    const val OPEN_NOTE = "note"
+    const val EXTRA_NOTE = "rhylotic.note"
     private const val PREFS = "reminders"
     private const val KEY_SCHEDULED = "scheduled"
     private const val SYNC_WORK = "rhylotic-reminder-sync"
@@ -53,6 +56,12 @@ object ReminderScheduler {
     fun plan(upcoming: List<UpcomingReminder>, now: LocalDateTime): List<UpcomingReminder> =
         upcoming.filter { !it.at.isAfter(now.plusDays(WINDOW_DAYS)) }.take(MAX_JOBS)
 
+    /** Notes' own reminders to schedule: still to come, within the window, soonest first. */
+    fun planNotes(reminders: Map<String, Pair<String, com.daffyderp.rhylotic.core.model.NoteReminder>>, now: LocalDateTime): List<Triple<String, String, com.daffyderp.rhylotic.core.model.NoteReminder>> =
+        reminders.map { (id, v) -> Triple(id, v.first, v.second) }
+            .filter { it.third.at.isAfter(now) && !it.third.at.isAfter(now.plusDays(WINDOW_DAYS)) }
+            .sortedBy { it.third.at }.take(MAX_JOBS)
+
     suspend fun sync(context: Context, now: LocalDateTime = LocalDateTime.now()) {
         val data = (context.applicationContext as DataContainerOwner).data
         val wanted = plan(Reminders.upcoming(data.tasks.tasks.first(), now), now)
@@ -60,6 +69,20 @@ object ReminderScheduler {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val before = prefs.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty()
         val nowKeys = mutableSetOf<String>()
+        // Reminders on notes: the same jobs, keyed by note and time, opening the note when tapped.
+        for ((id, title, r) in planNotes(data.notes.noteReminders.first(), now)) {
+            val key = "note:$id@${r.at}"
+            nowKeys += key
+            if (key in before) continue
+            wm.enqueueUniqueWork(
+                workName(key), ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<ReminderWorker>()
+                    .setInitialDelay(Duration.between(now, r.at).toMillis().coerceAtLeast(0), TimeUnit.MILLISECONDS)
+                    .setInputData(workDataOf("title" to title, "note" to "", "due" to com.daffyderp.rhylotic.core.model.NoteReminders.fullLabel(r, r.at.toLocalDate()), "key" to key, "noteId" to id, "at" to r.at.toString()))
+                    .addTag("rhylotic-reminder")
+                    .build(),
+            )
+        }
         for (r in wanted) {
             // The key includes the time, so a moved due date replaces the old job.
             val key = "${r.key}@${r.at}"
@@ -84,9 +107,12 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Task reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Reminders you set on tasks"
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Reminders you set on notes and tasks"
             })
+        } else if (nm.getNotificationChannel(CHANNEL).name != "Reminders") {
+            // Named for tasks alone before notes could have reminders too: renamed in place (the user's choices for it stay).
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply { description = "Reminders you set on notes and tasks" })
         }
     }
 
@@ -103,13 +129,23 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         prefs.edit().putStringSet("scheduled", prefs.getStringSet("scheduled", emptySet()).orEmpty() - key).apply()
         if (!ReminderScheduler.canNotify(ctx)) return Result.success()
         ReminderScheduler.ensureChannel(ctx)
+        val noteId = inputData.getString("noteId")
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
-            putExtra(ReminderScheduler.EXTRA_OPEN, ReminderScheduler.OPEN_TASKS)
+            if (noteId != null) putExtra(ReminderScheduler.EXTRA_OPEN, ReminderScheduler.OPEN_NOTE).putExtra(ReminderScheduler.EXTRA_NOTE, noteId)
+            else putExtra(ReminderScheduler.EXTRA_OPEN, ReminderScheduler.OPEN_TASKS)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val tap = open?.let { PendingIntent.getActivity(ctx, key.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
         // "Done" ticks the task off from the notification itself (ReminderDoneReceiver), as a person expects.
-        val done = inputData.getString("task")?.takeIf { it.isNotBlank() }?.let { task ->
+        val noteDone = noteId?.let { id ->
+            PendingIntent.getBroadcast(
+                ctx, key.hashCode(),
+                Intent(ctx, ReminderDoneReceiver::class.java).putExtra(ReminderDoneReceiver.EXTRA_NOTE, id).putExtra(ReminderDoneReceiver.EXTRA_AT, inputData.getString("at"))
+                    .putExtra(ReminderDoneReceiver.EXTRA_NOTIFICATION, key.hashCode()),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
+        val done = noteDone ?: inputData.getString("task")?.takeIf { it.isNotBlank() }?.let { task ->
             PendingIntent.getBroadcast(
                 ctx, key.hashCode(),
                 Intent(ctx, ReminderDoneReceiver::class.java).putExtra(ReminderDoneReceiver.EXTRA_TASK, task).putExtra(ReminderDoneReceiver.EXTRA_NOTIFICATION, key.hashCode()),
@@ -118,7 +154,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         val n = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(inputData.getString("title").orEmpty().ifBlank { "Task" })
+            .setContentTitle(inputData.getString("title").orEmpty().ifBlank { if (noteId != null) "Untitled" else "Task" })
             .setContentText(listOfNotNull(inputData.getString("due"), inputData.getString("note")?.ifBlank { null }).joinToString(" · "))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -147,6 +183,22 @@ class ReminderDoneReceiver : android.content.BroadcastReceiver() {
     companion object {
         const val EXTRA_TASK = "rhylotic.task"
         const val EXTRA_NOTIFICATION = "rhylotic.notification"
+        const val EXTRA_NOTE = "rhylotic.note"
+        /** The time the note's reminder was for: Done acts only on that reminder, not one set since. */
+        const val EXTRA_AT = "rhylotic.at"
+
+        /**
+         * Done on a note's reminder: a repeating one moves to its next time to come, a one-off is
+         * taken off the note. Nothing changes if the reminder was moved since it fired. True if it acted.
+         */
+        suspend fun completeNote(context: Context, noteId: String, at: String?, notification: Int, now: LocalDateTime = LocalDateTime.now()): Boolean {
+            val data = (context.applicationContext as DataContainerOwner).data
+            NotificationManagerCompat.from(context).cancel(notification)
+            val note = data.notes.getNote(noteId) ?: return false
+            val r = com.daffyderp.rhylotic.core.model.NoteReminders.read(note.body) ?: return false
+            if (at != null && r.at.toString() != at) return false
+            return data.notes.setReminder(noteId, com.daffyderp.rhylotic.core.model.NoteReminders.next(r, now))
+        }
 
         /** Ticks the open task with id [taskId], if it's still open; true if one was ticked. */
         suspend fun complete(context: Context, taskId: String, notification: Int): Boolean {
@@ -159,11 +211,16 @@ class ReminderDoneReceiver : android.content.BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val task = intent.getStringExtra(EXTRA_TASK) ?: return
+        val task = intent.getStringExtra(EXTRA_TASK)
+        val note = intent.getStringExtra(EXTRA_NOTE)
+        if (task == null && note == null) return
         val notification = intent.getIntExtra(EXTRA_NOTIFICATION, 0)
         val pending = goAsync()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            try { complete(context.applicationContext, task, notification) } finally { pending?.finish() }
+            try {
+                if (note != null) completeNote(context.applicationContext, note, intent.getStringExtra(EXTRA_AT), notification)
+                else complete(context.applicationContext, task!!, notification)
+            } finally { pending?.finish() }
         }
     }
 }
