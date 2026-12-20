@@ -8,8 +8,12 @@ plus the windowed long-note editor, the writer's pass, manuscript gaps and the e
 
 ## How to read the evidence
 
-There is no emulator on the build machine (no KVM), so "verified on the emulator" isn't possible
-yet. Evidence is, strongest first:
+**"Works" here means verified through the app in Robolectric, not on a device.** The brief's bar
+is a real Android system; no Maestro flow has run on an emulator yet (the build machine has no
+KVM, and GitHub, where the emulator runs, has refused this account since 2026-12-20). Until the
+flows pass, read every **Works** as "works in Robolectric; device check pending (flow NN)". The
+Counts below say how many rows have a flow written for that device check. Evidence is, strongest
+first:
 
 | Mark | Meaning |
 |---|---|
@@ -301,7 +305,7 @@ Status counts are at the end.
 
 | Control | What it does | Status | Evidence |
 |---|---|---|---|
-| Theme: Paper, Ink, Lamplight, Follow system | | Works | app: SE `themesAndFonts` |
+| Theme: eight themes (Paper, Ink, Lamplight, Sepia, Slate, Forest, Midnight, High contrast) and Follow system | | Works | app: SE `themesAndFonts`, `ThemesThroughAppTest` |
 | Reading font: Serif, Sans, Mono | | Works | app: SE `themesAndFonts` |
 | Backups: Back up now (no folder: asks where to save) | | Works | app: SE `backupsAndImportAskTheRightPickers`; unit: `BackupManagerTest`, `BackupRoundTripTest`; flow 09 |
 | Backups: Restore… → password, Replace and restore, Undo restore | | Works | app: SE (picker asked); unit: `RestoreControllerTest`; dialogs: screen `DialogScreenshotTest.restoreDialogs`, flow 09 |
@@ -400,7 +404,8 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Works | 231 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
-| Missing | 0 rows in the tables; the brief's remaining features are the list just above |
+| Missing | 2 features from the brief, listed under "Missing" above (no control yet: nothing dead in the app) |
+| On a device | 0 verified (no flow has run yet); 71 of the 231 Works rows name a flow written for the check |
 
 How the 198 are evidenced: 140 driven through the real app (**app:**, often only in part, as the
 row says), 46 at the screen or unit level only, 12 read only.
