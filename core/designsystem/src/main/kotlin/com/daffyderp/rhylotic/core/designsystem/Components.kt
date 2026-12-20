@@ -48,13 +48,17 @@ fun MessageState(
 ) {
     val s = Rhy.spacing
     val p = Rhy.palette
-    Box(modifier.fillMaxSize().padding(horizontal = s.xxl, vertical = s.xl), contentAlignment = Alignment.Center) {
+    // In a short space at large text (a small phone at 2.0 under a top bar, chips and a bottom
+    // bar) the engraving shrinks and the margins tighten, so the state's own button stays on screen.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val tight = largeText() && maxHeight < 460.dp
+        Box(Modifier.fillMaxSize().padding(horizontal = s.xxl, vertical = if (tight) s.sm else s.xl), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(s.md),
             modifier = Modifier.widthIn(max = 340.dp).verticalScroll(rememberScrollState()),
         ) {
-            EngravingArt(art ?: engravingFor(icon), Modifier.size(if (largeText()) 120.dp else 168.dp))
+            EngravingArt(art ?: engravingFor(icon), Modifier.size(if (tight) 72.dp else if (largeText()) 120.dp else 168.dp))
             Text(
                 title,
                 style = MaterialTheme.typography.headlineSmall,
@@ -72,6 +76,7 @@ fun MessageState(
                 Spacer(Modifier.height(s.xs))
                 RhySecondaryButton(onClick = onAction) { Text(actionLabel) }
             }
+        }
         }
     }
 }

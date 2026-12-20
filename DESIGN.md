@@ -234,6 +234,11 @@ All live in `core:designsystem` and are the only versions used.
 - **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
   Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
   than truncating.
+- **Collection New bar:** a collection's New item ("New book") is a primary button centred on the
+  dock's paper strip (hairline, grain, gesture inset), under the content, never floating over it;
+  the views end 24 dp above it. It is the only New on the screen (the empty state has none of its
+  own). Scrolling rows (the table's columns, the view and filter chips) fade at the edge while
+  more follows; table headers wrap to two lines before an ellipsis.
 - **Sheets:** paper sheet with grain, 28 dp top radius, a short gilt grabber, title in Title 2.
 - **Dialogs:** a raised card centred over a warm 40% scrim, title in Title 2, actions as quiet
   buttons right-aligned, destructive action in `danger`.
