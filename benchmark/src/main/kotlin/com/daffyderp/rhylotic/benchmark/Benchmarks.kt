@@ -157,18 +157,23 @@ class LongNoteTypingBenchmark {
             FrameTimingMetric(),
             TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Average, label = "keystroke"),
             TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Max, label = "keystroke"),
+            TraceSectionMetric("live.setMarkdown", TraceSectionMetric.Mode.Max, label = "open"),
+            TraceSectionMetric("live.onMeasure", TraceSectionMetric.Mode.Max, label = "open"),
+            TraceSectionMetric("Choreographer#doFrame%", TraceSectionMetric.Mode.Max, label = "longestFrame"),
         ),
         iterations = 3,
         startupMode = StartupMode.WARM,
         compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
         setupBlock = {
             startActivityAndWait { intent: Intent -> intent.putExtra("benchRoute", "longnote"); intent.putExtra("longNoteWords", 100_000) }
-            device.wait(Until.findObject(By.text("Write")), 30_000)?.click()
-            val t0 = SystemClock.elapsedRealtime()
-            need("editor", 60_000)
-            android.util.Log.i("RhyBench", "editor found ${SystemClock.elapsedRealtime() - t0} ms after tapping Write")
+            device.wait(Until.findObject(By.text("Write")), 30_000)
         },
     ) {
+        // Switching to Write is measured too: the editor takes the manuscript then.
+        device.findObject(By.text("Write"))?.click()
+        val t0 = SystemClock.elapsedRealtime()
+        need("editor", 60_000)
+        android.util.Log.i("RhyBench", "editor found ${SystemClock.elapsedRealtime() - t0} ms after tapping Write")
         val editor = need("editor")
         editor.click()
         // Type a sentence, then scroll through some of the manuscript and type again.
