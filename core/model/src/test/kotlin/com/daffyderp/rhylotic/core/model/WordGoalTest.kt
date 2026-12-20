@@ -30,9 +30,12 @@ class WordGoalTest {
         assertEquals("---\ngoal: 500\n---", Markdown.frontMatterBlock(closed))
         // A rule far down the note is not where front matter ends.
         assertEquals("", Markdown.frontMatterBlock("---\n" + "x\n".repeat(20_000) + "---\nmore"))
+        // Bounded, not a pass over the 2.3 MB note (which takes tens of ms): a loose limit, since CI
+        // runners are slow and shared (2 ms failed the v0.1.91 release run).
+        repeat(50) { WordGoal.goal(note); Markdown.frontMatterBlock(note) } // warm up
         val t0 = System.nanoTime()
         repeat(200) { WordGoal.goal(note); Markdown.frontMatterBlock(note) }
         val each = (System.nanoTime() - t0) / 200
-        assertTrue("each keystroke's read took ${each / 1000} µs", each < 2_000_000)
+        assertTrue("each keystroke's read took ${each / 1000} µs", each < 15_000_000)
     }
 }
