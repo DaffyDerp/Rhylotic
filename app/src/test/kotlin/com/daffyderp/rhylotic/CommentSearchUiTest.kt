@@ -41,13 +41,14 @@ class CommentSearchUiTest {
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
         }
-        assertEquals(body + " and on", compose.liveEditor().text.toString())
+        assertEquals(body + " and on", compose.liveEditor().textString())
         assertEquals("no whole-note search while typing", before, CommentAnchor.wholeTextSearches.get())
         assertEquals(listOf(1L), v.shownComments.map { it.first })
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         // Typing before the words moves them; they are followed near their last place.
-        compose.runOnUiThread { v.setSelection(0); v.editableText.insert(0, "So. ") }
+        // (A note this long is in the view a window at a time: going to its start brings the window there.)
+        compose.runOnUiThread { v.setDocSelection(0); v.editableText.insert(v.selectionStart, "So. ") }
         compose.waitForIdle()
         compose.waitUntil(5_000) { v.shownComments.singleOrNull()?.second == 8..18 }
     }

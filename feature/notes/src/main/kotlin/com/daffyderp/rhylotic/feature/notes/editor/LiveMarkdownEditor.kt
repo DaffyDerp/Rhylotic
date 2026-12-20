@@ -109,7 +109,7 @@ fun LiveMarkdownEditor(
     }
     AndroidView(
         modifier = modifier,
-        factory = { ctx ->
+        factory = { ctx -> traced("live.factory", 0) {
             val v = LiveEditText(ctx)
             run {
                 holder[0] = v
@@ -137,7 +137,7 @@ fun LiveMarkdownEditor(
                 v.onHistoryState = { u, r -> latestHistoryState.value?.invoke(u, r) }
                 onView(v)
             }
-            if (header == null) return@AndroidView v
+            if (header == null) return@traced v
             // Header and text in one scroll container: the header is a ComposeView sharing this composition's locals.
             val scroll = androidx.core.widget.NestedScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false }
             val column = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL }
@@ -177,8 +177,8 @@ fun LiveMarkdownEditor(
             v.scrollHost = scroll
             scroll.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> v.onViewportScrolled() })
             scroll
-        },
-        update = { root ->
+        } },
+        update = { root -> traced("live.update") {
             val v = (root as? LiveEditText) ?: holder[0]!!
             holder[0] = v
             if (v.theme != theme) v.theme = theme
@@ -190,14 +190,14 @@ fun LiveMarkdownEditor(
             // Changes made outside the view (toolbar commands, templates, find and replace) arrive
             // as a new value: apply them as a minimal replacement so they are one undo step.
             if (cur != value.text) v.replaceWith(value.text, value.selection.start, value.selection.end)
-            else if (v.selectionStart != value.selection.start || v.selectionEnd != value.selection.end) {
-                if (value.selection.end <= cur.length) v.setSelection(value.selection.start, value.selection.end)
+            else if (v.docSelectionStart != value.selection.start || v.docSelectionEnd != value.selection.end) {
+                if (value.selection.end <= cur.length) v.setDocSelection(value.selection.start, value.selection.end)
             }
             v.setMatches(matches, currentMatch)
             v.onCommentRequest = latestCommentRequest.value?.let { { latestCommentRequest.value?.invoke() } }
             v.setComments(comments)
             accessoryHolder[0]?.let { av ->
-                val at = if (accessory != null) accessoryAt?.takeIf { it in 0..v.text.length } else null
+                val at = if (accessory != null) accessoryAt?.takeIf { it in 0..v.docLength } else null
                 av.tag = at
                 if (at == null) {
                     av.visibility = android.view.View.GONE
@@ -208,11 +208,11 @@ fun LiveMarkdownEditor(
                     v.roomTop()?.let { av.translationY = it.toFloat() }
                 }
             }
-        },
+        } },
     )
     LaunchedEffect(historyKey) {
         val k = historyKey ?: return@LaunchedEffect
-        holder[0]?.let { v -> v.history = loadHistory(k, v.textString()) }
+        holder[0]?.let { v -> v.history = traced("live.loadHistory") { loadHistory(k, v.textString()) } }
     }
     val latestKey = rememberUpdatedState(historyKey)
     /**
