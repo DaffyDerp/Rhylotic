@@ -436,17 +436,26 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
     val state = androidx.compose.runtime.produceState(initialValue = if (inspection) load() else ImageLoad.Loading, id) {
         if (value == ImageLoad.Loading) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
     }.value
+    val (caption, width) = com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt(block.alt)
     when (state) {
         ImageLoad.Loading -> Unit // nothing yet: avoids flashing the "missing" placeholder
-        is ImageLoad.Loaded -> androidx.compose.foundation.Image(
-            bitmap = state.bitmap,
-            contentDescription = block.alt.ifBlank { "Image" },
-            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
-            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
-        )
+        // As wide as asked, centred, with the caption set under it like a plate in a book.
+        is ImageLoad.Loaded -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(
+                bitmap = state.bitmap,
+                contentDescription = caption.ifBlank { "Image" },
+                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth((width ?: 100) / 100f).clip(MaterialTheme.shapes.medium),
+            )
+            if (caption.isNotBlank()) Text(
+                caption, style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth((width ?: 100) / 100f).padding(top = 6.dp).clearAndSetSemantics { },
+            )
+        }
         // Missing file, or a web image (Rhylotic never loads from the network).
         ImageLoad.Missing -> Text(
-            "🖼 " + block.alt.ifBlank { if (id == null) block.target else "Image" },
+            "🖼 " + caption.ifBlank { if (id == null) block.target else "Image" },
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().background(colors.surfaceContainer, MaterialTheme.shapes.small).padding(12.dp),

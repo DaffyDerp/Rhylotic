@@ -143,6 +143,54 @@ internal class RuleSpan(private val color: Int) : LineBackgroundSpan, LiveMark {
 /** Find matches painted over the text. */
 internal class MatchSpan(color: Int) : BackgroundColorSpan(color), OverlayMark
 
+/**
+ * An image line drawn as the picture: scaled to [widthFraction] of the page and centred, with its
+ * caption in italic under it. The Markdown is still the text underneath (shown when the cursor is on
+ * the line); this only reserves the picture's height and draws it.
+ */
+internal class ImageBlockSpan(
+    private val bitmap: android.graphics.Bitmap?,
+    private val caption: String,
+    private val widthFraction: Float,
+    private val pageWidth: Int,
+    private val ink: Int,
+    private val faint: Int,
+    private val captionFace: android.graphics.Typeface?,
+    private val textSize: Float,
+) : android.text.style.ReplacementSpan(), LiveMark {
+    private val w: Int get() = (pageWidth * widthFraction).toInt().coerceAtLeast(1)
+    private val h: Int get() = bitmap?.let { (w.toFloat() * it.height / it.width).toInt() } ?: (textSize * 3).toInt()
+    private val captionH: Int get() = if (caption.isBlank()) 0 else (textSize * 1.9f).toInt()
+    private val gap: Int get() = (textSize * 0.6f).toInt()
+
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) {
+            val total = gap + h + captionH + gap
+            fm.ascent = -total; fm.top = -total; fm.descent = 0; fm.bottom = 0
+        }
+        return pageWidth
+    }
+
+    override fun draw(c: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val left = x + (pageWidth - w) / 2f
+        val t = (y - (gap + h + captionH)).toFloat()
+        if (bitmap != null) {
+            val dst = RectF(left, t, left + w, t + h)
+            val path = android.graphics.Path().apply { addRoundRect(dst, textSize * 0.5f, textSize * 0.5f, android.graphics.Path.Direction.CW) }
+            c.save(); c.clipPath(path); c.drawBitmap(bitmap, null, dst, Paint(Paint.FILTER_BITMAP_FLAG)); c.restore()
+        } else {
+            val p = Paint(paint); p.color = faint; p.style = Paint.Style.STROKE; p.strokeWidth = textSize * 0.06f
+            c.drawRoundRect(RectF(left, t, left + w, t + h), textSize * 0.5f, textSize * 0.5f, p)
+        }
+        if (caption.isNotBlank()) {
+            val p = android.text.TextPaint(paint); p.color = ink; p.textSize = textSize * 0.82f
+            p.typeface = captionFace ?: android.graphics.Typeface.create(paint.typeface, android.graphics.Typeface.ITALIC)
+            val shown = android.text.TextUtils.ellipsize(caption, p, pageWidth.toFloat(), android.text.TextUtils.TruncateAt.END).toString()
+            c.drawText(shown, x + (pageWidth - p.measureText(shown)) / 2f, t + h + captionH * 0.72f, p)
+        }
+    }
+}
+
 /** Words a margin comment is about. Only a wash: the text itself never changes. */
 internal class CommentSpan(color: Int) : BackgroundColorSpan(color), OverlayMark
 

@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
@@ -368,6 +369,14 @@ fun EditorContent(
     /** The table being edited as a grid, and where it is in the text (null range: a new one). */
     var tableEditing by remember { mutableStateOf<Pair<com.daffyderp.rhylotic.core.model.MarkdownTable, IntRange?>?>(null) }
     val tableHere = remember(field.text, field.selection.start) { com.daffyderp.rhylotic.core.model.MarkdownTable.at(field.text, field.selection.start) }
+    val attachments = LocalAttachments.current
+    /** The image line under the cursor, if any: (line start, line end, the image). */
+    val imageHere = remember(field.text, field.selection.start) {
+        val t = field.text; val c = field.selection.start.coerceIn(0, t.length)
+        val a = t.lastIndexOf('\n', c - 1) + 1
+        val b = t.indexOf('\n', c).let { if (it < 0) t.length else it }
+        com.daffyderp.rhylotic.core.model.ImageMarkup.parseLine(t.substring(a, b))?.let { Triple(a, b, it) }
+    }
     var commentsOpen by remember { mutableStateOf(initialCommentsOpen) }
     var commentFocus by remember { mutableStateOf<Long?>(null) }
     /** Writing a new comment on (quote, start), or editing one. */
@@ -505,6 +514,14 @@ fun EditorContent(
                     }
                 },
 )
+            if (!state.formatted) imageHere?.let { (a, b, img) ->
+                ImageSizeSlip(img.width) { w ->
+                    com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
+                        val t = field.text.replaceRange(a, b, line)
+                        applyEdit(Edit(t, a + line.length, a + line.length))
+                    }
+                }
+            }
             commentDraft?.let { (quote, start) ->
                 CommentSlip(quote, initial = "", onCancel = { commentDraft = null }, onSave = { body -> actions.onAddComment(quote, start, body); commentDraft = null })
             }
@@ -680,6 +697,7 @@ fun EditorContent(
                                 comments = anchors.map { (c, r) -> c.id to r },
                                 onCommentTap = { id -> commentFocus = id; commentsOpen = true },
                                 onCommentRequest = if (canComment) ({ requestComment() }) else null,
+                                loadImage = attachments?.let { r -> { target: String -> target.removePrefix("att:").takeIf { target.startsWith("att:") }?.let(r::file)?.let { f -> decodeSampled(f)?.asAndroidBitmap() } } },
                                 onShortcut = { key, shift ->
                                     when (key) {
                                         android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
@@ -940,6 +958,28 @@ internal fun ShortcutsSheet() {
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(what, style = Rhy.type.reading.copy(fontSize = 16.sp), color = Rhy.palette.ink, modifier = Modifier.weight(1f))
                 Text(keys, style = Rhy.type.meta, color = Rhy.palette.inkSoft)
+            }
+        }
+    }
+}
+
+
+/** With the cursor on an image line: how wide the picture is on the page. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun ImageSizeSlip(width: Int?, onWidth: (Int?) -> Unit) {
+    val pal = Rhy.palette
+    val s = Rhy.spacing
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
+            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+            .padding(horizontal = s.md, vertical = s.xs).testTag("image-size"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Picture", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm))
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            for ((w, name) in listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full width")) {
+                com.daffyderp.rhylotic.core.designsystem.RhyChip(width == w, { onWidth(w) }, label = { Text(name) })
             }
         }
     }

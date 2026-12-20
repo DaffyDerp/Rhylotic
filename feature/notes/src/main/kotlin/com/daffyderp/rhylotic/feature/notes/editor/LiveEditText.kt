@@ -36,6 +36,21 @@ class LiveEditText(context: Context) : EditText(context) {
     var onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null
     /** A margin comment's mark was tapped. */
     var onCommentTap: ((Long) -> Unit)? = null
+    /** Loads an image line's picture (scaled down for the page); null draws an outline in its place. */
+    var imageLoader: ((target: String) -> android.graphics.Bitmap?)? = null
+    private val imageCache = object : android.util.LruCache<String, android.graphics.Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+    }
+    private val imageSpan: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?) = { img ->
+        val t = theme
+        val loader = imageLoader
+        if (t == null || loader == null) null else {
+            val bmp = imageCache.get(img.target) ?: loader(img.target)?.also { imageCache.put(img.target, it) }
+            val page = ((if (width > 0) width else resources.displayMetrics.widthPixels) - totalPaddingLeft - totalPaddingRight).coerceAtLeast(1)
+            ImageBlockSpan(bmp, img.caption, (img.width ?: 100) / 100f, page, t.inkSoft, t.inkFaint, t.face(400, true, LiveTheme.Role.Body), t.textSize)
+        }
+    }
+
     /** "Comment" was chosen in the selection menu. */
     var onCommentRequest: (() -> Unit)? = null
     /** Undo history; replace it to restore a saved one for this note. */
@@ -231,7 +246,7 @@ class LiveEditText(context: Context) : EditText(context) {
         val centre = if (parsed.lineCount == 0) 0 else parsed.lineAt(a)
         window = windowAround(centre, centre)
         for (k in window) {
-            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1))
+            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan)
         }
         return out
     }
@@ -358,7 +373,7 @@ class LiveEditText(context: Context) : EditText(context) {
             val len = parsed.lineText(k).length
             if (o + len > s.length) continue
             LiveStyler.clear(s, o, o + len)
-            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1))
+            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan)
         }
     }
 

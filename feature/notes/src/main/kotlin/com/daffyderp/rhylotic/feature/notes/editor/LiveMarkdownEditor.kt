@@ -48,6 +48,8 @@ fun LiveMarkdownEditor(
     onCommentTap: ((Long) -> Unit)? = null,
     /** "Comment" in the selection menu; null hides it (locked notes). */
     onCommentRequest: (() -> Unit)? = null,
+    /** Pictures for image lines, by target (att:id); null shows image lines as text. */
+    loadImage: ((target: String) -> android.graphics.Bitmap?)? = null,
     /** Page margins around the text, and room after its last line. */
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
     /**
@@ -81,6 +83,8 @@ fun LiveMarkdownEditor(
                 holder[0] = v
                 v.theme = theme
                 v.hint = hint
+                // Before the first styling pass, so image lines are drawn as pictures from the start.
+                v.imageLoader = loadImage
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
                     val cur = latestValue.value

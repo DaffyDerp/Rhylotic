@@ -44,8 +44,14 @@ internal object LiveStyler {
      * ([editing]) the syntax stays visible but faint; elsewhere it is hidden. [prevKind]/[nextKind]
      * say what the neighbouring lines are, so blocks (fences, callouts) round their ends.
      */
-    fun style(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, editing: Boolean, t: LiveTheme, prevBlock: Kind?, nextBlock: Kind?) {
+    fun style(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, editing: Boolean, t: LiveTheme, prevBlock: Kind?, nextBlock: Kind?, image: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?)? = null) {
         val end = o + len
+        // An image on its own line, away from the cursor, is shown as the picture.
+        if (!editing && image != null && len > 0 && line.spans.any { it.kind == Kind.Image }) {
+            com.daffyderp.rhylotic.core.model.ImageMarkup.parseLine(s.subSequence(o, end).toString())?.let { img ->
+                image(img)?.let { span -> s.setSpan(span, o, end, FLAGS); return }
+            }
+        }
         val paraEnd = if (end < s.length) end + 1 else end
         fun put(span: Any, a: Int, b: Int) { if (b > a || span is android.text.style.ParagraphStyle) s.setSpan(span, (o + a).coerceAtMost(s.length), (o + b).coerceAtMost(s.length), FLAGS) }
         fun para(span: Any) { if (paraEnd >= o) s.setSpan(span, o, paraEnd, FLAGS) }
