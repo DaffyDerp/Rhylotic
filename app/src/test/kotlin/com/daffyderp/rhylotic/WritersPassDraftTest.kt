@@ -310,7 +310,7 @@ class WritersPassDraftTest {
             settle("goal slip") { has(hasTestTag("goal-slip")) }
             compose.onNodeWithContentDescription("Words to write").performTextInput("3000")
             tapText("Set goal")
-            settle("goal line") { shows("of 3,000 words") || shows("Goal reached") }
+            settle("goal chip") { has(androidx.compose.ui.test.hasContentDescription("of 3,000 words", substring = true)) || has(androidx.compose.ui.test.hasContentDescription("Goal reached", substring = true)) }
         }
         val after = compose.noteText().let { t -> t.substring((v.selectionStart - 20).coerceAtLeast(0), v.selectionStart) }
         assertEquals("the cursor stays in its words when the goal is written above them", caretWords, after)
@@ -319,8 +319,8 @@ class WritersPassDraftTest {
         // --- Counts and the session line.
         idle(2000)
         val meta = compose.onNodeWithTag("editor-meta", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
-        val session = runCatching { compose.onNodeWithTag("editor-session", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString() }.getOrDefault("(none)")
-        val goalLine = compose.onAllNodes(androidx.compose.ui.test.hasText("of 3,000 words", substring = true), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.config?.get(SemanticsProperties.Text)?.joinToString()
+        val session = runCatching { compose.onNodeWithTag("editor-session", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString() }.getOrDefault("(none)")
+        val goalLine = runCatching { compose.onNodeWithTag("editor-goal", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString() }.getOrNull()
         note("meta line: ${meta.replace("\n", " / ")} | session: $session | goal: $goalLine | words now ${Markdown.wordCount(compose.noteText())}")
 
         // --- A paragraph cut by mistake (selected and deleted), to be put back from the history later.

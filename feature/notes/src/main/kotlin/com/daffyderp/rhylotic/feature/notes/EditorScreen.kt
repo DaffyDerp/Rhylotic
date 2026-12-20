@@ -506,8 +506,25 @@ fun EditorContent(
     initialSession: com.daffyderp.rhylotic.core.model.WritingSession? = null,
     initialSessionDone: com.daffyderp.rhylotic.core.model.WritingSession.Record? = null,
 ) {
+    /**
+     * The one slip open under the bar ([EditorSlip]): the word goal, a reminder, the depth slips, a
+     * writing session and its summary, a comment. Opening one puts away the one that was open; each
+     * is read and set below as before, through this one state.
+     */
+    val openSlip = androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(
+            when {
+                initialSessionDone != null -> EditorSlip.SESSION_DONE
+                initialCommentDraft != null -> EditorSlip.COMMENT
+                initialDepthSlip != null -> EditorSlip.of(initialDepthSlip)
+                initialGoalOpen -> EditorSlip.GOAL
+                initialReminderOpen -> EditorSlip.REMINDER
+                else -> null
+            },
+        )
+    }
     /** The open depth slip (More → Icon and colour…, Status…, Appearance…, Keep a snapshot…), and a kept version being named. */
-    var depthSlip by remember { mutableStateOf(initialDepthSlip) }
+    var depthSlip by remember<DepthSlipState> { DepthSlipState(openSlip) }
     var namingVersion by remember { mutableStateOf<NoteVersion?>(null) }
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -519,8 +536,8 @@ fun EditorContent(
     var scrollTo by remember { mutableStateOf<IntRange?>(null) }
     /** A bare web address just pasted, offered as a Markdown link until the next edit. */
     var pastedLink by remember { mutableStateOf<IntRange?>(null) }
-    var goalDialog by remember { mutableStateOf(initialGoalOpen) }
-    var reminderOpen by remember { mutableStateOf(initialReminderOpen) }
+    var goalDialog by remember<SlipFlag> { SlipFlag(openSlip, EditorSlip.GOAL) }
+    var reminderOpen by remember<SlipFlag> { SlipFlag(openSlip, EditorSlip.REMINDER) }
     var shortcutsOpen by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
     var shareOpen by remember { mutableStateOf(false) }
@@ -770,8 +787,8 @@ fun EditorContent(
     var commentsOpen by remember { mutableStateOf(initialCommentsOpen) }
     var commentFocus by remember { mutableStateOf<Long?>(null) }
     /** Writing a new comment on (quote, start), or editing one. */
-    var commentDraft by remember { mutableStateOf(initialCommentDraft) }
-    var commentEditing by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.NoteComment?>(null) }
+    var commentDraft by remember<SlipWith<Pair<String, Int>>> { SlipWith(openSlip, EditorSlip.COMMENT, mutableStateOf(initialCommentDraft)) }
+    var commentEditing by remember<SlipWith<com.daffyderp.rhylotic.core.model.NoteComment>> { SlipWith(openSlip, EditorSlip.COMMENT_EDIT, mutableStateOf(null)) }
     val canComment = !state.isLocked && state.note != null
     // Where each open comment's words are now; once the text settles, remember the new places.
     // At each keystroke they are looked for only near where they were (or where a whole-text search
@@ -931,9 +948,10 @@ fun EditorContent(
     val sessionNow by remember { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.current(appContext) }.collectAsState()
     val session = initialSession ?: sessionNow
     val sessionHere = session?.takeIf { it.noteId == state.note?.id && !state.isLocked }
-    var sessionSlip by remember { mutableStateOf(false) }
+    var sessionSlip by remember<SlipFlag> { SlipFlag(openSlip, EditorSlip.SESSION) }
     /** The summary of the session just ended (encoded, so it survives a rotation). */
-    var sessionDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialSessionDone?.encode()) }
+    val sessionDoneHeld = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialSessionDone?.encode()) }
+    var sessionDone by remember<SlipWith<String>> { SlipWith(openSlip, EditorSlip.SESSION_DONE, sessionDoneHeld) }
     val sessionScope = rememberCoroutineScope()
     SessionEffects(session.takeIf { initialSession == null }, state.note?.id?.takeIf { !state.isLocked }, metaWords) { r -> sessionDone = r.encode() }
     /** Starts or ends the session with the note's words counted now (off the main thread), not at the last pause. */
@@ -944,10 +962,13 @@ fun EditorContent(
     fun startSession(minutes: Int?, target: Int?) {
         val note = state.note ?: return
         withWordsNow { w ->
+            // The count is fresh: the header takes it too, so the session's own count (written from
+            // the header's) never falls back to the one taken before typing paused.
+            metaWords = w
             com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.start(appContext, com.daffyderp.rhylotic.core.model.WritingSession(note.id, state.title, minutes, target, w, System.currentTimeMillis()))
         }
     }
-    fun endSession() = withWordsNow { w -> com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.end(appContext, w)?.let { sessionDone = it.encode() } }
+    fun endSession() = withWordsNow { w -> metaWords = w; com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.end(appContext, w)?.let { sessionDone = it.encode() } }
     // The editor's own width decides where research goes: beside the column from 840 dp (a tablet,
     // or a wide window), else a sheet over it. (Not indented further, to keep the scaffold's history readable.)
     androidx.compose.foundation.layout.BoxWithConstraints(
@@ -1129,7 +1150,16 @@ fun EditorContent(
                     onPreview = actions.onAppearancePreview, onSnapshot = actions.onSnapshot, onNameVersion = actions.onNameVersion,
                 )
             }
-            if (sessionSlip && state.note != null && !state.lockedClosed) SessionSlip(
+            // A session running here: its slip has its words, Pause and End; otherwise it starts one.
+            if (sessionSlip && state.note != null && !state.lockedClosed) sessionHere?.let { running ->
+                SessionNowSlip(
+                    running, metaWords,
+                    onPause = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.pause(appContext) },
+                    onResume = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.resume(appContext) },
+                    onEnd = ::endSession,
+                    onClose = { sessionSlip = false },
+                )
+            } ?: SessionSlip(
                 onCancel = { sessionSlip = false; liveView.value?.requestFocus() },
                 onStart = { m, w -> sessionSlip = false; startSession(m, w); liveView.value?.requestFocus() },
             )
@@ -1327,34 +1357,38 @@ fun EditorContent(
                             Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
                         }
                     }
+                    // The note's settings, read from its front matter alone (never the whole note per keystroke).
+                    val frontMatter = com.daffyderp.rhylotic.core.model.Markdown.frontMatterBlock(field.text)
+                    val chips = HeaderChips(
+                        looks = remember(frontMatter) { if (frontMatter.isEmpty()) com.daffyderp.rhylotic.core.model.NoteLooks.Looks() else com.daffyderp.rhylotic.core.model.NoteLooks.read(frontMatter + "\n") },
+                        favourite = state.note?.favorite == true,
+                        // The goal as you type; the words are the count taken when typing pauses.
+                        goal = remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.WordGoal.goal(frontMatter + "\n") }
+                            ?.let { com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords) },
+                        session = sessionHere,
+                        words = metaWords,
+                        reminder = remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.NoteReminders.read(frontMatter + "\n") },
+                        today = statsLine?.takeIf { !state.formatted },
+                    )
                     MetaLine(
                         metaParts(state.note?.updatedAt, metaWords, state.saved),
                         style = Rhy.type.meta,
                         color = Rhy.palette.inkSoft,
-                        modifier = Modifier.padding(top = s.sm, bottom = s.md),
+                        modifier = Modifier.padding(top = s.sm, bottom = if (chips.isEmpty) s.md else 0.dp),
+                    )
+                    // The note's mark, status and star, its goal, a session and its reminder: one wrapping row of chips, each opening its slip.
+                    EditorChipRow(
+                        chips,
+                        onSlip = { slip -> if (slip.depth != null) namingVersion = null; openSlip.value = slip },
+                        onPause = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.pause(appContext) },
+                        onResume = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.resume(appContext) },
+                        modifier = Modifier.padding(bottom = s.sm),
                     )
                     val day = remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }
                     if (day != null && daily != null) DailyStrip(
                         today = daily.today, selected = day, withNotes = daily.withNotes, onDay = { if (it != day) daily.onDay(it) },
                         modifier = Modifier.padding(bottom = s.md),
                     )
-                    // Set like the meta line, so at large text it wraps between its parts, never after a dot.
-                    if (!state.formatted) statsLine?.let { MetaLine(it.split("  ·  "), style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md), tag = "editor-session") }
-                    // The goal is read from the front matter as you type; the words are the count taken when typing pauses.
-                    remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text) }
-                        ?.let { GoalLine(com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords), onEdit = { goalDialog = true }) }
-                    sessionHere?.let { s ->
-                        SessionLine(
-                            s, metaWords,
-                            onPause = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.pause(appContext) },
-                            onResume = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.resume(appContext) },
-                            onEnd = ::endSession,
-                        )
-                    }
-                    // The reminder, read from the front matter alone (never the whole note per keystroke).
-                    val frontMatter = com.daffyderp.rhylotic.core.model.Markdown.frontMatterBlock(field.text)
-                    remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.NoteReminders.read(frontMatter + "\n") }
-                        ?.let { ReminderLine(it, onEdit = { reminderOpen = true }) }
                     TagRow(
                         explicit = state.tags,
                         inline = inlineTags,
@@ -2050,19 +2084,6 @@ internal fun GoalSlip(current: Int?, onCancel: () -> Unit, onSet: (Int?) -> Unit
     }
 }
 
-/** The word goal under the title: a hairline of progress and "620 of 1,000 words"; tap to change it. */
-@Composable
-internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, onEdit: () -> Unit) {
-    val color = if (p.reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
-    val shown by androidx.compose.animation.core.animateFloatAsState(p.fraction, label = "goal")
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Change word goal", onClick = onEdit).padding(bottom = Rhy.spacing.sm).semantics(mergeDescendants = true) {}) {
-        com.daffyderp.rhylotic.core.designsystem.RhyProgressBar(shown, Modifier.fillMaxWidth())
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (p.reached) { androidx.compose.material3.Icon(RhyIcons.Tasks, null, tint = color, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
-            Text(p.text, style = MaterialTheme.typography.labelMedium, color = if (p.reached) color else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 
 

@@ -113,7 +113,7 @@ private fun NumberField(value: String, onValue: (String) -> Unit, hint: String, 
 
 /** Now, every [everyMs] while [on]: the session line's clock. */
 @Composable
-private fun ticking(on: Boolean, everyMs: Long): Long {
+internal fun ticking(on: Boolean, everyMs: Long): Long {
     val now by produceState(System.currentTimeMillis(), on, everyMs) {
         while (on) { value = System.currentTimeMillis(); delay(everyMs - value % everyMs) }
         value = System.currentTimeMillis()
@@ -122,36 +122,52 @@ private fun ticking(on: Boolean, everyMs: Long): Long {
 }
 
 /**
- * The session under the title while it runs, quiet: a forest hairline of how far along it is and
- * "Session · 13 min left · 180 of 500 words" in small caps, with Pause (Resume) and End as ink text
- * buttons beside it (under it at large text). The words are the count taken when typing pauses,
- * so typing never waits on it; the clock moves every few seconds, the words shown by the minute.
+ * A session running in this note, in a slip under the bar (its chip in the header opens it): WRITING
+ * SESSION in small caps, a forest hairline of how far along it is and "Session · 13 min left · 180 of
+ * 500 words" in small caps, then Pause (Resume), End session and Close as ink text buttons, wrapping
+ * at large text. The words are the count taken when typing pauses, so typing never waits on it; the
+ * clock moves every few seconds.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SessionLine(session: WritingSession, words: Int, onPause: () -> Unit, onResume: () -> Unit, onEnd: () -> Unit) {
+fun SessionNowSlip(session: WritingSession, words: Int, onPause: () -> Unit, onResume: () -> Unit, onEnd: () -> Unit, onClose: () -> Unit) {
+    val p = Rhy.palette
+    val s = Rhy.spacing
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    Column(
+        Modifier.readingColumn().padding(horizontal = s.md, vertical = s.xs)
+            .raisedSurface(p, RhyShapes.control).clip(RhyShapes.control)
+            .padding(start = s.md, end = s.xs, top = s.sm)
+            .testTag("session-now"),
+    ) {
+        Text("Writing session", style = Rhy.type.meta, color = p.inkSoft)
+        SessionLine(session, words, modifier = Modifier.padding(top = s.sm, end = s.sm))
+        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
+            if (session.paused) RhyTextButton(onClick = onResume, contentColor = p.ink) { Text("Resume", maxLines = 1, softWrap = false) }
+            else RhyTextButton(onClick = onPause, contentColor = p.ink) { Text("Pause", maxLines = 1, softWrap = false) }
+            RhyTextButton(onClick = onEnd, contentColor = p.ink) { Text("End session", maxLines = 1, softWrap = false) }
+            RhyTextButton(onClick = onClose) { Text("Close", maxLines = 1, softWrap = false) }
+        }
+    }
+}
+
+/**
+ * How far a session has come: a 3 dp forest hairline of how far along it is (by time, or by words
+ * without a timer) on a faint track, then "Session · 13 min left · 180 of 500 words" as a `DotLine`
+ * in small-caps tabular figures ("Session paused" while paused).
+ */
+@Composable
+fun SessionLine(session: WritingSession, words: Int, modifier: Modifier = Modifier) {
     val p = Rhy.palette
     val now = ticking(!session.paused, if ((session.remaining(System.currentTimeMillis()) ?: Long.MAX_VALUE) < 60_000) 1_000 else 5_000)
     val fraction = session.progress(now, words)
     val parts = session.line(now, words)
-    Column(Modifier.fillMaxWidth().padding(bottom = Rhy.spacing.sm).testTag("session-line")) {
+    Column(modifier.fillMaxWidth().testTag("session-now-line")) {
         Canvas(Modifier.fillMaxWidth().height(3.dp).semantics { contentDescription = "Session ${(fraction * 100).toInt()}% done" }) {
             drawRoundRect(p.inkFaint.copy(alpha = 0.25f), cornerRadius = CornerRadius(size.height / 2))
             drawRoundRect(p.forest, size = Size(size.width * fraction, size.height), cornerRadius = CornerRadius(size.height / 2))
         }
-        val buttons: @Composable () -> Unit = {
-            if (session.paused) RhyTextButton(onClick = onResume, contentColor = p.ink) { Text("Resume", maxLines = 1, softWrap = false) }
-            else RhyTextButton(onClick = onPause, contentColor = p.ink) { Text("Pause", maxLines = 1, softWrap = false) }
-            RhyTextButton(onClick = onEnd, contentColor = p.ink) { Text("End", maxLines = 1, softWrap = false, modifier = Modifier.semantics { contentDescription = "End session" }) }
-        }
-        val meta = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum")
-        if (com.daffyderp.rhylotic.core.designsystem.largeText()) {
-            DotLine(parts, style = meta, color = p.inkSoft, modifier = Modifier.padding(top = 6.dp).testTag("session-words"))
-            Row(Modifier.offset(x = (-14).dp)) { buttons() }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
-            DotLine(parts, style = meta, color = p.inkSoft, modifier = Modifier.weight(1f).testTag("session-words"))
-            buttons()
-        }
+        DotLine(parts, style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = p.inkSoft, modifier = Modifier.padding(top = 6.dp).testTag("session-now-words"))
     }
 }
 

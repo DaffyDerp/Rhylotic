@@ -130,7 +130,9 @@ Status counts are at the end.
 | Write / Read switch | Live preview editor / formatted page, keeping the place | Works | app: ED `undoRedoAndTheTwoViews`; screen: `ReadKeepsPlaceUiTest` |
 | Read: empty page "Nothing written yet. Tap here or Write to start." (tap) | Goes to Write | Works (**fixed**: said "Tap the pencil", and there is no pencil) | app: ED `undoRedoAndTheTwoViews` |
 | Title (tap in Read, type in Write, Enter) | Edits the title; Enter goes on into the text | Works | screen: `NewNoteTitleUiTest`; app: `WritersPassDraftTest` |
-| Goal line (tap) | Opens the word goal slip | Works | screen: `GoalSlipUiTest` |
+| Header chips: the mark, status pill, gilt star, goal ring ("66/3,000"), session ("13 min" with Pause/Resume), reminder bell ("Tomorrow 9:00 AM"), the day's words (**changed**: were stacked lines) | One wrapping row; the mark opens Icon and colour, the pill Status, the goal Word goal, the session its slip (Pause, End session, Close), the bell Remind me | Works | **app:** `EditorHeaderThroughAppTest` (3 tests: every chip and its slip; the pill's slip saves a status; at 2.0× on 360 dp the words start in the top half); screen: `GoalSlipUiTest` |
+| Slips under the bar: one at a time (**fixed**: goal, reminder, the depth slips, session, summary and comment could all be open at once) | Opening one, from a chip or More, puts the open one away; find and long sentences stay bars | Works | **app:** `EditorHeaderThroughAppTest.chipsShowTheNotesSettingsAndEachOpensItsSlipOneAtATime` |
+| Write: front matter folds to "Properties · N" (tap, or the cursor in it, opens it raw) (**fixed**: showed as editable prose) | Settings off the page; typing never lands in the block; saved intact | Works | **app:** `FrontMatterThroughAppTest`; unit (view): `FrontMatterFoldTest` (6 tests, a long windowed note too) |
 | Daily strip in a daily note: days, Previous/Next week, This week | Opens or makes that day's note | Works | app: PL `dailyNotes`; screen: `DailyStripUiTest` |
 | Tag row: a tag chip (tap) | Removes the tag | Works | app: ED `readLinksBacklinksMentionsAndTags` |
 | Tag row: Tag (add) | Adds a tag (asks in a dialog, with suggestions) | Works | unit: `EditorTagsTest`; dialog: read only, flow 04 |
@@ -218,7 +220,7 @@ Status counts are at the end.
 | Sheet: Priority (None, Low, Medium, High) | | Works | app: TA `theTaskSheet` |
 | Sheet: Open "note", Done | Opens the task's note; saves | Works | app: TA `theTaskSheet` |
 | Calendar: Previous / Next month, Today, a day | A day's tasks under the grid | Works | app: TA `theCalendar` |
-| Reminders on any note: More → Remind me… (day strip, time field, repeat), header line, bell on the card, notification Done | Front matter `remind:`; repeating ones move on | Works | **app:** `NoteReminderThroughAppTest`, `NoteReminderOpensTheNoteTest`; flow 19 |
+| Reminders on any note: More → Remind me… (day strip, time field, repeat), header chip, bell on the card, notification Done | Front matter `remind:`; repeating ones move on | Works | **app:** `NoteReminderThroughAppTest`, `NoteReminderOpensTheNoteTest`; flow 19 |
 
 ## Capture (Quick capture, the widget, share-in)
 
@@ -364,7 +366,7 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | Empty states with a tip (blank page with Try a sample note, empty folder, search, Tasks, Trash, Activity, Attachments, Statistics, collection, manuscript, research, Web) | Teach the next step | Works | **app:** `FeelThroughAppTest` (blank page, folder, Trash); the rest screen-level: `MakeItYoursScreenshotTest`; flow 22 |
 | Selection menu → Look up: the word's senses by part of speech (definition, example, synonyms, opposites), offline from WordNet 3.0; See also and Nearby words; a synonym tapped takes the word's place (its capital and punctuation kept) | One Undo step | Works | **app:** `LookUpThroughAppTest` (2 tests: look up, replace, Undo; a form finds its base, nothing found offers nearby words); unit: `DictionaryTest` (the shipped asset, its size, look-ups), `LookUpRangeTest`; flow 60 |
 | More → Writing tools (and Note info → Readability and most used words): Flesch reading ease with its name and the Flesch–Kincaid grade, sentences, average sentence and word, longest sentence; long sentences over 20/25/30/40 words; most used words (common words left out) | Highlight long sentences marks them in the text (a slip steps through them, the marks move with edits); a word's row opens find on it | Works | **app:** `WritingToolsThroughAppTest` (2 tests); unit: `WritingAnalysisTest` (9 tests: prose only, offsets, lists, quotes, syllables, scores); flow 61 |
-| More → Writing session… (timer and/or word target, chips or Other), the session line (time left, words added, Pause/Resume, End), the summary (words, time, pace; Another session, Done), End writing session; Statistics → Writing sessions | Kept on the phone as it changes: survives leaving the app and the process being killed; a timer run out while away ends with its summary | Works | **app:** `WritingSessionThroughAppTest` (3 tests: start, count, pause, end, Statistics; process death; timer run out while away), `WritingSessionKeystrokeTest` (no extra allocation per keystroke on an 8,000-word note); unit: `WritingSessionTest` (7 tests); flow 62 |
+| More → Writing session… (timer and/or word target, chips or Other), the session chip (time left, Pause/Resume; its slip: words added, End session), the summary (words, time, pace; Another session, Done), End writing session; Statistics → Writing sessions | Kept on the phone as it changes: survives leaving the app and the process being killed; a timer run out while away ends with its summary | Works | **app:** `WritingSessionThroughAppTest` (3 tests: start, count, pause, end, Statistics; process death; timer run out while away), `WritingSessionKeystrokeTest` (no extra allocation per keystroke on an 8,000-word note); unit: `WritingSessionTest` (7 tests); flow 62 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
 ## Depth (section 4b, branch `depth`)
@@ -397,7 +399,7 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 
 | Status | Rows |
 |---|---|
-| Works | 231 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
+| Works | 233 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
 | Missing | 0 rows in the tables; the brief's remaining features are the list just above |

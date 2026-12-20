@@ -95,6 +95,12 @@ class ScreenshotTest {
         "editor-find" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "the") },
         "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/tides/harbour-1962", {}, {}) } },
         "editor-goal-slip" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = "---\ngoal: 3000\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions(), initialGoalOpen = true) },
+        // The header's chips (mark, status, star, goal, session, reminder, the day's words) over front matter folded to one line.
+        "editor-header-chips" to {
+            val fm = "---\nstatus: Draft\nicon: book\ncolor: sage\ngoal: 3000\nremind: ${java.time.LocalDate.now().plusDays(1)} 09:00\n---\n"
+            val st = SampleData.editorRaw.copy(body = fm + SampleData.editorFormatted.body, note = SampleData.editorRaw.note!!.copy(favorite = true))
+            EditorContent(st, emptyList(), emptyList(), EditorActions(), writingStats = SampleWriting.stats(), initialSession = SampleWritingTools.session(st.note!!.id))
+        },
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
         "daily-folder" to { NotesListContent(SampleData.dailyFolderList, SampleData.paged(SampleData.dailySummaries), NotesListActions(), dailyNotes = SampleData.dailyDays, today = SampleData.dailyToday) },
         "editor-daily" to { EditorContent(SampleData.editorDaily, emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },

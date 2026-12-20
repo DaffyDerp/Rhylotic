@@ -148,7 +148,7 @@ class EditorThroughAppTest {
         app.settle("the goal slip") { app.has(hasTestTag("goal-slip")) }
         compose.onAllNodes(hasContentDescription("Words to write"))[0].performTextReplacement("500")
         app.tapText("Set goal")
-        app.settle("the goal written and shown") { WordGoal.goal(compose.noteText()) == 500 && app.shows("of 500 words", substring = true) }
+        app.settle("the goal written and shown") { WordGoal.goal(compose.noteText()) == 500 && app.has(androidx.compose.ui.test.hasContentDescription("of 500 words", substring = true)) }
 
         menu("Focus mode")
         app.settle("focus on") { prefs.getBoolean("focus", false) }

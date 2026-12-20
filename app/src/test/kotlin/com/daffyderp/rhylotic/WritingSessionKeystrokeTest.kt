@@ -8,6 +8,7 @@ import com.daffyderp.rhylotic.core.model.WritingSession
 import com.daffyderp.rhylotic.feature.notes.editor.WritingSessions
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +29,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-normal-long-notround-port-hdpi")
 class WritingSessionKeystrokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    /** The list's own cards, not the home's copies of them. */
+    @Before fun noHome() { foldHome(compose.activity) }
     private val app by lazy { ThroughTheApp(compose) }
 
     // java.lang.management isn't in the Android stubs these tests compile against: by reflection.

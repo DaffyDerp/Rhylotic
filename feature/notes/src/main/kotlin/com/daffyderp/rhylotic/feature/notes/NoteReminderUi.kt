@@ -82,31 +82,6 @@ fun NoteReminderMeta(noteId: String) {
     }
 }
 
-/**
- * Under the note's title (beside the word goal): the bell, when, and how it repeats, in small caps;
- * a reminder whose time has passed reads in danger. Tap to change it.
- */
-@Composable
-fun ReminderLine(r: NoteReminder, onEdit: () -> Unit, now: LocalDateTime = LocalDateTime.now()) {
-    val pal = Rhy.palette
-    val passed = !r.at.isAfter(now)
-    val color = if (passed) pal.danger else pal.inkSoft
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RhyShapes.small).clickable(onClickLabel = "Change reminder", onClick = onEdit)
-            .padding(bottom = 2.dp).testTag("editor-reminder"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The bell beside the first line, however many lines the words take at large text.
-        val firstLine = with(androidx.compose.ui.platform.LocalDensity.current) { Rhy.type.meta.lineHeight.toDp() }
-        Row(verticalAlignment = Alignment.Top) {
-            Icon(RhyIcons.Bell, contentDescription = null, tint = color, modifier = Modifier.padding(top = ((firstLine - 18.dp) / 2).coerceAtLeast(0.dp)).size(18.dp))
-            DotLine(
-                listOf(if (passed) "Reminder passed" else "Reminder", NoteReminders.label(r, now.toLocalDate()), r.repeat.every),
-                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = color, modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
-}
 
 /**
  * "Remind me…": a slip under the bar, in the window (never a dialog over the writing view), as the
