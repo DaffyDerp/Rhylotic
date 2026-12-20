@@ -127,7 +127,11 @@ tags: [journey]
 - tapOn: "Field notes.*"
 - tapOn: "Write"
 - extendedWaitUntil:
-    visible: "(?s).*# Morning walk.*\\*\\*mud\\*\\*.*- plums.*- \\[x\\] call the baker.*\u201Cit\u2019s late\u201D.*\\[\\[Shopping list\\]\\].*\\| Pear.*Last line\\..*"
+    visible: "(?s).*# Morning walk.*\\*\\*mud\\*\\*.*- plums.*- \\[x\\] call the baker.*\u201Cit\u2019s late\u201D.*\\[\\[Shopping list\\]\\].*\\| *Pear.*"
+    timeout: 10000
+# (Where "Last line." went depends on where the tap put the cursor; that it is there is what counts.)
+- extendedWaitUntil:
+    visible: "(?s).*Last line\\..*"
     timeout: 10000
 # Undo still works after the restart (the history is kept with the note), and redo brings it back.
 - tapOn: "Undo"

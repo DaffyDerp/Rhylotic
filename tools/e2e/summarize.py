@@ -35,6 +35,11 @@ print("|---|---|---|---|---|")
 for name, result, secs in rows:
     mark = "pass" if result == "passed" else "**FAIL**"
     video = f"videos/{name}.mp4" if os.path.exists(f"{out}/videos/{name}.mp4") else "-"
-    print(f"| {name} | {mark} | {secs}s | {video} | {failure_of(name) if result != 'passed' else ''} |")
+    why = ""
+    if result != "passed":
+        why = failure_of(name)
+        if not why and os.path.exists(f"{out}/checks/{name}.log"):
+            why = "host check: " + (open(f"{out}/checks/{name}.log").read().strip().splitlines() or [""])[0][:160]
+    print(f"| {name} | {mark} | {secs}s | {video} | {why} |")
 passed = sum(1 for r in rows if r[1] == "passed")
 print(f"\n{passed} of {len(rows)} passed.")

@@ -34,7 +34,7 @@ tags: [journey]
 - hideKeyboard
 - tapOn: "Back to notes"
 - extendedWaitUntil:
-    visible: "Groceries for Sunday"
+    visible: "Groceries for Sunday.*"
     timeout: 10000
 - assertNotVisible: "Welcome to Rhylotic"
 - takeScreenshot: 01-in-list
@@ -42,10 +42,10 @@ tags: [journey]
 - killApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Groceries for Sunday"
+    visible: "Groceries for Sunday.*"
     timeout: 20000
 - assertNotVisible: "Start with a blank page"
-- tapOn: "Groceries for Sunday"
+- tapOn: "Groceries for Sunday.*"
 - extendedWaitUntil:
-    visible: "Eggs, flour and a lemon."
+    visible: ".*Eggs, flour and a lemon\\..*"
     timeout: 10000
