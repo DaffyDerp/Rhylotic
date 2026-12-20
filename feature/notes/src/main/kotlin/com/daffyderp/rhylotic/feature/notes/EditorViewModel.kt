@@ -169,10 +169,16 @@ class EditorViewModel(
         viewModelScope.launch { persist() }
     }
 
+    /**
+     * Puts back [version]'s text as one undo step. The title stays as it is now: the compare view
+     * shows only the text's differences, and the writing view's undo walks the text alone, so a
+     * title put back with it could not be taken out again in the same step.
+     */
     fun restoreVersion(version: NoteVersion) {
         saveJob?.cancel(); checkpoint()
+        if (version.body == _state.value.body) return
         undo.addLast(_state.value.title to _state.value.body)
-        apply(version.title to version.body)
+        apply(_state.value.title to version.body)
     }
 
     /** Shows a locked note: its text if the vault is open, otherwise the unlock screen. */

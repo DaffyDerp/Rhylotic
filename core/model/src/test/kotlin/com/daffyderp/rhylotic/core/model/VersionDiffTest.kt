@@ -1,6 +1,7 @@
 package com.daffyderp.rhylotic.core.model
 
 import com.daffyderp.rhylotic.core.model.VersionDiff.Kind
+import com.daffyderp.rhylotic.core.model.VersionDiff.Segment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -29,10 +30,35 @@ class VersionDiffTest {
 
     @Test fun wordLevelChanges() {
         val w = VersionDiff.words("The quick brown fox.", "The slow brown fox jumps.")
-        assertEquals("The quick brown fox.", w.filter { it.kind != Kind.Added }.joinToString("") { it.text })
-        assertEquals("The slow brown fox jumps.", w.filter { it.kind != Kind.Removed }.joinToString("") { it.text })
-        assertTrue(w.any { it.kind == Kind.Removed && it.text.startsWith("quick") })
-        assertTrue(w.any { it.kind == Kind.Added && it.text.startsWith("slow") })
+        fun wordsOf(k: Kind) = w.filter { it.kind != k }.joinToString("") { it.text }.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        assertEquals("The quick brown fox.".split(" "), wordsOf(Kind.Added))
+        assertEquals("The slow brown fox jumps.".split(" "), wordsOf(Kind.Removed))
+        assertTrue(w.any { it.kind == Kind.Removed && it.text == "quick" })
+        assertTrue(w.any { it.kind == Kind.Added && it.text == "slow" })
+        assertEquals("The quick slow brown fox. fox jumps.", w.joinToString("") { it.text })
+    }
+
+    /** A paragraph's last word is the same word inside a longer one: not cut and written again. */
+    @Test fun aParagraphsLastWordMatchesTheSameWordMidParagraph() {
+        val w = VersionDiff.words("The ferry turned inland.", "The ferry turned inland. Gulls followed it.")
+        assertEquals(
+            listOf(Segment(Kind.Same, "The ferry turned inland. "), Segment(Kind.Added, "Gulls followed it.")),
+            w,
+        )
+        assertTrue(w.none { it.kind == Kind.Removed })
+    }
+
+    /** Only words are marked: a run never starts or ends with a space; the spaces inside a run go with it. */
+    @Test fun marksNeverTakeTheSpacesAtTheirEdges() {
+        val w = VersionDiff.words("She walked down to the old harbour at dusk.", "She ran to the harbour at dawn, quickly.")
+        for (s in w.filter { it.kind != Kind.Same }) {
+            assertEquals("'${s.text}' has no edge spaces", s.text.trim(), s.text)
+        }
+        assertTrue(w.any { it.kind == Kind.Removed && it.text == "walked down" })
+        assertTrue(w.any { it.kind == Kind.Added && it.text == "ran" })
+        // Line breaks inside a paragraph stay where they were.
+        val lines = VersionDiff.words("One line\nand another.", "One line\nand one more.")
+        assertEquals("One line\nand ", lines.first().text)
     }
 
     @Test fun restoringEachChunkPutsThatParagraphBackOnly() {

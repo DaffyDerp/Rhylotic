@@ -314,16 +314,24 @@ All live in `core:designsystem` and are the only versions used.
   a bad pattern, or one too slow for find's budget (Replace one included), says so in danger under
   them. While typing with find open the highlights stay, moved with the text (one the edit touched
   goes), until the next search lands; they never blink off at each keystroke.
-- **Version history:** a sheet listing saved versions newest first with their time and a one-line
-  summary in small caps of how they differ from now by paragraph ("2 paragraphs changed · 1 cut",
-  "1 paragraph added", or "Same as now"). Compare shows the version against now paragraph by
-  paragraph, pairing a paragraph with the one it became only when their words are still at least
-  40% alike (otherwise it is cut and the other written): words that are new since then underlined
-  in `forest` on a forest wash, words cut since struck through in `danger` on a danger wash (both
-  4.5:1 on their wash). Its header is a short date ("Dec 18, 5:20 PM"; from another year the time
-  moves under it) with the back arrow by its first line; the list's foot fades while more lies
-  below. Each changed paragraph has its own Restore, and Restore this version takes the whole text
-  back; either is one undo step.
+- **Version history:** a sheet listing saved versions newest first with their time (the chevron
+  beside it) and under it, across the row's whole width, a summary in small caps of how they differ
+  from now by paragraph ("2 paragraphs changed · 1 cut", "1 paragraph added", or "Same as now").
+  The summary is set like the editor's meta line: each part holds together and a line breaks only
+  between parts, the dot giving way to the break. Compare shows the version against now paragraph
+  by paragraph, pairing a paragraph with the one it became only when their words are still at
+  least 40% alike (otherwise it is cut and the other written): words that are new since then
+  underlined in `forest` on a forest wash, words cut since struck through in `danger` on a danger
+  wash (both 4.5:1 on their wash). Words are compared without their spaces and only words are
+  marked: a run of marked words never takes the space at either end. Its header is a short date
+  ("Dec 18, 5:20 PM"; from another year the time moves into the summary) with the back arrow by
+  its first line, pinned; the summary and the key scroll away with the cards. The cards take the
+  room left between the header and Restore the whole version, which stays pinned under them (on
+  screen at 2.0×; a tall phone's list runs to the button), and the list's foot fades while more
+  lies below. The differences are worked out off the main thread; until then the summary reads
+  "Comparing…" in `inkFaint`. Each changed paragraph has its own Restore, and Restore this version
+  takes the whole text back (the title stays as it is); either is one undo step. The sheet opens
+  fully, never half way.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
   margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
   is written in an in-window slip (not a dialog) under the selection, labelled COMMENT in small caps,

@@ -984,7 +984,8 @@ fun EditorContent(
         LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })
     }
     if (historyOpen) {
-        RhySheet(onDismissRequest = { historyOpen = false }) {
+        // Opens all the way: its button sits under the list, so a half-open sheet would hide it.
+        RhySheet(onDismissRequest = { historyOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             VersionHistoryPanel(
                 versions = versions, current = field.text,
                 onRestoreWhole = { v -> actions.onRestoreVersion(v); historyOpen = false },

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +45,8 @@ import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.model.NoteVersion
 import com.daffyderp.rhylotic.core.model.VersionDiff
 import com.daffyderp.rhylotic.core.model.VersionDiff.Kind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Version history: each kept version with how far it is from the text now; opening one shows the
@@ -60,10 +64,39 @@ fun VersionHistoryPanel(
     val s = Rhy.spacing
     var openId by rememberSaveable { mutableStateOf(initiallyOpen) }
     val open = versions.firstOrNull { it.id == openId }
+    // Each version's differences from the text as it is now, worked out once (off the main thread)
+    // and shared by the list and the compare view.
+    val diffs = remember(current) { HashMap<NoteVersion, Diffed>() }
+    // The list (or the compare's cards) takes the room left between the header and the button, so
+    // the button stays on screen at any text size and a tall screen is used to its foot.
     Column(Modifier.padding(bottom = s.xl)) {
-        if (open == null) VersionList(versions, current) { openId = it.id }
-        else VersionCompare(open, current, onBack = { openId = null }, onRestoreWhole = { onRestoreWhole(open) }, onRestoreParagraph = onRestoreParagraph)
+        if (open == null) VersionList(versions, current, diffs) { openId = it.id }
+        else VersionCompare(open, current, diffs, onBack = { openId = null }, onRestoreWhole = { onRestoreWhole(open) }, onRestoreParagraph = onRestoreParagraph)
     }
+}
+
+/** A version's differences from [against], the text they were worked out on. */
+private class Diffed(val against: String, val chunks: List<VersionDiff.Chunk>) {
+    val summary = VersionDiff.summary(chunks)
+}
+
+/**
+ * [v]'s differences from [current]: worked out on [Dispatchers.Default], since pairing the
+ * paragraphs of a rewritten chapter can take a while; null until the first result is in. After
+ * [current] changes, the last result stays until the new one arrives (check [Diffed.against]).
+ * Previews and screenshots work it out at once.
+ */
+@Composable
+private fun rememberDiff(v: NoteVersion, current: String, cache: MutableMap<NoteVersion, Diffed>): Diffed? {
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) return remember(v, current) { cache.getOrPut(v) { Diffed(current, VersionDiff.diff(v.body, current)) } }
+    val known = cache[v]
+    val state = produceState(known, v, current) {
+        cache[v]?.let { value = it; return@produceState }
+        val d = withContext(Dispatchers.Default) { Diffed(current, VersionDiff.diff(v.body, current)) }
+        cache[v] = d
+        value = d
+    }
+    return state.value
 }
 
 /** A formatter for the best pattern for [skeleton] in [locale] (its own order and clock), or for [fallback]. */
@@ -104,18 +137,41 @@ internal fun versionTitle(
     return fmt("yMMMd", "MMM d, y") to fmt("jmm", "h:mm a")
 }
 
-/** Binds a number to its word, and the dot to the part before it, so a summary wraps only after a dot. */
+/** Binds the words of one part of a summary together, so a line breaks only between parts. */
 private const val NBSP = '\u00A0'
 
-/** How a version differs from now, by paragraph: "1 paragraph added", "2 paragraphs changed · 1 cut". */
-internal fun describe(sum: VersionDiff.Summary): String {
-    if (sum.none) return "Same as now"
+/**
+ * How a version differs from now, by paragraph, in parts that each hold together: ["1 paragraph
+ * added"], ["2 paragraphs changed", "1 cut"], or ["Same as now"]. Drawn with [VersionMeta].
+ */
+internal fun describeParts(sum: VersionDiff.Summary): List<String> {
+    if (sum.none) return listOf("Same${NBSP}as${NBSP}now")
     val parts = listOf(sum.changed to "changed", sum.added to "added", sum.removed to "cut").filter { it.first > 0 }
-    return parts.mapIndexed { i, (n, what) -> if (i == 0) "$n$NBSP${if (n == 1) "paragraph" else "paragraphs"} $what" else "$n$NBSP$what" }.joinToString("$NBSP· ")
+    return parts.mapIndexed { i, (n, what) -> if (i == 0) "$n$NBSP${if (n == 1) "paragraph" else "paragraphs"}$NBSP$what" else "$n$NBSP$what" }
+}
+
+/**
+ * A summary line set the way the editor's meta line is ([wrapMeta]): parts joined by a dot while
+ * they fit, and a line break in place of the dot where they don't, so no line starts or ends on a
+ * "·" and no part is split.
+ */
+@Composable
+private fun VersionMeta(parts: List<String>, color: Color, modifier: Modifier = Modifier, tag: String? = null) {
+    val style = Rhy.type.meta
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val max = constraints.maxWidth
+        val text = remember(parts, max, style, measurer) {
+            fun width(t: String) = measurer.measure(t, style, softWrap = false, maxLines = 1).size.width
+            // A part too wide for a line even alone may break between its words, never inside one.
+            wrapMeta(parts, max, ::width).split('\n').joinToString("\n") { if (width(it) > max) it.replace(NBSP, ' ') else it }
+        }
+        Text(text, style = style, color = color, modifier = if (tag != null) Modifier.testTag(tag) else Modifier)
+    }
 }
 
 @Composable
-private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (NoteVersion) -> Unit) {
+private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String, diffs: MutableMap<NoteVersion, Diffed>, onOpen: (NoteVersion) -> Unit) {
     val pal = Rhy.palette
     val s = Rhy.spacing
     Text("Version history", style = Rhy.type.display.copy(fontSize = 26.sp), color = pal.ink, modifier = Modifier.padding(horizontal = s.gutter).semantics { heading() })
@@ -125,19 +181,23 @@ private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (N
         style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(horizontal = s.gutter).padding(top = s.xxs, bottom = s.md),
     )
     if (versions.isEmpty()) return
-    LazyColumn(Modifier.heightIn(max = 520.dp)) {
+    LazyColumn(Modifier.weight(1f, fill = false)) {
         items(versions, key = { it.id }) { v ->
-            val sum = remember(v.body, current) { VersionDiff.summary(VersionDiff.diff(v.body, current)) }
-            Row(
+            val d = rememberDiff(v, current, diffs)
+            // The chevron sits by the date, so the summary under it has the row's whole width
+            // (at the largest text "2 paragraphs changed" needs all of it).
+            Column(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Compare with now") { onOpen(v) }
                     .padding(horizontal = s.gutter, vertical = s.sm).testTag("version-${v.id}"),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(versionStamp(v.savedAt), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink)
-                    Text(describe(sum), style = Rhy.type.meta, color = pal.inkSoft)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(versionStamp(v.savedAt), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink, modifier = Modifier.weight(1f))
+                    Icon(RhyIcons.ChevronRight, contentDescription = null, tint = pal.inkFaint)
                 }
-                Icon(RhyIcons.ChevronRight, contentDescription = null, tint = pal.inkFaint)
+                // Until it's worked out, a quiet line holds the row's height.
+                if (d == null) Text("Comparing\u2026", style = Rhy.type.meta, color = pal.inkFaint)
+                else VersionMeta(describeParts(d.summary), pal.inkSoft, tag = "version-summary-${v.id}")
             }
             RhyRule(Modifier.padding(horizontal = s.gutter))
         }
@@ -145,45 +205,56 @@ private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (N
 }
 
 @Composable
-private fun VersionCompare(v: NoteVersion, current: String, onBack: () -> Unit, onRestoreWhole: () -> Unit, onRestoreParagraph: (VersionDiff.Restored) -> Unit) {
+private fun ColumnScope.VersionCompare(
+    v: NoteVersion, current: String, diffs: MutableMap<NoteVersion, Diffed>,
+    onBack: () -> Unit, onRestoreWhole: () -> Unit, onRestoreParagraph: (VersionDiff.Restored) -> Unit,
+) {
     val pal = Rhy.palette
     val s = Rhy.spacing
-    val chunks = remember(v.body, current) { VersionDiff.diff(v.body, current) }
+    val d = rememberDiff(v, current, diffs)
+    // The back arrow and the date stay put; the summary and the key scroll away with the cards, so
+    // at the largest text the cards still get most of the sheet.
     // The arrow sits by the date's first line, however many lines large text makes of it.
+    val (title, time) = remember(v.savedAt) { versionTitle(v.savedAt) }
     Row(Modifier.fillMaxWidth().padding(start = s.sm, end = s.gutter), verticalAlignment = Alignment.Top) {
         IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "All versions") }
         Column(Modifier.weight(1f).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
-            val (title, time) = remember(v.savedAt) { versionTitle(v.savedAt) }
             Text(title, style = Rhy.type.display.copy(fontSize = 22.sp), color = pal.ink, modifier = Modifier.semantics { heading() })
-            Text(listOfNotNull(time, describe(VersionDiff.summary(chunks))).joinToString("$NBSP· "), style = Rhy.type.meta, color = pal.inkSoft)
         }
     }
-    Text(
-        "Struck through: only in this version. Underlined: written since.",
-        style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(horizontal = s.gutter).padding(top = s.xs, bottom = s.sm),
-    )
     // Unchanged runs fold into one quiet line, so the eye goes straight to what changed.
-    val rows = remember(chunks) { fold(chunks) }
+    val rows = remember(d) { d?.let { fold(it.chunks) } }
     // The list's foot fades while more lies below, so the last card never looks cut off by the button.
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(
-        Modifier.heightIn(max = 440.dp).fadeFootWhenMore(list),
+        Modifier.weight(1f, fill = false).fadeFootWhenMore(list).testTag("version-changes"),
         state = list,
         verticalArrangement = Arrangement.spacedBy(s.sm),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = s.md),
     ) {
-        items(rows.size) { i ->
+        item(key = "head") {
+            Column(Modifier.padding(horizontal = s.gutter)) {
+                val parts = listOfNotNull(time?.replace(' ', NBSP)) + (d?.let { describeParts(it.summary) } ?: listOf("Comparing\u00A0with\u00A0now\u2026"))
+                VersionMeta(parts, if (d == null) pal.inkFaint else pal.inkSoft, tag = "version-summary")
+                Text(
+                    "Struck through: only in this version. Underlined: written since.",
+                    style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(top = s.xs),
+                )
+            }
+        }
+        if (rows != null) items(rows.size) { i ->
             when (val r = rows[i]) {
                 is Row_.Unchanged -> Text(
                     if (r.count == 1) "· one paragraph unchanged ·" else "· ${r.count} paragraphs unchanged ·",
                     style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.xxs),
                 )
-                is Row_.Change -> ChangeCard(r.chunk) { VersionDiff.restore(current, r.chunk)?.let(onRestoreParagraph) }
+                // Only from a result worked out on the text as it is: a stale one's offsets are wrong.
+                is Row_.Change -> ChangeCard(r.chunk) { if (d?.against == current) VersionDiff.restore(current, r.chunk)?.let(onRestoreParagraph) }
             }
         }
     }
-    if (chunks.any { it.kind != Kind.Same }) {
-        RhyButton(onClick = onRestoreWhole, modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter).padding(top = s.md)) { Text("Restore the whole version") }
+    if (d != null && d.chunks.any { it.kind != Kind.Same }) {
+        RhyButton(onClick = onRestoreWhole, modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter).padding(top = s.md).testTag("version-restore-whole")) { Text("Restore the whole version") }
     }
 }
 
