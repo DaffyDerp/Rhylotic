@@ -51,21 +51,29 @@ object VersionDiff {
         val out = ArrayList<Chunk>()
         var i = 0
         var j = 0
-        // Where a removed paragraph would go back: just after the last current paragraph seen.
-        fun anchor(): Int = if (j > 0) b[j - 1].end else 0
         var k = 0
         while (k < ops.size) {
             if (ops[k] == Op.Same) { out += Chunk(Kind.Same, a[i], b[j]); i++; j++; k++; continue }
-            // A run of removals and additions: pair them up as changes, the rest stay as they are.
+            // A run of removals and additions: a paragraph is "changed" only if it pairs with one
+            // that is still recognisably it (see [align]); the rest were cut or written since.
             val removed = ArrayList<Para>(); val added = ArrayList<Para>()
             while (k < ops.size && ops[k] != Op.Same) { if (ops[k] == Op.Del) removed += a[i++] else added += b[j++]; k++ }
             val firstNew = j - added.size
-            val at0 = if (firstNew > 0) b[firstNew - 1].end else 0
-            val pairs = minOf(removed.size, added.size)
-            for (p in 0 until pairs) out += Chunk(Kind.Changed, removed[p], added[p])
-            for (p in pairs until added.size) out += Chunk(Kind.Added, null, added[p])
-            val at = if (added.isNotEmpty()) added.last().end else at0
-            for (p in pairs until removed.size) out += Chunk(Kind.Removed, removed[p], null, insertAt = at)
+            // Where a cut paragraph goes back: after the current paragraph before it (or the start).
+            var at = if (firstNew > 0) b[firstNew - 1].end else 0
+            var ri = 0; var ai = 0
+            // Between two pairs, written-since paragraphs come first and cut ones go back after them,
+            // so restoring from the end keeps every earlier offset valid.
+            fun gap(toR: Int, toA: Int) {
+                while (ai < toA) { val p = added[ai++]; out += Chunk(Kind.Added, null, p); at = p.end }
+                while (ri < toR) out += Chunk(Kind.Removed, removed[ri++], null, insertAt = at)
+            }
+            for ((r, n) in align(removed, added)) {
+                gap(r, n)
+                out += Chunk(Kind.Changed, removed[r], added[n]); at = added[n].end
+                ri = r + 1; ai = n + 1
+            }
+            gap(removed.size, added.size)
         }
         check(i == a.size && j == b.size)
         return out
@@ -111,6 +119,61 @@ object VersionDiff {
     /** How much changed, for the list of versions: paragraphs added, removed and changed. */
     data class Summary(val added: Int, val removed: Int, val changed: Int) { val none get() = added + removed + changed == 0 }
     fun summary(chunks: List<Chunk>) = Summary(chunks.count { it.kind == Kind.Added }, chunks.count { it.kind == Kind.Removed }, chunks.count { it.kind == Kind.Changed })
+
+    /**
+     * Which cut paragraphs [r] became which new ones [n], in order: pairs whose words are at least
+     * [SIMILAR] alike (see [similarity]), chosen to make the pairs as alike as possible overall
+     * (a small dynamic programme). Paragraphs not paired were cut or written since. A very long
+     * run (a rewrite of a whole chapter) only pairs paragraphs near the same place in it.
+     */
+    private fun align(r: List<Para>, n: List<Para>): List<Pair<Int, Int>> {
+        if (r.isEmpty() || n.isEmpty()) return emptyList()
+        val rw = r.map { wordsOf(it.text) }; val nw = n.map { wordsOf(it.text) }
+        val rows = r.size; val cols = n.size
+        if (rows.toLong() * cols > MAX_PAIRS) {
+            // Too many to weigh each against each: pair by place in the run, only where alike.
+            return (0 until rows).map { x -> x to (x.toLong() * cols / rows).toInt() }
+                .distinctBy { it.second }.filter { (x, y) -> similarity(rw[x], nw[y]) >= SIMILAR }
+        }
+        val s = Array(rows) { x -> DoubleArray(cols) { y -> similarity(rw[x], nw[y]).takeIf { it >= SIMILAR } ?: 0.0 } }
+        // best[x][y]: the most likeness pairing r[x..] with n[y..] in order.
+        val best = Array(rows + 1) { DoubleArray(cols + 1) }
+        for (x in rows - 1 downTo 0) for (y in cols - 1 downTo 0) {
+            best[x][y] = maxOf(best[x + 1][y], best[x][y + 1], if (s[x][y] > 0) s[x][y] + best[x + 1][y + 1] else 0.0)
+        }
+        val out = ArrayList<Pair<Int, Int>>()
+        var x = 0; var y = 0
+        while (x < rows && y < cols) when {
+            s[x][y] > 0 && best[x][y] == s[x][y] + best[x + 1][y + 1] -> { out += x to y; x++; y++ }
+            best[x][y] == best[x + 1][y] -> x++
+            else -> y++
+        }
+        return out
+    }
+
+    /** A paragraph's words, lower-cased, without punctuation, for telling whether two are alike. */
+    private fun wordsOf(s: String): List<String> = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*").findAll(s.lowercase()).map { it.value }.toList()
+
+    /** How alike two paragraphs' words are: 2 × the longest common subsequence ÷ both lengths (0..1). */
+    internal fun similarity(a: List<String>, b: List<String>): Double {
+        if (a.isEmpty() && b.isEmpty()) return 1.0
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        // Can't beat the words they share: skip the full comparison when even that is too few.
+        val counts = HashMap<String, Int>(); a.forEach { counts.merge(it, 1, Int::plus) }
+        var shared = 0; for (w in b) { val c = counts[w] ?: 0; if (c > 0) { shared++; counts[w] = c - 1 } }
+        if (2.0 * shared / (a.size + b.size) < SIMILAR) return 0.0
+        val (p, q) = if (a.size >= b.size) a to b else b to a
+        var prev = IntArray(q.size + 1); var cur = IntArray(q.size + 1)
+        for (x in p.indices) {
+            for (y in q.indices) cur[y + 1] = if (p[x] == q[y]) prev[y] + 1 else maxOf(prev[y + 1], cur[y])
+            val t = prev; prev = cur; cur = t
+        }
+        return 2.0 * prev[q.size] / (a.size + b.size)
+    }
+
+    /** Paragraphs at least this alike (see [similarity]) are one paragraph changed, not one cut and one written. */
+    const val SIMILAR = 0.4
+    private const val MAX_PAIRS = 40_000L
 
     private fun tokens(s: String): List<String> = Regex("\\S+\\s*|\\s+").findAll(s).map { it.value }.toList()
 

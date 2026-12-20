@@ -21,6 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -40,13 +43,11 @@ import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.model.NoteVersion
 import com.daffyderp.rhylotic.core.model.VersionDiff
 import com.daffyderp.rhylotic.core.model.VersionDiff.Kind
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * Version history: each kept version with how far it is from the text now; opening one shows the
- * differences paragraph by paragraph (words struck through were only in that version, underlined
- * words were written since), and any single paragraph can be put back, or the whole version.
+ * differences paragraph by paragraph (words struck through in danger were only in that version,
+ * words underlined in forest were written since), and any single paragraph can be put back, or the whole version.
  */
 @Composable
 fun VersionHistoryPanel(
@@ -65,7 +66,53 @@ fun VersionHistoryPanel(
     }
 }
 
-private val stamp: DateFormat get() = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+/** A formatter for the best pattern for [skeleton] in [locale] (its own order and clock), or for [fallback]. */
+private fun localPattern(locale: java.util.Locale, skeleton: String, fallback: String): java.time.format.DateTimeFormatter =
+    runCatching { java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale) }.getOrNull()
+        ?: java.time.format.DateTimeFormatter.ofPattern(fallback, locale)
+
+/**
+ * When a version was kept, for the list: "Dec 18, 5:20 PM" in the person's own date and clock
+ * order ("18 Dec, 17:20" elsewhere), with the year only when it isn't this year.
+ */
+internal fun versionStamp(
+    at: Long,
+    now: Long = System.currentTimeMillis(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    locale: java.util.Locale = java.util.Locale.getDefault(),
+): String {
+    val time = java.time.Instant.ofEpochMilli(at).atZone(zone)
+    val thisYear = java.time.Instant.ofEpochMilli(now).atZone(zone).year == time.year
+    val pattern = if (thisYear) localPattern(locale, "MMMdjmm", "MMM d, h:mm a") else localPattern(locale, "yMMMdjmm", "MMM d, y, h:mm a")
+    return pattern.format(time)
+}
+
+/**
+ * The compare header's title, short enough for one line at the largest text: "Dec 18, 5:20 PM"
+ * this year; from another year, "Dec 18, 2025" with the time ("5:20 PM") given separately for
+ * the line under it.
+ */
+internal fun versionTitle(
+    at: Long,
+    now: Long = System.currentTimeMillis(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    locale: java.util.Locale = java.util.Locale.getDefault(),
+): Pair<String, String?> {
+    val time = java.time.Instant.ofEpochMilli(at).atZone(zone)
+    if (java.time.Instant.ofEpochMilli(now).atZone(zone).year == time.year) return versionStamp(at, now, zone, locale) to null
+    fun fmt(skeleton: String, fallback: String) = localPattern(locale, skeleton, fallback).format(time)
+    return fmt("yMMMd", "MMM d, y") to fmt("jmm", "h:mm a")
+}
+
+/** Binds a number to its word, and the dot to the part before it, so a summary wraps only after a dot. */
+private const val NBSP = '\u00A0'
+
+/** How a version differs from now, by paragraph: "1 paragraph added", "2 paragraphs changed · 1 cut". */
+internal fun describe(sum: VersionDiff.Summary): String {
+    if (sum.none) return "Same as now"
+    val parts = listOf(sum.changed to "changed", sum.added to "added", sum.removed to "cut").filter { it.first > 0 }
+    return parts.mapIndexed { i, (n, what) -> if (i == 0) "$n$NBSP${if (n == 1) "paragraph" else "paragraphs"} $what" else "$n$NBSP$what" }.joinToString("$NBSP· ")
+}
 
 @Composable
 private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (NoteVersion) -> Unit) {
@@ -87,7 +134,7 @@ private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (N
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(stamp.format(Date(v.savedAt)), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink)
+                    Text(versionStamp(v.savedAt), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink)
                     Text(describe(sum), style = Rhy.type.meta, color = pal.inkSoft)
                 }
                 Icon(RhyIcons.ChevronRight, contentDescription = null, tint = pal.inkFaint)
@@ -97,24 +144,18 @@ private fun VersionList(versions: List<NoteVersion>, current: String, onOpen: (N
     }
 }
 
-internal fun describe(sum: VersionDiff.Summary): String =
-    if (sum.none) "Same as now"
-    else listOfNotNull(
-        sum.changed.takeIf { it > 0 }?.let { "$it changed" },
-        sum.added.takeIf { it > 0 }?.let { "$it added since" },
-        sum.removed.takeIf { it > 0 }?.let { "$it cut since" },
-    ).joinToString(" · ")
-
 @Composable
 private fun VersionCompare(v: NoteVersion, current: String, onBack: () -> Unit, onRestoreWhole: () -> Unit, onRestoreParagraph: (VersionDiff.Restored) -> Unit) {
     val pal = Rhy.palette
     val s = Rhy.spacing
     val chunks = remember(v.body, current) { VersionDiff.diff(v.body, current) }
-    Row(Modifier.fillMaxWidth().padding(start = s.sm, end = s.gutter), verticalAlignment = Alignment.CenterVertically) {
+    // The arrow sits by the date's first line, however many lines large text makes of it.
+    Row(Modifier.fillMaxWidth().padding(start = s.sm, end = s.gutter), verticalAlignment = Alignment.Top) {
         IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "All versions") }
-        Column(Modifier.weight(1f)) {
-            Text(stamp.format(Date(v.savedAt)), style = Rhy.type.display.copy(fontSize = 22.sp), color = pal.ink, modifier = Modifier.semantics { heading() })
-            Text(describe(VersionDiff.summary(chunks)), style = Rhy.type.meta, color = pal.inkSoft)
+        Column(Modifier.weight(1f).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+            val (title, time) = remember(v.savedAt) { versionTitle(v.savedAt) }
+            Text(title, style = Rhy.type.display.copy(fontSize = 22.sp), color = pal.ink, modifier = Modifier.semantics { heading() })
+            Text(listOfNotNull(time, describe(VersionDiff.summary(chunks))).joinToString("$NBSP· "), style = Rhy.type.meta, color = pal.inkSoft)
         }
     }
     Text(
@@ -123,7 +164,14 @@ private fun VersionCompare(v: NoteVersion, current: String, onBack: () -> Unit, 
     )
     // Unchanged runs fold into one quiet line, so the eye goes straight to what changed.
     val rows = remember(chunks) { fold(chunks) }
-    LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(s.sm)) {
+    // The list's foot fades while more lies below, so the last card never looks cut off by the button.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(
+        Modifier.heightIn(max = 440.dp).fadeFootWhenMore(list),
+        state = list,
+        verticalArrangement = Arrangement.spacedBy(s.sm),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = s.md),
+    ) {
         items(rows.size) { i ->
             when (val r = rows[i]) {
                 is Row_.Unchanged -> Text(
@@ -138,6 +186,21 @@ private fun VersionCompare(v: NoteVersion, current: String, onBack: () -> Unit, 
         RhyButton(onClick = onRestoreWhole, modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter).padding(top = s.md)) { Text("Restore the whole version") }
     }
 }
+
+/** Fades the bottom of a list to nothing while it can scroll further (whatever lies behind it). */
+private fun Modifier.fadeFootWhenMore(list: androidx.compose.foundation.lazy.LazyListState): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            if (list.canScrollForward) {
+                val h = 48.dp.toPx().coerceAtMost(size.height / 3)
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - h, endY = size.height),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+        }
 
 private sealed interface Row_ {
     data class Unchanged(val count: Int) : Row_
@@ -160,8 +223,10 @@ private fun fold(chunks: List<VersionDiff.Chunk>): List<Row_> {
 private fun ChangeCard(c: VersionDiff.Chunk, onRestore: () -> Unit) {
     val pal = Rhy.palette
     val s = Rhy.spacing
+    // Cut: struck through in danger. Written since: underlined in forest, a colour of its own (in
+    // Paper the accent is a red too close to danger to tell apart).
     val cut = SpanStyle(color = pal.danger, textDecoration = TextDecoration.LineThrough, background = pal.dangerWash)
-    val added = SpanStyle(color = pal.accent, textDecoration = TextDecoration.Underline, background = pal.accentWash)
+    val added = SpanStyle(color = pal.forest, textDecoration = TextDecoration.Underline, background = pal.forestWash)
     val (label, action) = when (c.kind) {
         Kind.Changed -> "Changed" to "Put this paragraph back"
         Kind.Removed -> "Cut since" to "Put it back"

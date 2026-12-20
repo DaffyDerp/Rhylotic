@@ -31,15 +31,19 @@ object TextFind {
         return sb.toString() to map.copyOf(n)
     }
 
-    fun matches(text: String, query: String, limit: Int = 5_000): List<IntRange> {
+    fun matches(text: String, query: String, limit: Int = 5_000): List<IntRange> = folded(text, query, limit, wholeWord = false)
+
+    /** Accent- and case-blind matches; with [wholeWord], only those standing as whole words (checked as found, so none are missed). */
+    private fun folded(text: String, query: String, limit: Int, wholeWord: Boolean): List<IntRange> {
         val q = fold(query.trim()).first
         if (q.isEmpty()) return emptyList()
         val (t, map) = fold(text)
         val out = ArrayList<IntRange>()
         var at = t.indexOf(q)
         while (at >= 0 && out.size < limit) {
-            out += map[at]..map[at + q.length - 1]
-            at = t.indexOf(q, at + q.length)
+            val r = map[at]..map[at + q.length - 1]
+            if (!wholeWord || atWordEdges(text, r)) { out += r; at = t.indexOf(q, at + q.length) }
+            else at = t.indexOf(q, at + 1)
         }
         return out
     }
@@ -58,22 +62,69 @@ object TextFind {
     private fun atWordEdges(text: String, r: IntRange) =
         (r.first == 0 || !isWordChar(text[r.first - 1])) && (r.last + 1 >= text.length || !isWordChar(text[r.last + 1]))
 
+    /** The pattern for [query] under regex [options]; with Whole words, a match must stand alone (no letter, digit or _ either side). */
+    private fun pattern(query: String, options: Options): Regex {
+        val src = if (options.wholeWord) "(?<![\\p{L}\\p{Nd}_])(?:$query)(?![\\p{L}\\p{Nd}_])" else query
+        return Regex(src, if (options.matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE))
+    }
+
     /** Every match of [query] in [text] under [options]. Plain options behave like [matches]. */
-    fun matches(text: String, query: String, options: Options, limit: Int = 5_000): List<IntRange> {
+    fun matches(text: String, query: String, options: Options, limit: Int = 5_000): List<IntRange> =
+        matches(text, query, options, limit, deadline = Long.MAX_VALUE)
+
+    /**
+     * As [matches], but a regular expression that runs past [deadline] ([System.nanoTime]) throws
+     * [TooSlow] instead of freezing whoever asked (a pattern like `(a+)+b` can take years).
+     */
+    fun matches(text: String, query: String, options: Options, limit: Int, deadline: Long): List<IntRange> {
         if (query.isEmpty()) return emptyList()
-        val found: List<IntRange> = when {
+        return when {
             options.regex -> {
-                val re = try { Regex(query, if (options.matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE)) } catch (e: Exception) { return emptyList() }
-                re.findAll(text).filter { !it.range.isEmpty() }.map { it.range }.take(limit * 2).toList()
+                val re = try { pattern(query, options) } catch (e: Exception) { return emptyList() }
+                val input: CharSequence = if (deadline == Long.MAX_VALUE) text else Budgeted(text, deadline)
+                try {
+                    re.findAll(input).filter { !it.range.isEmpty() }.map { it.range }.take(limit).toList()
+                } catch (e: StackOverflowError) { throw TooSlow("Pattern too complex") }
             }
             options.matchCase -> {
                 val out = ArrayList<IntRange>(); var at = text.indexOf(query)
-                while (at >= 0 && out.size < limit * 2) { out += at until at + query.length; at = text.indexOf(query, at + query.length) }
+                while (at >= 0 && out.size < limit) {
+                    val r = at until at + query.length
+                    if (!options.wholeWord || atWordEdges(text, r)) { out += r; at = text.indexOf(query, at + query.length) }
+                    else at = text.indexOf(query, at + 1)
+                }
                 out
             }
-            else -> matches(text, query, limit * 2)
+            else -> folded(text, query, limit, options.wholeWord)
         }
-        return (if (options.wholeWord) found.filter { atWordEdges(text, it) } else found).take(limit)
+    }
+
+    /** What finding gave: the matches, or why there are none ("Pattern too slow", a bad pattern). */
+    data class Found(val matches: List<IntRange>, val error: String? = null)
+
+    /**
+     * Matches for the find bar, within [budgetMs] of work: a pattern that would take longer reports
+     * "Pattern too slow" rather than hold up the note. Safe to run off the main thread.
+     */
+    fun find(text: String, query: String, options: Options, budgetMs: Long = 300, limit: Int = 5_000): Found {
+        if (options.regex) regexError(query)?.let { return Found(emptyList(), it) }
+        return try { Found(matches(text, query, options, limit, System.nanoTime() + budgetMs * 1_000_000)) } catch (e: TooSlow) { Found(emptyList(), e.message) }
+    }
+
+    /** A regular expression ran out of time (or stack). */
+    class TooSlow(message: String = "Pattern too slow") : RuntimeException(message, null, false, false)
+
+    /** [s] for a regex to read, which gives up (throws [TooSlow]) once [deadline] has passed. */
+    private class Budgeted(private val s: String, private val deadline: Long) : CharSequence {
+        private var reads = 0
+        override val length: Int get() = s.length
+        override fun get(index: Int): Char {
+            // The clock is read every 4,096 characters looked at: cheap, and still within a millisecond.
+            if (++reads and 0xFFF == 0 && System.nanoTime() > deadline) throw TooSlow()
+            return s[index]
+        }
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = s.subSequence(startIndex, endIndex)
+        override fun toString(): String = s
     }
 
     /**
@@ -82,8 +133,7 @@ object TextFind {
      */
     fun replacementFor(text: String, match: IntRange, query: String, replacement: String, options: Options): String {
         if (!options.regex) return replacement
-        val re = Regex(query, if (options.matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE))
-        val m = re.find(text, match.first)?.takeIf { it.range == match } ?: return replacement
+        val m = pattern(query, options).find(text, match.first)?.takeIf { it.range == match } ?: return replacement
         return buildReplacement(m, replacement)
     }
 
@@ -115,19 +165,38 @@ object TextFind {
     /** Replaces the match at [index]; returns the new text and where the cursor goes (after the replacement). */
     fun replaceOne(text: String, query: String, replacement: String, options: Options, index: Int): Pair<String, Int>? {
         val all = matches(text, query, options)
-        val r = all.getOrNull(index) ?: return null
-        val with = replacementFor(text, r, query, replacement, options)
-        return text.substring(0, r.first) + with + text.substring(r.last + 1) to r.first + with.length
+        return replaceAt(text, all.getOrNull(index) ?: return null, query, replacement, options)
     }
 
-    /** Replaces every match; returns the new text and how many were replaced. */
-    fun replaceAll(text: String, query: String, replacement: String, options: Options): Pair<String, Int> {
-        val all = matches(text, query, options, limit = Int.MAX_VALUE / 4)
-        if (all.isEmpty()) return text to 0
-        val sb = StringBuilder(text.length); var last = 0
-        for (r in all) { sb.append(text, last, r.first).append(replacementFor(text, r, query, replacement, options)); last = r.last + 1 }
+    /**
+     * Replaces every match; returns the new text and how many were replaced. A regular expression
+     * that runs past [deadline] ([System.nanoTime]) throws [TooSlow] and replaces nothing.
+     */
+    fun replaceAll(text: String, query: String, replacement: String, options: Options, deadline: Long = Long.MAX_VALUE): Pair<String, Int> {
+        if (query.isEmpty()) return text to 0
+        val sb = StringBuilder(text.length); var last = 0; var n = 0
+        if (options.regex) {
+            val re = try { pattern(query, options) } catch (e: Exception) { return text to 0 }
+            val input: CharSequence = if (deadline == Long.MAX_VALUE) text else Budgeted(text, deadline)
+            try {
+                for (m in re.findAll(input)) {
+                    if (m.range.isEmpty()) continue
+                    sb.append(text, last, m.range.first).append(buildReplacement(m, replacement)); last = m.range.last + 1; n++
+                }
+            } catch (e: StackOverflowError) { throw TooSlow("Pattern too complex") }
+        } else {
+            for (r in matches(text, query, options, limit = Int.MAX_VALUE / 4)) { sb.append(text, last, r.first).append(replacement); last = r.last + 1; n++ }
+        }
+        if (n == 0) return text to 0
         sb.append(text, last, text.length)
-        return sb.toString() to all.size
+        return sb.toString() to n
+    }
+
+    /** Replaces [match] (one of [matches]' results for this text) with [replacement]; returns the new text and where the cursor goes. */
+    fun replaceAt(text: String, match: IntRange, query: String, replacement: String, options: Options): Pair<String, Int>? {
+        if (match.first < 0 || match.last >= text.length) return null
+        val with = replacementFor(text, match, query, replacement, options)
+        return text.substring(0, match.first) + with + text.substring(match.last + 1) to match.first + with.length
     }
 
     /** The match to show first: the one at or after [cursor], else the first. */

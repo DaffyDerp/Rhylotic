@@ -145,10 +145,12 @@ class LiveEditText(context: Context) : EditText(context) {
         }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
+                snapshot = null
                 removedBefore = s.subSequence(start, start + count).toString()
                 selBefore = selectionStart.coerceAtLeast(0)
             }
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+                snapshot = null
                 val inserted = s.subSequence(start, start + count).toString()
                 // Keyboards re-send the whole word while composing; record only what really changed.
                 var p = 0
@@ -192,7 +194,7 @@ class LiveEditText(context: Context) : EditText(context) {
                 pending?.let { p -> pending = null; internal++; try { p() } finally { internal-- } }
                 if (internal > 0) return
                 reparse()
-                onChange?.invoke(s.toString(), selectionStart, selectionEnd)
+                onChange?.invoke(textString(), selectionStart, selectionEnd)
             }
         })
     }
@@ -214,6 +216,18 @@ class LiveEditText(context: Context) : EditText(context) {
                 setColor(t.accent); setSize((2 * resources.displayMetrics.density).toInt(), (t.textSize * 1.2f).toInt())
             }
         }
+    }
+
+    /** The text as a String, copied once per change (a long note is not copied again for every reader). */
+    private var snapshot: String? = null
+
+    /**
+     * The text now as a String. The copy is made once after each change and shared: a keystroke in
+     * a 100,000-word note copies the text once, not once per listener, cursor move or recomposition.
+     */
+    fun textString(): String {
+        snapshot?.let { if (it.length == length()) return it }
+        return text.toString().also { snapshot = it }
     }
 
     /** Replaces [start, end) with [text] and moves the cursor, as one recorded edit. */
@@ -256,7 +270,7 @@ class LiveEditText(context: Context) : EditText(context) {
      * is one undo step and the rest of the text keeps its spans and scroll position.
      */
     fun replaceWith(target: String, selStart: Int, selEnd: Int = selStart) {
-        val cur = text.toString()
+        val cur = textString()
         if (cur == target) { setSelection(selStart.coerceIn(0, cur.length), selEnd.coerceIn(0, cur.length)); return }
         var p = 0
         while (p < cur.length && p < target.length && cur[p] == target[p]) p++
@@ -266,15 +280,15 @@ class LiveEditText(context: Context) : EditText(context) {
         setSelection(selStart.coerceIn(0, target.length), selEnd.coerceIn(0, target.length))
     }
 
-    fun undo(): Boolean = applyHistory(history.undo(text.toString(), System.currentTimeMillis()))
-    fun redo(): Boolean = applyHistory(history.redo(text.toString(), System.currentTimeMillis()))
+    fun undo(): Boolean = applyHistory(history.undo(textString(), System.currentTimeMillis()))
+    fun redo(): Boolean = applyHistory(history.redo(textString(), System.currentTimeMillis()))
 
     private fun applyHistory(r: Pair<String, Int>?): Boolean {
         r ?: return false
         applyingHistory = true
         try { replaceWith(r.first, r.second) } finally { applyingHistory = false }
         reparse()
-        onChange?.invoke(text.toString(), selectionStart, selectionEnd)
+        onChange?.invoke(textString(), selectionStart, selectionEnd)
         return true
     }
 
@@ -288,7 +302,7 @@ class LiveEditText(context: Context) : EditText(context) {
             val k = parsed.lineAt(edit.first)
             Triple(k, parsed.line(k), edit.first - parsed.lineStart(k))
         } else null
-        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(text.toString())
+        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(textString())
         if (!changed.isEmpty()) {
             val onlyMoved = before != null && changed.first == changed.last && changed.first == before.first &&
                 Shift.sameAfterEdit(before.second, parsed.line(before.first), before.third, edit!!.second.length, edit.third.length)
@@ -307,7 +321,7 @@ class LiveEditText(context: Context) : EditText(context) {
         val e = editableText ?: return
         if (e.isEmpty() && parsed.lineCount <= 1) { parsed.update(""); return }
         val a = selectionStart.coerceAtLeast(0); val b = selectionEnd.coerceAtLeast(0); val y = viewportTop
-        val styled = styledCopy(e.toString(), a, b)
+        val styled = styledCopy(textString(), a, b)
         applyingHistory = true
         internal++
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
@@ -402,7 +416,7 @@ class LiveEditText(context: Context) : EditText(context) {
         refreshCursorLines(force = false)
         updateFocus()
         if (typewriter) keepCursorCentred(animate = true)
-        onChange?.invoke(text.toString(), selStart, selEnd)
+        onChange?.invoke(textString(), selStart, selEnd)
     }
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
