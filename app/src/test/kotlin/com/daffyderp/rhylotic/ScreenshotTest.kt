@@ -86,6 +86,7 @@ class ScreenshotTest {
         "editor-daily" to { EditorContent(SampleData.editorDaily, emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },
         "manuscript-binder" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state)) },
         "manuscript-rearranging" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialRearranging = true) },
+        "manuscript-compile" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialCompileOpen = true) },
         "manuscript-corkboard" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialMode = com.daffyderp.rhylotic.feature.notes.ManuscriptMode.Corkboard) },
         "tablet-manuscript-corkboard" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialMode = com.daffyderp.rhylotic.feature.notes.ManuscriptMode.Corkboard) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },

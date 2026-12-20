@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,7 +77,8 @@ class ManuscriptActions(
     val onMoveScene: (chapter: String, id: String, to: Int) -> Unit = { _, _, _ -> },
     val onNewChapter: () -> Unit = {},
     val onNewScene: (chapter: String) -> Unit = {},
-    val onCompile: () -> Unit = {},
+    /** Compile in [CompileFormat] with [CompileOptions]; the screen asks where to save (or prints, for PDF). */
+    val onCompile: (CompileFormat, CompileOptions) -> Unit = { _, _ -> },
     val onMakeResearch: () -> Unit = {},
     val onUnmake: () -> Unit = {},
 )
@@ -88,8 +90,34 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
     val ui by produceState<ManuscriptUi>(ManuscriptUi.Loading, folderId) {
         data.manuscripts.state(folderId).collect { value = if (it == null) ManuscriptUi.NotAManuscript else ManuscriptUi.Ready(it) }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val attachments = LocalAttachments.current
+    var pending by remember { mutableStateOf<Pair<CompileFormat, CompileOptions>?>(null) }
+    var savedMessage by remember { mutableStateOf<String?>(null) }
+    // EPUB and Word are written to a file the system's picker names; nothing leaves the phone otherwise.
+    fun write(uri: android.net.Uri?) {
+        val st = (ui as? ManuscriptUi.Ready)?.state
+        val (format, options) = pending ?: return
+        pending = null
+        if (uri == null || st == null) return
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching {
+                    val m = st.toManuscript()
+                    val bytes = if (format == CompileFormat.Epub) ManuscriptExport.epub(m, options, id = java.util.UUID.randomUUID().toString(), modified = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString())
+                    else ManuscriptExport.docx(m, options)
+                    context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                }.isSuccess
+            }
+            savedMessage = if (ok) "Saved ${st.folder.name}.${format.extension}" else "Couldn't save the ${format.label} file"
+        }
+    }
+    val saveEpub = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(CompileFormat.Epub.mime)) { write(it) }
+    val saveDocx = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(CompileFormat.Docx.mime)) { write(it) }
+
     ManuscriptContent(
-        ui,
+        ui, notice = savedMessage, onNoticeShown = { savedMessage = null },
+        actions = 
         ManuscriptActions(
             onBack = onBack, onOpenNote = onOpenNote,
             onMoveChapter = { id, to -> scope.launch { data.manuscripts.moveChapter(folderId, id, to) } },
@@ -98,6 +126,17 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
             onNewScene = { c -> scope.launch { onOpenNewNote(data.manuscripts.newScene(c, "")) } },
             onMakeResearch = { scope.launch { data.manuscripts.setResearch(folderId, null, make = true) } },
             onUnmake = { scope.launch { data.manuscripts.unmake(folderId); onBack() } },
+            onCompile = { format, options ->
+                val st = (ui as? ManuscriptUi.Ready)?.state ?: return@ManuscriptActions
+                if (format == CompileFormat.Pdf) {
+                    (context as? android.app.Activity)?.let { a ->
+                        NotePrinter.printHtml(a, st.folder.name, ManuscriptExport.html(st.toManuscript(), options) { id -> NotePrinter.imageUri(attachments, id) })
+                    }
+                } else {
+                    pending = format to options
+                    (if (format == CompileFormat.Epub) saveEpub else saveDocx).launch("${st.folder.name}.${format.extension}")
+                }
+            },
         ),
     )
 }
@@ -110,7 +149,12 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
  */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptActions(), initialMode: ManuscriptMode = ManuscriptMode.Binder, initialRearranging: Boolean = false) {
+fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptActions(), initialMode: ManuscriptMode = ManuscriptMode.Binder, initialRearranging: Boolean = false, initialCompileOpen: Boolean = false,
+    /** A short message to show once in the snackbar slip ("Saved The Crossing.epub"). */
+    notice: String? = null, onNoticeShown: () -> Unit = {},
+) {
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    androidx.compose.runtime.LaunchedEffect(notice) { if (notice != null) { snackbar.showSnackbar(notice); onNoticeShown() } }
     val s = Rhy.spacing
     val p = Rhy.palette
     var mode by rememberSaveable { mutableStateOf(initialMode) }
@@ -118,8 +162,11 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
     // Rearranging shows move buttons on every chapter and scene; otherwise the rows stay quiet
     // (TalkBack offers the moves on each row all the time).
     var rearranging by rememberSaveable { mutableStateOf(initialRearranging) }
+    var compiling by rememberSaveable { mutableStateOf(initialCompileOpen) }
     val ready = ui as? ManuscriptUi.Ready
+    if (compiling && ready != null) CompileSheet(ready.state, onDismiss = { compiling = false }) { f, o -> compiling = false; actions.onCompile(f, o) }
     RhyScaffold(
+        snackbarHost = { com.daffyderp.rhylotic.core.designsystem.RhySnackbarHost(snackbar) },
         topBar = {
             RhyTopBar(
                 title = { Text(ready?.state?.folder?.name ?: "Manuscript", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -127,7 +174,7 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                 actions = {
                     if (ready != null && rearranging) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = { rearranging = false }) { Text("Done") }
                     else if (ready != null) {
-                        IconButton(onClick = actions.onCompile) { Icon(RhyIcons.Book, contentDescription = "Compile") }
+                        IconButton(onClick = { compiling = true }) { Icon(RhyIcons.Book, contentDescription = "Compile") }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                             RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -348,4 +395,52 @@ internal fun frontMatterValue(body: String, key: String): String? {
     val end = body.indexOf("\n---", 4).takeIf { it > 0 } ?: return null
     return body.substring(4, end).lineSequence().map { it.trim() }
         .firstOrNull { it.startsWith("$key:", ignoreCase = true) }?.substringAfter(':')?.trim()?.trim('"')?.takeIf { it.isNotEmpty() }
+}
+
+
+/**
+ * Compile: a format (PDF through the print dialog, or an EPUB or Word file saved where you choose)
+ * and how the book is set — a title page, scene titles (a working draft) or not (a reading copy),
+ * and the mark between scenes. The manuscript's research folder is never compiled.
+ */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun CompileSheet(state: ManuscriptState, onDismiss: () -> Unit, onCompile: (CompileFormat, CompileOptions) -> Unit) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    var format by rememberSaveable { mutableStateOf(CompileFormat.Pdf) }
+    var titlePage by rememberSaveable { mutableStateOf(true) }
+    var sceneTitles by rememberSaveable { mutableStateOf(state.plan.sceneTitles) }
+    var sceneBreak by rememberSaveable { mutableStateOf(state.plan.sceneBreak) }
+    com.daffyderp.rhylotic.core.designsystem.RhySheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        // Scrolls: at large text the options outgrow a phone's height.
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = s.gutter).padding(bottom = s.xl).testTag("compile-sheet")) {
+            Text("Compile ${state.folder.name}", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = p.ink, modifier = Modifier.semantics { heading() })
+            Text(
+                "%,d words in ".format(state.planned.words) + chapters(state.planned.chapters.size) + (state.planned.research?.let { " · research left out" } ?: ""),
+                style = Rhy.type.meta, color = p.inkSoft, modifier = Modifier.padding(top = s.xs, bottom = s.md),
+            )
+            RhySegmented(options = CompileFormat.entries.toList(), selected = format, onSelect = { format = it }, label = { it.label }, modifier = Modifier.fillMaxWidth().testTag("compile-format"))
+            Text(
+                when (format) {
+                    CompileFormat.Pdf -> "Opens the print dialog: choose Save as PDF, or a printer."
+                    CompileFormat.Epub -> "An e-book for readers and phones. Pictures are left out for now."
+                    CompileFormat.Docx -> "A Word document for editors and agents. Pictures are left out for now."
+                },
+                style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(top = s.sm, bottom = s.sm),
+            )
+            com.daffyderp.rhylotic.core.designsystem.RhySwitchRow("Title page", titlePage, { titlePage = it }, supporting = "The title and ${state.plan.author.ifBlank { "the author" }} on a page of their own")
+            com.daffyderp.rhylotic.core.designsystem.RhySwitchRow("Scene titles", sceneTitles, { sceneTitles = it }, supporting = if (sceneTitles) "A working draft: each scene's title above it" else "A reading copy: scenes run on, with a mark between them")
+            Text("BETWEEN SCENES", style = Rhy.type.overline, color = p.inkSoft, modifier = Modifier.padding(top = s.md, bottom = s.xs))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                for (mark in listOf("⁂", "* * *", "#", "§")) {
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(selected = sceneBreak == mark, onClick = { sceneBreak = mark }, label = { Text(mark) }, modifier = Modifier.heightIn(min = 48.dp))
+                }
+            }
+            RhyButton(
+                onClick = { onCompile(format, CompileOptions(sceneTitles = sceneTitles, sceneBreak = sceneBreak, titlePage = titlePage)) },
+                modifier = Modifier.fillMaxWidth().padding(top = s.lg).testTag("compile-go"),
+            ) { Text(if (format == CompileFormat.Pdf) "Print or save as PDF" else "Save ${format.label} file") }
+        }
+    }
 }

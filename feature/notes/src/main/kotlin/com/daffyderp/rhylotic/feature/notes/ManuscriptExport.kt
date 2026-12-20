@@ -5,6 +5,13 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+/** The formats a manuscript compiles to. */
+enum class CompileFormat(val label: String, val mime: String, val extension: String) {
+    Pdf("PDF", "application/pdf", "pdf"),
+    Epub("EPUB", "application/epub+zip", "epub"),
+    Docx("Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+}
+
 /** A manuscript ready to compile: chapters in order, each a run of scenes (notes) in order. */
 data class Manuscript(val title: String, val author: String, val chapters: List<ManuscriptChapter>)
 data class ManuscriptChapter(val title: String, val scenes: List<ManuscriptScene>)
@@ -30,11 +37,11 @@ data class CompileOptions(
 object ManuscriptExport {
     // ---------- HTML (for PDF) ----------
 
-    fun html(m: Manuscript, o: CompileOptions = CompileOptions()): String {
+    fun html(m: Manuscript, o: CompileOptions = CompileOptions(), image: (String) -> String? = { null }): String {
         val out = StringBuilder()
         out.append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").append(NoteHtml.escape(m.title)).append("</title><style>").append(BOOK_CSS).append("</style></head><body>")
         if (o.titlePage) out.append(titlePageHtml(m))
-        m.chapters.forEach { out.append(chapterHtml(it, o)) }
+        m.chapters.forEach { out.append(chapterHtml(it, o, image)) }
         return out.append("</body></html>").toString()
     }
 
@@ -43,12 +50,12 @@ object ManuscriptExport {
             (if (m.author.isNotBlank()) "<p class=\"author\">${NoteHtml.escape(m.author)}</p>" else "") + "</section>"
 
     /** One chapter as an HTML section (also the body of its EPUB page). */
-    fun chapterHtml(c: ManuscriptChapter, o: CompileOptions): String {
+    fun chapterHtml(c: ManuscriptChapter, o: CompileOptions, image: (String) -> String? = { null }): String {
         val out = StringBuilder("<section class=\"chapter\"><h2 class=\"chapter\">").append(NoteHtml.escape(c.title)).append("</h2>")
         c.scenes.forEachIndexed { i, scene ->
             if (i > 0) out.append("<p class=\"break\">").append(NoteHtml.escape(o.sceneBreak)).append("</p>")
             if (o.sceneTitles && scene.title.isNotBlank()) out.append("<h3 class=\"scene\">").append(NoteHtml.escape(scene.title)).append("</h3>")
-            out.append(NoteHtml.bodyHtml(withoutFrontMatter(scene.body), headingShift = 2))
+            out.append(NoteHtml.bodyHtml(withoutFrontMatter(scene.body), image, headingShift = 2))
         }
         return out.append("</section>").toString()
     }
@@ -249,3 +256,10 @@ sup.fn{font-size:.7em}mark{background:#fff3a0}ol.notes{font-size:10pt}hr.fn{widt
         "<w:style w:type=\"paragraph\" w:styleId=\"$id\"><w:name w:val=\"$name\"/>" + (if (id != "Normal") "<w:basedOn w:val=\"Normal\"/>" else "") +
             (if (pPr.isNotEmpty()) "<w:pPr>$pPr</w:pPr>" else "") + (if (rPr.isNotEmpty()) "<w:rPr>$rPr</w:rPr>" else "") + "</w:style>"
 }
+
+
+/** The manuscript a binder shows, as compile input: chapters and scenes in order, research left out. */
+fun com.daffyderp.rhylotic.core.data.ManuscriptState.toManuscript(): Manuscript = Manuscript(
+    folder.name, plan.author,
+    planned.chapters.map { c -> ManuscriptChapter(c.title, c.scenes.map { n -> ManuscriptScene(n.title, bodies[n.id].orEmpty()) }) },
+)

@@ -7,11 +7,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.feature.notes.ManuscriptActions
 import com.daffyderp.rhylotic.feature.notes.ManuscriptContent
 import com.daffyderp.rhylotic.feature.notes.ManuscriptMode
 import com.daffyderp.rhylotic.feature.notes.ManuscriptUi
+import com.daffyderp.rhylotic.feature.notes.toManuscript
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -88,5 +90,31 @@ class ManuscriptUiTest {
         assertEquals(listOf("pro>1"), moves)
         compose.onNodeWithText("Done").performClick()
         assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move chapter up")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun compileSheetHandsOverFormatAndOptions() {
+        var got: Pair<com.daffyderp.rhylotic.feature.notes.CompileFormat, com.daffyderp.rhylotic.feature.notes.CompileOptions>? = null
+        compose.setContent { RhyloticTheme { ManuscriptContent(ManuscriptUi.Ready(SampleManuscript.state), ManuscriptActions(onCompile = { f, o -> got = f to o }), initialCompileOpen = true) } }
+        compose.waitForIdle()
+        val click = { label: String -> compose.onNodeWithText(label).performSemanticsAction(SemanticsActions.OnClick); compose.waitForIdle() }
+        compose.onNodeWithText("Compile The Crossing").assertExists()
+        compose.onNodeWithText("research left out", substring = true).assertExists()
+        click("EPUB")
+        click("Scene titles")
+        click("* * *")
+        click("Save EPUB file")
+        assertEquals(com.daffyderp.rhylotic.feature.notes.CompileFormat.Epub, got?.first)
+        assertEquals(com.daffyderp.rhylotic.feature.notes.CompileOptions(sceneTitles = true, sceneBreak = "* * *", titlePage = true), got?.second)
+    }
+
+    @Test fun theBinderCompilesInOrderWithoutResearch() {
+        val m = SampleManuscript.state.toManuscript()
+        assertEquals("The Crossing", m.title)
+        assertEquals("Jade Ledbetter", m.author)
+        assertEquals(listOf("Prologue", "One: The night boat", "Two: The island", "Three: The storm"), m.chapters.map { it.title })
+        assertEquals(listOf("The last ferry", "On deck"), m.chapters[1].scenes.map { it.title })
+        assertTrue("research isn't compiled", m.chapters.flatMap { it.scenes }.none { it.title == "Tide tables" })
+        val html = com.daffyderp.rhylotic.feature.notes.ManuscriptExport.html(m)
+        assertTrue("front matter left out of the book", !html.contains("synopsis:") && html.contains("The ferry left late"))
     }
 }
