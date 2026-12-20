@@ -69,6 +69,7 @@ class ThroughTheApp(val compose: AndroidComposeTestRule<ActivityScenarioRule<Mai
     }
 
     fun pastWelcome() {
+        foldHome(compose.activity)
         runBlocking { data.settings.setOnboarded(true) }
         settle("the Notes screen") { has(hasContentDescription("New note")) }
     }

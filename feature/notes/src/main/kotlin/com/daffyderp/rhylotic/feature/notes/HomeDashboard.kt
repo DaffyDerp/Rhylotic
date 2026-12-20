@@ -59,7 +59,7 @@ import java.time.LocalDate
 
 /** The home's sections, in the order they start in (the person can move them). */
 enum class HomeSection(val key: String, val label: String) {
-    TODAY("today", "Today"), PINNED("pinned", "Pinned"), RECENT("recent", "Recent"), PLACES("places", "Places");
+    TODAY("today", "Today"), PINNED("pinned", "Pinned"), RECENT("recent", "Recently edited"), PLACES("places", "Places");
 
     companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
 }
@@ -96,18 +96,25 @@ data class HomeActions(
     val onArchive: (NoteSummary) -> Unit = {},
 )
 
-/** Which sections are folded and their order, kept on this phone. */
-internal class HomeLayout(context: Context) {
-    private val store = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+/**
+ * Which sections are folded, their order, and whether the home shows at all, kept on this phone.
+ * One per app ([of]), so Notes → More → Hide the home and the home itself agree.
+ */
+class HomeLayout private constructor(context: Context) {
+    private val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     var order by mutableStateOf(read(store.getString(ORDER, null)))
         private set
     var collapsed by mutableStateOf(store.getStringSet(COLLAPSED, emptySet())!!.mapNotNull(HomeSection::of).toSet())
+        private set
+    var hidden by mutableStateOf(store.getBoolean(HIDDEN, false))
         private set
 
     fun toggle(s: HomeSection) {
         collapsed = if (s in collapsed) collapsed - s else collapsed + s
         store.edit().putStringSet(COLLAPSED, collapsed.map { it.key }.toSet()).apply()
     }
+
+    fun hide(on: Boolean) { hidden = on; store.edit().putBoolean(HIDDEN, on).apply() }
 
     /** Moves [s] one place up ([by] -1) or down (+1). */
     fun move(s: HomeSection, by: Int) {
@@ -118,8 +125,19 @@ internal class HomeLayout(context: Context) {
     }
 
     companion object {
+        const val PREFS = "home"
         private const val ORDER = "order"
         private const val COLLAPSED = "collapsed"
+        const val HIDDEN = "hidden"
+        private var shared: Pair<Context, HomeLayout>? = null
+
+        /** The app's one layout (made again for a new Application, as in tests). */
+        fun of(context: Context): HomeLayout {
+            val app = context.applicationContext
+            shared?.let { (c, l) -> if (c === app) return l }
+            return HomeLayout(app).also { shared = app to it }
+        }
+
         /** A saved order, with any section it doesn't name (one added later) at the end. */
         fun read(saved: String?): List<HomeSection> {
             val named = saved?.split(',')?.mapNotNull(HomeSection::of)?.distinct().orEmpty()
@@ -136,7 +154,8 @@ internal class HomeLayout(context: Context) {
 fun HomeDashboard(list: NotesListActions, onOpenPlace: (PlaceKind, String?) -> Unit, onNewSmartFolder: () -> Unit) {
     val data = dataContainer()
     val context = LocalContext.current.applicationContext
-    val layout = remember(context) { HomeLayout(context) }
+    val layout = remember(context) { HomeLayout.of(context) }
+    if (layout.hidden) return
     val today = remember { LocalDate.now() }
     val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     val dailyId = dailyDays[today]
@@ -173,8 +192,8 @@ internal fun dueToday(all: List<TaskItem>, today: LocalDate): List<TaskItem> =
     all.filter { !it.done && it.bucket(today).let { b -> b == TaskBucket.TODAY || b == TaskBucket.OVERDUE } }
         .sortedWith(compareBy<TaskItem>({ it.bucket(today) != TaskBucket.OVERDUE }, { it.due?.date }, { it.due?.time }))
 
-private const val PINNED_MAX = 5
-private const val RECENT_MAX = 5
+private const val PINNED_MAX = 4
+private const val RECENT_MAX = 3
 private const val TASKS_SHOWN = 4
 
 @Composable

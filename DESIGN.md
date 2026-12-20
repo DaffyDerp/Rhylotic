@@ -788,8 +788,8 @@ All live in `core:designsystem` and are the only versions used.
   on the phone. TODAY: a raised card for today's note (calendar glyph, "Today's note", its first
   words or "Not started. Tap to begin the day's page."), three figure tiles (Today, Streak, This week:
   small-caps label, Title 2 figure in lining figures, unit in caption) that open Statistics, and a
-  card of tasks due today and overdue (overdue in danger), at most four, with All tasks. PINNED and
-  RECENT: compact cards (no preview). PLACES: one raised card of 52 dp rows (Favourites and Archive
+  card of tasks due today and overdue (overdue in danger), at most four, with All tasks. PINNED (four) and
+  RECENTLY EDITED (three): compact cards (no preview). PLACES: one raised card of 52 dp rows (Favourites and Archive
   with counts, each smart folder with its mark, New smart folder in ink-soft) and, with no smart
   folders, a caption saying what one is.
 - **One note's appearance:** More → Appearance… (a slip): FONT (As the app, Serif, Sans, Mono, each

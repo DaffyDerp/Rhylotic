@@ -69,6 +69,7 @@ class NoteReminderThroughAppTest {
     @Before fun work() { WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext()) }
 
     @Test fun remindMeFromTheNoteShowsItSchedulesItAndDoneMovesItOn() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val id = runBlocking {
             data.settings.setOnboarded(true)
             data.notes.createNote(title = "Call the boatyard", body = "Ask about the winter mooring.")

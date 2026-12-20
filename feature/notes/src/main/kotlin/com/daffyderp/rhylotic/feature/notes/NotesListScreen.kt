@@ -298,7 +298,8 @@ fun NotesListScreen(
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
     val statuses by data.notes.statusCounts.collectAsState(initial = emptyList())
-    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, statuses = statuses, home = { home(actions) }, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
+    val homeLayout = HomeLayout.of(androidx.compose.ui.platform.LocalContext.current)
+    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, statuses = statuses, home = { home(actions) }, homeShown = !homeLayout.hidden, onToggleHome = { homeLayout.hide(!homeLayout.hidden) }, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -351,6 +352,9 @@ fun NotesListContent(
     statuses: List<TagCount> = emptyList(),
     /** The home at the library's top (pinned, recent, today, tasks, writing, places); nothing in a folder. */
     home: @Composable () -> Unit = {},
+    /** Whether the home shows (null: no Show/Hide the home in More, as in screenshots), and the switch. */
+    homeShown: Boolean? = null,
+    onToggleHome: () -> Unit = {},
 ) {
     var statusSheet by rememberSaveable { mutableStateOf(false) }
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
@@ -484,6 +488,7 @@ fun NotesListContent(
                         onToday = actions.onToday,
                         onStatistics = actions.onOpenStatistics,
                         onStatuses = { statusSheet = true },
+                        homeShown = homeShown, onToggleHome = onToggleHome,
                     )
                 },
                 scrollBehavior = scroll,
@@ -617,7 +622,7 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}, onStatuses: () -> Unit = {}) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}, onStatuses: () -> Unit = {}, homeShown: Boolean? = null, onToggleHome: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
@@ -634,6 +639,10 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
             if (showTags) RhyMenuItem(
                 "Filter by tag…", onClick = { open = false; onTags() },
                 leading = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+            )
+            if (homeShown != null) RhyMenuItem(
+                if (homeShown) "Hide the home" else "Show the home", onClick = { open = false; onToggleHome() },
+                leading = { Icon(RhyIcons.Home, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
             RhyMenuItem(
                 "Filter by status…", onClick = { open = false; onStatuses() },

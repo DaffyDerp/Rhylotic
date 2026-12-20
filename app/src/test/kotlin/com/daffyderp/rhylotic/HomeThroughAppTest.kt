@@ -97,5 +97,16 @@ class HomeThroughAppTest {
         app.idle(300)
         assertEquals("today,pinned,places,recent", prefs.getString("order", null))
         assertTrue(taskNote.isNotEmpty() && secret.isNotEmpty())
+        // Notes → More → Hide the home, and Show the home again.
+        app.tapDesc("More")
+        app.settle("the list's menu") { app.has(hasText("Hide the home")) }
+        compose.onAllNodes(hasText("Hide the home") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        app.idle(300)
+        app.settle("the home hidden") { !app.has(hasTestTag("home")) }
+        app.tapDesc("More")
+        app.settle("the list's menu again") { app.has(hasText("Show the home")) }
+        compose.onAllNodes(hasText("Show the home") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        app.idle(300)
+        app.settle("the home back") { app.has(hasTestTag("home")) }
     }
 }
