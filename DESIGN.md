@@ -595,6 +595,24 @@ All live in `core:designsystem` and are the only versions used.
   (`![](att:…)`, `[📎 name](att:…)`); code is never rewritten. Importing again updates what changed
   there unless it was edited here; a note already here word for word is skipped.
 
+- **Attachments manager:** Settings → Storage opens it ("Attachments", the card's first action), and
+  so does a note's More → Attachments (shown only when the note has some; it lists just that note's,
+  under a chosen chip "In “North bed”" whose × shows them all, the name giving way before the ×). A
+  top bar "Attachments" with a back arrow; under it one small-caps line ("4 attachments · 4.4 MB ·
+  1 unused", set as a `DotLine`: parts hold together, a line breaks only between them and the dot
+  gives way to the break), then filter chips (All, Pictures, Recordings, Files, and "Unused · 1" when
+  any are). Each attachment is a raised card: a 56 dp thumbnail (a picture cropped square, under
+  Lamplight's 0.85 brightness; anything else its Rhylotic Line glyph on the sunken well), the name in
+  Title 3 (up to three lines), a `DotLine` of type, size and date in small caps, an "Unused" tag
+  (small caps in ink on a sunken pill: quiet, since nothing is wrong), then USED IN and each note as
+  a 48 dp row (note glyph, the title in ink; a trashed note's in `inkSoft` with "(in the trash)") that
+  opens it. Tapping the card opens the file in another app; its More holds Open, Rename… and Delete
+  (danger). Rename is a slip inside the card (NAME field, Cancel in ink, Rename in the accent), not a
+  dialog. Delete takes the card away at once with an ink-slip snackbar ("Deleted “IMG_2041.jpg” · 1
+  note used it", Undo); the file goes only when the snackbar does (or the screen is left). While
+  locked notes are closed nothing is called unused, and a caption says why. Empty: the inkwell
+  engraving, "No attachments yet" and one caption.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

@@ -22,6 +22,21 @@ data class StorageReport(
     val unusedBytes: Long get() = unused.sumOf { it.size }
 }
 
+/** A note that uses an attachment. */
+data class NoteUse(val id: String, val title: String, val trashed: Boolean)
+
+/** One attachment and where it is used: in notes (trashed ones last), and whether a saved version holds it. */
+data class AttachmentUse(val attachment: Attachment, val notes: List<NoteUse>, val inVersions: Boolean) {
+    /** No note, trashed note or saved version refers to it. */
+    val unused: Boolean get() = notes.isEmpty() && !inVersions
+}
+
+/** Every attachment with its uses, newest first. While locked notes can't be read, none is called unused. */
+data class AttachmentLibrary(val items: List<AttachmentUse>, val lockedUnchecked: Int) {
+    val totalBytes: Long get() = items.sumOf { it.attachment.size }
+    fun unused(): List<AttachmentUse> = if (lockedUnchecked > 0) emptyList() else items.filter { it.unused }
+}
+
 class StorageRepository(private val context: Context, private val db: RhyloticDatabase, private val attachments: AttachmentRepository, private val locks: LockRepository) {
     private val ref = Regex("att:([A-Za-z0-9._-]+)")
 
@@ -45,6 +60,27 @@ class StorageRepository(private val context: Context, private val db: RhyloticDa
             databaseBytes = listOf("rhylotic.db", "rhylotic.db-wal", "rhylotic.db-shm").sumOf { context.getDatabasePath(it).length() },
             unused = if (lockedUnchecked > 0) emptyList() else all.filter { it.id !in used },
             lockedUnchecked = lockedUnchecked,
+        )
+    }
+
+    /** Every attachment, newest first, with the notes that use it (read off the main thread). */
+    suspend fun library(): AttachmentLibrary = withContext(Dispatchers.IO) {
+        val notes = db.notes().allWithTags().map { it.note }
+        val uses = HashMap<String, MutableList<NoteUse>>()
+        var lockedUnchecked = 0
+        for (n in notes) {
+            val title = n.title.ifBlank { "Untitled" }
+            val text = if (n.lockPayload != null) locks.read(n.id)?.body.also { if (it == null) lockedUnchecked++ } else n.body
+            text ?: continue
+            ref.scan(text).map { it.groupValues[1] }.distinct().forEach { id -> uses.getOrPut(id) { mutableListOf() } += NoteUse(n.id, title, n.trashedAt != null) }
+        }
+        val inVersions = HashSet<String>()
+        db.notes().allVersions().forEach { v -> ref.scan(v.body).forEach { inVersions += it.groupValues[1] } }
+        AttachmentLibrary(
+            attachments.all().sortedByDescending { it.createdAt }.map { a ->
+                AttachmentUse(a, uses[a.id].orEmpty().sortedWith(compareBy<NoteUse> { it.trashed }.thenBy { it.title.lowercase() }), a.id in inVersions)
+            },
+            lockedUnchecked,
         )
     }
 

@@ -62,6 +62,11 @@ class GapsScreenshotTest {
                 }
             }
         },
+        "gaps-attachments" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(SampleGaps.library, resolver = SampleAttachments) },
+        "gaps-attachments-unused" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(SampleGaps.library, resolver = SampleAttachments, initialFilter = com.daffyderp.rhylotic.feature.notes.AttachmentFilter.Unused) },
+        "gaps-attachments-rename" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(SampleGaps.library, resolver = SampleAttachments, initialRenaming = "harbour") },
+        "gaps-attachments-note" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(SampleGaps.library, scopeNote = "n1" to "The harbour at dusk", resolver = SampleAttachments) },
+        "gaps-attachments-empty" to { com.daffyderp.rhylotic.feature.notes.AttachmentsContent(com.daffyderp.rhylotic.core.data.AttachmentLibrary(emptyList(), 0)) },
     )
 
     @Test fun screens() {
@@ -129,6 +134,17 @@ private fun Modifier.gutter(): Modifier {
 
 /** Sample data for the gaps screens. */
 object SampleGaps {
+    private fun att(id: String, name: String, mime: String, size: Long, day: Int) = com.daffyderp.rhylotic.core.data.Attachment(id, name, mime, size, java.time.LocalDate.of(2026, 12, day).atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+    private fun use(id: String, title: String, trashed: Boolean = false) = com.daffyderp.rhylotic.core.data.NoteUse(id, title, trashed)
+    val library = com.daffyderp.rhylotic.core.data.AttachmentLibrary(
+        listOf(
+            com.daffyderp.rhylotic.core.data.AttachmentUse(att("harbour", "The harbour at dusk.png", "image/png", 1_240_000, 18), listOf(use("n1", "The harbour at dusk"), use("n2", "Chapter 3: The crossing")), false),
+            com.daffyderp.rhylotic.core.data.AttachmentUse(att("voice", "Voice note 14 Dec.m4a", "audio/mp4", 412_000, 14), listOf(use("n3", "Ideas for the ending")), false),
+            com.daffyderp.rhylotic.core.data.AttachmentUse(att("tides", "Tide table, winter 1962.pdf", "application/pdf", 86_000, 9), listOf(use("n1", "The harbour at dusk"), use("n4", "Old research", trashed = true)), false),
+            com.daffyderp.rhylotic.core.data.AttachmentUse(att("scan", "IMG_2041.jpg", "image/jpeg", 2_900_000, 2), emptyList(), false),
+        ),
+        lockedUnchecked = 0,
+    )
     val storage = com.daffyderp.rhylotic.core.data.StorageReport(notes = 214, trashed = 3, attachments = 57, attachmentBytes = 38_400_000, databaseBytes = 2_100_000, unused = emptyList(), lockedUnchecked = 0)
 }
 

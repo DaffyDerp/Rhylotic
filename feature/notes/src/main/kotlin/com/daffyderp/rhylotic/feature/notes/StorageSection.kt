@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -35,7 +36,7 @@ fun sizeText(bytes: Long): String = when {
 
 /** Settings → Storage. */
 @Composable
-fun StorageSection() {
+fun StorageSection(onOpenAttachments: () -> Unit = {}) {
     val data = dataContainer()
     val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf<StorageReport?>(null) }
@@ -44,6 +45,7 @@ fun StorageSection() {
     LaunchedEffect(Unit) { report = data.storage.report() }
     StorageSectionContent(
         report = report, checked = checked, message = message,
+        onOpenAttachments = onOpenAttachments,
         onCheck = { scope.launch { report = data.storage.report(); checked = true; message = null } },
         onDelete = {
             scope.launch {
@@ -57,7 +59,7 @@ fun StorageSection() {
 }
 
 @Composable
-fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}) {
+fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}, onOpenAttachments: () -> Unit = {}) {
     val s = Rhy.spacing
     var confirm by remember { mutableStateOf(false) }
     com.daffyderp.rhylotic.core.designsystem.SettingsCard("Storage") {
@@ -67,6 +69,11 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
                     " · ${plural(r.attachments, "attachment")}, ${sizeText(r.attachmentBytes)} · notes database ${sizeText(r.databaseBytes)}"
             } ?: "Counting…",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs),
+        )
+        com.daffyderp.rhylotic.core.designsystem.RhyCardAction(
+            "Attachments", onOpenAttachments, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Attach,
+            supporting = "See, open, rename and delete pictures, recordings and files, and the notes that use them.",
+            modifier = Modifier.testTag("storage-attachments"),
         )
         if (report != null && report.attachments > 0) {
             com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Find unused attachments", onCheck, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, supporting = "Pictures and files no note uses any more.")

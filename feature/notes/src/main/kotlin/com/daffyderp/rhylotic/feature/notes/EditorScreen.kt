@@ -134,6 +134,8 @@ class EditorActions(
     val onRemoveTag: (String) -> Unit = {},
     val onPickCover: () -> Unit = {},
     val onShowInWeb: () -> Unit = {},
+    /** The note's attachments in the attachments manager. */
+    val onOpenAttachments: () -> Unit = {},
     val onSaveAsTemplate: () -> Unit = {},
     val onPrint: () -> Unit = {},
     val onUnlock: (CharArray) -> Unit = {},
@@ -157,6 +159,8 @@ fun EditorScreen(
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit,
     onShowInWeb: () -> Unit = {},
+    /** This note's attachments, in the attachments manager. */
+    onOpenAttachments: () -> Unit = {},
     /** Where the cursor starts in a note just made from a template. */
     startCursor: Int? = null,
     /** A word to find and highlight as the note opens (from a search result). */
@@ -301,6 +305,7 @@ fun EditorScreen(
                 onRemoveTag = vm::removeTag,
                 suggestTitles = { q -> data.notes.titlesMatching(q, excludeId = noteId) },
                 onShowInWeb = onShowInWeb,
+                onOpenAttachments = onOpenAttachments,
                 onNewNote = { scope.launch { onCreateNote(data.notes.createNote()) } },
                 onSearchAll = onSearchAll,
                 onQuickSwitch = onQuickSwitch,
@@ -815,6 +820,8 @@ fun EditorContent(
                             RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
                             RhyMenuItem("Show in Web", onClick = { menu = false; actions.onShowInWeb() })
+                            // Read once as the menu opens, never per keystroke.
+                            if (!state.lockedClosed && remember { field.text.contains("att:") }) RhyMenuItem("Attachments", onClick = { menu = false; actions.onOpenAttachments() })
                             RhyMenuItem("Print or save as PDF", onClick = { menu = false; actions.onPrint() })
                             if (state.isLocked) RhyMenuItem("Remove lock", onClick = { menu = false; actions.onRemoveLock() })
                             else if (!state.lockedClosed) RhyMenuItem("Lock note…", onClick = { menu = false; lockDialog = true })
