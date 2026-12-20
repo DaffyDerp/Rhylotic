@@ -79,19 +79,52 @@ object VersionDiff {
         return out
     }
 
-    /** Word-level changes inside a changed paragraph; spaces travel with the word before them. */
+    /**
+     * Word-level changes inside a changed paragraph. Words are compared without the spaces around
+     * them (so "inland." ending one paragraph is the same word as "inland. " inside the other), and
+     * only words are marked: the spaces between a run of cut (or new) words belong to that run, so
+     * a phrase reads as one mark, but a run never takes the space at either end of it. Spaces are
+     * the current text's where the word is still there or new, the earlier version's after a cut word.
+     */
     fun words(old: String, new: String): List<Segment> {
-        val a = tokens(old); val b = tokens(new)
-        val ops = lcs(a, b)
-        val out = ArrayList<Segment>()
+        val a = wordTokens(old); val b = wordTokens(new)
+        val ops = lcs(a.words, b.words)
+        // Each word in reading order, with its kind and the space that follows it where it came from.
+        val items = ArrayList<Triple<Kind, String, String>>()
         var i = 0; var j = 0
-        fun add(kind: Kind, s: String) { if (out.isNotEmpty() && out.last().kind == kind) out[out.size - 1] = Segment(kind, out.last().text + s) else out += Segment(kind, s) }
         for (op in ops) when (op) {
-            Op.Same -> { add(Kind.Same, a[i]); i++; j++ }
-            Op.Del -> add(Kind.Removed, a[i++])
-            Op.Ins -> add(Kind.Added, b[j++])
+            Op.Same -> { items += Triple(Kind.Same, b.words[j], b.after[j]); i++; j++ }
+            Op.Del -> { items += Triple(Kind.Removed, a.words[i], a.after[i]); i++ }
+            Op.Ins -> { items += Triple(Kind.Added, b.words[j], b.after[j]); j++ }
+        }
+        val out = ArrayList<Segment>()
+        fun add(kind: Kind, s: String) {
+            if (s.isEmpty()) return
+            if (out.isNotEmpty() && out.last().kind == kind) out[out.size - 1] = Segment(kind, out.last().text + s) else out += Segment(kind, s)
+        }
+        add(Kind.Same, b.lead.ifEmpty { a.lead })
+        for ((k, item) in items.withIndex()) {
+            val (kind, word, after) = item
+            add(kind, word)
+            val next = items.getOrNull(k + 1)
+            // Between two words there is always a space; at the end, only what the text had.
+            val space = if (next == null) after else after.ifEmpty { " " }
+            add(if (next != null && next.first == kind && kind != Kind.Same) kind else Kind.Same, space)
         }
         return out
+    }
+
+    /** A paragraph's words (as written, punctuation and all), the space before the first, and the space after each. */
+    private class WordTokens(val lead: String, val words: List<String>, val after: List<String>)
+
+    private fun wordTokens(s: String): WordTokens {
+        val words = ArrayList<String>(); val after = ArrayList<String>()
+        val found = Regex("\\S+").findAll(s).toList()
+        for ((k, m) in found.withIndex()) {
+            words += m.value
+            after += s.substring(m.range.last + 1, found.getOrNull(k + 1)?.range?.first ?: s.length)
+        }
+        return WordTokens(s.substring(0, found.firstOrNull()?.range?.first ?: s.length), words, after)
     }
 
     /** Puts [chunk] back as it was in the earlier version, in [current] (the text the diff was made against). */
@@ -174,8 +207,6 @@ object VersionDiff {
     /** Paragraphs at least this alike (see [similarity]) are one paragraph changed, not one cut and one written. */
     const val SIMILAR = 0.4
     private const val MAX_PAIRS = 40_000L
-
-    private fun tokens(s: String): List<String> = Regex("\\S+\\s*|\\s+").findAll(s).map { it.value }.toList()
 
     private enum class Op { Same, Del, Ins }
 

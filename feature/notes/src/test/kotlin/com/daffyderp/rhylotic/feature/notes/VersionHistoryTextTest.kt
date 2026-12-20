@@ -17,10 +17,12 @@ class VersionHistoryTextTest {
     private val nb = '\u00A0'
 
     @Test fun summariesNameTheParagraphsOnce() {
-        assertEquals("Same as now", describe(VersionDiff.Summary(0, 0, 0)))
-        assertEquals("1${nb}paragraph added", describe(VersionDiff.Summary(added = 1, removed = 0, changed = 0)))
-        assertEquals("2${nb}paragraphs changed$nb· 1${nb}cut", describe(VersionDiff.Summary(added = 0, removed = 1, changed = 2)))
-        assertEquals("1${nb}paragraph changed$nb· 3${nb}added$nb· 1${nb}cut", describe(VersionDiff.Summary(added = 3, removed = 1, changed = 1)))
+        assertEquals(listOf("Same${nb}as${nb}now"), describeParts(VersionDiff.Summary(0, 0, 0)))
+        assertEquals(listOf("1${nb}paragraph${nb}added"), describeParts(VersionDiff.Summary(added = 1, removed = 0, changed = 0)))
+        assertEquals(listOf("2${nb}paragraphs${nb}changed", "1${nb}cut"), describeParts(VersionDiff.Summary(added = 0, removed = 1, changed = 2)))
+        assertEquals(listOf("1${nb}paragraph${nb}changed", "3${nb}added", "1${nb}cut"), describeParts(VersionDiff.Summary(added = 3, removed = 1, changed = 1)))
+        // Drawn as the editor's meta line is: where it wraps, only between parts.
+        assertEquals("2${nb}paragraphs${nb}changed\n1${nb}cut", wrapMeta(describeParts(VersionDiff.Summary(added = 0, removed = 1, changed = 2)), 20) { it.length })
     }
 
     @Test fun titlesAreShort() {
