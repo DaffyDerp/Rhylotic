@@ -105,6 +105,8 @@ class ScreenshotTest {
         "switcher-commands" to { androidx.compose.foundation.layout.Box { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()); com.daffyderp.rhylotic.feature.notes.QuickSwitcher(SampleWriting.switcherNotes, SampleWriting.commands, {}, {}, {}, initialQuery = ">") } },
         "editor-shortcuts" to { sheetOver({ EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) }) { com.daffyderp.rhylotic.feature.notes.ShortcutsSheet() } },
         "editor-focus" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.chapterNow.indexOf("counted"), initialFocusMode = true) },
+        // Typewriter scrolling while drafting at the very end of a long chapter: the line sits 42% down, with room below.
+        "editor-typewriter-end" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.draftToTheEnd), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.draftToTheEnd.length, initialTypewriter = true) },
         "editor-full-screen" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.chapterNow.length, initialFullScreen = true) },
         "editor-session-stats" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), writingStats = SampleWriting.stats()) },
         "editor-mentions" to { EditorContent(SampleData.editorFormatted.copy(body = SampleWriting.ferryLine), emptyList(), emptyList(), EditorActions(), mentions = SampleWriting.mentions) },
@@ -424,6 +426,19 @@ object SampleWriting {
         The ferry did not run. She counted the eggs twice and wrote the number on the back of the letter.
 
         That night the harbour lamps went out one by one, as if someone were walking along the wall.
+    """.trimIndent()
+
+    /** A chapter long enough to scroll, ending mid-sentence where the writer is drafting. */
+    val draftToTheEnd = chapterNow + "\n\n" + """
+        In the morning the wall was wet to the top stones and the boats lay on their sides in the mud.
+
+        Ada walked the length of the quay with the letter in her pocket, past the net sheds and the closed café.
+
+        The pilot's house had its door open. Inside, a kettle was ticking on the stove and nobody answered.
+
+        She waited on the step until the church struck nine, then went in and set the eggs on the table.
+
+        The letter said the ferry would run again on Thursday, if the wind dropped, and that her father
     """.trimIndent()
 
     private val chapterThen = """

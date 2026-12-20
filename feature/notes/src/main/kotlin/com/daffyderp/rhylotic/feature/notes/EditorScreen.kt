@@ -118,8 +118,6 @@ class EditorActions(
     val onTitle: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFormatted: (Boolean) -> Unit = {},
-    val onUndo: () -> Unit = {},
-    val onRedo: () -> Unit = {},
     val onTogglePin: () -> Unit = {},
     val onTrash: () -> Unit = {},
     val onWikiLink: (String) -> Unit = {},
@@ -270,8 +268,6 @@ fun EditorScreen(
                 onTitle = vm::setTitle,
                 onBody = vm::setBody,
                 onFormatted = vm::setFormatted,
-                onUndo = vm::undo,
-                onRedo = vm::redo,
                 onTogglePin = { scope.launch { vm.togglePin() } },
                 onTrash = { scope.launch { vm.trash(); onBack() } },
                 onWikiLink = { target -> scope.launch { openLink(target) } },
@@ -362,6 +358,8 @@ fun EditorContent(
     initialCommentDraft: Pair<String, Int>? = null,
     /** For previews/screenshots: focus mode on, whatever this phone has chosen (the menu still turns it off). */
     initialFocusMode: Boolean = false,
+    /** For previews/screenshots: typewriter scrolling on, whatever this phone has chosen. */
+    initialTypewriter: Boolean = false,
     /** For previews/screenshots: open writing in full screen. */
     initialFullScreen: Boolean = false,
     /** For previews/screenshots: the session line's word counts, in place of this phone's. */
@@ -380,8 +378,11 @@ fun EditorContent(
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
-    /** The live editor while writing, for undo/redo and keyboard commands. */
+    /** The live editor while writing, for undo/redo and keyboard commands; null while reading. */
     val liveView = remember { mutableStateOf<com.daffyderp.rhylotic.feature.notes.editor.LiveEditText?>(null) }
+    /** Whether the live editor's own history has a step to undo or redo (Undo and Redo walk only it). */
+    var canUndo by remember { mutableStateOf(false) }
+    var canRedo by remember { mutableStateOf(false) }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val undoStore = remember { com.daffyderp.rhylotic.feature.notes.editor.UndoStore(appContext) }
     // A locked note's text must not sit in an undo file.
@@ -467,6 +468,15 @@ fun EditorContent(
     val linkQuery = if (state.formatted) null else MarkdownEditing.linkQuery(currentEdit)
     val suggestions by produceState(emptyList<String>(), linkQuery) { value = linkQuery?.let { actions.suggestTitles(it) } ?: emptyList() }
     var historyOpen by remember { mutableStateOf(false) }
+    /** A version put back from Read, applied once the writing view (whose Undo takes it out) is up. */
+    var restoreLater by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(restoreLater, liveView.value) {
+        val r = restoreLater ?: return@LaunchedEffect
+        if (liveView.value == null) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        restoreLater = null
+        r()
+    }
     var outlineOpen by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     /** The table being edited as a grid, and where it is in the text (null range: a new one). */
@@ -491,8 +501,33 @@ fun EditorContent(
     var commentEditing by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.NoteComment?>(null) }
     val canComment = !state.isLocked && state.note != null
     // Where each open comment's words are now; once the text settles, remember the new places.
-    val anchors = remember(field.text, comments) {
-        comments.filter { it.resolvedAt == null }.mapNotNull { c -> com.daffyderp.rhylotic.core.model.CommentAnchor.locate(field.text, c.quote, c.start)?.let { c to it } }
+    // At each keystroke they are looked for only near where they were (or where a whole-text search
+    // last found them); words that moved far or were rewritten are looked for through the whole
+    // text once typing pauses, off the main thread.
+    val openComments = remember(comments) { comments.filter { it.resolvedAt == null } }
+    /** Where the whole-text search last found a comment's words (by id), for those not found near their place. */
+    var farFound by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
+    val anchors = remember(field.text, openComments, farFound) {
+        val text = field.text
+        openComments.mapNotNull { c ->
+            val at = com.daffyderp.rhylotic.core.model.CommentAnchor.near(text, c.quote, c.start)
+                ?: farFound[c.id]?.let { com.daffyderp.rhylotic.core.model.CommentAnchor.near(text, c.quote, it) }
+                // Previews and screenshots are one frame: look everywhere at once.
+                ?: if (inspecting) com.daffyderp.rhylotic.core.model.CommentAnchor.everywhere(text, c.quote, c.start) else null
+            at?.let { c to it }
+        }
+    }
+    LaunchedEffect(field.text, openComments) {
+        if (inspecting) return@LaunchedEffect
+        val text = field.text
+        val placed = anchors.mapTo(HashSet()) { it.first.id }
+        val lost = openComments.filter { it.id !in placed }
+        if (lost.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(COMMENT_SEARCH_DELAY_MS)
+        val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            lost.mapNotNull { c -> com.daffyderp.rhylotic.core.model.CommentAnchor.everywhere(text, c.quote, c.start)?.let { c.id to it.first } }
+        }
+        if (found.isNotEmpty()) farFound = farFound + found
     }
     LaunchedEffect(anchors) {
         kotlinx.coroutines.delay(1_500)
@@ -520,6 +555,7 @@ fun EditorContent(
     var fullScreen by remember { mutableStateOf(initialFullScreen) }
     var focusPreview by remember { mutableStateOf(initialFocusMode) }
     val focusOn = reading.focus || focusPreview
+    val typewriterOn = reading.typewriter || initialTypewriter
     val writing = !state.formatted && state.note != null && !state.lockedClosed
     val inFullScreen = fullScreen && writing
     androidx.activity.compose.BackHandler(enabled = inFullScreen) { fullScreen = false }
@@ -570,9 +606,10 @@ fun EditorContent(
                     // A closed locked note has nothing to edit or act on until it's unlocked.
                     if (state.lockedClosed) return@RhyTopBar
                     if (!state.formatted) {
-                        // While writing, undo walks the editor's own word-by-word history (kept across sessions).
-                        IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.undo()) actions.onUndo() }, enabled = state.canUndo || !state.formatted) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
-                        IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.redo()) actions.onRedo() }, enabled = state.canRedo || !state.formatted) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
+                        // Undo walks the editor's own word-by-word history (kept across sessions), exactly as
+                        // Ctrl+Z does; with nothing left to undo the button is off, and the text stays as it is.
+                        IconButton(onClick = { liveView.value?.undo() }, enabled = canUndo) { Icon(RhyIcons.Undo, contentDescription = "Undo") }
+                        IconButton(onClick = { liveView.value?.redo() }, enabled = canRedo) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
                     // Said in words, not a quill or an eye: which view you are in, and the other one beside it.
                     // Its words grow with the text size only to 1.3x (as the dock's labels hold), so back,
@@ -736,6 +773,8 @@ fun EditorContent(
                 // The real margin beside the text: the gutter, plus half of what the reading column
                 // leaves on a wide screen. An opening quote may hang into it.
                 val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
+                /** What is visible of the page (it shrinks as the keyboard opens). */
+                val visibleHeight = maxHeight
                 // Cover, title, meta, goal, tags and fields: above the text in both modes.
                 val header: @Composable () -> Unit = {
                     cover?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
@@ -862,17 +901,23 @@ fun EditorContent(
                                     field = it; if (it.text != state.body) actions.onBody(it.text)
                                 },
                                 // The whole width scrolls; the text keeps the reading column, centred (as Read's is).
-                                modifier = Modifier.fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
+                                modifier = Modifier.fillMaxSize().clipToBounds().testTag("editor").semantics { contentDescription = "Note text" },
                                 hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
                                 focusMode = focusOn,
-                                typewriter = reading.typewriter,
+                                typewriter = typewriterOn,
                                 matches = matches,
                                 currentMatch = current,
                                 historyKey = state.note?.takeIf { !state.isLocked }?.id,
                                 loadHistory = undoStore::load,
                                 saveHistory = undoStore::save,
                                 onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
-                                padding = androidx.compose.foundation.layout.PaddingValues(start = readingMargin, end = readingMargin, bottom = s.xxxl * 2),
+                                // Room after the last line: with typewriter scrolling, enough (58% of what is visible,
+                                // so it follows the keyboard opening and closing) for the line being written at the end
+                                // of a note to sit where every other line does, 42% down, rather than low on the page.
+                                padding = androidx.compose.foundation.layout.PaddingValues(
+                                    start = readingMargin, end = readingMargin,
+                                    bottom = if (typewriterOn) maxOf(s.xxxl * 2, visibleHeight * (1f - com.daffyderp.rhylotic.feature.notes.editor.LiveEditText.TYPEWRITER_LINE)) else s.xxxl * 2,
+                                ),
                                 header = { Column(Modifier.fillMaxWidth().padding(horizontal = readingMargin)) { header() } },
                                 // On an image line, its size picker is attached under the line itself.
                                 accessoryAt = imageHere?.first,
@@ -888,13 +933,14 @@ fun EditorContent(
                                 },
                                 title = state.title,
                                 onView = { liveView.value = it },
+                                onHistoryState = { u, r -> canUndo = u; canRedo = r },
                                 comments = anchors.map { (c, r) -> c.id to r } + listOfNotNull(
                                     // While a comment is being written, its words are marked in the text (as a comment's are).
                                     commentDraft?.let { (q, at) -> (DRAFT_COMMENT_ID to (at until at + q.length)).takeIf { at >= 0 && at + q.length <= field.text.length && q.isNotEmpty() } },
                                 ),
                                 onCommentTap = { id -> if (id != DRAFT_COMMENT_ID) { commentFocus = id; commentsOpen = true } },
                                 onCommentRequest = if (canComment) ({ requestComment() }) else null,
-                                loadImage = attachments?.let { r -> { target: String -> target.removePrefix("att:").takeIf { target.startsWith("att:") }?.let(r::file)?.let { f -> decodeSampled(f)?.asAndroidBitmap() } } },
+                                imageFile = attachments?.let { r -> { target: String -> target.removePrefix("att:").takeIf { target.startsWith("att:") }?.let(r::file) } },
                                 onShortcut = { key, shift ->
                                     when (key) {
                                         android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
@@ -909,6 +955,7 @@ fun EditorContent(
                                     }
                                 },
                             )
+                            DisposableEffect(Unit) { onDispose { liveView.value = null; canUndo = false; canRedo = false } }
                             // The table editor lies over the page in the same window; the note's editor
                             // stays alive under it, so writing the table back is one step Undo can take.
                             tableEditing?.let { (t, at) ->
@@ -988,9 +1035,10 @@ fun EditorContent(
         RhySheet(onDismissRequest = { historyOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             VersionHistoryPanel(
                 versions = versions, current = field.text,
-                onRestoreWhole = { v -> actions.onRestoreVersion(v); historyOpen = false },
-                // One paragraph back: an ordinary edit, so Undo takes it out again.
-                onRestoreParagraph = { r -> applyEdit(Edit(r.text, r.at, r.at)) },
+                // Either is one step Undo takes out again. Undo is the writing view's, so from Read the
+                // note opens for writing first and the text is put back once the editor is there.
+                onRestoreWhole = { v -> historyOpen = false; if (liveView.value != null) actions.onRestoreVersion(v) else { restoreLater = { actions.onRestoreVersion(v) }; actions.onFormatted(false) } },
+                onRestoreParagraph = { r -> if (liveView.value != null) applyEdit(Edit(r.text, r.at, r.at)) else { historyOpen = false; restoreLater = { applyEdit(Edit(r.text, r.at, r.at)) }; actions.onFormatted(false) } },
             )
         }
     }
@@ -1104,6 +1152,8 @@ private data class FindResult(
 
 /** Find waits this long after the last keystroke before searching again. */
 private const val FIND_DEBOUNCE_MS = 120L
+/** How long typing must pause before comments whose words moved far are looked for through the whole note. */
+private const val COMMENT_SEARCH_DELAY_MS = 400L
 /** Replace all may work this long on a pattern before giving up ("Pattern too slow"). */
 private const val REPLACE_BUDGET_MS = 2_000L
 /** Replace (one match) runs on the main thread, so it gets find's budget: past it, "Pattern too slow". */

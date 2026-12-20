@@ -45,25 +45,96 @@ class LiveEditText(context: Context) : EditText(context) {
     var onShortcut: ((keyCode: Int, shift: Boolean) -> Boolean)? = null
     /** A margin comment's mark was tapped. */
     var onCommentTap: ((Long) -> Unit)? = null
-    /** Loads an image line's picture (scaled down for the page); null draws an outline in its place. */
-    var imageLoader: ((target: String) -> android.graphics.Bitmap?)? = null
-    private val imageCache = object : android.util.LruCache<String, android.graphics.Bitmap>(8 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
-    }
+    /** Where an image line's picture is, by target (att:id); null (or no file) draws an outline in its place. */
+    var imageFile: ((target: String) -> java.io.File?)? = null
+    /**
+     * Previews and screenshots, which are taken in one pass: pictures are decoded as their lines
+     * are styled rather than off the main thread, and typewriter scrolling places the cursor's line
+     * once laid out, without gliding there.
+     */
+    var preview = false
+    /** Pictures being decoded, by (page width, target). */
+    private val decoding = HashSet<String>()
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Stand-ins of each picture's shape, drawn until it is decoded. */
+    private val placeholders = HashMap<String, android.graphics.Bitmap>()
     private val imageSpan: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?) = { img ->
         val t = theme
-        val loader = imageLoader
-        if (t == null || loader == null) null else {
-            val bmp = imageCache.get(img.target) ?: loader(img.target)?.also { imageCache.put(img.target, it) }
-            val page = ((if (width > 0) width else resources.displayMetrics.widthPixels) - totalPaddingLeft - totalPaddingRight).coerceAtLeast(1)
+        val files = imageFile
+        if (t == null || files == null) null else {
+            val page = pageWidth()
+            val bmp = Pictures.cached(img.target, page) ?: files(img.target)?.let { f -> picture(img.target, f, page, t) }
             ImageBlockSpan(bmp, img.caption, (img.width ?: 100) / 100f, page, t.inkSoft, t.inkFaint, t.face(400, true, LiveTheme.Role.Body), t.textSize, spacing = lineSpacingMultiplier, brightness = t.imageBrightness)
         }
+    }
+
+    /**
+     * The picture for an image line that isn't decoded for this page width yet. Only its size is
+     * read here (from the file's header); a stand-in of the same shape, in the code well's wash,
+     * holds its place, so the line is as tall now as it will be. The picture is decoded off the main
+     * thread and swapped in when it arrives. Null if the file isn't a picture (an outline is drawn).
+     */
+    private fun picture(target: String, file: java.io.File, page: Int, t: LiveTheme): android.graphics.Bitmap? {
+        if (preview) return Pictures.load(target, file, page)
+        val src = Pictures.bounds(file) ?: return null
+        val key = "$page|$target"
+        if (decoding.add(key)) Pictures.background.execute {
+            val bmp = runCatching { Pictures.load(target, file, page) }.getOrNull()
+            // Back on the main thread (a Handler's, not the view's: a view not yet attached would hold it until it is).
+            mainHandler.post { decoding.remove(key); if (bmp != null) pictureArrived(target) }
+        }
+        // Small (at most 256 × 512) but of the picture's proportions, to within a pixel or two on the page.
+        val scale = minOf(PLACEHOLDER_PX.toFloat() / src.width, 2f * PLACEHOLDER_PX / src.height, 1f)
+        val w = Math.round(src.width * scale).coerceAtLeast(1); val h = Math.round(src.height * scale).coerceAtLeast(1)
+        return placeholders.getOrPut("${w}x$h|${t.codeWell}") {
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(t.codeWell) }
+        }
+    }
+
+    /** A picture was decoded: restyle the lines showing it, keeping what is on screen where it is. */
+    private fun pictureArrived(target: String) {
+        if (theme == null || window.isEmpty()) return
+        val lines = window.filter { k -> k < parsed.lineCount && k !in cursorLines && parsed.lineText(k).let { it.contains(target) && com.daffyderp.rhylotic.core.model.ImageMarkup.parseLine(it)?.target == target } }
+        if (lines.isEmpty()) return
+        keepingViewport { for (k in lines) restyle(k..k) }
+        linesMoved()
     }
 
     /** "Comment" was chosen in the selection menu. */
     var onCommentRequest: (() -> Unit)? = null
     /** Undo history; replace it to restore a saved one for this note. */
     var history = UndoHistory()
+        set(value) { field = value; group = null; historyChanged() }
+
+    /**
+     * Told whether there is anything to undo or redo whenever that changes (after typing, an undo
+     * or redo, a new history), so Undo and Redo buttons can be enabled from this view's own history.
+     */
+    var onHistoryState: ((canUndo: Boolean, canRedo: Boolean) -> Unit)? = null
+        set(value) { field = value; toldUndo = null; historyChanged() }
+    private var toldUndo: Boolean? = null
+    private var toldRedo: Boolean? = null
+    private fun historyChanged() {
+        val u = history.canUndo; val r = history.canRedo
+        if (u == toldUndo && r == toldRedo) return
+        toldUndo = u; toldRedo = r
+        onHistoryState?.invoke(u, r)
+    }
+
+    /** One keystroke's replacements (the key and the editor's fix-up), recorded as one undo step. */
+    private var group: UndoHistory.Group? = null
+    /** Bumped at every change to the text, to tell a selection report about this text from a later one. */
+    private var textVersion = 0L
+    /** The text version and selection [onChange] last reported, so the same report isn't sent twice. */
+    private var reportedVersion = -1L
+    private var reportedStart = -1
+    private var reportedEnd = -1
+    private fun report() {
+        val a = selectionStart; val b = selectionEnd
+        reportedVersion = textVersion; reportedStart = a; reportedEnd = b
+        onChange?.invoke(textString(), a, b)
+        historyChanged()
+    }
 
     var theme: LiveTheme? = null
         set(value) { field = value; if (value != null) { applyTheme(value); restyleAll() } }
@@ -74,7 +145,7 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** Typewriter scrolling: the line being written stays a little above the middle. */
     var typewriter = false
-        set(value) { field = value; if (value) keepCursorCentred(animate = true) }
+        set(value) { field = value; if (value) keepCursorCentred(animate = !preview) }
 
     /**
      * The scrolling parent when the text sits in one (with a header above it, so both move in the
@@ -172,6 +243,7 @@ class LiveEditText(context: Context) : EditText(context) {
             }
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
                 snapshot = null
+                textVersion++
                 val inserted = s.subSequence(start, start + count).toString()
                 // Keyboards re-send the whole word while composing; record only what really changed.
                 var p = 0
@@ -186,8 +258,13 @@ class LiveEditText(context: Context) : EditText(context) {
                     edits += TextEdit(at, rem.length, ins.length)
                     matchEdits += TextEdit(at, rem.length, ins.length)
                 }
-                if (!applyingHistory) history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
-                if (internal > 0 || applyingHistory) return
+                if (applyingHistory) return
+                if (internal > 0) {
+                    // The editor's own fix-up after a keystroke: part of that keystroke's undo step.
+                    val g = group
+                    if (g != null) g.add(at, rem, ins) else history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
+                    return
+                }
                 val smart = lastSmart
                 lastSmart = null
                 when {
@@ -210,6 +287,9 @@ class LiveEditText(context: Context) : EditText(context) {
                         }
                     }
                 }
+                // A fix-up follows: gather it with this keystroke into one step; otherwise record the keystroke.
+                if (pending != null) group = UndoHistory.Group(selBefore).also { it.add(at, rem, ins) }
+                else history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
             }
             override fun afterTextChanged(s: Editable) {
                 android.os.Trace.beginSection("live.afterTextChanged")
@@ -219,8 +299,15 @@ class LiveEditText(context: Context) : EditText(context) {
             fun afterChange(s: Editable) {
                 pending?.let { p -> pending = null; internal++; try { p() } finally { internal-- } }
                 if (internal > 0) return
+                group?.let { g ->
+                    group = null
+                    val net = g.net(s, selectionStart.coerceAtLeast(0), System.currentTimeMillis())
+                    if (net != null) history.record(net.start, net.removed, net.inserted, net.selBefore, net.selAfter, net.at)
+                    // The parse follows the keystroke's net change too (it saw neither the key nor the fix-up).
+                    lastEdit = net?.let { Triple(it.start, it.removed, it.inserted) }
+                }
                 reparse()
-                onChange?.invoke(textString(), selectionStart, selectionEnd)
+                report()
             }
         })
     }
@@ -277,6 +364,7 @@ class LiveEditText(context: Context) : EditText(context) {
         setSelection(a, b)
         overlays.clear()
         updateFocus()
+        historyChanged()
     }
 
     /** [text] with all live-preview spans applied, for lines [a]..[b] being edited. */
@@ -315,11 +403,13 @@ class LiveEditText(context: Context) : EditText(context) {
     fun redo(): Boolean = applyHistory(history.redo(textString(), System.currentTimeMillis()))
 
     private fun applyHistory(r: Pair<String, Int>?): Boolean {
-        r ?: return false
+        // Nothing to undo (or the history no longer fitted the text and was dropped): the text stays as it is.
+        if (r == null) { historyChanged(); return false }
+        val before = textVersion
         applyingHistory = true
         try { replaceWith(r.first, r.second) } finally { applyingHistory = false }
-        reparse()
-        onChange?.invoke(textString(), selectionStart, selectionEnd)
+        // The change was parsed and reported as it was made (afterTextChanged); only the cursor is left.
+        if (textVersion == before) { reparse(); report() } else historyChanged()
         return true
     }
 
@@ -398,16 +488,27 @@ class LiveEditText(context: Context) : EditText(context) {
         val next = windowAround(lo, hi)
         if (next == window) return
         // Keep the first visible character where it is while lines above it change height.
+        val s = editableText as? Spannable ?: return
+        keepingViewport {
+            val old = window
+            window = next
+            if (!old.isEmpty()) for (k in old) if (k !in next && k < parsed.lineCount) {
+                val o = parsed.lineStart(k); LiveStyler.clear(s, o, o + parsed.lineText(k).length)
+            }
+            val entering = next.filter { it !in old }
+            if (entering.isNotEmpty()) restyle(entering.first()..entering.last())
+        }
+    }
+
+    /** Runs [change] (which may change the height of lines above the viewport) keeping the first visible character where it is. */
+    private inline fun keepingViewport(change: () -> Unit) {
+        val l = layout
+        if (l == null) { change(); return }
+        val top = viewportTop
+        val firstVisibleLayoutLine = l.getLineForVertical((top - totalPaddingTop).coerceAtLeast(0))
         val anchor = l.getLineStart(firstVisibleLayoutLine)
         val anchorDy = l.getLineTop(firstVisibleLayoutLine) - top
-        val s = editableText as? Spannable ?: return
-        val old = window
-        window = next
-        if (!old.isEmpty()) for (k in old) if (k !in next && k < parsed.lineCount) {
-            val o = parsed.lineStart(k); LiveStyler.clear(s, o, o + parsed.lineText(k).length)
-        }
-        val entering = next.filter { it !in old }
-        if (entering.isNotEmpty()) restyle(entering.first()..entering.last())
+        change()
         val l2 = layout ?: return
         val newTop = l2.getLineTop(l2.getLineForOffset(anchor))
         if (newTop - anchorDy != top) scrollViewportTo(newTop - anchorDy)
@@ -513,10 +614,15 @@ class LiveEditText(context: Context) : EditText(context) {
         super.onSelectionChanged(selStart, selEnd)
         if (internal > 0 || pending != null) return
         if (theme == null) return
-        refreshCursorLines(force = false)
-        updateFocus()
+        // A keystroke moves the cursor along with the text: the change was just reported, with this
+        // selection, and its cursor lines and focus paragraph redone. Don't do it all a second time.
+        val same = textVersion == reportedVersion && selStart == reportedStart && selEnd == reportedEnd
+        if (!same) {
+            refreshCursorLines(force = false)
+            updateFocus()
+        }
         if (typewriter) keepCursorCentred(animate = true)
-        onChange?.invoke(textString(), selStart, selEnd)
+        if (!same) report()
     }
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
@@ -655,6 +761,7 @@ class LiveEditText(context: Context) : EditText(context) {
      */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        if (preview && typewriter) post { keepCursorCentred(animate = false) }
         if (w == oldw) return
         val e = editableText ?: return
         if (e.getSpans(0, e.length, ImageBlockSpan::class.java).isNotEmpty()) { post { restyle(window); linesMoved() }; return }
@@ -712,7 +819,7 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun keepCursorCentred(animate: Boolean) {
         val l = layout ?: return
         val line = l.getLineForOffset(selectionStart.coerceAtLeast(0))
-        val target = (l.getLineTop(line) + totalPaddingTop - (viewportHeight * 0.42f).toInt()).coerceAtLeast(if (scrollHost != null) -offsetInHost() else 0)
+        val target = (l.getLineTop(line) + totalPaddingTop - (viewportHeight * TYPEWRITER_LINE).toInt()).coerceAtLeast(if (scrollHost != null) -offsetInHost() else 0)
         scroller?.cancel()
         if (!animate) { scrollViewportTo(target); return }
         scroller = ValueAnimator.ofInt(viewportTop, target).apply {
@@ -816,6 +923,10 @@ class LiveEditText(context: Context) : EditText(context) {
         private const val COMMENT_ITEM = 0x52_43
         /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
         private const val WINDOW_MARGIN = 160
+        /** The widest a picture's stand-in is drawn at before it is decoded (it is stretched to the page). */
+        private const val PLACEHOLDER_PX = 256
+        /** Where typewriter scrolling keeps the line being written: this far down the visible height. */
+        const val TYPEWRITER_LINE = 0.42f
 
         /** Editors on screen, most recent last: lets UI tests reach the native view to type into it. */
         @androidx.annotation.VisibleForTesting
