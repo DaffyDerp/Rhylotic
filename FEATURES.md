@@ -1,0 +1,361 @@
+# Rhylotic: every control, and whether it works
+
+The functional audit (make-it-real, section 2). Every button, menu row, gesture, setting and
+shortcut in the app, grouped by screen, found by reading the code (every clickable, menu item,
+icon button, switch, chip and key handler), each marked **Works**, **Partial**, **Broken** or
+**Missing** with the evidence for it. Audited 2026-12-20 on branch `audit` (from `next`: v0.1.93
+plus the windowed long-note editor, the writer's pass, manuscript gaps and the emulator flows).
+
+## How to read the evidence
+
+There is no emulator on the build machine (no KVM), so "verified on the emulator" isn't possible
+yet. Evidence is, strongest first:
+
+| Mark | Meaning |
+|---|---|
+| **app:** `Class.test` | A Robolectric test that starts the real app (`MainActivity`, its real database and navigation) and drives the control the way a person does: taps, long presses, typing, the menu, Back. Phone size, Paper. |
+| **screen:** `Class.test` | A Robolectric test of the screen's own composable with sample state (no `MainActivity`). The control's wiring to the database is then read in code. |
+| **unit:** `Class` | A test of the logic behind the control (repository, model). |
+| **flow NN** | The Maestro flow `.maestro/NN-*.yaml` covers it. Written, **never run yet**: it confirms on a device later. |
+| **read only** | I read the code and found nothing wrong, but no test drives it. |
+
+Through-app test classes (all in `app/src/test/kotlin/com/daffyderp/rhylotic/`): `NotesListThroughAppTest`
+(**NL**), `EditorThroughAppTest` (**ED**), `TasksThroughAppTest` (**TA**), `SettingsThroughAppTest`
+(**SE**), `PlacesThroughAppTest` (**PL**); the driver is `AppDriver.kt`. Older through-app tests:
+`NoteSafetyUiTest`, `PlacesNavigationTest`, `WritersPassDraftTest`, `ReopenWhereLeftUiTest`.
+
+**One limit of Robolectric, found in this audit:** a dialog window that holds a text field never
+settles under Robolectric (a bare Material `BasicAlertDialog` with a bare `BasicTextField` reproduces
+it, so it is the test environment, not Rhylotic), and nothing on screen can be read while one is open.
+Every control that asks in such a dialog (New folder, Rename, Add a tag, Tag selected notes, Lock
+note…, lock and backup passwords, collection field values) is therefore marked from reading the code
+and its device flow. The same happens to a **new** collection item's editor (title focused, the
+item's fields above it); an existing item opens fine through the app.
+
+Status counts are at the end.
+
+---
+
+## First run
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Start with a blank page | Ends the welcome; never shown again | Works | app: `NoteSafetyUiTest.firstRunWelcomeThenNeverAgain`; flow 01 |
+| Import from Libraries 2 | Opens the file picker, then the import dialogs | Works | screen: `WelcomeUiTest.bothChoicesAreReachableAtTheLargestText`; unit: `Libraries2ImportTest`; flow 02 |
+| Existing library skips the welcome | Anyone with notes goes straight to Notes | Works | read only |
+
+## The places dock (Notes, Tasks, Web, Settings) and New note
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Notes / Tasks / Web / Settings tabs | Switch places, each keeping its state; Back goes to Notes | Works | app: `PlacesNavigationTest.placesAreTabsWithTheDockOnEach` |
+| Notes tab while on Notes | Clears a tag filter, then leaves a folder, then scrolls to the top | Works | read only |
+| New note (tap) | Makes a note (in the open folder) and opens it, title focused | Works | app: `PlacesNavigationTest.placesStayPutAndNewNoteWorksEverywhere`, NL `foldersAndSubfolders` (filed in the folder) |
+| New note chevron / hold (the fan) | Voice note, Photo, From template, Quick capture | Works | screen: `NotesBarsUiTest.holdOpensTheFanAndEachWayStartsItsOwnKindOfNote`; app: `PlacesNavigationTest.newNoteOffersTheSameFourWaysOnEveryPlace` |
+| Fan: Voice note | Capture, straight into recording | Works | app: PL `captureToolsAskWhatTheyNeed` (asks for the microphone) |
+| Fan: Photo | Capture, straight into the camera | Works | app: PL `captureToolsAskWhatTheyNeed` (camera intent) |
+| Fan: From template | The template picker (on any place it goes to Notes first) | Works | app: PL `templates`, `NoteSafetyUiTest.newNoteFromATemplateAsksThenFillsTheNote` |
+| Fan: Quick capture | The capture screen | Works | app: PL `captureANote` |
+| Wide screens: list and note side by side, one dock under both | | Works | app: `PlacesNavigationTest.placesStayPutOnATablet`, `onATabletChoosingNotesLeavesOneBottomBar` |
+
+## Notes list
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Search notes / Close search (top bar) | Opens the search field; closing clears it | Works | app: NL `searchingAndSavedSearches` |
+| More → Go to a note… (Ctrl P) | The quick switcher | Works | app: PL `theQuickSwitcher`, `PlacesNavigationTest.aSavedSearchRunsFromTheQuickSwitcher` |
+| More → Today's note (Ctrl D) | Opens (or makes) today's daily note | Works | app: PL `dailyNotes`, `PlacesNavigationTest.todaysNoteFromTheMenu` |
+| More → Filter by tag… | The tag sheet; a tag filters every folder | Works | app: NL `tagsAndTheMoreMenu` |
+| Tag sheet: Rename #tag (quill) | Renames a tag in every note (asks the name in a dialog) | Works | screen: `TagRenameUiTest.eachTagHasARenameButton`; unit: `TagRenameTest`; dialog: read only, flow 04 |
+| More → Trash (with count) | The trash | Works | app: NL `tagsAndTheMoreMenu`, SE `theTrash` |
+| Show all notes (back arrow while filtered), Clear (tag line) | Ends the tag filter | Works | app: NL `tagsAndTheMoreMenu` |
+| Up one folder (back arrow in a folder) | Goes to the parent folder | Works | app: NL `foldersAndSubfolders` |
+| Folder chip (tap) | Opens the folder; its subfolders show as chips | Works | app: NL `foldersAndSubfolders` |
+| Folder chip (long press) → Rename | Renames (asks in a dialog) | Works | app: NL `foldersAndSubfolders` (offered); dialog: read only, flow 04 |
+| Folder chip (long press) → Delete folder (keeps its notes) | Deletes the folder; its notes and subfolders move up | Works | app: NL `foldersAndSubfolders` |
+| New folder chip (also on the blank page) | Makes a folder in the open folder (asks the name) | Works | screen: `BlankLibraryFolderUiTest`; dialog: read only, flow 04 |
+| Make a manuscript / Open as manuscript / Open the manuscript (folder chip) | Lays the folder out as a manuscript, or opens it | Works | app: NL `aFolderBecomesACollectionOrAManuscript`, PL `aManuscript`; app: `ManuscriptThroughAppTest.aChapterFolderOffersItsManuscriptNotANewOne` (screen with the real database) |
+| Make a collection (folder chip) → starter sheet | Makes the folder a collection from a starter, opens it | Works | app: NL `aFolderBecomesACollectionOrAManuscript` |
+| Open as books / recipes / … (folder chip) | Opens the collection | Works | app: PL `aCollection` |
+| Sort (Last edited, Date created, Title) | Orders the list; remembered | Works | app: NL `sortingTheList` |
+| Note card (tap) | Opens the note (from a search, with the word found) | Works | app: NL `searchingAndSavedSearches`, `NoteSafetyUiTest` |
+| Note card (long press) → Select | Starts choosing notes | Works | app: NL `choosingSeveralNotes` |
+| → Pin to top / Unpin | Pins (gilt ribbon) or unpins | Works | app: NL `aNotesMenu` |
+| → Duplicate | Copies the note | Works | app: NL `aNotesMenu` |
+| → Move to folder… | Moves it (folders by path) | Works | app: NL `aNotesMenu`; flow 04 |
+| → Move to trash, and Undo in the snackbar | Trashes it; Undo restores | Works | app: NL `aNotesMenu` |
+| Swipe right / left on a card | Pin or unpin / trash (Undo in the snackbar) | Works | screen: `NoteSwipeUiTest.swipeRightPinsAndSwipeLeftTrashes` |
+| Selection: tap cards, Leave selection, Back | Chooses notes; "N selected" | Works | app: NL `choosingSeveralNotes`; screen: `SelectionUiTest` |
+| Selection dock: Pin / Unpin | Pins every chosen note | Works | app: NL `choosingSeveralNotes` |
+| Selection dock: Move | Moves every chosen note | Works | app: NL `choosingSeveralNotes` |
+| Selection dock: Tag | Adds one tag to every chosen note (asks in a dialog) | Works | unit: `TagsTest`; dialog: read only |
+| Selection dock: Trash, and Undo | Trashes every chosen note; Undo brings them back | Works | app: NL `choosingSeveralNotes` |
+| Backup reminder: its action, Dismiss | Goes to Settings; hides the reminder | Works | screen: `DockLooksTest.theBackupNudgeKeepsItsWordsTogether`; unit: `BackupNudgeRuleTest`; action read only |
+| Blank page: N notes in the trash | Opens the trash | Works | read only |
+| Couldn't load notes → Try again | Retries the list | Works | read only |
+| Keyboard: Ctrl N, Ctrl F, Ctrl /, Ctrl P, Ctrl D | New note, search, shortcuts card, switcher, today | Works | screen: `ListShortcutsUiTest.keyboardShortcutsOnTheList` |
+
+## Search (in the notes list)
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| The field (Search every note), Search key | Ranked full-text search; Search key remembers it | Works | app: NL `searchingAndSavedSearches` |
+| Operators (`#tag in: title: -word "phrase" has: is: after: before: on:`) | Narrow the search; each shows as a chip | Works | app: NL `searchingAndSavedSearches`; unit: `SearchOperatorsTest`, `SearchOperatorsRepoTest` |
+| Operator chip (tap) | Takes that operator out of the query | Works | screen: `SearchOperatorsUiTest.eachOperatorIsAChipThatTakesItselfOut` |
+| Everywhere / In folder / Only #tag chips | Where to search | Works | screen: `SearchOperatorsUiTest`; unit: `TagFilterTest` |
+| Save search / Saved (tap to unsave) | Keeps the query under SAVED | Works | app: NL `searchingAndSavedSearches` |
+| SAVED row (tap), Remove saved search (×) | Runs it; removes it | Works | app: NL `searchingAndSavedSearches` |
+| RECENT rows (tap), Clear | Runs it again; clears the list | Works | app: NL `searchingAndSavedSearches` |
+| Search tips / Hide search tips, each tip (tap) | Shows the operators; a tip runs its example | Works | app: NL `searchingAndSavedSearches` (opens); screen: `SearchOperatorsUiTest.savedSearchesAndTipsShowWhenSearchIsEmpty` |
+| Saved search as a quick-switcher command | Runs it from anywhere | Works | app: `PlacesNavigationTest.aSavedSearchRunsFromTheQuickSwitcher` |
+
+## Quick switcher (Ctrl P, or More → Go to a note…)
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Type a title, Enter | Opens the best match | Works | app: PL `theQuickSwitcher`; screen: `QuickSwitcherUiTest.goesToTheBestMatchOnEnter` |
+| A title that doesn't exist, Enter | Makes the note | Works | app: PL `theQuickSwitcher` |
+| `>` commands: New note, Search every note, Today's note, Quick capture, Tasks, Web, Settings, Trash, each saved search | Runs the command | Works | app: PL `theQuickSwitcher` (Tasks), `PlacesNavigationTest` (saved search); screen: `QuickSwitcherUiTest.commandsAfterAChevron` |
+| Arrow keys, Esc, tap outside, Back | Move, close | Works | read only |
+
+## Editor: top bar, Write and Read
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Back to notes (and Back) | Leaves; offers Update links after a rename | Works | app: ED (every test); unit: `EditorRenameTest`; flow 04 |
+| Update links? → Update links / Keep old links | Rewrites links to the renamed note, or not | Works | unit: `RenameTest`, `PendingRenameTest`; dialog: read only, flow 04 |
+| Undo / Redo (bar) | Word-by-word history, kept across restarts | Works | app: ED `undoRedoAndTheTwoViews`; screen: `UndoToolbarUiTest`, `UndoAfterKillUiTest` |
+| Write / Read switch | Live preview editor / formatted page, keeping the place | Works | app: ED `undoRedoAndTheTwoViews`; screen: `ReadKeepsPlaceUiTest` |
+| Read: empty page "Nothing written yet. Tap here or Write to start." (tap) | Goes to Write | Works (**fixed**: said "Tap the pencil", and there is no pencil) | app: ED `undoRedoAndTheTwoViews` |
+| Title (tap in Read, type in Write, Enter) | Edits the title; Enter goes on into the text | Works | screen: `NewNoteTitleUiTest`; app: `WritersPassDraftTest` |
+| Goal line (tap) | Opens the word goal slip | Works | screen: `GoalSlipUiTest` |
+| Daily strip in a daily note: days, Previous/Next week, This week | Opens or makes that day's note | Works | app: PL `dailyNotes`; screen: `DailyStripUiTest` |
+| Tag row: a tag chip (tap) | Removes the tag | Works | app: ED `readLinksBacklinksMentionsAndTags` |
+| Tag row: Tag (add) | Adds a tag (asks in a dialog, with suggestions) | Works | unit: `EditorTagsTest`; dialog: read only, flow 04 |
+| Collection item fields (tap a field) | Edit its value (date picker, rating, choices, text) | Works | screen: `CollectionEditUiTest`; app: PL `aCollection` (an item opens with its fields); value dialogs: read only, flow 11 |
+| Read: `[[links]]` and web links (tap) | Open the note (made if missing) or the page | Works | app: ED `readLinksBacklinksMentionsAndTags` |
+| Read: checkboxes (tap) | Tick the task in the text | Works | unit: `TaskToggleTest`; read only |
+| Read: LINKED FROM rows | Open the linking note | Works | app: ED `readLinksBacklinksMentionsAndTags` |
+| Read: MENTIONED IN → Link, the note's name | Links the mention; opens that note | Works | app: ED `readLinksBacklinksMentionsAndTags`; screen: `MentionsUiTest` |
+| Read: embedded note card (tap) | Opens the embedded note | Works | unit: `BlockEmbedTest`; read only |
+| Write: links in the text (tap) | Open the note or page | Works | read only |
+| Write: paste a bare address → Make it a link / Keep as plain address | Offers a Markdown link | Works | screen: `PasteLinkUiTest` |
+| Write: picture line → Small / Medium / Large / Full | Sets the picture's width | Works | screen: `InlineImageUiTest.pictureOffTheCursorLineAndResizeOnIt` |
+| Write: lists continue on Enter, smart quotes | | Works | unit: `TypingTest`, `LiveEditTextTest` |
+| Write: text selection → Comment (system menu) | Comment on the selection | Works | screen: `CommentsUiTest.addingACommentFromTheSelectionLeavesTheTextAlone` |
+| Locked note: gate → Unlock (password), Use fingerprint | Opens the note | Works | app: SE `locksAndALockedNote` (password); fingerprint read only |
+
+## Editor: format toolbar (Write)
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Bold, Italic | Wrap the selection (again unwraps) | Works | app: ED `theFormatToolbar` |
+| Heading | `#`, then `##`, `###`, then off | Works | app: ED `theFormatToolbar` |
+| Bulleted list, Checkbox | Toggle the line(s) | Works | app: ED `theFormatToolbar` |
+| Link to a note | `[[…]]` around the selection | Works | app: ED `theFormatToolbar` |
+| Tag | Writes `#` | Works | app: ED `theFormatToolbar` |
+| `[[` suggestions row (chips) | Completes the link | Works | app: `NoteSafetyUiTest.typingDoubleBracketSuggestsNotesAndCompletesTheLink` |
+| Template bar (in a template): Date, Time, Title, Cursor, Question… | Inserts placeholders | Works | screen: `TablesAndColumnUiTest.theTemplatePlaceholdersFadeAtTheEdge`; unit: `TemplateEngineTest` |
+| More tools (heading levels, underline, highlight, code, quote, numbered list, indent, divider, table, callout, footnote, date stamp) | | Missing (section 4b) | read only |
+
+## Editor: the More menu
+
+| Row | What it does | Status | Evidence |
+|---|---|---|---|
+| Find and replace | Find slip with the replacement open (from Read, goes to Write) | Works | app: ED `theMenusWritingTools`; screen: `FindReplaceUiTest`, `WritingMenuUiTest` |
+| Outline (Write) | Sheet of headings: tap jumps, drag the grip moves a section | Works | app: ED `theMenusWritingTools` (jump); screen: `OutlineUiTest`, `OutlineFoldTest` |
+| Research / Hide research (manuscript scenes with research) | Research notes beside or over the writing | Works | screen: `ResearchPaneUiTest` (9 tests) |
+| Word goal… | The goal slip: Set goal, Remove goal, Cancel | Works | app: ED `theMenusWritingTools`; screen: `GoalSlipUiTest` |
+| Drop cap (Read) | Turns the drop cap on or off | Works | app: ED `readLinksBacklinksMentionsAndTags` |
+| Focus mode, Typewriter scrolling (Write) | Turn each on or off, remembered | Works | app: ED `theMenusWritingTools`; screen: `TypewriterEndUiTest` |
+| Full screen (Write) | Hides the bars; Back brings them back | Works | app: ED `theMenusWritingTools`; screen: `FullScreenUiTest` |
+| Version history | Sheet: versions, compare, put a paragraph back, Restore the whole version | Works | app: ED `theMenusWritingTools` (opens); screen: `VersionHistoryUiTest`, `VersionRestoreUndoUiTest`; flow 11 |
+| Comment on selection (Write) | The comment slip for the selection or the word at the cursor | Works (**fixed**: was offered with nothing to comment on, and did nothing) | app: ED `comments`, `noDeadRowsInTheMenu` |
+| Comments (N) | Sheet: go to the words, Edit, Resolve/Reopen, Delete | Works | app: ED `comments` (Resolve); screen: `CommentsUiTest`, `CommentResolveUiTest` |
+| Insert table / Edit table (Write) | The table editor | Works | app: ED `theMenusWritingTools` (opens, Cancel); screen: `TableEditorUiTest` |
+| Copy link to this paragraph (Write, titled note) | Marks the paragraph `^id`, copies `[[Title#^id]]` | Works (**fixed**: was offered on a blank line or an empty note, and did nothing) | app: ED `theMenusNoteRows`, `noDeadRowsInTheMenu` |
+| Pin to top / Unpin | | Works | app: ED `theMenusNoteRows` |
+| Add / Change cover picture | The system photo picker | Works | app: ED `coverPictureAsksThePicker` (picker asked) |
+| Remove cover picture | | Works | read only |
+| Show in Web | The Web around this note | Works | app: ED `theMenusNoteRows` |
+| Print or save as PDF | The system print dialog | Works | unit: `NotePrinterTest.printingLaysOutTheNoteOffline` |
+| Lock note… / Remove lock | Locks with the lock password (asks in a dialog) / removes it | Works | app: SE `locksAndALockedNote` (Remove lock); unit: `EditorLockTest`; Lock dialog: read only, flow 08 |
+| Save as template | Copies the note into Templates and opens it | Works | app: ED `theMenusNoteRows` |
+| Move to trash | Trashes the note and goes back | Works | app: ED `moveToTrashFromTheMenu` |
+| Share the note out (text, Markdown, PDF, image) | | Missing (section 4) | read only |
+
+## Editor: slips, sheets and keyboard
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Find slip: field, Previous/Next match, Close find, Back | | Works | app: ED `theMenusWritingTools`; screen: `FindInNoteUiTest` |
+| Find slip: Replace and options (⋮), Replace, Replace all, Match case, Whole words, Regex | | Works | app: ED `theMenusWritingTools` (Replace all); screen: `FindReplaceUiTest`, `ReplaceAllCaretUiTest` |
+| Comment slip: Save, Cancel | | Works | app: ED `comments` |
+| Table editor: cells, Add row below, Move row up/down, Delete row, Add column right, Move column left/right, Delete column, Align left/Centre/Align right, Cancel, Done | | Works | screen: `TableEditorUiTest` (3 tests), `TablesAndColumnUiTest` |
+| Version history: a version (compare), All versions, Put this paragraph back / Put it back / Take it out, Restore the whole version | | Works | screen: `VersionHistoryUiTest`, `VersionRestoreUndoUiTest` |
+| Outline: a heading (jump), a heading's fold, the grip (drag), Move up/down (TalkBack) | | Works | screen: `OutlineUiTest`, `OutlineFoldTest` |
+| Shortcuts: Ctrl B, I, K, Z, Shift Z, Y, F, Shift F, O, R, M, E, N, D, P, / | As the shortcuts card says | Works | screen: `EditorShortcutsUiTest.everyEditorChordDoesItsJob` |
+| Keyboard shortcuts card (Ctrl /) | | Works | screen: `EditorShortcutsUiTest.shortcuts` |
+
+## Tasks
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| List / Calendar chips | | Works | app: TA `theCalendar` |
+| Add a task field, Add task (+), Done key | Adds to "My tasks" | Works | app: TA `addTickAndPlanMyDay` |
+| Today / Tomorrow / No date chips (quick add) | Due date of the next added task | Works | app: TA `addTickAndPlanMyDay` |
+| A task's checkbox | Ticks it (repeats make the next one) | Works | app: TA `addTickAndPlanMyDay`; unit: `TasksTest` |
+| "N tasks are overdue" → Move to today (Plan my day) | Moves every overdue task to today | Works | app: TA `addTickAndPlanMyDay` |
+| A task row (tap) | The task sheet | Works | app: TA `theTaskSheet` |
+| Sheet: Task (words) | Saved with Done | Works (**fixed**: see below) | app: TA `theTaskSheet` |
+| Sheet: Today / Tomorrow / Next week / Other date… / No date | Reschedules | Works (**fixed**: on a task written by hand in a note, the first chip closed the sheet and dropped the words typed) | app: TA `theTaskSheet` |
+| Sheet: Add a time… / All day | Time picker / clears the time | Works | read only (time dialog) |
+| Sheet: No reminder / At due time / 1 hour before / 1 day before | Reminders; asks for notification permission | Works | app: TA `theTaskSheet`; unit: `ReminderSchedulingTest` |
+| Sheet: Repeat chips (Never, Day, Weekday, Week, Month), Or write it out | | Works | app: TA `theTaskSheet`; screen: `TasksUiTest.sheetRejectsRepeatsItCantReadAndSavesOnesItCan` |
+| Sheet: Priority (None, Low, Medium, High) | | Works | app: TA `theTaskSheet` |
+| Sheet: Open "note", Done | Opens the task's note; saves | Works | app: TA `theTaskSheet` |
+| Calendar: Previous / Next month, Today, a day | A day's tasks under the grid | Works | app: TA `theCalendar` |
+| Reminders on any note (not just tasks) | | Missing (section 4) | read only |
+
+## Capture (Quick capture, the widget, share-in)
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Discard and close (×) | | Works | app: PL `captureToolsAskWhatTheyNeed` |
+| New note / Task for today chips | What Save makes | Works | app: PL `captureANote`, `captureATaskForToday` |
+| The text box ("First line is the title") | | Works | app: PL `captureANote` |
+| Save / Add task | Makes the note (and opens it) / adds the task | Works | app: PL `captureANote`, `captureATaskForToday` |
+| Camera, Photos | Camera / photo picker; pictures attach | Works | app: PL `captureToolsAskWhatTheyNeed` (each asks its picker); attaching read only; flow 07 |
+| Voice, Stop recording | Records a voice note (asks for the microphone) | Works | app: PL `captureToolsAskWhatTheyNeed` (permission asked); recording read only, flow 07 |
+| Scan text, Scan code, Try again with the same photo | Camera, then on-device text or code reading | Works | app: PL `captureToolsAskWhatTheyNeed` (camera asked); unit: `ScannerTest`; flow 07 |
+| An attachment chip (×) | Removes it | Works | read only |
+| Share text, a link, pictures, audio or a PDF into Rhylotic | Capture opens filled | Works | app: `NoteSafetyUiTest.sharedTextBecomesANote` (the shared content's path); intent parsing read only; flow 07 |
+
+## Web
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Find a note in the Web (as a list), a row (Centre on…), its Preview action | Flies to the note | Works | app: PL `theWeb`; screen: `WebMotionTest`, `WebUiTest.findANoteSelectsItAndOpens` |
+| Tap a star, drag, pinch | Select, pan, zoom | Works | screen: `WebMotionTest.pickingANoteFliesToItAndSelectsIt`; gestures read only, flow 12 |
+| Long press a star | Preview without selecting | Works | screen: `WebMotionTest.longPressPreviewsWithoutSelectingAndReleaseDismisses` |
+| Card: Open note / Link from…, Centre | | Works | app: PL `theWeb` (Open note) |
+| Filter → sheet: folders, tags, Clear, Done; a filter chip (removes) | | Works | app: PL `theWeb`; screen: `WebUiTest.aTagFilterNarrowsTheChartAndItsChipTakesItAway` |
+| Lonely notes chip | The ring of unlinked notes | Works | app: PL `theWeb`; screen: `WebMotionTest.theLonelyChipShowsTheRingAndALonelyNoteOffersALink` |
+| Around this note / Whole Web, hops | (From a note's Show in Web) | Works | screen: `WebUiTest.aroundAndWholeWebSwitch`, `hopsSetHowFarAroundTheNoteReaches` |
+| Back to notes (empty or failed Web) | | Works | screen: `WebUiTest.emptyWebTeachesLinking` |
+
+## Collections
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| View chips (gallery, board, table, list, calendar) | Switch views | Works | app: PL `aCollection` |
+| Sort (icon) → By title, by a field | | Works | app: PL `aCollection`; screen: `CollectionUiTest.sortingAskedFromTheMenuReachesTheView` |
+| An item (tap) | Opens it with its fields | Works | app: PL `aCollection` |
+| New book / recipe / … (bar) | Makes an item and opens it | Works | screen: `CollectionNewItemBarTest.newItemIsALabelledButtonInTheBar`; unit: `CollectionsRepositoryTest`; the new item's editor: read only (see the Robolectric note), flow 11 |
+| Board: drag a card to a column, a card's ⋮ → Move to | | Works | screen: `CollectionUiTest.boardCardMovesToAnotherColumn`, `CollectionEditUiTest.dragACardOntoAnotherColumn` |
+| Table: a row (opens), footer totals (tap) | | Works | screen: `CollectionUiTest.tableRowsOpenTheirNote`, `CollectionEditUiTest.tableFooterTotalsCanChangeKind` |
+| Calendar: months, a day | | Works | screen: `CollectionUiTest.calendarShowsTheDaysItems` |
+| Filter chips (× removes), Clear filters | | Works | screen: `CollectionEditUiTest.aFilterIsBuiltFromChipsAndNarrowsTheView` |
+| Collection options → Filter…, Fields…, Views… (pages; Back) | | Works | app: PL `aCollection` (each opens and goes back) |
+| Fields page: Add a field, a field (edit: name, currency, Hide on cards, choices, colours, Move up/down, Remove), drag to reorder | | Works | screen: `CollectionEditUiTest` (7 tests) |
+| Views page: Add a view, rename, remove, drag | | Works | screen: `CollectionEditUiTest`; read only |
+| Turn back into a folder → Turn back | The folder is plain again, and you are back in it | Works (**fixed**: stayed on a "Not a collection any more" page) | app: PL `aCollection` |
+
+## Manuscripts
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| New chapter (bar) | Adds a chapter folder | Works | app: PL `aManuscript` |
+| New scene (in every chapter, binder and corkboard) | Makes a scene there and opens it | Works | app: PL `aManuscript`, `ManuscriptThroughAppTest.aSceneInTheFirstChapterTheTargetAndTheCompileChoicesAreKept` |
+| Binder / Corkboard | | Works | app: PL `aManuscript` |
+| A chapter or scene (tap) | Opens it | Works | screen: `ManuscriptUiTest.binderShowsTheBookInOrder` |
+| More → Author and target… / Set a word target: Author, Word target, Save, Cancel | | Works | app: `ManuscriptThroughAppTest` (real database); screen: `ManuscriptUiTest.authorAndTargetAreSetOnASlipFromTheMenu` |
+| More → Rearrange chapters and scenes, Move up/down, drag the grip, Done | | Works | app: PL `aManuscript` (on/off); screen: `ManuscriptUiTest.movingAChapterAndASceneByTalkBack`; flow 10 |
+| More → Add a research folder | | Works | app: PL `aManuscript` |
+| More → Stop being a manuscript | A folder again; back to it | Works | app: PL `aManuscript` |
+| Compile → sheet: PDF / EPUB / Word, Title page, Scene titles, scene break marks, locked-scene warning (Don't compile / Compile anyway), Compile | Saves the file (EPUB, Word) or prints (PDF); choices remembered | Works | app: PL `aManuscript` (EPUB asks where to save), `ManuscriptThroughAppTest`; unit: `ManuscriptExportTest`; flow 10 |
+| Rename a chapter from the manuscript | (New chapters are all "New chapter"; renaming is from the Notes list's folder chip) | Missing | read only |
+
+## Templates
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| The picker: Find a template, a template (tap) | Makes a note from it (asks its questions) | Works | app: `NoteSafetyUiTest.newNoteFromATemplateAsksThenFillsTheNote` |
+| Copy (a starter) | Copies it into Templates to change | Works | app: PL `templates` |
+| Edit template (yours) | Opens it | Works | app: PL `templates` |
+| + Template | A new blank template | Works | app: PL `templates` |
+
+## Trash
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Restore, then Open (snackbar) | | Works | app: SE `theTrash` |
+| Delete → Delete for good | | Works | app: SE `theTrash` |
+| Trash options → Restore all | | Works | app: SE `theTrash` |
+| Empty trash → Delete for good | | Works | app: SE `theTrash` |
+
+## Settings
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Theme: Paper, Ink, Lamplight, Follow system | | Works | app: SE `themesAndFonts` |
+| Reading font: Serif, Sans, Mono | | Works | app: SE `themesAndFonts` |
+| Backups: Back up now (no folder: asks where to save) | | Works | app: SE `backupsAndImportAskTheRightPickers`; unit: `BackupManagerTest`, `BackupRoundTripTest`; flow 09 |
+| Backups: Restore… → password, Replace and restore, Undo restore | | Works | app: SE (picker asked); unit: `RestoreControllerTest`; dialogs: screen `DialogScreenshotTest.restoreDialogs`, flow 09 |
+| Backups: Backup folder Choose / Change | | Works | app: SE `backupsAndImportAskTheRightPickers` |
+| Backups: Back up every day (switch; asks for a folder first) | | Works | app: SE `backupsAndImportAskTheRightPickers` |
+| Backups: Password Set / Change / Remove | | Works | unit: `BackupManagerTest`; dialog: read only |
+| Libraries 2: Import notes… → password, Import, Unlock with PIN | | Works | app: SE (picker asked); unit: `Libraries2ImportTest`, `Libraries2VaultTest`; flow 02 |
+| Updates: Check for updates, Download and install | From GitHub Releases | Works | unit: `ReleaseParserTest`; network: read only |
+| Locks: Choose a lock password, the recovery key (Copy, I've kept it, Done) | | Works | unit: `LockRepositoryTest`; dialogs: screen `DialogScreenshotTest.lockDialogs`, flow 08 |
+| Locks: Lock Rhylotic (switch) | | Works | app: SE `locksAndALockedNote`, `theAppLockGate` |
+| Locks: Unlock with fingerprint (switch) | | Works | read only |
+| Locks: Lock now | | Works | app: SE `locksAndALockedNote` |
+| Locks: New password, New recovery key / Make a recovery key, Forgot password? | | Works | unit: `LockRepositoryTest`; dialogs: read only |
+| Storage: Find unused attachments, Delete them → Delete | | Works | app: SE `storage` |
+| Storage: with locked notes closed → Enter the lock password | | Works (**fixed**: told you to "enter the password" under Locks, where there is no such control) | app: SE `storage`; the password prompt is the Locks one (read only) |
+| Activity: the link, a row (opens its note), Clear → Clear list | | Works | app: SE `activity` |
+| About → Send feedback | | Missing (section 5) | read only |
+| Accent colour, more themes, app icon variants | | Missing (section 4b) | read only |
+
+## App lock
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Gate: Lock password, Unlock | Opens the app; a wrong one says so | Works | app: SE `theAppLockGate` |
+| Gate: Use fingerprint | | Works | read only |
+| Gate: Forgot it? Use the recovery key → key, new password, Set password | | Works | unit: `LockRepositoryTest`; dialog: read only |
+
+## Widgets and notifications
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Notes widget: a note (opens it), the title (opens the app), the pencil (Quick capture) | Pinned then recent; hidden when the app is locked | Works | unit (with the app): `NotesWidgetTest.listsPinnedThenRecentAndHidesEverythingWhenLocked`; taps read only, flow 07 |
+| Capture widget: Note, Voice, Photo | Capture, ready for each | Works | read only (the same routes as the fan, tested above); flow 07 |
+| Task reminder notification (tap) | Opens Tasks | Works | unit (with the app): `ReminderSchedulingTest.firingShowsTheTaskAndOpensTasks` |
+| Notification: Done | Ticks the task | Works | unit (with the app): `ReminderSchedulingTest.theReminderTicksItsTaskFromTheNotification` |
+
+## Missing (named in the owner's brief, not in the app yet)
+
+Listed so nothing above looks finished when it isn't; each is a later section of the brief, not a
+dead control (none of these has a button today).
+
+- Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, cover thumbnails, smart folders, favourites, archive; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
+- Editor: Insert menu and `/` command (image, camera, file, audio, callout, toggle, link card, math, embed, sketch block), a selection menu beyond Comment, per-note appearance, a note info panel, named snapshots.
+- Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability, status labels.
+- Attachments manager, statistics, import from Markdown folders and Obsidian vaults, share a note out, reminders on any note, split view.
+- Help, crash catcher and its report, Send feedback.
+
+## Counts
+
+| Status | Rows |
+|---|---|
+| Works | 198 (7 rows fixed in this audit: six faults, the task sheet's covering two rows) |
+| Partial | 0 (6 found, all fixed) |
+| Broken | 0 |
+| Missing | 6 rows above, plus the list just above |
+
+How the 198 are evidenced: 140 driven through the real app (**app:**, often only in part, as the
+row says), 46 at the screen or unit level only, 12 read only.
+
+Nothing was removed from the UI: every control found either works or was fixed.

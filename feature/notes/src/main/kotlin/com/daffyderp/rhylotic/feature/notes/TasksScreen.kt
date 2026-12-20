@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
@@ -182,7 +183,11 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
             }
         }
     }
-    tasks.firstOrNull { it.key == openKey }?.let { t ->
+    // A task written by hand in a note has no id until its first change gives it one, and its key
+    // moves from its line to that id: follow it, or the sheet closed after the first chip tapped.
+    val openTask = tasks.firstOrNull { it.key == openKey } ?: openKey?.let { k -> tasks.firstOrNull { it.id != null && "${it.noteId}:L${it.line}" == k } }
+    LaunchedEffect(openTask?.key) { if (openTask != null && openTask.key != openKey) openKey = openTask.key }
+    openTask?.let { t ->
         RhySheet(onDismissRequest = { openKey = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             TaskSheetContent(t, today, actions, onDone = { openKey = null })
         }
@@ -301,8 +306,9 @@ private fun priorityColor(p: String): Color = when (p) {
 @Composable
 fun TaskSheetContent(t: TaskItem, today: LocalDate, actions: TasksActions, onDone: () -> Unit) {
     val s = Rhy.spacing
-    var text by rememberSaveable(t.key) { mutableStateOf(t.text) }
-    var repeatText by rememberSaveable(t.key) { mutableStateOf(t.repeatRaw) }
+    // Kept by the task's place, not its key: the key changes when its first change gives it an id.
+    var text by rememberSaveable(t.noteId, t.line) { mutableStateOf(t.text) }
+    var repeatText by rememberSaveable(t.noteId, t.line) { mutableStateOf(t.repeatRaw) }
     var picking by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
     val parsedRepeat = Repeat.parse(repeatText)

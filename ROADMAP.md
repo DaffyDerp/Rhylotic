@@ -180,5 +180,8 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
     f. Settings: export all notes as Markdown files in a zip (folders as directories, attachments alongside), readable without Rhylotic.
 
 ## Known issues / ideas
+- FEATURES.md (section 2 audit, 2026-12-20): every control listed with its evidence; six faults fixed (dead editor menu rows, Read's empty page naming a pencil that isn't there, the task sheet closing on a hand-written task's first change, Storage pointing at a password control that didn't exist, a collection turned back into a folder stranding you on an error page). Not yet confirmed on a device: no emulator on the build machine, so evidence is through-app Robolectric tests (`*ThroughAppTest`) and the unrun Maestro flows.
+- Robolectric can't settle a dialog window holding a text field (a bare `BasicAlertDialog` + `BasicTextField` reproduces it), nor a new collection item's or a new template's editor once it's left; those rows in FEATURES.md rest on reading the code and the device flows.
+- Missing found in the audit: renaming a chapter from the manuscript screen (every new chapter is "New chapter"; rename is only from the Notes list's folder chip); moving a folder into another folder.
 - Robolectric: an AlertDialog holding a text field never lets Compose go idle (even with the clock paused), so UI tests don't open such dialogs (New folder, Tag selected); their logic is tested below the UI. Plain confirm dialogs are fine.
 - Robolectric doesn't route touches into sheet/dialog windows, so UI tests use semantics actions there; and a live dialog with stacked text fields never settles under the paused clock when screenshotted, so the questions dialog is shot as its card (TemplateQuestionsCard) over a scrim.

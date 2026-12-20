@@ -163,7 +163,8 @@ fun CollectionScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
             onRenameChoice = { id, old, new -> scope.launch { data.collections.renameChoice(folderId, id, old, new) } },
             countValues = { f, done -> scope.launch { done(data.collections.valueCount(folderId, f)) } },
             onRemoveField = { id -> scope.launch { data.collections.removeField(folderId, id) } },
-            onUnmake = { scope.launch { data.collections.removeCollection(folderId) } },
+            // Back to the folder it is again (it used to stay here on "Not a collection any more").
+            onUnmake = { scope.launch { data.collections.removeCollection(folderId); onBack() } },
         ),
     )
 }

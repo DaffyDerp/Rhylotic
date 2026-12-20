@@ -41,10 +41,13 @@ fun StorageSection() {
     var report by remember { mutableStateOf<StorageReport?>(null) }
     var checked by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var askPassword by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { report = data.storage.report() }
     StorageSectionContent(
         report = report, checked = checked, message = message,
         onCheck = { scope.launch { report = data.storage.report(); checked = true; message = null } },
+        // Locked notes closed: their pictures can't be told from unused ones until the password opens them.
+        onUnlock = { askPassword = true },
         onDelete = {
             scope.launch {
                 val ids = report?.unused?.map { it.id }.orEmpty()
@@ -54,10 +57,21 @@ fun StorageSection() {
             }
         },
     )
+    if (askPassword) PasswordPrompt(
+        title = "Enter your lock password",
+        onSubmit = { pw ->
+            if (data.locks.open(pw)) {
+                askPassword = false
+                scope.launch { report = data.storage.report(); checked = true; message = null }
+                null
+            } else "That isn't the lock password."
+        },
+        onDismiss = { askPassword = false },
+    )
 }
 
 @Composable
-fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}) {
+fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}, onUnlock: () -> Unit = {}) {
     val s = Rhy.spacing
     var confirm by remember { mutableStateOf(false) }
     com.daffyderp.rhylotic.core.designsystem.SettingsCard("Storage") {
@@ -73,11 +87,14 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
             val result = when {
                 message != null -> message
                 !checked -> null
-                report.lockedUnchecked > 0 -> "Open your locked notes first (Locks → enter the password), so their pictures aren't counted as unused."
+                report.lockedUnchecked > 0 -> "Locked notes are closed, so the pictures in them can't be told from unused ones. Enter the lock password to check them too."
                 report.unused.isEmpty() -> "Every attachment is used by a note, a trashed note or a saved version."
                 else -> "${plural(report.unused.size, "attachment")} no note uses, ${sizeText(report.unusedBytes)}."
             }
             result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
+            if (checked && message == null && report.lockedUnchecked > 0) {
+                com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Enter the lock password", onUnlock, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Unlock)
+            }
             if (checked && message == null && report.lockedUnchecked == 0 && report.unused.isNotEmpty()) {
                 com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Delete them", { confirm = true }, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Delete, danger = true)
             }

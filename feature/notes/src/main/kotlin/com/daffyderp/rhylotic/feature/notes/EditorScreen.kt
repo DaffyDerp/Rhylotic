@@ -792,14 +792,18 @@ fun EditorContent(
                             }
                             if (writing) RhyMenuItem("Full screen", onClick = { menu = false; fullScreen = true })
                             RhyMenuItem("Version history", onClick = { menu = false; historyOpen = true })
-                            if (writing && canComment) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
+                            // Offered only when there are words to comment on (the selection, or the word at the cursor):
+                            // in an empty note, or with the cursor between words, the row would do nothing.
+                            val commentable = writing && canComment && com.daffyderp.rhylotic.core.model.CommentAnchor.quoteFor(field.text, field.selection.start, field.selection.end) != null
+                            if (commentable) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
                             if (canComment) RhyMenuItem(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments",
                                 onClick = { menu = false; commentFocus = null; commentsOpen = true },
                             )
                             if (writing) RhyMenuItem(if (tableHere != null) "Edit table" else "Insert table",
                                 onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
                             )
-                            if (writing && state.title.isNotBlank() && !state.isLocked) RhyMenuItem("Copy link to this paragraph",
+                            // Only with the cursor in a paragraph: on a blank line (or in an empty note) there's nothing to link to.
+                            if (writing && state.title.isNotBlank() && !state.isLocked && com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start) != null) RhyMenuItem("Copy link to this paragraph",
                                 onClick = {
                                     menu = false
                                     com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start)?.let { m ->
@@ -1046,7 +1050,7 @@ fun EditorContent(
                             item(key = "header") { header() }
                             if (state.body.isBlank()) item(key = "empty") {
                                 Text(
-                                    "Nothing written yet. Tap the pencil to start.",
+                                    "Nothing written yet. Tap here or Write to start.",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.heightIn(min = 48.dp).clickable { actions.onFormatted(false) },
