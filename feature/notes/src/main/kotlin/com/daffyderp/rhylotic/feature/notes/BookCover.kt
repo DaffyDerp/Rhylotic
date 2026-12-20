@@ -99,7 +99,7 @@ private fun Banded(title: String, byline: String?, cloth: Color, size: androidx.
             verticalArrangement = Arrangement.spacedBy(if (small) 2.dp else 6.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (title.isNotEmpty()) Text(title, style = Rhy.type.display.copy(fontSize = size, lineHeight = size * 1.12f, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, letterSpacing = (-0.01).em),
+            if (title.isNotEmpty()) CoverTitle(title, style = Rhy.type.display.copy(fontSize = size, lineHeight = size * 1.12f, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, letterSpacing = (-0.01).em),
                 color = Color(0xFF1D1A15), textAlign = TextAlign.Center, maxLines = if (small) 3 else 4, overflow = TextOverflow.Ellipsis)
             if (!small && !byline.isNullOrBlank()) Text(byline, style = Rhy.type.meta.copy(fontSize = 9.5.sp), color = cloth, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -126,7 +126,7 @@ private fun GiltCloth(title: String, byline: String?, cloth: Color, size: androi
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (small) 2.dp else 8.dp)) {
-            if (title.isNotEmpty()) Text(title.uppercase(), style = Rhy.type.display.copy(fontSize = size * 0.78f, lineHeight = size * 0.95f, fontWeight = FontWeight.Normal, letterSpacing = 0.08.em),
+            if (title.isNotEmpty()) CoverTitle(title.uppercase(), style = Rhy.type.display.copy(fontSize = size * 0.78f, lineHeight = size * 0.95f, fontWeight = FontWeight.Normal, letterSpacing = 0.08.em),
                 color = Gilt, textAlign = TextAlign.Center, maxLines = if (small) 3 else 5, overflow = TextOverflow.Ellipsis)
             if (!small) Text("\u2766", style = Rhy.type.display.copy(fontSize = 14.sp, lineHeight = 16.sp), color = Gilt)
             if (!small && !byline.isNullOrBlank()) Text(byline, style = Rhy.type.caption.copy(fontSize = 11.sp, lineHeight = 14.sp), color = Gilt.copy(alpha = 0.85f), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -150,7 +150,7 @@ private fun Modernist(title: String, byline: String?, cloth: Color, size: androi
         contentAlignment = Alignment.BottomStart,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (title.isNotEmpty()) Text(title, style = Rhy.type.display.copy(fontSize = size, lineHeight = size * 1.05f, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em, fontFamily = RhyFonts.LiterataTitle),
+            if (title.isNotEmpty()) CoverTitle(title, style = Rhy.type.display.copy(fontSize = size, lineHeight = size * 1.05f, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em, fontFamily = RhyFonts.LiterataTitle),
                 color = Color(0xFF1D1A15), maxLines = if (small) 3 else 4, overflow = TextOverflow.Ellipsis)
             if (!small && !byline.isNullOrBlank()) Text(byline, style = Rhy.type.meta.copy(fontSize = 9.5.sp), color = cloth, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -169,7 +169,7 @@ private fun Herbarium(title: String, byline: String?, cloth: Color, size: androi
                 .padding(horizontal = 6.dp, vertical = if (small) 3.dp else 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (title.isNotEmpty()) Text(title, style = Rhy.type.caption.copy(fontSize = size * 0.8f, lineHeight = size * 0.98f), color = Color(0xFF1D1A15), textAlign = TextAlign.Center, maxLines = if (small) 3 else 3, overflow = TextOverflow.Ellipsis)
+            if (title.isNotEmpty()) CoverTitle(title, style = Rhy.type.caption.copy(fontSize = size * 0.8f, lineHeight = size * 0.98f), color = Color(0xFF1D1A15), textAlign = TextAlign.Center, maxLines = if (small) 3 else 3, overflow = TextOverflow.Ellipsis)
             if (!small && !byline.isNullOrBlank()) Text(byline, style = Rhy.type.meta.copy(fontSize = 9.sp), color = cloth, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
         }
     }
@@ -203,4 +203,37 @@ private fun Sprig(color: Color) {
             }
         }
     }
+}
+
+
+/**
+ * A cover's title: shrunk (to no less than 55%) until its longest word fits the cover's width, so a
+ * word is never broken across lines ("MIDDLEMAR / CH"); only then may the words wrap.
+ */
+@Composable
+private fun CoverTitle(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    textAlign: TextAlign = TextAlign.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    modifier: Modifier = Modifier,
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth
+        val fitted = androidx.compose.runtime.remember(text, style, room) { fitLongestWord(text, style, room) { s -> measurer.measure(s.first, style = s.second, maxLines = 1, softWrap = false).size.width } }
+        Text(text, style = fitted, color = color, textAlign = textAlign, maxLines = maxLines, overflow = overflow)
+    }
+}
+
+/** [style] scaled down just enough that the widest word of [text] is at most [room] px wide (floor 55%). */
+internal fun fitLongestWord(text: String, style: androidx.compose.ui.text.TextStyle, room: Int, widthOf: (Pair<String, androidx.compose.ui.text.TextStyle>) -> Int): androidx.compose.ui.text.TextStyle {
+    if (room <= 0 || room == androidx.compose.ui.unit.Constraints.Infinity) return style
+    val longest = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.maxByOrNull { widthOf(it to style) } ?: return style
+    val w = widthOf(longest to style)
+    if (w <= room) return style
+    val k = (room.toFloat() / w * 0.98f).coerceAtLeast(0.55f)
+    return style.copy(fontSize = style.fontSize * k, lineHeight = if (style.lineHeight != androidx.compose.ui.unit.TextUnit.Unspecified) style.lineHeight * k else style.lineHeight)
 }

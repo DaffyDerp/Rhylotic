@@ -73,20 +73,21 @@ class LargeTextFitTest {
 
     // ------------------------------------------------------------------ 1. Capture, recording
 
-    /** The timer under "Stop recording" was cut off at the button's bottom: now the button holds every line. */
+    /** The timer under "Stop recording" was cut off, then wrapped; now: "Stop" and the timer in its own slot, one line, inside the button. */
     @Test fun stopRecordingHoldsItsTimer() {
         show { com.daffyderp.rhylotic.feature.notes.CaptureContent("", false, emptyList(), 17_000, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) }
         val label = compose.onNodeWithTag("capture-stop-label", useUnmergedTree = true)
-        val text = label.layout().layoutInput.text.text
-        assertTrue(text, text.endsWith("0:17"))
+        val timer = compose.onNodeWithTag("capture-stop-timer", useUnmergedTree = true)
+        assertEquals("at 2.0 the label is just Stop", "Stop", label.layout().layoutInput.text.text)
+        assertEquals("0:17", timer.layout().layoutInput.text.text)
         assertWhole("the stop label", label)
+        assertWhole("the timer", timer)
+        assertEquals("the label is one line", 1, label.layout().lineCount)
         val button = bounds("capture-stop")
-        val l = bounds("capture-stop-label")
+        val l = bounds("capture-stop-label"); val t = bounds("capture-stop-timer")
         assertTrue("the label ($l) is inside the button ($button)", button.holds(l))
-        // "recording" and the timer are bound, so a wrap leaves "Stop" and "recording 0:17", never the timer alone.
-        val layout = label.layout()
-        assertEquals("the timer is on the line with “recording”", layout.getLineForOffset(text.indexOf("recording")), layout.getLineForOffset(text.indexOf("0:17")))
-        // And on a 640dp phone the whole button shows without scrolling.
+        assertTrue("the timer ($t) is inside the button ($button)", button.holds(t))
+        assertTrue("label and timer side by side", l.right <= t.left + 0.5f && kotlin.math.abs(l.center.y - t.center.y) < 4f)
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertTrue("the button ($button) is on the screen ($screen)", screen.holds(button))
     }
@@ -145,11 +146,12 @@ class LargeTextFitTest {
         }
         // The review's case: The lighthouse keeps its name, just not under the chip.
         assertTrue("The lighthouse is named ($names)", "The lighthouse" in names)
-        // The card's "Linked with 5 notes" keeps the number with its noun.
-        val linked = compose.onNode(hasText("Linked with", substring = true), useUnmergedTree = true).layout()
-        val t = linked.layoutInput.text.text
-        val n = Regex("\\d+").find(t)!!.range.first
-        assertEquals("“$t”: the number and “notes” on one line", linked.getLineForOffset(n), linked.getLineForOffset(t.indexOf("note")))
+        // At large text the note's card is one compact row, leaving the chart most of the canvas.
+        val card = bounds("web-card-compact")
+        assertTrue("the chart keeps most of the canvas (card ${card.height}px of ${canvas.height}px)", card.height < canvas.height * 0.3f)
+        // One row: Open sits beside the name, not under it.
+        val open = compose.onNode(hasText("Open") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("Open ($open) is on the card's one row ($card)", card.holds(open) && open.top < card.center.y && open.bottom > card.center.y)
     }
 
     // ------------------------------------------------------------------ 5. Editor, template

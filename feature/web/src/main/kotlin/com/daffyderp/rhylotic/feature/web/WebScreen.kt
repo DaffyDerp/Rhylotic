@@ -39,6 +39,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -125,7 +127,9 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
     RhyScaffold(
         topBar = {
             RhyTopBar(
-                title = { Text(if (aroundOnly && focusTitle != null) "Around $focusTitle" else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // Around a note, the bar names the note; the selected "Around this note" chip says the rest
+                // ("Around Character notes" was cut to "Around Char…" at large text).
+                title = { Text(if (aroundOnly && focusTitle != null) focusTitle else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { onBack?.let { b -> IconButton(onClick = b) { Icon(RhyIcons.Back, contentDescription = "Back") } } },
                 actions = {
                     if (shown != null && !shown.first.isEmpty) {
@@ -226,6 +230,18 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
 private fun SelectionCard(title: String, links: Int, onOpen: () -> Unit, onCentre: () -> Unit, modifier: Modifier = Modifier) {
     val s = Rhy.spacing
     val p = Rhy.palette
+    // At large text the card is one row (name, Open, Centre as an icon), so the chart keeps its room:
+    // the full card took about 45% of the canvas at 2.0.
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
+        RhyCard(modifier.fillMaxWidth().navigationBarsPadding().padding(s.gutter).testTag("web-card-compact"), lifted = true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { contentDescription = "$title, linked with $links ${if (links == 1) "note" else "notes"}" })
+                RhyButton(onClick = onOpen, modifier = Modifier.padding(start = s.sm)) { Text("Open") }
+                IconButton(onClick = onCentre) { Icon(RhyIcons.Focus, contentDescription = "Centre on $title") }
+            }
+        }
+        return
+    }
     RhyCard(modifier.fillMaxWidth().navigationBarsPadding().padding(s.gutter), lifted = true) {
         // A no-break space keeps the number with its noun ("LINKED WITH 5 / NOTES" broke at 2.0x).
         Text(if (links == 1) "Linked with 1\u00A0note" else "Linked with $links\u00A0notes", style = Rhy.type.meta, color = p.inkSoft)
