@@ -1,0 +1,61 @@
+# Writing tools 1: the dictionary and thesaurus. A long press selects a word; Look up in the
+# selection menu opens its definitions, examples, synonyms and opposites (offline, WordNet 3.0);
+# a synonym tapped takes the word's place, keeping its capital, and one Undo takes it back.
+# Weakest point: the floating toolbar may put Look up behind its own overflow (⋮); the flow opens
+# it when Look up isn't showing. The note holds one word so the long press can only select it.
+appId: com.daffyderp.rhylotic
+name: "60 Look up: definitions, synonyms, a synonym in place, Undo"
+tags: [journey, writing-tools]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Letters"
+- tapOn:
+    id: "editor"
+- inputText: "Happy"
+- hideKeyboard
+- longPressOn:
+    id: "editor"
+- runFlow:
+    when:
+      notVisible: "Look up"
+    commands:
+      - tapOn: "More options"
+- tapOn: "Look up"
+- extendedWaitUntil:
+    visible:
+      id: "look-up"
+    timeout: 10000
+- assertVisible: "Enjoying or showing or marked by joy or pleasure\\."
+- assertVisible: "“a happy smile”"
+- assertVisible: "unhappy"
+- takeScreenshot: 60-look-up
+- scrollUntilVisible:
+    element: "glad"
+    direction: DOWN
+- tapOn: "glad"
+- assertNotVisible:
+    id: "look-up"
+- assertVisible: "(?s).*Glad.*"
+- tapOn: "Undo"
+- assertVisible: "(?s).*Happy.*"
+# A form of a word finds its base; a word not in the dictionary offers nearby ones.
+- tapOn:
+    id: "editor"
+- eraseText: 10
+- inputText: "geese"
+- hideKeyboard
+- longPressOn:
+    id: "editor"
+- runFlow:
+    when:
+      notVisible: "Look up"
+    commands:
+      - tapOn: "More options"
+- tapOn: "Look up"
+- extendedWaitUntil:
+    visible: "From “geese”\\..*"
+    timeout: 10000
+- assertVisible: "goose"

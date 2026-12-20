@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -226,6 +227,9 @@ fun RhyActionChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
+    /** What a tap does, as TalkBack says it ("Use glad"), and other things it can do. */
+    onClickLabel: String? = null,
+    actions: List<androidx.compose.ui.semantics.CustomAccessibilityAction> = emptyList(),
 ) {
     val p = Rhy.palette
     val interaction = remember { MutableInteractionSource() }
@@ -237,7 +241,8 @@ fun RhyActionChip(
                 .pressScale(interaction, 0.96f)
                 .raisedSurface(p, RhyShapes.pill, color = p.page)
                 .clip(RhyShapes.pill)
-                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                .then(if (actions.isEmpty()) Modifier else Modifier.semantics { customActions = actions })
+                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
                 .padding(start = if (leadingIcon != null) 12.dp else 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,

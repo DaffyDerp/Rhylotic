@@ -371,7 +371,7 @@ All live in `core:designsystem` and are the only versions used.
   writing opens in Write again with the cursor where it was left (kept on the phone, never for a
   locked note); one left in Read, or opened from a search or a template, opens as before.
 - **The More menu while writing:** the writing tools first, in the order a draft needs them (Find and
-  replace, Outline, Research, Word goal…, Focus mode, Typewriter scrolling, Full screen, Version
+  replace, Outline, Research, Word goal…, Writing tools, Writing session…, Focus mode, Typewriter scrolling, Full screen, Version
   history, comments, table, Copy link to this paragraph), then the note's housekeeping (pin, cover,
   Show in Web, print, lock, template, Move to trash).
 - **Undo and Redo:** beside the view switch while writing; they walk the writing view's own
@@ -600,7 +600,7 @@ All live in `core:designsystem` and are the only versions used.
   a globe in `inkSoft`, the title in the accent (two lines at most), the description in body
   `inkSoft` (three lines), the site in small caps; the whole card opens the page.
 - **Selection menu:** with words selected, the platform's floating menu (Cut, Copy, Paste,
-  Select all) gains the writing tools, in this order: Format, Link to a note, Make it a task,
+  Select all) gains the writing tools, in this order: Format, Look up, Link to a note, Make it a task,
   Comment, Copy as Markdown, Search for it (what doesn't fit goes behind the menu's own overflow).
   The selection is kept through each: Format opens a slip over the format bar (FORMAT in small
   caps, then Bold, Italic, Underline, Strikethrough, Highlight and Code as named action chips that
@@ -927,6 +927,66 @@ All live in `core:designsystem` and are the only versions used.
   "Keep a snapshot of now…" under the caption and "Name this version…" in a version's compare view.
   A named version leads its row with a small gilt flag and its name in medium weight, the date and
   "kept for good" in small caps under it; named versions are never pruned.
+
+### Writing depth (section 4b)
+- **Look up (dictionary and thesaurus):** the selection menu's Look up opens a sheet (the note, its
+  caret and Undo stay under it): LOOK UP in small caps, the word as the dictionary has it in the
+  display cut ("goose" for "geese", with "From “geese”." in caption italics under it), and while it
+  can replace the selection "Tap a synonym to put it in place of “Happy”." Then each part of speech
+  under an overline with its count (ADJECTIVE · 4 SENSES), most used part first; each sense numbered
+  in small tabular figures, its definition in the reading face at 16 sp (capitalised, a full stop),
+  its example in caption italics in curly quotes, its synonyms as raised action chips that wrap, and
+  OPPOSITE in small caps before its antonyms' chips. Five senses show, then "Show all 41" (ink text
+  button). A chip puts its word in place of the selected one, capitalised as that word was ("Glad"
+  for "Happy"), the punctuation and a possessive's 's left as they were: one Undo step; TalkBack
+  says "Use “glad”" and offers Look up glad. "See also" chips (a form that is a word too: "running"
+  and "run") and Nearby chips (a word not found) look that word up in the sheet, a back arrow beside
+  LOOK UP walking back. WordNet's credit closes it in 13 sp caption `inkSoft`. Looked up off the main
+  thread ("Looking up “quiet”…" meanwhile) in WordNet 3.0, shipped as a 3.7 MB block-compressed
+  asset (`tools/dictionary/build_wordnet.py`), its licence in `assets/licenses`.
+
+- **Writing tools (readability and most used words):** More → Writing tools (after Word goal…), or
+  Note info's "Readability and most used words" (ink text button under Length), opens a sheet set as
+  Note info is: "Writing tools" in Title 2, the note's title in caption italics. READABILITY: the
+  Flesch reading ease (0–100, clamped) in Display figures with its plain name beside it in Title 3
+  ("Plain English", "Fairly difficult": Flesch's own bands) over "Flesch reading ease, out of 100" in
+  caption; a forest hairline scale with a dot where the note sits, HARD and EASY under its ends;
+  one caption saying higher is easier and the Flesch–Kincaid grade in words ("the level of a
+  9th-grade reader"); then facts as a colophon: Sentences, Average sentence, Average word (letters ·
+  syllables), Longest sentence. LONG SENTENCES · N: a body line ("2 sentences run over 25 words."),
+  OVER in small caps, chips for 20, 25, 30 and 40 (tabular) and WORDS after them (the line kept while the app runs), and
+  "Highlight long sentences" (ink). MOST USED WORDS: a caption, then rows (48 dp) of the word in the
+  reading face with "12 times" in small caps at the end over a 3 dp forest share line, twelve then
+  "Show more" (to 40). Only prose counts (front matter, code, maths, tables, headings, link addresses,
+  tags and marks are left out; each list item and paragraph ends a sentence). Worked out off the main
+  thread ("Reading the note…" meanwhile). A word's row closes the sheet and opens find on it (Whole
+  words). Highlight closes it, switches to Write if need be, and marks the long sentences with find's
+  wash (the current one stronger), under a slip in find's place: LONG SENTENCES in small caps over
+  "1 of 3, over 25 words" (tabular), Previous and Next (chevrons) and Stop highlighting (×); Back
+  closes it, as opening find does. The marks move with each edit and are found again when typing
+  pauses (600 ms), off the main thread.
+
+- **Writing sessions:** More → Writing session… (after Writing tools; "End writing session" while one
+  runs in this note) opens a slip under the bar, as the word goal's: WRITING SESSION in small caps, a
+  caption ("A timer, a word target, or both. It keeps time if you leave the app."), TIMER and WORD
+  TARGET in small caps over rows of chips (None, 15/25/45/60 min, Other; None, 250, 500, 1,000,
+  2,000, Other), Other opening a `RhyTextField` for the number; Cancel in ink and Start session in the
+  accent, wrapping at large text; the slip scrolls within 72% of the window. 25 minutes and no target
+  to begin with. While it runs, under the goal line, a quiet line: a 3 dp `forest` hairline of how
+  far along it is (by time, or by words without a timer) on a faint track, then a `DotLine` in
+  small-caps tabular figures ("Session · 13 min left · 180 of 500 words"; "Session paused" when
+  paused), Pause (or Resume) and End as ink text buttons at its end (under it at large text). The
+  clock moves every 5 s (each second in the last minute); the words are the count taken when typing
+  pauses, so typing never waits on it. When the timer runs out (or, with no timer, the target is met)
+  a slip in the same place: SESSION DONE, "312 words in 25 min" in Title 2, a `DotLine` of the pace
+  ("12 words a minute"), the target and the timer, one gentle caption sentence, then Another session
+  (ink) and Done (accent); a goal met gives a confirm haptic, nothing louder. The session is kept on
+  the phone as it changes (its time the wall clock's), so it outlives leaving the app and the app
+  being killed; one whose timer ran out while away ends, capped at its timer, when its note opens.
+  Statistics gains WRITING SESSIONS after the chart: this week's count, time and words as an ink
+  `DotLine`, the best pace in caption, then the last five, each its note's title in body over a
+  small-caps `DotLine` (Today 09:30 · 25 min · 312 words · 12 a minute · Goal met); before any, a
+  caption saying where sessions start.
 
 ## 7. Motion
 

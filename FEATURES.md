@@ -345,7 +345,6 @@ dead control (none of these has a button today).
 
 - Notes list: "notes without tags or links" as a smart folder rule.
 - Editor: per-note line spacing and paper texture (font, size and width are in).
-- Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability (branch `writing`, in progress).
 
 Added on `next` after the audit, each with through-app tests (rows below): the attachments manager, statistics, Markdown/Obsidian import, reminders on any note, the crash catcher and Send feedback.
 
@@ -355,14 +354,17 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 |---|---|---|---|
 | Settings → Markdown and Obsidian → Import a vault or folder… | A .zip becomes a folder; links, tags, pictures kept; a report of Added / Updated / Skipped / Read with care | Works | **app:** `MarkdownImportThroughAppTest`; unit: `MarkdownVaultImportTest`; flow 16 |
 | Settings → Storage → Attachments; a note's More → Attachments | Filters, Open, Rename, Delete with Undo, Used in | Works | **app:** `AttachmentsThroughAppTest`; flow 17 |
-| Notes → More → Statistics | This week, today, streaks, 30 days, totals per folder and manuscript | Works | **app:** `StatisticsThroughAppTest`; flow 18 |
+| Notes → More → Statistics | This week, today, streaks, 30 days, writing sessions, totals per folder and manuscript | Works | **app:** `StatisticsThroughAppTest`; flow 18 |
 | Insert menu: + on the bar or `/` at a line's start (image, camera, file, audio, table, callout, divider, date, toggle, maths, link card, embed, template, sketch) | Filters as you type; one edit | Works | **app:** `InsertMenuThroughAppTest`; unit: `InsertPartsTest`, `SketchTest`; flow 41 |
 | Sketch sheet: pen, pencil, highlighter, eraser, five inks, pressure, undo/redo; Edit sketch | Saved as a picture plus strokes | Works | **app:** `InsertMenuThroughAppTest`; unit: `SketchTest`; flow 41 (no stylus pressure in Maestro) |
 | Selection menu: Format, Link to a note, Make it a task, Comment, Copy as Markdown, Search for it | Keeps the selection | Works | **app:** `SelectionMenuThroughAppTest`; flow 42 |
-| More → Note info | Dates, folder, tags, length, reading time, links both ways, attachments, versions | Works | **app:** `NoteInfoThroughAppTest`; flow 43 |
+| More → Note info | Dates, folder, tags, length, reading time, links both ways, attachments, versions; Readability and most used words (the Writing tools sheet) | Works | **app:** `NoteInfoThroughAppTest`; flow 43 |
 | Settings → Help and customising → Customise: swipes, dock order, format bar order and hidden tools | Each with a live preview and a reset | Works | **app:** `CustomiseThroughAppTest`, `FormatBarThroughAppTest`; flow 21 |
-| Settings → Help: searchable guides with Try it; first-time hints; Show tips again | 44 guides written from the app | Works | **app:** `FeelThroughAppTest`; unit: `HelpGuidesTest` (every place a guide names exists); flow 22 |
+| Settings → Help: searchable guides with Try it; first-time hints; Show tips again | 47 guides written from the app | Works | **app:** `FeelThroughAppTest`; unit: `HelpGuidesTest` (every place a guide names exists); flow 22 |
 | Empty states with a tip (blank page with Try a sample note, empty folder, search, Tasks, Trash, Activity, Attachments, Statistics, collection, manuscript, research, Web) | Teach the next step | Works | **app:** `FeelThroughAppTest` (blank page, folder, Trash); the rest screen-level: `MakeItYoursScreenshotTest`; flow 22 |
+| Selection menu → Look up: the word's senses by part of speech (definition, example, synonyms, opposites), offline from WordNet 3.0; See also and Nearby words; a synonym tapped takes the word's place (its capital and punctuation kept) | One Undo step | Works | **app:** `LookUpThroughAppTest` (2 tests: look up, replace, Undo; a form finds its base, nothing found offers nearby words); unit: `DictionaryTest` (the shipped asset, its size, look-ups), `LookUpRangeTest`; flow 60 |
+| More → Writing tools (and Note info → Readability and most used words): Flesch reading ease with its name and the Flesch–Kincaid grade, sentences, average sentence and word, longest sentence; long sentences over 20/25/30/40 words; most used words (common words left out) | Highlight long sentences marks them in the text (a slip steps through them, the marks move with edits); a word's row opens find on it | Works | **app:** `WritingToolsThroughAppTest` (2 tests); unit: `WritingAnalysisTest` (9 tests: prose only, offsets, lists, quotes, syllables, scores); flow 61 |
+| More → Writing session… (timer and/or word target, chips or Other), the session line (time left, words added, Pause/Resume, End), the summary (words, time, pace; Another session, Done), End writing session; Statistics → Writing sessions | Kept on the phone as it changes: survives leaving the app and the process being killed; a timer run out while away ends with its summary | Works | **app:** `WritingSessionThroughAppTest` (3 tests: start, count, pause, end, Statistics; process death; timer run out while away), `WritingSessionKeystrokeTest` (no extra allocation per keystroke on an 8,000-word note); unit: `WritingSessionTest` (7 tests); flow 62 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
 ## Depth (section 4b, branch `depth`)
@@ -395,7 +397,7 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 
 | Status | Rows |
 |---|---|
-| Works | 228 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
+| Works | 231 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
 | Missing | 0 rows in the tables; the brief's remaining features are the list just above |

@@ -71,7 +71,7 @@ class SelectionMenuThroughAppTest {
         app.select("fresh")
         val (m, _) = menu()
         val titles = (0 until m.size()).map { m.getItem(it).title.toString() }
-        assertEquals(listOf("Format", "Link to a note", "Make it a task", "Comment", "Copy as Markdown", "Search for it"), titles)
+        assertEquals(listOf("Format", "Look up", "Link to a note", "Make it a task", "Comment", "Copy as Markdown", "Search for it"), titles)
     }
 
     @Test fun copyLinkTaskAndFormatActOnTheSelection() {

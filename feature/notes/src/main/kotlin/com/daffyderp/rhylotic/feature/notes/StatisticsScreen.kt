@@ -77,6 +77,8 @@ data class Statistics(
     val words: Int,
     val folders: List<FolderWords>,
     val manuscripts: List<ManuscriptWords>,
+    /** Writing sessions done, newest first. */
+    val sessions: List<com.daffyderp.rhylotic.core.model.WritingSession.Record> = emptyList(),
 ) {
     companion object {
         const val CHART_DAYS = 30
@@ -98,21 +100,22 @@ data class Statistics(
             }.sortedWith(compareByDescending<FolderWords> { it.words }.thenBy { it.id == null }.thenBy { it.name.lowercase() })
         }
 
-        fun from(stats: WritingStats, today: LocalDate, notes: List<Pair<String?, Int>>, folders: List<Folder>, manuscripts: List<ManuscriptWords>) = Statistics(
+        fun from(stats: WritingStats, today: LocalDate, notes: List<Pair<String?, Int>>, folders: List<Folder>, manuscripts: List<ManuscriptWords>, sessions: List<com.daffyderp.rhylotic.core.model.WritingSession.Record> = emptyList()) = Statistics(
             today = today, days = stats.lastDays(CHART_DAYS, today), todayWords = stats.wordsOn(today), thisWeek = stats.thisWeek(today),
             currentStreak = stats.streak(today), longestStreak = stats.longestStreak(),
             notes = notes.size, words = notes.sumOf { it.second }, folders = folderTotals(notes, folders), manuscripts = manuscripts.sortedByDescending { it.words },
+            sessions = sessions.sortedByDescending { it.endedAt },
         )
 
         /** Counted off the main thread: every note's words, each manuscript's draft. */
-        suspend fun load(data: DataContainer, stats: WritingStats, today: LocalDate = LocalDate.now()): Statistics = withContext(Dispatchers.Default) {
+        suspend fun load(data: DataContainer, stats: WritingStats, today: LocalDate = LocalDate.now(), sessions: List<com.daffyderp.rhylotic.core.model.WritingSession.Record> = emptyList()): Statistics = withContext(Dispatchers.Default) {
             val notes = data.notes.activeNotes.first().map { it.folderId to Markdown.wordCount(it.body) }
             val folders = data.notes.folderList.first()
             val books = data.manuscripts.manuscripts.first().mapNotNull { f ->
                 val st = data.manuscripts.state(f.id).first() ?: return@mapNotNull null
                 ManuscriptWords(f.id, f.name, st.planned.words, st.plan.target)
             }
-            from(stats, today, notes, folders, books)
+            from(stats, today, notes, folders, books, sessions)
         }
     }
 }
@@ -122,7 +125,10 @@ data class Statistics(
 fun StatisticsScreen(onBack: () -> Unit) {
     val data = dataContainer()
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val stats by produceState<Statistics?>(null) { value = Statistics.load(data, WritingStats.load(context)) }
+    val stats by produceState<Statistics?>(null) {
+        val sessions = withContext(Dispatchers.IO) { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.history(context) }
+        value = Statistics.load(data, WritingStats.load(context), sessions = sessions)
+    }
     StatisticsContent(stats, onBack)
 }
 
@@ -165,6 +171,8 @@ fun StatisticsContent(stats: Statistics?, onBack: () -> Unit = {}, initialSelect
             }
 
             WordsPerDay(stats, initialSelected)
+
+            Sessions(stats)
 
             Column(verticalArrangement = Arrangement.spacedBy(s.xs)) {
                 RhySectionLabel("All notes")
@@ -301,3 +309,56 @@ private fun WordsPerDay(stats: Statistics, initialSelected: LocalDate?) {
 }
 
 private fun plural(n: Int, word: String) = "%,d %s".format(n, if (n == 1) word else word + "s")
+
+/** How many recent sessions are listed. */
+private const val SESSIONS_LISTED = 5
+
+/**
+ * WRITING SESSIONS: this week's in one line (how many, how long, how many words), the best pace,
+ * then the last few sessions, each its note's title in the reading face over a dot line of when,
+ * how long, how many words and the pace. Before any, a caption says where sessions start.
+ */
+@Composable
+private fun Sessions(stats: Statistics) {
+    val pal = Rhy.palette
+    val s = Rhy.spacing
+    val meta = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum")
+    Column(Modifier.testTag("stats-sessions"), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+        RhySectionLabel("Writing sessions")
+        if (stats.sessions.isEmpty()) {
+            Text("Start one from a note's More options → Writing session…, with a timer, a word target or both.", style = Rhy.type.caption, color = pal.inkSoft)
+            return@Column
+        }
+        val zone = java.time.ZoneId.systemDefault()
+        val monday = stats.today.minusDays((stats.today.dayOfWeek.value - 1).toLong())
+        val week = stats.sessions.filter { !java.time.Instant.ofEpochMilli(it.endedAt).atZone(zone).toLocalDate().isBefore(monday) }
+        DotLine(
+            listOf(
+                if (week.size == 1) "1 this week" else "${week.size} this week",
+                com.daffyderp.rhylotic.core.model.WritingSession.duration(week.sumOf { it.durationMs }),
+                plural(week.sumOf { it.words }, "word"),
+            ),
+            style = meta, color = pal.ink, modifier = Modifier.testTag("stats-sessions-week"),
+        )
+        stats.sessions.maxByOrNull { it.pace }?.takeIf { it.pace > 0 }?.let { best ->
+            Text("Best pace: ${best.pace} ${if (best.pace == 1) "word" else "words"} a minute", style = Rhy.type.caption, color = pal.inkSoft)
+        }
+        val time = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+        val day = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+        stats.sessions.take(SESSIONS_LISTED).forEach { r ->
+            val at = java.time.Instant.ofEpochMilli(r.endedAt).atZone(zone)
+            val d = at.toLocalDate()
+            val whenLabel = when (d) { stats.today -> "Today"; stats.today.minusDays(1) -> "Yesterday"; else -> d.format(day) } + " " + at.format(time)
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}.testTag("stats-session")) {
+                Text(r.noteTitle.ifBlank { "Untitled" }, style = MaterialTheme.typography.bodyLarge, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                DotLine(
+                    listOfNotNull(
+                        whenLabel, com.daffyderp.rhylotic.core.model.WritingSession.duration(r.durationMs), plural(r.words, "word"),
+                        if (r.pace > 0) "${r.pace} a minute" else null, if (r.reached) "Goal met" else null,
+                    ),
+                    style = meta, color = pal.inkSoft,
+                )
+            }
+        }
+    }
+}

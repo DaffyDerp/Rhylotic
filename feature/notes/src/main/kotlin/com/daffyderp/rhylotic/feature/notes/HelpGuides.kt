@@ -114,10 +114,32 @@ object HelpGuides {
             "Select words and a menu offers more than copy and paste.",
             listOf(
                 "Hold a word to select it, then drag the handles.",
-                "Format opens the format tools for the selection; Link to a note makes it a [[link]]; Make it a task turns the line into a task.",
+                "Format opens the format tools for the selection; Look up opens the dictionary; Link to a note makes it a [[link]]; Make it a task turns the line into a task.",
                 "Comment adds a comment on the words; Copy as Markdown keeps their marks; Search for it looks for them in every note.",
             ),
             HelpTry.NEW_NOTE, "selection menu copy markdown comment search task link",
+        ),
+        HelpGuide(
+            "look-up", WRITING, "Dictionary and thesaurus",
+            "Definitions, examples, synonyms and opposites for a word, without the internet.",
+            listOf(
+                "Hold a word to select it, then choose Look up in the menu that appears (it may be behind the menu's ⋮).",
+                "Each sense is numbered under its part of speech, with an example and its synonyms beneath.",
+                "Tap a synonym to put it in place of the word you selected. Undo puts the word back.",
+                "A word not in the dictionary offers nearby words to look up instead.",
+            ),
+            HelpTry.NEW_NOTE, "define definition meaning synonym antonym opposite thesaurus wordnet word",
+        ),
+        HelpGuide(
+            "writing-tools", WRITING, "Readability and repeated words",
+            "See how easy a note is to read, find its long sentences and the words you lean on.",
+            listOf(
+                "In a note, open More options → Writing tools (or Note info → Readability and most used words).",
+                "The score is Flesch reading ease: higher is easier, 60 and above suits most readers.",
+                "Choose how long counts as long, then Highlight long sentences to mark them in the text; the arrows step through them.",
+                "Most used words leaves out common ones; tap a word to find every place it stands.",
+            ),
+            HelpTry.NEW_NOTE, "readability flesch kincaid grade long sentences word frequency repeated words overused style",
         ),
         HelpGuide(
             "note-info", WRITING, "Note info",
@@ -180,6 +202,17 @@ object HelpGuides {
                 "Full screen hides the system bars.",
             ),
             null, "distraction free typewriter word count target",
+        ),
+        HelpGuide(
+            "sessions", WRITING, "Writing sessions",
+            "Write against a timer, a word target or both, Pomodoro-style.",
+            listOf(
+                "In a note, open More options → Writing session…, choose a timer (25 min, say), a word target, or both, then Start session.",
+                "A quiet line under the title shows the time left and the words added; Pause and Resume as you need.",
+                "It keeps time if you leave the app. When the time is up (or, with no timer, the words are written), a summary shows the words, time and pace.",
+                "End finishes early. Every session is kept: see More → Statistics on the notes list.",
+            ),
+            HelpTry.STATISTICS, "pomodoro timer sprint word target session focus pace",
         ),
         HelpGuide(
             "versions", WRITING, "Version history",
