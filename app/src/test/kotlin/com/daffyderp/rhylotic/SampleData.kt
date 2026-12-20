@@ -23,7 +23,7 @@ object SampleData {
     private const val H = 3_600_000L
 
     val folders = listOf(
-        Folder("f1", "Garden journal", null, 0, now),
+        Folder("f1", "Novel drafts", null, 0, now),
         Folder("f2", "Reading", null, 0, now),
         Folder("f3", "Letters", null, 0, now),
     )
@@ -37,7 +37,7 @@ object SampleData {
         - [ ] Order *Digitalis* seed
         - [ ] Mend the gate
 
-        > The garden is a love song, a duet between a human being and Mother Nature.
+        > Every draft is a map of an island you have not found yet.
 
         | Plant | Sown | Spacing |
         | --- | --- | --- |
@@ -50,9 +50,9 @@ object SampleData {
     """.trimIndent()
 
     val notes = listOf(
-        Note("n1", "The north bed", body, null, emptyList(), pinned = true, favorite = false, createdAt = now - 90 * H, updatedAt = now - 2 * H, inlineTags = listOf("garden")),
+        Note("n1", "The north bed", body, null, emptyList(), pinned = true, favorite = false, createdAt = now - 90 * H, updatedAt = now - 2 * H, inlineTags = listOf("novel")),
         Note("n2", "Letters to send", "Write to Aunt May about the move. Thank-you note for the knife sharpening customers.", null, listOf("people"), false, false, now - 30 * H, now - 5 * H),
-        Note("n3", "Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium (trailing)\n- Calendula", null, emptyList(), false, false, now - 200 * H, now - 26 * H, inlineTags = listOf("garden", "spring")),
+        Note("n3", "Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium (trailing)\n- Calendula", null, emptyList(), false, false, now - 200 * H, now - 26 * H, inlineTags = listOf("novel", "research")),
         Note("n4", "Reading notes: The Name of the Rose", "Adso's account of the library; the labyrinth as a map of the world's knowledge.", null, emptyList(), false, false, now - 400 * H, now - 80 * H),
         Note("n5", "", "A thought with no title yet, scribbled on the bus home.", null, emptyList(), false, false, now - 500 * H, now - 300 * H),
         Note("n6", "Frost dates", "Last frost around mid-April. First frost early October.", null, emptyList(), false, false, now - 900 * H, now - 900 * H),
@@ -62,16 +62,16 @@ object SampleData {
         NoteSummary(it.id, it.title, Markdown.preview(it.body, NoteSummary.PREVIEW_CHARS, title = it.title), it.folderId, it.pinned, it.createdAt, it.updatedAt, it.allTags)
     }
 
-    val tags = listOf(TagCount("garden", 14), TagCount("reading", 9), TagCount("people", 4), TagCount("spring", 3), TagCount("work", 2))
+    val tags = listOf(TagCount("novel", 14), TagCount("reading", 9), TagCount("people", 4), TagCount("research", 3), TagCount("work", 2))
     val list = NotesListState(loading = false, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size, tags = tags)
-    val tagFiltered = list.copy(tagFilter = "garden")
+    val tagFiltered = list.copy(tagFilter = "novel")
     val searching = list.copy(query = "foxglove")
     val searchResults = listOf(
         summaries[0].copy(preview = "…Moved the \u0001foxgloves\u0002 to the shade by the wall. See Seed list…"),
         summaries[2].copy(preview = "\u0001Foxglove\u0002 Sweet pea Nasturtium (trailing) Calendula"),
         summaries[5].copy(title = "Foxglove care", preview = "…keep \u0001foxgloves\u0002 out of full sun after June…"),
     )
-    val recent = list.copy(recentSearches = listOf("foxglove", "frost dates", "letters", "#garden moss"))
+    val recent = list.copy(recentSearches = listOf("foxglove", "frost dates", "letters", "#novel ferry"))
     val scoped = list.copy(query = "foxglove", folderId = "f1", recentSearches = emptyList())
     val listLoading = NotesListState(loading = true)
     val listEmpty = NotesListState(loading = false)
@@ -90,7 +90,7 @@ object SampleData {
     val editorMissing = EditorState(loading = false, missing = true)
     val backlinks = listOf(notes[2], notes[5])
 
-    /** A believable garden-and-reading web: two clusters joined through "Seed list". */
+    /** A believable novel-and-reading web: two clusters joined through "Seed list". */
     val web: com.daffyderp.rhylotic.core.data.WebGraph by lazy {
         val titles = listOf(
             "The north bed", "Seed list", "Frost dates", "Foxglove care", "Sweet pea trial", "Compost", "Wall border", "Herb spiral",
@@ -100,8 +100,8 @@ object SampleData {
         val e = listOf(0 to 1, 0 to 2, 0 to 3, 1 to 4, 1 to 21, 2 to 21, 3 to 6, 5 to 23, 0 to 5, 6 to 7, 7 to 1, 8 to 2, 9 to 5, 10 to 11,
             10 to 8, 12 to 13, 13 to 14, 14 to 15, 15 to 12, 16 to 13, 12 to 1, 17 to 18, 17 to 20, 19 to 20, 21 to 22, 22 to 23, 21 to 0)
         val deg = IntArray(titles.size).also { d -> e.forEach { (a, b) -> d[a]++; d[b]++ } }
-        // Folders, as the Web colours them: the garden journal, reading, letters and the shop.
-        val folder = { i: Int -> when (i) { in 0..11, in 21..23 -> "garden"; in 12..16 -> "reading"; 17, 18 -> "letters"; else -> "shop" } }
+        // Folders, as the Web colours them: the novel drafts, reading, letters and the shop.
+        val folder = { i: Int -> when (i) { in 0..11, in 21..23 -> "novel"; in 12..16 -> "reading"; 17, 18 -> "letters"; else -> "shop" } }
         com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i], folder(i)) }, e)
     }
     fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() })

@@ -633,7 +633,7 @@ class NotesBarsUiTest {
     }
 
     /**
-     * At double text size every folder's name is whole (no "Garden jour…"): the chips stay one row,
+     * At double text size every folder's name is whole (no "Novel dra…"): the chips stay one row,
      * which scrolls to the rest, so the notes still get the first screen.
      */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
@@ -641,7 +641,7 @@ class NotesBarsUiTest {
     @Test fun folderChipsShowWholeNamesAtDoubleTextSize() {
         show()
         val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
-        for (name in listOf("Garden journal", "Reading", "Letters", "New folder")) {
+        for (name in listOf("Novel drafts", "Reading", "Letters", "New folder")) {
             compose.onNodeWithTag("folder-chips").performScrollToNode(hasText(name))
             val node = compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("folder-chips")), useUnmergedTree = true)
             val l = node.layout()

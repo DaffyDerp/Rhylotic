@@ -21,8 +21,8 @@ class TagRenameUiTest {
         var renaming: String? = null
         var picked: String? = null
         compose.setContent { RhyloticTheme { TagSheetContent(SampleData.tags, selected = null, onPick = { picked = it }, onRename = { renaming = it }) } }
-        compose.onNodeWithContentDescription("Rename #garden").performClick()
-        assertEquals("garden", renaming)
+        compose.onNodeWithContentDescription("Rename #novel").performClick()
+        assertEquals("novel", renaming)
         assertEquals(null, picked) // the pencil doesn't also filter
     }
 }
