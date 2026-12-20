@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import com.daffyderp.rhylotic.core.datastore.FolderViewStore
 import com.daffyderp.rhylotic.core.model.NoteView
@@ -82,6 +83,7 @@ class NotesListViewModel(
     private val manualOrder: Flow<List<String>?> = combine(folderId, tagFilter, notes.folderList) { f, t, _ -> f.takeIf { t == null } }
         .mapLatest { f -> f?.let { manuscripts?.noteOrder(it) } }
         .distinctUntilChanged()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /** This place's own sort and view, else All notes' sort (the app's setting) and the list. */
     private val arrangement: Flow<Pair<NoteSort, NoteView>> = combine(
@@ -91,7 +93,7 @@ class NotesListViewModel(
         val fallback = global.takeIf { it != NoteSort.MANUAL } ?: NoteSort.UPDATED
         val sort = (if (key == FolderViewStore.ALL) global else own?.sort ?: global).let { if (it == NoteSort.MANUAL && order == null) fallback else it }
         sort to (own?.view ?: NoteView.LIST)
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
     private val sort = arrangement.map { it.first }.distinctUntilChanged()
 
     /**

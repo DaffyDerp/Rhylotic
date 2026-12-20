@@ -348,7 +348,14 @@ fun NotesListScreen(
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
-    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
+    // Pictures for the cards view, read only while it shows.
+    val covers by remember(state.view) {
+        if (state.view == com.daffyderp.rhylotic.core.model.NoteView.CARDS) data.notes.attachmentRefs else kotlinx.coroutines.flow.flowOf(emptyMap())
+    }.collectAsState(initial = emptyMap())
+    val loadPicture: suspend (String, Int) -> android.graphics.Bitmap? = remember(data) {
+        { id, px -> data.attachments.get(id)?.takeIf { it.isImage }?.let { data.attachments.file(id) }?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.load("card:$id", it, px) } }
+    }
+    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, covers = covers, loadPicture = loadPicture, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
     lockingMany?.let { ids ->
         LockManyDialog(ids, snackbar, scope, onDone = { lockingMany = null })
     }
@@ -400,6 +407,9 @@ fun NotesListContent(
     showDock: Boolean = true,
     /** Called with true when choosing notes starts and false when it ends (or the list goes away). */
     onSelectingChanged: (Boolean) -> Unit = {},
+    /** The cards view's pictures: note id to attachment id, and a loader (null: no pictures, as in previews). */
+    covers: Map<String, String> = emptyMap(),
+    loadPicture: (suspend (String, Int) -> android.graphics.Bitmap?)? = null,
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -630,6 +640,9 @@ fun NotesListContent(
                         onRememberSearch = actions.onRememberSearch,
                         selection = selection,
                         onToggleSelect = toggle,
+                        onView = actions.onView,
+                        covers = covers,
+                        loadPicture = loadPicture,
                     )
                     // Cards scrolled up under the title soften into the canvas instead of being sliced.
                     val p = Rhy.palette
@@ -910,15 +923,24 @@ private fun NoteList(
     onOpenSearchResult: ((String, String) -> Unit)? = null,
     selection: List<String> = emptyList(),
     onToggleSelect: (String) -> Unit = {},
+    onView: (com.daffyderp.rhylotic.core.model.NoteView) -> Unit = {},
+    /** For the cards view: each note's picture (an attachment id), and how to load one at a width in pixels. */
+    covers: Map<String, String> = emptyMap(),
+    loadPicture: (suspend (String, Int) -> android.graphics.Bitmap?)? = null,
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
     val stagger = com.daffyderp.rhylotic.core.designsystem.rememberStagger()
+    // The cards view's columns follow the list's own width (beside a note on a tablet it is narrower than the screen).
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    var widthDp by remember { mutableStateOf(screenWidth) }
+    val columns = tileColumns(widthDp)
     LazyColumn(
         state = listState,
         // The list ends at the dock (the Scaffold's padding); nothing floats over it, so the end needs only breathing room.
         contentPadding = PaddingValues(top = s.xs, bottom = s.lg),
-        modifier = Modifier.fillMaxSize().testTag("notes"),
+        modifier = Modifier.fillMaxSize().testTag("notes").onSizeChanged { widthDp = with(density) { it.width.toDp().value.toInt() } },
     ) {
         if (state.tagFilter != null && !state.searching) {
             item(key = "tag-filter") {
@@ -1001,9 +1023,50 @@ private fun NoteList(
             }
         }
         if (!state.searching && notes.itemCount > 0) {
-            item(key = "sort") { SortControl(state.sort, onSort) }
+            item(key = "sort") { ArrangeRow(state.sort, state.sorts, state.view, onSort, onView) }
         }
-        items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
+        val gestures = { note: NoteSummary ->
+            NoteGestures(
+                selecting = selection.isNotEmpty(), selected = note.id in selection,
+                onOpen = {
+                    if (state.searching) onRememberSearch()
+                    val word = if (state.searching) state.searchTerms.maxByOrNull { it.length } else null
+                    val open = onOpenSearchResult
+                    if (word != null && open != null) open(note.id, word) else onOpenNote(note.id)
+                },
+                onSelect = { onToggleSelect(note.id) }, onPin = { onPin(note) }, onDuplicate = { onDuplicate(note) }, onTrash = { onTrash(note) },
+            )
+        }
+        // Compact rows and the cards' grid; the list view is the full cards below.
+        if (state.view == com.daffyderp.rhylotic.core.model.NoteView.COMPACT) items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
+            val note = notes[index] ?: return@items
+            val terms = if (state.searching) state.searchTerms else emptyList()
+            val mark = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            val shown = com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(note.title)?.let { com.daffyderp.rhylotic.core.model.DailyNotes.heading(it) } ?: note.displayTitle
+            CompactNoteRow(
+                note, Highlight.annotate(shown, Highlight.termRanges(shown, terms), mark),
+                folderName = if (state.folderId == null && note.folderId != null) state.folders.firstOrNull { it.id == note.folderId }?.name else null,
+                g = gestures(note), modifier = Modifier.animateItem(placementSpec = RhyMotion.placement),
+            )
+        } else if (state.view == com.daffyderp.rhylotic.core.model.NoteView.CARDS) {
+            items(count = (notes.itemCount + columns - 1) / columns, key = { row -> notes.peek(row * columns)?.id?.let { "tiles-$it" } ?: "tiles-$row" }) { row ->
+                Row(Modifier.padding(horizontal = s.gutter, vertical = s.cardGap / 2), horizontalArrangement = Arrangement.spacedBy(s.cardGap)) {
+                    for (c in 0 until columns) {
+                        val index = row * columns + c
+                        val note = if (index < notes.itemCount) notes[index] else null
+                        if (note == null) { Spacer(Modifier.weight(1f)); continue }
+                        val terms = if (state.searching) state.searchTerms else emptyList()
+                        val mark = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        val shown = com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(note.title)?.let { com.daffyderp.rhylotic.core.model.DailyNotes.heading(it) } ?: note.displayTitle
+                        val (clean, ranges) = Highlight.markers(note.preview)
+                        NoteTile(
+                            note, Highlight.annotate(shown, Highlight.termRanges(shown, terms), mark), Highlight.annotate(clean, ranges.ifEmpty { Highlight.termRanges(clean, terms) }, mark),
+                            picture = covers[note.id], loadPicture = loadPicture, g = gestures(note), modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        } else items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
             val note = notes[index] ?: return@items
             NoteRow(
                 note = note,
@@ -1035,32 +1098,6 @@ private fun NoteList(
             onDismiss = { renaming = null },
             onConfirm = { onRenameFolder(folder.id, it); renaming = null },
         )
-    }
-}
-
-/**
- * How the list is ordered, said in words above it: "Sort  Last edited ⌄", in ink rather than the
- * accent (the accent is for the primary action and the current place). Tapping offers the orders.
- */
-@Composable
-private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit) {
-    val s = Rhy.spacing
-    val p = Rhy.palette
-    var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(start = s.gutter - 14.dp, end = s.gutter, top = s.xxs)) {
-        Box {
-            RhyTextButton(onClick = { menu = true }, contentColor = p.inkSoft) {
-                Icon(RhyIcons.Sort, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
-                Text("Sort", color = p.inkSoft)
-                Text(sort.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Icon(RhyIcons.ChevronDown, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(16.dp))
-            }
-            RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                NoteSort.entries.forEach { o ->
-                    RhyMenuItem(o.label, selected = o == sort, onClick = { onSort(o); menu = false })
-                }
-            }
-        }
     }
 }
 
