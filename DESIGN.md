@@ -329,7 +329,7 @@ All live in `core:designsystem` and are the only versions used.
   room left between the header and Restore the whole version, which stays pinned under them (on
   screen at 2.0×; a tall phone's list runs to the button), and the list's foot fades while more
   lies below. The differences are worked out off the main thread; until then the summary reads
-  "Comparing…" in `inkFaint`. Each changed paragraph has its own Restore, and Restore this version
+  "Comparing…" in `inkSoft`. Each changed paragraph has its own Restore, and Restore this version
   takes the whole text back (the title stays as it is); either is one undo step. The sheet opens
   fully, never half way.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the

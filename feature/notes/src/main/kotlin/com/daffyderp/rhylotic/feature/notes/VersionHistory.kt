@@ -196,7 +196,7 @@ private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String
                     Icon(RhyIcons.ChevronRight, contentDescription = null, tint = pal.inkFaint)
                 }
                 // Until it's worked out, a quiet line holds the row's height.
-                if (d == null) Text("Comparing\u2026", style = Rhy.type.meta, color = pal.inkFaint)
+                if (d == null) Text("Comparing\u2026", style = Rhy.type.meta, color = pal.inkSoft)
                 else VersionMeta(describeParts(d.summary), pal.inkSoft, tag = "version-summary-${v.id}")
             }
             RhyRule(Modifier.padding(horizontal = s.gutter))
@@ -235,7 +235,7 @@ private fun ColumnScope.VersionCompare(
         item(key = "head") {
             Column(Modifier.padding(horizontal = s.gutter)) {
                 val parts = listOfNotNull(time?.replace(' ', NBSP)) + (d?.let { describeParts(it.summary) } ?: listOf("Comparing\u00A0with\u00A0now\u2026"))
-                VersionMeta(parts, if (d == null) pal.inkFaint else pal.inkSoft, tag = "version-summary")
+                VersionMeta(parts, pal.inkSoft, tag = "version-summary")
                 Text(
                     "Struck through: only in this version. Underlined: written since.",
                     style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(top = s.xs),
