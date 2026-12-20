@@ -54,4 +54,21 @@ class WebLayoutOffMainTest {
         assertTrue("the neighbourhood was laid out on the main thread", threads.none { it === main })
         assertTrue("the tap held the main thread for $ms ms", ms < 400)
     }
+
+    /** Opening a note's Web in a big Web lays out its neighbourhood in the background: meanwhile it says so, never "No links yet". */
+    @Test fun aBigWebNeverClaimsNoLinksWhileItIsCharting() {
+        val g = bigGraph(2_000)
+        val load = WebLoad.Loaded(g, layoutFor(g).apply { repeat(30) { step() } })
+        val gate = java.util.concurrent.CountDownLatch(1)
+        com.daffyderp.rhylotic.feature.web.webLayoutProbe = { gate.await(10, java.util.concurrent.TimeUnit.SECONDS) }
+        try {
+            compose.setContent { RhyloticTheme { WebContent(load, focusId = "n0") } }
+            compose.waitForIdle()
+            assertTrue("no false empty state", compose.onAllNodes(androidx.compose.ui.test.hasText("No links yet")).fetchSemanticsNodes().isEmpty())
+            assertTrue("says it is charting", compose.onAllNodes(androidx.compose.ui.test.hasText("Charting your Web…")).fetchSemanticsNodes().isNotEmpty())
+        } finally {
+            gate.countDown()
+            com.daffyderp.rhylotic.feature.web.webLayoutProbe = null
+        }
+    }
 }

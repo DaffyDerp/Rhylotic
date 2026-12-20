@@ -424,7 +424,8 @@ internal fun WebChart(
                 if (i >= sx.size) break
                 val x = sx[i]; val y = sy[i]
                 if (x < 0 || y < 0 || x > w || y > h) continue
-                val r = radii[i] + 2f * px
+                // Within its own name's gap (2 px), so its own name still fits beside it.
+                val r = radii[i] + 1f * px
                 placer.keepClear(x - r, y - r, x + r, y + r)
             }
             val budget = labelBudget(scale, initial.first)

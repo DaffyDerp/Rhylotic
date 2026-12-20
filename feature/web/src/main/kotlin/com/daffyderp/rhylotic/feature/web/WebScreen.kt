@@ -196,7 +196,9 @@ fun WebContent(
     }
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val wholeWeb = loaded != null && !(aroundOnly && focusInGraph) && !active.isActive
-    val firstShown = remember { if (loaded != null && (inspecting || wholeWeb || loaded.graph.nodes.size <= WEB_SYNC_LAYOUT_MAX)) shownFor(loaded) else null }
+    // When the Web arrives: the whole Web at once (nothing to work out), or a small Web's view; a big
+    // Web's neighbourhood or filter follows from the background (meanwhile "Charting your Web…").
+    val firstShown = remember(loaded) { if (loaded != null && (inspecting || wholeWeb || loaded.graph.nodes.size <= WEB_SYNC_LAYOUT_MAX)) shownFor(loaded) else null }
     val shownState: Pair<WebGraph, ForceLayout>? by androidx.compose.runtime.produceState(firstShown, loaded, aroundOnly, focusInGraph, depth, active) {
         value = when {
             loaded == null -> null
@@ -206,7 +208,8 @@ fun WebContent(
             else -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { shownFor(loaded) }
         }
     }
-    val shown = shownState
+    // produceState keeps its value across key changes; a newly loaded Web uses its own first view.
+    val shown = shownState ?: firstShown
     val focusTitle = loaded?.graph?.nodes?.firstOrNull { it.id == focusId }?.title
     // The ring belongs to the whole Web: "Around this note" has no lonely notes in it.
     val lonely = if (loaded != null && !(aroundOnly && focusInGraph)) loaded.lonely else emptyList()
@@ -271,6 +274,12 @@ fun WebContent(
                     RhyInkDots()
                 }
                 load is WebLoad.Failed -> MessageState(RhyIcons.Error, "The Web didn't load", load.message, actionLabel = "Back to notes", onAction = onNotes)
+                // A big Web's neighbourhood or filter is still being laid out: not "no links".
+                loaded != null && shown == null && !loaded.graph.isEmpty -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(s.md, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+                    EngravingArt(Engraving.Constellation, Modifier.size(132.dp))
+                    Text("Charting your Web…", style = Rhy.type.caption, color = p.inkSoft)
+                    RhyInkDots()
+                }
                 loaded == null || shown == null || loaded.graph.isEmpty -> MessageState(
                     RhyIcons.Web, "No links yet",
                     "The Web grows as you link notes with [[double brackets]]. Each linked note becomes a star, each link a thread.",
