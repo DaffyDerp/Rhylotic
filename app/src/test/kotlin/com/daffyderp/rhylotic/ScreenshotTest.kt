@@ -83,6 +83,10 @@ class ScreenshotTest {
             }
         },
         "web-empty" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(com.daffyderp.rhylotic.core.data.WebGraph(emptyList(), emptyList()), com.daffyderp.rhylotic.feature.web.ForceLayout(0, emptyList())), focusId = null, onBack = null) } },
+        // Section 5B: the lonely-notes ring, a lonely note selected (the Web opened from it), a long-press preview.
+        "web-lonely-ring" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoadedLonely(), focusId = null, onBack = null, initialRing = true) } },
+        "web-lonely-selected" to { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoadedLonely(), focusId = "lone1") },
+        "web-preview" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoadedLonely(), focusId = null, onBack = null, notePreview = { SampleData.webPreviews[it] }, initialPreview = "w3") } },
         "web-loading" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loading, focusId = null, onBack = null) } },
         "notes-loading" to { NotesListContent(SampleData.listLoading, SampleData.paged(emptyList()), NotesListActions()) },
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },

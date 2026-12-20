@@ -63,6 +63,8 @@ internal fun WebControls(
     count: Int,
     keptClear: @Composable (String) -> Modifier,
     modifier: Modifier = Modifier,
+    /** The "Lonely notes · N" chip, beside the others, when there are lonely notes. */
+    lonelyChip: (@Composable () -> Unit)? = null,
 ) {
     val s = Rhy.spacing
     val p = Rhy.palette
@@ -70,8 +72,8 @@ internal fun WebControls(
         modifier.padding(horizontal = s.gutter, vertical = s.sm).testTag("web-overlay"),
         verticalArrangement = Arrangement.spacedBy(s.xs),
     ) {
-        if (focusId != null || canFilter) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        if (focusId != null || canFilter || lonelyChip != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                 if (focusId != null) {
                     if (focusInGraph) RhyChip(selected = aroundOnly, onClick = { onAroundOnly(true) }, label = { Text("Around this note") }, modifier = keptClear("around"))
                     RhyChip(selected = !aroundOnly || !focusInGraph, onClick = { onAroundOnly(false) }, label = { Text("Whole Web") }, modifier = keptClear("whole"))
@@ -84,6 +86,7 @@ internal fun WebControls(
                         modifier = keptClear("filter"),
                     )
                 }
+                lonelyChip?.invoke()
             }
         }
         if (focusId != null && !focusInGraph) Text("This note has no links yet, so it isn't in the Web.", style = Rhy.type.caption, color = p.inkSoft, modifier = keptClear("unlinked"))

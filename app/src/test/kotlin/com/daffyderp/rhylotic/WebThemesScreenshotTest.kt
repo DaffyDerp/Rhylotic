@@ -72,6 +72,8 @@ class WebThemesScreenshotTest {
         shoot(phone, "web") { WebContent(SampleData.webLoaded(), focusId = null) }
         shoot(phone, "web-selected") { WebContent(SampleData.webLoaded(), focusId = "w1") }
         shoot(smallPhone, "web-smallphone") { WebContent(SampleData.webLoaded(), focusId = null) }
+        // The lonely-notes ring with a long-press preview open over the chart.
+        shoot(phone, "web-ring-preview") { WebContent(SampleData.webLoadedLonely(), focusId = null, initialRing = true, notePreview = { SampleData.webPreviews[it] }, initialPreview = "lone1") }
     }
 
     @Test fun library() {

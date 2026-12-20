@@ -138,6 +138,16 @@ object SampleData {
     val webFilter = com.daffyderp.rhylotic.core.data.WebFilter(folderIds = setOf("novel"), tags = setOf("research"))
     fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() })
 
+    /** Notes with no links yet, newest first: the lonely-notes ring. */
+    val webLonely = listOf("Packing list", "A dream about the sea", "Overheard on the bus", "Gift ideas", "Recipe: fish stew")
+        .mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("lone$i", t, 0) }
+    fun webLoadedLonely() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() }, webLonely)
+    /** First lines for the long-press preview, as the repository would give them. */
+    val webPreviews = mapOf(
+        "w3" to "The morning boat leaves at seven, the evening one at six. In winter only the morning boat runs, and not in a gale.",
+        "lone1" to "Woke with the sound of the sea still in my ears.",
+    )
+
     val yourTemplates = listOf(
         com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Scene card", "Setting, point of view and what changes", "{{ask:Scene}}", "## {{ask:Scene}}\n"),
         com.daffyderp.rhylotic.core.model.NoteTemplate("t2", "Interview notes", "Who, where, what they remembered", "{{ask:Who}} {{date:MMM D}}", ""),
