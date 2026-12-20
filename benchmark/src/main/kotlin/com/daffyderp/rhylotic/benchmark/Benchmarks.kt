@@ -39,15 +39,17 @@ private fun MacrobenchmarkScope.open(route: String? = null) {
  * Waits for the node tagged [res]. If it never shows, fails with the window hierarchy in the
  * message (and in logcat), so a CI failure says what was on screen instead of just "not found".
  */
-private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000): androidx.test.uiautomator.UiObject2 {
+private fun MacrobenchmarkScope.need(res: String, timeoutMs: Long = 20_000, selector: androidx.test.uiautomator.BySelector = By.res(res)): androidx.test.uiautomator.UiObject2 {
     // A system app's "isn't responding" dialog (the emulator is slow) can cover the app: wait it out.
     device.findObject(By.res("android:id/aerr_wait"))?.click()
-    return device.wait(Until.findObject(By.res(res)), timeoutMs)
-        ?: device.findObject(By.res("android:id/aerr_wait"))?.let { it.click(); device.wait(Until.findObject(By.res(res)), timeoutMs) }
+    return device.wait(Until.findObject(selector), timeoutMs)
+        ?: device.findObject(By.res("android:id/aerr_wait"))?.let { it.click(); device.wait(Until.findObject(selector), timeoutMs) }
         ?: run {
         val out = java.io.ByteArrayOutputStream()
         runCatching { device.dumpWindowHierarchy(out) }
-        val screen = out.toString().lines().filter { "text=\"\"" !in it || "resource-id=\"\"" !in it }.joinToString("\n").take(8_000)
+        // The app's own nodes (the status bar's come first and used to fill the whole message).
+        val screen = out.toString().lines().filter { "package=\"$PACKAGE\"" in it && ("text=\"\"" !in it || "resource-id=\"\"" !in it) }
+            .joinToString("\n") { it.trim().take(300) }.take(8_000)
         android.util.Log.e("RhyBench", "$res not found; screen:\n$screen")
         // A picture of the screen beside the test results, for failures the hierarchy can't explain.
         runCatching {
@@ -174,9 +176,9 @@ class LongNoteTypingBenchmark {
         // Switching to Write is measured too: the editor takes the manuscript then.
         device.findObject(By.text("Write"))?.click()
         val t0 = SystemClock.elapsedRealtime()
-        need("editor", 60_000)
+        // The writing view itself (a native text field inside the Compose screen, so found by its class).
+        val editor = need("editor", 60_000, By.pkg(PACKAGE).clazz("android.widget.EditText"))
         android.util.Log.i("RhyBench", "editor found ${SystemClock.elapsedRealtime() - t0} ms after tapping Write")
-        val editor = need("editor")
         editor.click()
         // Type a sentence, then scroll back through the manuscript (earlier chapters come into the
         // writing view's window as they near the screen) and type again there.

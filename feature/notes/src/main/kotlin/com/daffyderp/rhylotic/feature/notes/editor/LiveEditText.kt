@@ -727,7 +727,7 @@ class LiveEditText(context: Context) : EditText(context) {
                 if (below > edge && length() - selB > EDGE_CHARS) break
                 append(); steps++
             }
-            if (length() > NoteWindow.MAX) trim()
+            if (length() > NoteWindow.MAX) traced("live.trim") { trim() }
         }
         if (before != (winStart to length())) linesMoved()
     }
@@ -775,36 +775,36 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     /** Takes about a chunk from the end of the text before the window into the window's start. */
-    private fun prepend() {
+    private fun prepend() = traced("live.prepend") {
         val cut = NoteWindow.startAtOrBefore(head, head.length - NoteWindow.CHUNK)
         val chunk = head.substring(cut)
-        if (chunk.isEmpty()) return
-        val e = editableText ?: return
+        if (chunk.isEmpty()) return@traced
+        val e = editableText ?: return@traced
         val firstLine = if (parsed.lineCount > 0) parsed.lineText(0).length else 0
         shiftWindow {
             // The old first line is restyled below, as it now has a line before it.
             LiveStyler.clear(e, 0, firstLine)
             keepingViewport(shift = chunk.length) {
-                e.insert(0, chunk)
+                traced("live.prepend.insert") { e.insert(0, chunk) }
                 head = head.substring(0, cut)
-                settleHost()
+                traced("live.prepend.settle") { settleHost() }
             }
         }
         val added = chunk.count { it == '\n' }
-        parsed.applyEdit(0, 0, chunk, text)
+        traced("live.prepend.parse") { parsed.applyEdit(0, 0, chunk, text) }
         window = if (window.isEmpty()) IntRange.EMPTY else (window.first + added)..(window.last + added)
         if (!cursorLines.isEmpty()) cursorLines = (cursorLines.first + added)..(cursorLines.last + added)
         if (!cursorBlock.isEmpty()) cursorBlock = (cursorBlock.first + added)..(cursorBlock.last + added)
         echoLine = titleEchoLine()
-        keepingViewport { restyle(added..added); if (echoLine >= 0) restyle(echoLine..echoLine) }
+        traced("live.prepend.restyle") { keepingViewport { restyle(added..added); if (echoLine >= 0) restyle(echoLine..echoLine) } }
     }
 
     /** Takes about a chunk from the start of the text after the window onto the window's end. */
-    private fun append() {
+    private fun append() = traced("live.append") {
         val cut = NoteWindow.endAtOrAfter(tail, NoteWindow.CHUNK)
         val chunk = tail.substring(0, cut)
-        if (chunk.isEmpty()) return
-        val e = editableText ?: return
+        if (chunk.isEmpty()) return@traced
+        val e = editableText ?: return@traced
         val at = e.length
         val oldLast = parsed.lineCount - 1
         shiftWindow {

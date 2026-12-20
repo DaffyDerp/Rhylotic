@@ -29,7 +29,10 @@ internal object NoteWindow {
     /** The window [first, last) of [doc] that holds [a]..[b] with about [reach] characters either side. */
     fun around(doc: CharSequence, a: Int, b: Int, reach: Int = REACH): Pair<Int, Int> {
         val lo = minOf(a, b).coerceIn(0, doc.length); val hi = maxOf(a, b).coerceIn(0, doc.length)
-        return startAtOrBefore(doc, lo - reach, lo) to endAtOrAfter(doc, hi + reach)
+        // Near either end of the note, what can't be taken on that side is taken on the other.
+        val before = reach + maxOf(0, hi + reach - doc.length)
+        val after = reach + maxOf(0, reach - lo)
+        return startAtOrBefore(doc, lo - before, lo) to endAtOrAfter(doc, hi + after)
     }
 
     /**
