@@ -518,12 +518,16 @@ fun EditorContent(
     var countedWords by remember(state.note?.id) { mutableStateOf<Int?>(null) }
     /** The meta line's word count: counted once as the note opens, then when typing pauses (off the main thread). */
     var metaWords by remember(state.note?.id) { mutableStateOf(Markdown.wordCount(state.body)) }
+    /** Tags written in the text (#like-this): read as the note opens, then when typing pauses (off the main thread). */
+    var inlineTags by remember(state.note?.id) { mutableStateOf(Markdown.inlineTags(state.body)) }
     var statsLine by remember { mutableStateOf(stats.line(java.time.LocalDate.now())) }
     LaunchedEffect(field.text, state.note?.id) {
         if (state.note == null) return@LaunchedEffect
         kotlinx.coroutines.delay(if (countedWords == null) 0 else 1_500)
-        val words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Markdown.wordCount(field.text) }
+        val text = field.text
+        val (words, tags) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Markdown.wordCount(text) to Markdown.inlineTags(text) }
         metaWords = words
+        if (tags != inlineTags) inlineTags = tags
         if (state.isLocked) return@LaunchedEffect
         countedWords?.let { before ->
             val today = java.time.LocalDate.now()
@@ -740,10 +744,12 @@ fun EditorContent(
                     )
                     // Set like the meta line, so at large text it wraps between its parts, never after a dot.
                     if (!state.formatted) statsLine?.let { MetaLine(it.split("  ·  "), style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md), tag = "editor-session") }
-                    remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
+                    // The goal is read from the front matter as you type; the words are the count taken when typing pauses.
+                    remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text) }
+                        ?.let { GoalLine(com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords), onEdit = { goalDialog = true }) }
                     TagRow(
                         explicit = state.tags,
-                        inline = remember(state.body) { Markdown.inlineTags(state.body) },
+                        inline = inlineTags,
                         known = knownTags,
                         onAdd = actions.onAddTag,
                         onRemove = actions.onRemoveTag,
