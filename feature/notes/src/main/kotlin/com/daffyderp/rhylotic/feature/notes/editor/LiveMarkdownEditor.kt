@@ -71,6 +71,8 @@ fun LiveMarkdownEditor(
      */
     accessoryAt: Int? = null,
     accessory: (@Composable () -> Unit)? = null,
+    /** The note's title: an opening heading that repeats it is folded off the cursor line. */
+    title: String? = null,
     onView: (LiveEditText) -> Unit = {},
 ) {
     val theme = rememberLiveTheme()
@@ -101,6 +103,7 @@ fun LiveMarkdownEditor(
                 v.hint = hint
                 // Before the first styling pass, so image lines are drawn as pictures from the start.
                 v.imageLoader = loadImage
+                v.title = title
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
                     val cur = latestValue.value
@@ -162,6 +165,7 @@ fun LiveMarkdownEditor(
             if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
             v.focusMode = focusMode
             v.typewriter = typewriter
+            v.title = title
             val cur = v.textString()
             // Changes made outside the view (toolbar commands, templates, find and replace) arrive
             // as a new value: apply them as a minimal replacement so they are one undo step.

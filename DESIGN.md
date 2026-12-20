@@ -275,6 +275,10 @@ All live in `core:designsystem` and are the only versions used.
   scroll (and starts compact at large text), over the grained canvas with a soft fade beneath;
   actions are bare Rhylotic Line icons, at most two (Search and a labelled More menu) on Notes.
 - **Snackbars:** a small dark "ink slip" (Paper) or parchment slip (dark themes) with Label type.
+- **Menus:** `RhyDropdownMenu` on raised paper, its rows `RhyMenuItem` (never Material's
+  `DropdownMenuItem`): words in ink in the label face at 15 sp, rows at least 48 dp, a soft ink wash on
+  press instead of a ripple, a 24 dp leading slot for a checkbox or icon, an optional small-caps aside
+  on the right, and destructive rows (Move to trash) in `danger`.
 
 ---
 
@@ -283,9 +287,10 @@ All live in `core:designsystem` and are the only versions used.
   as its words; its labels hold at 1.3× text so the bar keeps one row on a 360 dp phone at 2.0.
 - **Outline panel:** a sheet titled in Display type; one row per heading, indented 16 dp a level,
   chapters in Display 18 sp and scenes in reading type, the section's word count in small-caps
-  figures, a short accent mark on the section under the cursor, and a three-rule grip. Dragging
-  lifts the row with a shadow (its subsections follow, dimmed) and an accent rule with a dot
-  shows where it will land.
+  figures, a short accent mark on the section under the cursor, and a six-dot drag handle in
+  `inkFaint` (three rules read as a menu). Dragging lifts the row with a shadow (its subsections
+  follow, dimmed) above the rows it passes; those rows step aside on a settle spring, opening the gap
+  it will land in, and an accent rule with a dot marks the gap.
 - **Find and replace:** the query has a row of its own (the field takes the width, never under
   120 dp, Close at its end); "1 of 8" / "No matches" sits under the field with the arrows and More,
   so it never squeezes or covers the query (one row only on a window 600 dp wide at up to 1.3×).
@@ -309,6 +314,20 @@ All live in `core:designsystem` and are the only versions used.
   fold away under "Resolved". A card's Edit, Resolve and Delete sit beside its date when they fit
   whole, else they fold into one More button (never a label broken mid-word). Locking a note
   deletes its comments.
+- **Session line:** while writing, "312 words today · 4-day streak" in small caps under the meta
+  line, set the same way: at large text it breaks between its parts, never after a dot.
+- **The title's echo in Write:** a note whose body opens (after any front matter) with a heading
+  that says the same as its title (`# The crossing` under "The crossing"; compared as Read compares
+  them) shows that heading folded while the cursor is elsewhere: its `#` a faint mark, the words in
+  italic `inkSoft` at 0.82 of the body, no space above, and SAME AS TITLE after them in small
+  capitals. Nothing is hidden or removed; with the cursor on the line it is an ordinary heading.
+  Read leaves it out altogether.
+- **Tables in Write:** off the cursor a Markdown table is drawn as a grid in the reading face: columns
+  aligned (figures to the right, as Read sets them, or as the divider row says), the header in
+  medium `inkSoft`, each pipe a faint hairline in the gap between columns, and the divider row one
+  `inkFaint` rule under the header. Only drawing: the text is the Markdown, untouched. The cursor's
+  row shows its raw Markdown in mono and is left out of the column widths, so typing in it never
+  moves the other rows. A table too wide for the page stays as text with faint pipes.
 - **Footnotes, highlights and callouts:** `==highlight==` reads as a marker wash; footnote
   references are raised figures numbered by first use, their definitions gathered under a "Notes"
   rule at the end; `> [!note]` callouts are a tinted slip with a small-caps label.
@@ -329,21 +348,26 @@ All live in `core:designsystem` and are the only versions used.
   the full width, flush with the gesture bar or the keyboard; the page ends at its top.
 - **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field, then notes
   matched by fuzzy title (matched letters in the accent), newest first; "Create “…”" when nothing
-  matches; `>` turns it into commands, each with its shortcut in small caps. Saved searches and
-  Today's note are commands too.
+  matches; `>` turns it into commands, each with its shortcut in small caps (under the name from
+  1.3× text, so names keep their line). Names wrap to two lines before an ellipsis. Saved searches
+  and Today's note are commands too.
 - **Unlinked mentions:** under a note in Read, other notes that name it in plain words, each
   sentence quoted with the name in bold and a quiet Link that turns just that mention into a link.
 - **Block references:** "Copy link to this paragraph" gives the paragraph a `^id` and copies
-  `[[Note#^id]]`; such a link reads "Note › words…" and opens the note at that paragraph.
+  `[[Note#^id]]`; such a link reads "Note › words…" (the paragraph's first five words, looked up
+  from the note; just "Note" until found) and opens the note at that paragraph.
 - **Search operators:** `#tag`, `in:folder`, `title:`, `-word`, `has:task|done|image|link|comment`,
   `is:pinned|locked`, `before:/after:/on:` (with today, yesterday). Under the field each operator is
   a chip in plain words ("open tasks", "edited since 2026-12-01") with × to take it out. Search
   tips open in place: examples in Plex Mono in one column, meanings in italic beside them
-  (stacked at large text), each tappable.
+  (stacked at large text), each tappable. The Search tips / Hide search tips button is pulled left
+  by its inner padding so its words start on the same edge as the tips and RECENT.
 - **Saved searches:** "Save search" beside the chips (a star; "Saved" when it is); with the field
   empty they are listed first under SAVED, each with ×, above RECENT.
 - **Daily notes:** titled by ISO date (sorts, links, imports from Obsidian/Logseq) in a Daily
-  folder, but read as words: cards and the header say "Saturday 19 December 2026". The calendar
+  folder, but read as words: cards say "Saturday 19 December 2026"; in Read that is the note's large
+  title, with the ISO date (its identity) in small figures under it, and in Write the ISO title stays
+  the editable field with the date in words under it. The calendar
   strip shows one week, Monday first: weekday in small caps, the date in tabular figures in a 36 dp
   circle (ringed for today, filled with the accent for the day open), a gilt dot under days with a
   note, arrows for weeks and "This week" to come back. Numbers hold at 1.35× text so seven circles

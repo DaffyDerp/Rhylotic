@@ -7,6 +7,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.TopAppBarDefaults
 import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
@@ -726,7 +727,8 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions, initi
 @Composable
 private fun SearchTips(open: Boolean, onToggle: () -> Unit, onUse: (String) -> Unit) {
     val s = Rhy.spacing
-    RhyTextButton(onClick = onToggle, modifier = Modifier.heightIn(min = 48.dp)) {
+    // Pulled left by the button's own inner padding so its words start on the tip rows' edge.
+    RhyTextButton(onClick = onToggle, modifier = Modifier.heightIn(min = 48.dp).offset(x = -TEXT_BUTTON_INSET).testTag("search-tips-toggle")) {
         Text(if (open) "Hide search tips" else "Search tips")
     }
     if (open) Column(Modifier.padding(bottom = s.md)) {
@@ -744,6 +746,9 @@ private fun SearchTips(open: Boolean, onToggle: () -> Unit, onUse: (String) -> U
         }
     }
 }
+
+/** RhyTextButton's horizontal inner padding: a text button aligned to text is pulled left by this. */
+private val TEXT_BUTTON_INSET = 14.dp
 
 /** Fits the longest example (16 characters of 14 sp Plex Mono) plus the gap before the meaning. */
 private val TIP_EXAMPLE_WIDTH = 156.dp

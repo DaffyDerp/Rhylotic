@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -62,6 +63,11 @@ fun OutlinePanel(
     onMove: (index: Int, before: Int) -> Unit,
     onMoveUp: (Int) -> Unit,
     onMoveDown: (Int) -> Unit,
+    /**
+     * For previews/screenshots: show a row (by index) lifted mid-drag, carried past this many rows
+     * (negative: up), however tall the rows are at this text size.
+     */
+    initialDrag: Pair<Int, Int>? = null,
 ) {
     val pal = Rhy.palette
     val s = Rhy.spacing
@@ -86,8 +92,18 @@ fun OutlinePanel(
         val haptics = LocalHapticFeedback.current
         // Where each row sits, so a drag knows which gap it is over.
         val tops = remember(text) { mutableStateMapOf<Int, Pair<Float, Float>>() }
-        var dragging by remember(text) { mutableStateOf<Int?>(null) }
+        var dragging by remember(text) { mutableStateOf(initialDrag?.first) }
         var dy by remember(text) { mutableFloatStateOf(0f) }
+        if (initialDrag != null) androidx.compose.runtime.LaunchedEffect(text, tops.size) {
+            val (from, by) = initialDrag
+            val end = Outline.subtreeEnd(headings, from)
+            val passed = if (by < 0) (from + by).coerceAtLeast(0) until from else end until (end + by).coerceAtMost(headings.size)
+            val own = tops[from]?.second ?: return@LaunchedEffect
+            if (passed.any { tops[it] == null }) return@LaunchedEffect
+            // Past the rows' own height, and a quarter row more so its middle is over the gap.
+            val h = passed.sumOf { tops[it]!!.second.toDouble() }.toFloat() + own * 0.25f
+            dy = if (by < 0) -h else h
+        }
         val subEnd = dragging?.let { Outline.subtreeEnd(headings, it) }
         // Read from state each time: the gesture handlers outlive the composition that made them.
         fun targetNow(): Int? {
@@ -107,14 +123,28 @@ fun OutlinePanel(
             dragging = null; dy = 0f
             if (from != null && to != null) move(from, to)
         }
+        // The lifted section's height: the rows it passes step aside by this much, opening the gap
+        // it will land in, so the drop place shows beside the card rather than under it.
+        val liftH = dragging?.let { d -> (d until subEnd!!).sumOf { (tops[it]?.second ?: 0f).toDouble() }.toFloat() } ?: 0f
+        val still = androidx.compose.ui.platform.LocalInspectionMode.current
         Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             headings.forEachIndexed { i, h ->
                 val lifted = dragging != null && i >= dragging!! && i < subEnd!!
+                val from = dragging
+                val aside = when {
+                    from == null || target == null -> 0f
+                    i in target until from -> liftH
+                    i in subEnd!! until target -> -liftH
+                    else -> 0f
+                }
+                val shift = if (still) aside else androidx.compose.animation.core.animateFloatAsState(aside, com.daffyderp.rhylotic.core.designsystem.RhyMotion.settle(), label = "aside").value
                 if (target == i) DropLine()
                 Row(
                     Modifier.fillMaxWidth()
                         .onGloballyPositioned { tops[i] = it.positionInParent().y to it.size.height.toFloat() }
-                        .graphicsLayer { if (lifted) { translationY = dy; alpha = if (i == dragging) 1f else 0.7f } }
+                        // A lifted section rides over the rows it passes, dragged up or down.
+                        .zIndex(if (lifted) 1f else 0f)
+                        .graphicsLayer { if (lifted) { translationY = dy; alpha = if (i == dragging) 1f else 0.7f } else translationY = shift }
                         .then(if (i == dragging) Modifier.shadow(6.dp, RhyShapes.control).background(pal.raised, RhyShapes.control) else Modifier)
                         .heightIn(min = 48.dp)
                         .testTag("outline-row-$i")
@@ -178,15 +208,16 @@ private fun DropLine() {
     }
 }
 
-/** Three short ruled lines: a grip that looks drawn, not stock. */
+/**
+ * A drag handle: six dots in two columns, the mark people know as "hold here and drag" (three
+ * rules read as a menu). Drawn in inkFaint, a mark not text.
+ */
 @Composable
 private fun Grip(modifier: Modifier) {
     val ink = Rhy.palette.inkFaint
-    Canvas(modifier.size(48.dp)) {
-        val w = 14.dp.toPx(); val x0 = (size.width - w) / 2
-        for (k in -1..1) {
-            val y = size.height / 2 + k * 5.dp.toPx()
-            drawLine(ink, Offset(x0, y), Offset(x0 + w, y), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-        }
+    Canvas(modifier.size(48.dp).testTag("outline-grip")) {
+        val r = 1.6.dp.toPx(); val dx = 3.dp.toPx(); val dy = 5.dp.toPx()
+        val cx = size.width / 2; val cy = size.height / 2
+        for (col in listOf(-1, 1)) for (row in -1..1) drawCircle(ink, radius = r, center = Offset(cx + col * dx, cy + row * dy))
     }
 }
