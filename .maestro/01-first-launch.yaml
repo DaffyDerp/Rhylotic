@@ -1,0 +1,51 @@
+# Journey 1: first launch. The welcome, skip the import, make the first note, type, back out:
+# the note is in the list (and still there after the app is killed and reopened).
+appId: com.daffyderp.rhylotic
+name: "01 First launch: welcome, first note, back to the list"
+tags: [journey]
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Welcome to Rhylotic"
+    timeout: 30000
+- assertVisible: "Import from Libraries 2"
+- takeScreenshot: 01-welcome
+- tapOn: "Start with a blank page"
+- extendedWaitUntil:
+    visible:
+      id: "dock-primary"
+    timeout: 15000
+- takeScreenshot: 01-empty-list
+# New note from the dock's centre button.
+- tapOn:
+    id: "dock-primary"
+- extendedWaitUntil:
+    visible: "Title"
+    timeout: 10000
+- tapOn: "Title"
+- inputText: "Groceries for Sunday"
+- tapOn:
+    id: "editor"
+- inputText: "Eggs, flour and a lemon."
+- takeScreenshot: 01-typed
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Groceries for Sunday"
+    timeout: 10000
+- assertNotVisible: "Welcome to Rhylotic"
+- takeScreenshot: 01-in-list
+# A person closes the app and comes back: the note is still there, and the welcome isn't.
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Groceries for Sunday"
+    timeout: 20000
+- assertNotVisible: "Start with a blank page"
+- tapOn: "Groceries for Sunday"
+- extendedWaitUntil:
+    visible: "Eggs, flour and a lemon."
+    timeout: 10000
