@@ -105,6 +105,8 @@ class EditorActions(
     val onSearchAll: () -> Unit = {},
     /** Ctrl+P: the quick switcher. */
     val onQuickSwitch: () -> Unit = {},
+    /** Links an unlinked mention in another note (by that note, where, this note's title). */
+    val onLinkMention: (noteId: String, range: IntRange) -> Unit = { _, _ -> },
     val onTitle: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFormatted: (Boolean) -> Unit = {},
@@ -156,6 +158,11 @@ fun EditorScreen(
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val versions by vm.versions.collectAsState(initial = emptyList())
     val comments by remember(noteId) { data.comments.observe(noteId) }.collectAsState(initial = emptyList())
+    // Unlinked mentions, looked up again when the title changes or one is linked.
+    var mentionsVersion by remember { mutableStateOf(0) }
+    val mentions by androidx.compose.runtime.produceState(emptyList<com.daffyderp.rhylotic.core.data.NotesRepository.Mention>(), state.title, mentionsVersion, state.isLocked) {
+        value = if (state.isLocked || state.title.isBlank()) emptyList() else data.notes.unlinkedMentions(state.title, noteId)
+    }
     val knownTags by data.notes.tagCounts.collectAsState(initial = emptyList())
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
@@ -221,7 +228,9 @@ fun EditorScreen(
             collection = collection,
             initialFind = find,
             comments = comments,
+            mentions = mentions,
             actions = EditorActions(
+                onLinkMention = { id, r -> scope.launch { data.notes.linkMention(id, r, state.title); mentionsVersion++ } },
                 onAddComment = { q, at, body -> scope.launch { data.comments.add(noteId, q, at, body) } },
                 onEditComment = { id, body -> scope.launch { data.comments.edit(id, body) } },
                 onResolveComment = { id, done -> scope.launch { if (done) data.comments.resolve(id) else data.comments.reopen(id) } },
@@ -311,6 +320,8 @@ fun EditorContent(
     initialFind: String? = null,
     /** Margin comments on this note. */
     comments: List<com.daffyderp.rhylotic.core.model.NoteComment> = emptyList(),
+    /** Other notes that name this one in plain words. */
+    mentions: List<com.daffyderp.rhylotic.core.data.NotesRepository.Mention> = emptyList(),
     /** For previews/screenshots: open with the comments sheet showing. */
     initialCommentsOpen: Boolean = false,
     /** For previews/screenshots: the find bar opened out to replace and its options. */
@@ -675,6 +686,7 @@ fun EditorContent(
                                 )
                             }
                         }
+                        if (mentions.isNotEmpty()) UnlinkedMentions(mentions, onOpen = actions.onOpenNote, onLink = actions.onLinkMention)
                             Spacer(Modifier.height(s.xxxl * 2))
                         }
                     } else {
@@ -988,6 +1000,35 @@ internal fun ImageSizeSlip(width: Int?, onWidth: (Int?) -> Unit) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs), verticalArrangement = Arrangement.spacedBy(s.xs)) {
             for ((w, name) in listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full width")) {
                 com.daffyderp.rhylotic.core.designsystem.RhyChip(width == w, { onWidth(w) }, label = { Text(name) })
+            }
+        }
+    }
+}
+
+
+/** "Mentioned in": notes that name this one without linking it, each sentence with a Link button. */
+@Composable
+internal fun UnlinkedMentions(
+    mentions: List<com.daffyderp.rhylotic.core.data.NotesRepository.Mention>,
+    onOpen: (String) -> Unit,
+    onLink: (String, IntRange) -> Unit,
+) {
+    val pal = Rhy.palette
+    val s = Rhy.spacing
+    Column(Modifier.fillMaxWidth().padding(top = s.xl)) {
+        RhyRule()
+        Text("Mentioned in · ${mentions.sumOf { it.ranges.size }}", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.padding(top = s.lg))
+        Text("These notes name this one without linking it.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(bottom = s.sm))
+        mentions.forEach { m ->
+            Text(
+                m.noteTitle, style = MaterialTheme.typography.titleMedium.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = pal.ink,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onOpen(m.noteId) }.padding(top = s.sm),
+            )
+            m.ranges.zip(m.contexts).take(3).forEach { (r, ctx) ->
+                Row(Modifier.fillMaxWidth().testTag("mention-${m.noteId}-${r.first}"), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ctx, style = Rhy.type.reading.copy(fontSize = 15.sp), color = pal.inkSoft, modifier = Modifier.weight(1f).padding(end = s.sm))
+                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = { onLink(m.noteId, r) }) { Text("Link") }
+                }
             }
         }
     }

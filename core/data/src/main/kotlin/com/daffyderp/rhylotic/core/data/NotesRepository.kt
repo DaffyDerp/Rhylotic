@@ -79,6 +79,35 @@ class NotesRepository(private val db: RhyloticDatabase) {
         return SearchRanking.rank(notes.searchMatches(match), { it.info }, { it.updatedAt }, { it.id })
     }
 
+    /** A note that names [Mention.title]'s note in plain words, with the sentences where it does. */
+    data class Mention(val noteId: String, val noteTitle: String, val ranges: List<IntRange>, val contexts: List<String>)
+
+    /**
+     * Unlinked mentions of [title]: other live notes whose text names it outside any link, found
+     * through the search index (a phrase search for the title) and confirmed word by word.
+     */
+    suspend fun unlinkedMentions(title: String, excludeId: String, limit: Int = 30): List<Mention> {
+        val t = title.trim()
+        if (t.length < 2) return emptyList()
+        val out = ArrayList<Mention>()
+        for (id in rankedSearchIds("\"$t\"")) {
+            if (id == excludeId) continue
+            val n = getNote(id)?.takeIf { it.trashedAt == null && !it.locked } ?: continue
+            val found = com.daffyderp.rhylotic.core.model.Mentions.find(n.body, t)
+            if (found.isNotEmpty()) out += Mention(n.id, n.title.ifBlank { "Untitled" }, found, found.map { com.daffyderp.rhylotic.core.model.Mentions.context(n.body, it) })
+            if (out.size >= limit) break
+        }
+        return out
+    }
+
+    /** Turns the first unlinked mention of [title] at [range] in note [noteId] into a link; false if it moved meanwhile. */
+    suspend fun linkMention(noteId: String, range: IntRange, title: String): Boolean {
+        val n = getNote(noteId) ?: return false
+        if (range.last >= n.body.length || !n.body.substring(range.first, range.last + 1).equals(title.trim(), ignoreCase = true)) return false
+        saveEdit(n.copy(body = com.daffyderp.rhylotic.core.model.Mentions.link(n.body, range, title.trim())))
+        return true
+    }
+
     fun backlinks(title: String): Flow<List<Note>> =
         notes.observeBacklinks(title.trim().lowercase()).map { list -> list.map { it.toModel() } }
 
