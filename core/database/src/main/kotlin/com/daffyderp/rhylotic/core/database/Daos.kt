@@ -148,6 +148,18 @@ interface NoteDao {
     @Query("SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)")
     suspend fun idsWithTag(tag: String): List<String>
 
+    /** The small facts search operators filter on, for every live note. */
+    @Query("SELECT id, folderId, pinned, updatedAt, (lockPayload IS NOT NULL) AS locked FROM notes WHERE trashedAt IS NULL")
+    suspend fun liveFacets(): List<NoteFacet>
+
+    /** Live, unlocked notes whose text contains [needle] exactly (instr: case-sensitive, no wildcards). */
+    @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND lockPayload IS NULL AND instr(body, :needle) > 0")
+    suspend fun idsWithBodyText(needle: String): List<String>
+
+    /** Notes with at least one open (unresolved) margin comment. */
+    @Query("SELECT DISTINCT noteId FROM note_comments WHERE resolvedAt IS NULL")
+    suspend fun idsWithOpenComments(): List<String>
+
     /** Notes with the tag or one nested under it (`tag/…`). */
     @Query("SELECT DISTINCT noteId FROM note_tags WHERE lower(tag) = lower(:tag) OR lower(tag) LIKE lower(:tag) || '/%'")
     suspend fun idsWithTagOrNested(tag: String): List<String>

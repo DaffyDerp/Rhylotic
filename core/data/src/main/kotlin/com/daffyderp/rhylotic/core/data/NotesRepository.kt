@@ -66,15 +66,23 @@ class NotesRepository(private val db: RhyloticDatabase) {
             }
         }.flow.map { data -> data.map { it.toSummary() } }
 
-    /** Search across all folders, most relevant first (title matches boosted), then most recent. Null for a blank query. */
+    /**
+     * Search across all folders, most relevant first (title matches boosted), then most recent.
+     * Operators (`tag:`, `folder:`, `has:`, `is:`, `before:`… see [SearchOperators]) narrow it; with
+     * only operators, the newest notes that pass come first. Null for a blank query.
+     */
     fun pagedSearch(text: String, scope: SearchScope = SearchScope.Everywhere): Flow<PagingData<NoteSummary>>? =
-        SearchQuery.toMatch(text)?.let { match ->
-            Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { RankedSearchPagingSource(db, match, scope) }
+        SearchOperators.parse(text).takeUnless { it.isEmpty }?.let { q ->
+            Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { RankedSearchPagingSource(db, q, scope) }
                 .flow.map { data -> data.map { it.toSummary() } }
         }
 
-    /** Search results as a plain ranked list of ids (for tests and non-UI callers). */
-    suspend fun rankedSearchIds(text: String): List<String> {
+    /** Search results (operators included) as a plain ranked list of ids (for tests and non-UI callers). */
+    suspend fun rankedSearchIds(text: String, scope: SearchScope = SearchScope.Everywhere): List<String> =
+        SearchFilter.rankedIds(db, SearchOperators.parse(text), scope)
+
+    /** Full-text matches only, operators not read (for internal lookups such as mentions). */
+    private suspend fun rankedMatchIds(text: String): List<String> {
         val match = SearchQuery.toMatch(text) ?: return emptyList()
         return SearchRanking.rank(notes.searchMatches(match), { it.info }, { it.updatedAt }, { it.id })
     }
@@ -90,7 +98,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
         val t = title.trim()
         if (t.length < 2) return emptyList()
         val out = ArrayList<Mention>()
-        for (id in rankedSearchIds("\"$t\"")) {
+        for (id in rankedMatchIds("\"$t\"")) {
             if (id == excludeId) continue
             val n = getNote(id)?.takeIf { it.trashedAt == null && !it.locked } ?: continue
             val found = com.daffyderp.rhylotic.core.model.Mentions.find(n.body, t)

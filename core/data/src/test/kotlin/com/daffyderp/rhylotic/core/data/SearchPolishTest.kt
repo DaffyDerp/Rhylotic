@@ -34,6 +34,21 @@ class SearchPolishTest : RepoTestBase() {
         assertEquals(listOf(b), repo.pagedSearch("moss", SearchScope.WithTag("WALL"))!!.asSnapshot().map { it.id })
     }
 
+    @Test fun savedSearchesKeepTheirOrderWithoutRepeatsUpToTwelve() = runBlocking {
+        val settings = SettingsRepository(SettingsStore(ApplicationProvider.getApplicationContext()))
+        settings.savedSearches.first().forEach { settings.removeSavedSearch(it) }
+        assertTrue(settings.addSavedSearch("tag:novel has:task"))
+        assertTrue(settings.addSavedSearch("in:Letters"))
+        assertTrue("saving again is fine and changes nothing", settings.addSavedSearch("TAG:NOVEL has:task"))
+        assertEquals(listOf("tag:novel has:task", "in:Letters"), settings.savedSearches.first())
+        (1..10).forEach { settings.addSavedSearch("s$it") }
+        assertEquals(12, settings.savedSearches.first().size)
+        assertEquals(false, settings.addSavedSearch("one too many"))
+        settings.removeSavedSearch("in:letters")
+        assertEquals(11, settings.savedSearches.first().size)
+        assertTrue("in:Letters" !in settings.savedSearches.first())
+    }
+
     @Test fun recentSearchesKeepTheNewestFiveWithoutRepeats() = runBlocking {
         val settings = SettingsRepository(SettingsStore(ApplicationProvider.getApplicationContext()))
         settings.clearRecentSearches()

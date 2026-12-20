@@ -7,19 +7,19 @@ import com.daffyderp.rhylotic.core.database.NoteListRow
 import com.daffyderp.rhylotic.core.database.RhyloticDatabase
 
 /**
- * Pages through search results in relevance order. The full ranked id list is
+ * Pages through search results in relevance order (newest first when only operators were typed). The full ranked id list is
  * computed once per source (ids + matchinfo only, never bodies); each page then
  * loads just its rows. Any change to notes invalidates the source, so results
  * stay current.
  */
 internal class RankedSearchPagingSource(
     private val db: RhyloticDatabase,
-    private val match: String,
+    private val query: ParsedSearch,
     private val scope: SearchScope = SearchScope.Everywhere,
 ) : PagingSource<Int, NoteListRow>() {
     private var ranked: List<String>? = null
 
-    private val observer = object : InvalidationTracker.Observer(arrayOf("notes", "note_tags")) {
+    private val observer = object : InvalidationTracker.Observer(arrayOf("notes", "note_tags", "note_comments", "folders")) {
         override fun onInvalidated(tables: Set<String>) = invalidate()
     }
 
@@ -29,20 +29,13 @@ internal class RankedSearchPagingSource(
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, NoteListRow> = try {
-        val ids = ranked ?: run {
-            val all = db.notes().searchMatches(match)
-            val inScope = when (scope) {
-                SearchScope.Everywhere -> all
-                is SearchScope.InFolder -> all.filter { it.folderId in scope.folderIds }
-                is SearchScope.WithTag -> db.notes().idsWithTag(scope.tag).toHashSet().let { tagged -> all.filter { it.id in tagged } }
-            }
-            SearchRanking.rank(inScope, { m -> m.info }, { m -> m.updatedAt }, { m -> m.id })
-        }.also { ranked = it }
+        val ids = ranked ?: SearchFilter.rankedIds(db, query, scope).also { ranked = it }
+        val match = query.match()
         val start = params.key ?: 0
         val pageIds = ids.drop(start).take(params.loadSize)
         val byId = db.notes().rowsByIds(pageIds).associateBy { it.id }
         // Show where the words matched: a snippet with markers replaces the stored opening preview.
-        val snippets = db.notes().snippets(match, pageIds).associate { it.id to Snippets.tidy(it.snippet) }
+        val snippets = if (match == null) emptyMap() else db.notes().snippets(match, pageIds).associate { it.id to Snippets.tidy(it.snippet) }
         val rows = pageIds.mapNotNull { id ->
             byId[id]?.let { row -> snippets[id]?.takeIf { s -> Snippets.START in s }?.let { row.copy(preview = it) } ?: row }
         }

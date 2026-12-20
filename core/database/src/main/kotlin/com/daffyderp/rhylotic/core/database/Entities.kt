@@ -75,6 +75,15 @@ data class NoteListRow(
 )
 
 /** One full-text match with its FTS4 matchinfo('pcnalx') blob, used for ranking. */
+/** What search operators need to know about a note, without its text. */
+data class NoteFacet(
+    val id: String,
+    val folderId: String?,
+    val pinned: Boolean,
+    val updatedAt: Long,
+    val locked: Boolean,
+)
+
 data class SearchMatch(
     val id: String,
     val updatedAt: Long,

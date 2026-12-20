@@ -24,6 +24,7 @@ class SettingsStore(private val context: Context) {
         val onboarded = booleanPreferencesKey("onboarded")
         val appLock = booleanPreferencesKey("appLock")
         val recentSearches = stringPreferencesKey("recentSearches")
+        val savedSearches = stringPreferencesKey("savedSearches")
     }
 
     /** Newest first, at most [RECENT_MAX]. Stored as one newline-separated string to keep the order. */
@@ -42,9 +43,38 @@ class SettingsStore(private val context: Context) {
 
     suspend fun clearRecentSearches() { context.dataStore.edit { it.remove(Keys.recentSearches) } }
 
+    /** Searches kept on purpose, in the order they were saved (oldest first), at most [SAVED_MAX]. */
+    val savedSearches: Flow<List<String>> = context.dataStore.data.map { p ->
+        p[Keys.savedSearches]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    /** Keeps [query]; saving one already kept (any case) changes nothing. False when the list is full. */
+    suspend fun addSavedSearch(query: String): Boolean {
+        val q = query.trim().replace('\n', ' ')
+        if (q.isEmpty()) return false
+        var added = false
+        context.dataStore.edit { p ->
+            val old = p[Keys.savedSearches]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+            if (old.any { it.equals(q, ignoreCase = true) }) { added = true; return@edit }
+            if (old.size >= SAVED_MAX) return@edit
+            p[Keys.savedSearches] = (old + q).joinToString("\n")
+            added = true
+        }
+        return added
+    }
+
+    suspend fun removeSavedSearch(query: String) {
+        context.dataStore.edit { p ->
+            val old = p[Keys.savedSearches]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+            p[Keys.savedSearches] = old.filterNot { it.equals(query.trim(), ignoreCase = true) }.joinToString("\n")
+        }
+    }
+
     companion object {
         /** Five fits on one line of chips on a small phone without scrolling much. */
         const val RECENT_MAX = 5
+        /** A short shelf, not a second notes list: twelve fit above the fold on a tablet. */
+        const val SAVED_MAX = 12
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { p ->

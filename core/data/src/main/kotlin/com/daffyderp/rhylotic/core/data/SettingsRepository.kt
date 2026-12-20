@@ -17,4 +17,7 @@ class SettingsRepository(private val store: SettingsStore) {
     val recentSearches: Flow<List<String>> = store.recentSearches
     suspend fun addRecentSearch(query: String) = store.addRecentSearch(query)
     suspend fun clearRecentSearches() = store.clearRecentSearches()
+    val savedSearches: Flow<List<String>> = store.savedSearches
+    suspend fun addSavedSearch(query: String): Boolean = store.addSavedSearch(query)
+    suspend fun removeSavedSearch(query: String) = store.removeSavedSearch(query)
 }
