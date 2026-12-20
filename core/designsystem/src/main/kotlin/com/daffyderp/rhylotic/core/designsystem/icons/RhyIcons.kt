@@ -84,6 +84,8 @@ object RhyIcons {
     val Calendar: ImageVector by lazy { build("Calendar", false, Calendar_PARTS) }
     val Board: ImageVector by lazy { build("Board", false, Board_PARTS) }
     val Table: ImageVector by lazy { build("Table", false, Table_PARTS) }
+    val Key: ImageVector by lazy { build("Key", false, Key_PARTS) }
+    val Password: ImageVector by lazy { build("Password", false, Password_PARTS) }
 
     private val Close_PARTS = listOf(P(false, "M6.5 6.5Q11.8 11.7 17.5 17.5", 1.5f), P(false, "M17.5 6.5Q12.2 11.9 6.5 17.5", 1.5f))
     private val Add_PARTS = listOf(P(false, "M12 5v14", 1.75f), P(false, "M5 12h14", 1.35f))
@@ -155,6 +157,8 @@ object RhyIcons {
     private val Calendar_PARTS = listOf(P(false, "M6.2 5.5h11.6a2.2 2.2 0 0 1 2.2 2.2v10.1a2.2 2.2 0 0 1 -2.2 2.2h-11.6a2.2 2.2 0 0 1 -2.2 -2.2v-10.1a2.2 2.2 0 0 1 2.2 -2.2z", 1.5f), P(false, "M4 10h16", 1.35f), P(false, "M8.5 3.6v3.6", 1.65f), P(false, "M15.5 3.6v3.6", 1.65f), P(true, "M7.5 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z", 0f), P(true, "M11 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z", 0f), P(true, "M14.5 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z", 0f))
     private val Board_PARTS = listOf(P(false, "M5 4.5h2.2a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1 -1.2 1.2h-2.2a1.2 1.2 0 0 1 -1.2 -1.2v-12.6a1.2 1.2 0 0 1 1.2 -1.2z", 1.5f), P(false, "M10.9 4.5h2.2a1.2 1.2 0 0 1 1.2 1.2v7.6a1.2 1.2 0 0 1 -1.2 1.2h-2.2a1.2 1.2 0 0 1 -1.2 -1.2v-7.6a1.2 1.2 0 0 1 1.2 -1.2z", 1.5f), P(false, "M16.8 4.5h2.2a1.2 1.2 0 0 1 1.2 1.2v10.1a1.2 1.2 0 0 1 -1.2 1.2h-2.2a1.2 1.2 0 0 1 -1.2 -1.2v-10.1a1.2 1.2 0 0 1 1.2 -1.2z", 1.5f))
     private val Table_PARTS = listOf(P(false, "M4 6.5h16", 1.35f), P(false, "M4 11.5h16", 1.15f), P(false, "M4 15.5h16", 1.15f), P(false, "M4 19.5h16", 1.15f), P(false, "M9.4 6.5v13", 1.15f))
+    private val Key_PARTS = listOf(P(false, "M3.8 16a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z", 1.5f), P(true, "M6.8 16a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0z", 0f), P(false, "M11 13L19.6 4.4", 1.5f), P(false, "M17.2 6.8l2.4 2.4", 1.5f), P(false, "M14.6 9.4l1.8 1.8", 1.5f))
+    private val Password_PARTS = listOf(P(false, "M5.6 6.2h12.8a2.6 2.6 0 0 1 2.6 2.6v6.4a2.6 2.6 0 0 1 -2.6 2.6h-12.8a2.6 2.6 0 0 1 -2.6 -2.6v-6.4a2.6 2.6 0 0 1 2.6 -2.6z", 1.5f), P(true, "M6.15 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(true, "M9.75 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(true, "M13.35 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(false, "M18 9.4v5.2", 1.6f))
 
     private class P(val fill: Boolean, val d: String, val w: Float)
 

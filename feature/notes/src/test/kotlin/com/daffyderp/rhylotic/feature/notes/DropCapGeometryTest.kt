@@ -340,11 +340,11 @@ class DropCapGeometryTest {
         // A quote 0.3em wide, 60px at full size, 54px at its smallest hanging, a 4px least gap.
         val roomy = quoteFit(0.3f, 100f, 60f, 54f, 4f)
         assertEquals(QuoteFit(60f, OPENER_GAP_EM * 60f, QuoteSetting.HANGING), roomy)
-        val shrunk = quoteFit(0.3f, 21f, 60f, 54f, 4f)
+        val shrunk = quoteFit(0.3f, 23f, 60f, 54f, 4f)
         assertEquals(QuoteSetting.HANGING, shrunk.setting)
-        assertEquals(21f / (0.3f + OPENER_GAP_EM), shrunk.px, 0.01f)
-        assertEquals(21f, 0.3f * shrunk.px + shrunk.gap, 0.01f)
-        // Too small to hang: inline at full size, still 4px clear of the letter (or 0.08em, if more).
+        assertEquals(23f / (0.3f + OPENER_GAP_EM), shrunk.px, 0.01f)
+        assertEquals(23f, 0.3f * shrunk.px + shrunk.gap, 0.01f)
+        // Too small to hang: inline at full size, still 4px clear of the letter (or 0.12em, if more).
         assertEquals(QuoteFit(60f, OPENER_GAP_EM * 60f, QuoteSetting.INLINE), quoteFit(0.3f, 20f, 60f, 54f, 4f))
         assertEquals(QuoteFit(20f, 4f, QuoteSetting.INLINE), quoteFit(0.3f, 7f, 20f, 18f, 4f))
         // A small quote whose em gap is under the least gap: the least gap is kept, hanging or inline.
@@ -385,6 +385,46 @@ class DropCapGeometryTest {
             val inline = raisedInitialGeometry(text, body, capFamily, width(d, 360), d, resolver, hangRoomPx = room - 2f - (px - px * MIN_HANG_SCALE / OPENER_SCALE))!!
             assertEquals(label, QuoteSetting.INLINE, inline.quote)
             assertTrue(label, abs(inline.openerOrigin.x + ink(capFamily, "\u201C", inline.quoteFontSizePx).left) <= 1f)
+        }
+    }
+
+    /**
+     * The gap is measured to the letter's ink in the rows the quote occupies. A T's crossbar is its
+     * leftmost ink there (the gap counts from it, not the stem); an A's apex is far right of its foot,
+     * so an inline quote tucks over the foot, still the gap clear of the A's ink in its own rows.
+     */
+    @Test fun theQuotesGapIsToTheLettersInkInTheQuotesRows() {
+        val d = density(1f)
+        for (font in FontChoice.entries) {
+            val body = reading(font)
+            val capFamily = dropCapFamily(body.fontFamily)
+            val face = resolveTypeface(resolver, capFamily, null, null)
+            val capTop = -capHeightRatio(face) * 1000f
+            val band = capTop..capTop + 0.42f * 300f
+            // T: the crossbar is the leftmost ink in the quote's rows, far left of the stem.
+            val bar = inkLeftInRows(face, "T", band.start, band.endInclusive)
+            val stem = inkLeftInRows(face, "T", capTop * 0.5f, capTop * 0.4f)
+            assertTrue("$font T: crossbar from $bar, stem from $stem", bar < stem - 100f)
+            // A: its ink in the quote's rows starts well right of its foot.
+            val aFoot = inkBounds(face, "A").left
+            val aTop = inkLeftInRows(face, "A", band.start, band.endInclusive)
+            assertTrue("$font A: top ink at $aTop vs foot $aFoot", aTop > aFoot + 100f)
+            for (letter in listOf("T", "A")) {
+                val g = dropCapGeometry(AnnotatedString("\u201C" + letter + paragraph.text.drop(1)), body, capFamily, width(d), d, resolver, hangRoomPx = hangRoom(d))!!
+                // T stands inline on a phone; over an A's foot there is room enough to hang.
+                if (letter == "T") assertEquals(QuoteSetting.INLINE, g.quote)
+                val q = drawn(g, capFamily, d)
+                // The letter's ink in the quote's own rows (from the outline at the drawn size), and the gap to it.
+                val k = g.capFontSizePx / 1000f
+                val quoteBottom = (q.top - (g.capOrigin.y + g.capLayout.firstBaseline)) / k + (ink(capFamily, g.opener, q.px).height()) / k
+                val rowsLeft = g.capOrigin.x + inkLeftInRows(face, letter, capTop, quoteBottom) * k
+                val gap = rowsLeft - q.right
+                println("$font $letter: quote ${q.left}..${q.right}, letter's ink in the quote's rows from $rowsLeft, whole from ${q.letterLeft}, gap $gap")
+                assertTrue("$font $letter: gap $gap", gap >= maxOf(OPENER_GAP_EM * q.px, MIN_OPENER_GAP_DP * d.density) - 0.75f)
+                if (g.quote == QuoteSetting.INLINE) assertTrue("$font $letter: quote ink on the text edge", abs(q.left) <= 1f)
+                else assertTrue("$font $letter: the letter keeps the text edge", abs(q.letterLeft) <= 1f && q.left >= -hangRoom(d) - 1f)
+                if (letter == "A") assertTrue("$font A: the quote tucks over the foot (letter from ${q.letterLeft}, quote to ${q.right})", q.letterLeft < q.right + OPENER_GAP_EM * q.px - 1f)
+            }
         }
     }
 

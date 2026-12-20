@@ -337,6 +337,12 @@ def _(): return [s(rrect(3.8, 4.5, 4.6, 15, 1.2)), s(rrect(9.7, 4.5, 4.6, 10, 1.
 @icon("Table")
 def _(): return [s("M4 6.5h16", H), s("M4 11.5h16", F), s("M4 15.5h16", F), s("M4 19.5h16", F), s("M9.4 6.5v13", F)]
 
+@icon("Key")
+def _(): return [ring(8, 16, 4.2), dot(8, 16, 1.2), s("M11 13L19.6 4.4", D), s("M17.2 6.8l2.4 2.4", D), s("M14.6 9.4l1.8 1.8", D)]
+
+@icon("Password")
+def _(): return [s(rrect(3, 6.2, 18, 11.6, 2.6)), dot(7.4, 12, 1.25), dot(11, 12, 1.25), dot(14.6, 12, 1.25), s("M18 9.4v5.2", V - .15)]
+
 
 ALIASES = {
     # Material name -> Rhylotic name, used by the migration script.

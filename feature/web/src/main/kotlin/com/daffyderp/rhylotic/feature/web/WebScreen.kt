@@ -34,6 +34,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -130,7 +135,18 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
             )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        // Each control drawn over the chart reports its box here (in the chart's coordinates), and
+        // the chart places no name under it: "Around this note" sat on "The lighthouse" at 2.0x.
+        // Each control's own box, not the column's: the empty corner beside a short chip stays usable.
+        val kept = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+        // Both in root coordinates, so neither callback depends on the other having run first.
+        var chartAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        @Composable
+        fun keptClear(key: String): Modifier {
+            androidx.compose.runtime.DisposableEffect(key) { onDispose { kept.remove(key) } }
+            return Modifier.onGloballyPositioned { c -> kept[key] = c.boundsInRoot() }
+        }
+        Box(Modifier.padding(padding).fillMaxSize().onGloballyPositioned { chartAt = it.positionInRoot() }) {
             when {
                 load is WebLoad.Loading -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(s.md, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                     EngravingArt(Engraving.Constellation, Modifier.size(132.dp))
@@ -145,7 +161,13 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                 )
                 else -> {
                     val (graph, layout) = shown
-                    val cardRoom = with(LocalDensity.current) { (if (selectedId != null) 200 else 48).dp.toPx() }
+                    val density = LocalDensity.current
+                    // The card that opens with the page (a note's Web opens on it) is measured once and
+                    // the fit keeps the stars above it: at 2.0x it is far taller than the 200dp allowed
+                    // for it, and the note's own star ended up under it. Later selections don't refit.
+                    val openedSelected = remember(graph) { selectedId != null }
+                    var openingCard by remember(graph) { mutableStateOf(0f) }
+                    val cardRoom = if (selectedId == null) with(density) { 48.dp.toPx() } else maxOf(with(density) { 200.dp.toPx() }, openingCard)
                     WebChart(
                         graph = graph, layout = layout,
                         initialFocus = focusId,
@@ -153,17 +175,24 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                         centreRequest = centreRequest, onCentred = { centreRequest = null },
                         onOpen = onOpenNote,
                         bottomRoom = cardRoom,
+                        keepClear = kept.values.map { it.translate(-chartAt) },
+                        // Below the chips, with a name's height to spare: at 2.0x they are two rows deep.
+                        topRoom = kept.values.maxOfOrNull { it.bottom - chartAt.y }?.let { b -> kotlin.math.ceil(b + with(density) { 24.dp.toPx() }) } ?: 0f,
+                        fitKey = openingCard,
                     )
-                    Column(Modifier.align(Alignment.TopStart).padding(horizontal = s.gutter, vertical = s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                    Column(
+                        Modifier.align(Alignment.TopStart).padding(horizontal = s.gutter, vertical = s.sm).testTag("web-overlay"),
+                        verticalArrangement = Arrangement.spacedBy(s.xs),
+                    ) {
                         if (focusId != null) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                                if (focusInGraph) RhyChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") })
-                                RhyChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") })
+                                if (focusInGraph) RhyChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") }, modifier = keptClear("around"))
+                                RhyChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") }, modifier = keptClear("whole"))
                             }
-                            if (!focusInGraph) Text("This note has no links yet, so it isn't in the Web.", style = Rhy.type.caption, color = p.inkSoft)
+                            if (!focusInGraph) Text("This note has no links yet, so it isn't in the Web.", style = Rhy.type.caption, color = p.inkSoft, modifier = keptClear("unlinked"))
                         }
                         if (!aroundOnly && graph.nodes.size >= NotesRepository.WEB_MAX_NODES) {
-                            Text("The ${"%,d".format(graph.nodes.size)} most-linked notes", style = Rhy.type.meta, color = p.inkSoft)
+                            Text("The ${"%,d".format(graph.nodes.size)} most-linked notes", style = Rhy.type.meta, color = p.inkSoft, modifier = keptClear("count"))
                         }
                     }
                     val sel = selectedId?.let { id -> graph.nodes.firstOrNull { it.id == id } }
@@ -177,7 +206,10 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
                         lastSel?.let { n ->
-                            SelectionCard(title = n.title, links = n.degree, onOpen = { onOpenNote(n.id) }, onCentre = { centreRequest = n.id })
+                            SelectionCard(
+                                title = n.title, links = n.degree, onOpen = { onOpenNote(n.id) }, onCentre = { centreRequest = n.id },
+                                modifier = Modifier.onSizeChanged { if (openedSelected && openingCard == 0f) openingCard = kotlin.math.ceil(it.height + with(density) { 24.dp.toPx() }) },
+                            )
                         }
                     }
                 }
@@ -195,7 +227,8 @@ private fun SelectionCard(title: String, links: Int, onOpen: () -> Unit, onCentr
     val s = Rhy.spacing
     val p = Rhy.palette
     RhyCard(modifier.fillMaxWidth().navigationBarsPadding().padding(s.gutter), lifted = true) {
-        Text(if (links == 1) "Linked with 1 note" else "Linked with $links notes", style = Rhy.type.meta, color = p.inkSoft)
+        // A no-break space keeps the number with its noun ("LINKED WITH 5 / NOTES" broke at 2.0x).
+        Text(if (links == 1) "Linked with 1\u00A0note" else "Linked with $links\u00A0notes", style = Rhy.type.meta, color = p.inkSoft)
         Spacer(Modifier.size(s.xs))
         Text(title, style = MaterialTheme.typography.headlineSmall, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.size(s.md))

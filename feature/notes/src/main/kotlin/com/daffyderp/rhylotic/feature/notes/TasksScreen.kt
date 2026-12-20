@@ -175,7 +175,7 @@ private fun TasksBody(ui: TasksUi, actions: TasksActions, today: LocalDate, init
                     if (tasks.none { it.bucket(today, LocalNow.current) != null }) {
                         MessageState(
                             RhyIcons.Tasks, "Nothing to do",
-                            "Add one above, or write one in any note as a checklist line with a date, like “- [ ] Buy seeds [due:: 2026-12-20]”. Tasks stay in their notes, so they're searched and backed up with them.",
+                            "Add one above, or write one in any note as a checklist line with a date, like “- [ ] Send chapter three [due:: 2026-12-20]”. Tasks stay in their notes, so they're searched and backed up with them.",
                         )
                     } else TaskList(tasks, today, actions) { openKey = it.key }
                 }

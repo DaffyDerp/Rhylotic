@@ -33,7 +33,7 @@ class WebUiTest {
         // The same action TalkBack performs on a double tap.
         compose.onNodeWithText("Ferry timetable").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
-        compose.onNodeWithText("Linked with 2 notes").assertIsDisplayed()
+        compose.onNodeWithText("Linked with 2\u00A0notes").assertIsDisplayed()
         compose.onNodeWithText("Open note").performClick()
         assertEquals("w3", opened)
     }

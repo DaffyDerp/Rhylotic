@@ -503,12 +503,19 @@ fun EditorContent(
                         IconButton(onClick = { val v = liveView.value; if (state.formatted || v == null || !v.redo()) actions.onRedo() }, enabled = state.canRedo || !state.formatted) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
                     // Said in words, not a quill or an eye: which view you are in, and the other one beside it.
-                    com.daffyderp.rhylotic.core.designsystem.RhySegmented(
-                        options = listOf(false, true), selected = state.formatted, onSelect = { actions.onFormatted(it) },
-                        label = { if (it) "Read" else "Write" },
-                        // As wide as its two words, segments equal: it must leave room for the menu.
-                        modifier = Modifier.padding(end = 4.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("view-switch"),
-                    )
+                    // Its words grow with the text size only to 1.3x (as the dock's labels hold), so back,
+                    // undo, redo, the switch and the menu still share one row on a 360dp phone at 2.0.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(VIEW_SWITCH_MAX_FONT_SCALE)),
+                    ) {
+                        com.daffyderp.rhylotic.core.designsystem.RhySegmented(
+                            options = listOf(false, true), selected = state.formatted, onSelect = { actions.onFormatted(it) },
+                            label = { if (it) "Read" else "Write" },
+                            // As wide as its two words, segments equal: it must leave room for the menu.
+                            modifier = Modifier.padding(end = 4.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("view-switch"),
+                        )
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -643,7 +650,10 @@ fun EditorContent(
                 title = state.title, error = state.lockError, fingerprint = actions.vault().third,
                 onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
             )
-            else -> Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+                // The real margin beside the text: the gutter, plus half of what the reading column
+                // leaves on a wide screen. An opening quote may hang into it.
+                val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
                 // Cover, title, meta, goal, tags and fields: above the text in both modes.
                 val header: @Composable () -> Unit = {
                     Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
@@ -652,8 +662,8 @@ fun EditorContent(
                     remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }?.let { d ->
                         Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
                     }
-                    Text(
-                        metaLine(state.note?.updatedAt, state.body, state.saved),
+                    MetaLine(
+                        metaParts(state.note?.updatedAt, state.body, state.saved),
                         style = Rhy.type.meta,
                         color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
@@ -707,13 +717,15 @@ fun EditorContent(
                                 modifier = Modifier.heightIn(min = 48.dp).clickable { actions.onFormatted(false) },
                             )
                         } else {
-                            MarkdownView(
-                                md = state.body,
-                                onWikiLink = actions.onWikiLink,
-                                onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
-                                dropCap = reading.dropCap,
-                                title = state.title,
-                            )
+                            androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin) {
+                                MarkdownView(
+                                    md = state.body,
+                                    onWikiLink = actions.onWikiLink,
+                                    onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
+                                    dropCap = reading.dropCap,
+                                    title = state.title,
+                                )
+                            }
                         }
                         if (backlinks.isNotEmpty()) {
                             Spacer(Modifier.height(s.xxl))
@@ -892,15 +904,53 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
     )
 }
 
+/** The Write | Read switch's largest text scale (see the top bar). */
+private const val VIEW_SWITCH_MAX_FONT_SCALE = 1.3f
+
 /** No-break space: binds a number to its unit ("102\u00A0words") so a line never breaks between them. */
 private const val NBSP = '\u00A0'
 
+/** Between the meta line's parts: the dot binds to the part before it, the break comes after. */
+internal const val MetaSeparator = "$NBSP$NBSP·  "
+
 /**
  * The header's meta line: "Edited 2h ago · 102 words · 3 min read". Each part holds together (its
- * spaces are no-break), and the separator's dot stays with the part before it, so when the line has
- * to wrap (large text) it breaks after a " · ", never inside "102 words".
+ * spaces are no-break), so it never breaks inside "102 words". As drawn ([MetaLine]) a line never
+ * ends on a dangling dot: where it has to wrap, the separator is replaced by the line break.
  */
-internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): String {
+internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): String =
+    metaParts(updatedAt, body, saved, now).joinToString(MetaSeparator)
+
+/**
+ * The meta line's [parts] set in lines no wider than fit says (by [width], in the same units as
+ * [max]): parts joined by [MetaSeparator] while they fit, and a line break in place of the separator
+ * where they don't, so no line ends with a "·" and none starts with one. A part too wide for a line
+ * alone still gets a line of its own.
+ */
+internal fun wrapMeta(parts: List<String>, max: Int, width: (String) -> Int): String {
+    if (parts.isEmpty()) return ""
+    val lines = mutableListOf(parts.first())
+    for (part in parts.drop(1)) {
+        val joined = lines.last() + MetaSeparator.replace(' ', NBSP) + part // as wide as the joined line, measured unbroken
+        if (width(joined) <= max) lines[lines.lastIndex] = lines.last() + MetaSeparator + part else lines += part
+    }
+    return lines.joinToString("\n")
+}
+
+/** The meta line as drawn: [wrapMeta] at this width and style. */
+@Composable
+private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val max = constraints.maxWidth
+        val text = remember(parts, max, style, measurer) {
+            wrapMeta(parts, max) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+        }
+        Text(text, style = style, color = color, modifier = Modifier.testTag("editor-meta"))
+    }
+}
+
+internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
     val words = Markdown.wordCount(body)
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
@@ -914,7 +964,7 @@ internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long 
     parts += if (words == 1) "1 word" else "%,d words".format(words)
     com.daffyderp.rhylotic.core.model.TextFind.readingMinutes(words).takeIf { it >= 2 }?.let { parts += "$it min read" }
     if (!saved) parts += "Saving…"
-    return parts.joinToString("$NBSP$NBSP·  ") { it.replace(' ', NBSP) }
+    return parts.map { it.replace(' ', NBSP) }
 }
 
 /** Find in note: the query, where you are among the matches, previous, next and close. */
