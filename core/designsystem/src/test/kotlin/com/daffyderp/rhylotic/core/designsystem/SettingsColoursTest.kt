@@ -10,7 +10,8 @@ import org.junit.Test
  * screen's one primary action.
  */
 class SettingsColoursTest {
-    private val palettes = listOf(PaperPalette, InkPalette, LamplightPalette)
+    /** Every theme with every accent: a switch must never be confused with any accent the person can choose. */
+    private val palettes = AllPaletteVariants
 
     @Test fun placeholdersAreInkSoftAndReachTextContrastOnTheWell() {
         for (p in palettes) {
@@ -39,7 +40,7 @@ class SettingsColoursTest {
         assertTrue(distance(LamplightPalette.gilt, LamplightPalette.accent) < SWITCH_ACCENT_DISTANCE)
         for (p in palettes) {
             val d = distance(switchOnColor(p), p.accent)
-            assertTrue("${p.name}: switch on is $d from the accent", d >= SWITCH_ACCENT_DISTANCE)
+            assertTrue("${p.name} (${p.accent}): switch on is $d from the accent", d >= SWITCH_ACCENT_DISTANCE)
             // A control's state must show at 3:1 (WCAG 1.4.11): the filled track against the empty one, the card and the page.
             for ((what, bg) in listOf("off track" to p.sunken, "card" to p.raised, "page" to p.page)) {
                 val r = Contrast.ratio(switchOnColor(p), bg)

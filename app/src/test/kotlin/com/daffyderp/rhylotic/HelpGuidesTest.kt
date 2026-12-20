@@ -1,0 +1,95 @@
+package com.daffyderp.rhylotic
+
+import com.daffyderp.rhylotic.feature.notes.HelpGuides
+import com.daffyderp.rhylotic.feature.notes.HelpTry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The Help guides (Settings → Help) are data, so they are checked as data: every area has guides,
+ * every guide steps, search finds guides by their words, and every place a guide sends you to
+ * ("Settings → Backups", "More options → Version history", "More → Statistics") is a name the app
+ * really shows, read from its own sources. A renamed card or menu item fails here until the guide
+ * says the new name.
+ */
+class HelpGuidesTest {
+    @Test fun everyAreaHasGuidesAndEveryGuideSteps() {
+        val g = HelpGuides.all
+        assertEquals("ids are unique", g.size, g.map { it.id }.toSet().size)
+        for (area in HelpGuides.areas) assertTrue(area, g.any { it.area == area })
+        for (guide in g) {
+            assertTrue(guide.id, guide.area in HelpGuides.areas)
+            assertTrue("${guide.id} has steps", guide.steps.isNotEmpty())
+            assertTrue("${guide.id} is short", guide.steps.size <= 5 && guide.steps.all { it.length <= 220 })
+        }
+        assertTrue("at least 30 guides", g.size >= 30)
+        // Every way to try something is offered by some guide.
+        assertEquals(HelpTry.entries.toSet(), g.mapNotNull { it.tryIt }.toSet())
+    }
+
+    @Test fun searchFindsGuidesByTheirWordsBestFirst() {
+        assertEquals(HelpGuides.all, HelpGuides.search("  "))
+        val swipe = HelpGuides.search("swipe").map { it.id }
+        assertTrue(swipe.containsAll(listOf("move-pin", "customise")))
+        assertTrue("web" !in swipe)
+        // Every word must match; a title match ranks first.
+        assertEquals("backups", HelpGuides.search("backup restore").first().id)
+        assertEquals("versions", HelpGuides.search("version history").first().id)
+        // Case and accents don't matter.
+        assertEquals(HelpGuides.search("theme").map { it.id }, HelpGuides.search("THÈME").map { it.id })
+        assertTrue(HelpGuides.search("zebra crossing").isEmpty())
+    }
+
+    private fun projectRoot(): File {
+        var dir: File? = File("").absoluteFile
+        while (dir != null && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
+        return checkNotNull(dir)
+    }
+
+    /** Every string literal in the app's sources, curly apostrophes made straight. */
+    private val shown: Set<String> by lazy {
+        val root = projectRoot()
+        val dirs = listOf("app/src/main") + File(root, "feature").listFiles().orEmpty().map { "feature/${it.name}/src/main" }
+        dirs.map { File(root, it) }.filter { it.isDirectory }.flatMap { d -> d.walk().filter { it.extension == "kt" }.toList() }
+            .flatMap { f -> literals(f.readText()) }
+            .map { it.replace('’', '\'') }
+            .toSet()
+    }
+
+    /** The contents of every "…" on each line (escapes kept as written; a template's $x stays in). */
+    private fun literals(src: String): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < src.length) {
+            if (src[i] == '"' && !src.startsWith("\"\"\"", i)) {
+                val sb = StringBuilder(); i++
+                while (i < src.length && src[i] != '"' && src[i] != '\n') { if (src[i] == '\\' && i + 1 < src.length) { sb.append(src[i + 1]); i += 2 } else sb.append(src[i++]) }
+                out += sb.toString()
+            }
+            i++
+        }
+        return out
+    }
+
+    /** "Settings → Storage → Attachments lists them": each name after an arrow, up to its punctuation. */
+    @Test fun everyPlaceAGuideNamesIsOneTheAppShows() {
+        val missing = mutableListOf<String>()
+        for (g in HelpGuides.all) for (step in g.steps) {
+            for (m in Regex("→ ([^→.,;:(]+)").findAll(step)) {
+                val words = m.groupValues[1].trim().trimEnd('…').split(' ')
+                // The longest run of its first words that the app shows as a label (with or without an ellipsis).
+                val found = (words.size downTo 1).any { n -> val label = words.take(n).joinToString(" "); label in shown || "$label…" in shown }
+                if (!found) missing += "${g.id}: “${m.groupValues[1].trim()}” in “$step”"
+            }
+        }
+        assertTrue("guides name places the app doesn't show:\n" + missing.joinToString("\n"), missing.isEmpty())
+    }
+
+    /** The test's own reading of a step, on samples. */
+    @Test fun aRenamedPlaceWouldBeCaught() {
+        assertTrue("Version history" in shown)
+        assertTrue("Version histories" !in shown && "Backups vault" !in shown)
+    }
+}

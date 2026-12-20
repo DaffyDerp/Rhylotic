@@ -86,7 +86,7 @@ fun ActivityContent(
         Column(Modifier.padding(padding).fillMaxSize()) {
             when {
                 entries == null -> LoadingState()
-                entries.isEmpty() -> MessageState(RhyIcons.History, "Nothing recorded yet", "Notes you create, edit, trash and restore, imports and backups show here. This list stays on this phone.")
+                entries.isEmpty() -> MessageState(RhyIcons.History, "Nothing recorded yet", "Notes you create, edit, trash and restore, imports and backups show here. This list stays on this phone.", tip = "Tap an entry here later to open its note.")
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     item(key = "about") {
                         Text(

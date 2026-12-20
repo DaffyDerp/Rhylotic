@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
@@ -45,6 +48,8 @@ fun MessageState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     art: Engraving? = null,
+    /** A tip that teaches the next step (DESIGN.md §6, Empty states that teach): shown under the body. */
+    tip: String? = null,
 ) {
     val s = Rhy.spacing
     val p = Rhy.palette
@@ -72,12 +77,34 @@ fun MessageState(
                 color = p.inkSoft,
                 textAlign = TextAlign.Center,
             )
+            if (tip != null) RhyTip(tip)
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(s.xs))
                 RhySecondaryButton(onClick = onAction) { Text(actionLabel) }
             }
         }
         }
+    }
+}
+
+/**
+ * A tip in an empty state: a lightbulb and one sentence on a faint gilt slip with a gilt rule down
+ * its edge, so it reads as an aside, not a second heading. Text in ink at 4.5:1 on the slip.
+ */
+@Composable
+fun RhyTip(text: String, modifier: Modifier = Modifier) {
+    val p = Rhy.palette
+    Row(
+        modifier
+            .background(p.giltWash.copy(alpha = if (p.dark) 0.45f else 0.6f), RhyShapes.small)
+            .drawBehind { drawRect(p.gilt, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+            .testTag("empty-tip"),
+        verticalAlignment = Alignment.Top,
+    ) {
+        androidx.compose.material3.Icon(com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Lightbulb, contentDescription = null, tint = p.gilt, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = Rhy.type.caption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = p.ink)
     }
 }
 

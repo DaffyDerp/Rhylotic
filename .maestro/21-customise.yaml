@@ -1,0 +1,96 @@
+# Journey 21: Settings → Customise. Swipe left set to Move: a note swiped left offers the folders
+# and moves into one, never to the trash. Swipe right set to Nothing: the note stays as it was. The
+# dock reordered (Web beside Notes) and back. A toolbar tool hidden and moved in Customise's preview
+# (the note's own toolbar follows once the editor reads the arrangement: see E2E.md, journey 21).
+appId: com.daffyderp.rhylotic
+name: "21 Customise: swipes, dock order, editor toolbar"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Garden"
+- tapOn: "Create"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Seed list"
+      BODY: "Beans and peas."
+
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "open-customise"
+    direction: DOWN
+- tapOn:
+    id: "open-customise"
+- extendedWaitUntil:
+    visible: "Swipe on a note"
+    timeout: 10000
+- tapOn:
+    text: "Move"
+    childOf:
+      id: "swipe-left"
+- tapOn:
+    text: "Nothing"
+    childOf:
+      id: "swipe-right"
+- takeScreenshot: 21-swipes
+
+# The dock: Web moves left of Tasks.
+- scrollUntilVisible:
+    element: "Move Web left"
+    direction: DOWN
+- tapOn: "Move Web left"
+- takeScreenshot: 21-dock-order
+
+# The toolbar: Tag hidden, Heading first-but-one.
+- scrollUntilVisible:
+    element:
+      id: "tool-shown-TAG"
+    direction: DOWN
+- tapOn:
+    id: "tool-shown-TAG"
+- tapOn: "Move Heading up"
+- takeScreenshot: 21-toolbar
+- back
+- tapOn: "Notes"
+
+# The dock now reads Notes, Web | New note | Tasks, Settings.
+- takeScreenshot: 21-dock-in-use
+
+# Swipe right: nothing happens. Swipe left: the folder menu, then into Garden.
+- swipe:
+    from: "Seed list.*"
+    direction: RIGHT
+- assertVisible: "Seed list.*"
+- assertNotVisible: "No folder"
+- swipe:
+    from: "Seed list.*"
+    direction: LEFT
+- extendedWaitUntil:
+    visible: "No folder"
+    timeout: 5000
+- tapOn:
+    text: "Garden"
+    index: 1
+- assertNotVisible: "Moved “Seed list” to trash"
+- tapOn: "Garden"
+- extendedWaitUntil:
+    visible: "Seed list.*"
+    timeout: 5000
+- tapOn: "Up one folder"
+
+# Back to the usual dock order.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "open-customise"
+    direction: DOWN
+- tapOn:
+    id: "open-customise"
+- scrollUntilVisible:
+    element: "Back to the usual order"
+    direction: DOWN
+- tapOn: "Back to the usual order"

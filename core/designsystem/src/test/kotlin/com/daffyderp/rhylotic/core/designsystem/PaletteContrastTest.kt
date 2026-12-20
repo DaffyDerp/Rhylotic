@@ -41,9 +41,14 @@ class PaletteContrastTest {
         for (p in AllPalettes) assertTrue("${p.name}: inkFaint should be fainter than inkSoft", Contrast.ratio(p.inkFaint, p.page) < Contrast.ratio(p.inkSoft, p.page))
     }
 
+    /** Every theme's every curated accent (Settings → Appearance → Accent) is held to the same rules as its own. */
     @Test fun accentAndItsPartners() {
         val failures = mutableListOf<String>()
-        for (p in AllPalettes) {
+        for (v in AllPaletteVariants) {
+            val p = v.copy(name = "${v.name}/${v.accentName}")
+            check(p, "accent", p.accent, "sunken", p.sunken, Contrast.LARGE, failures)
+            // Selected rows and chips: their ink still reads on the accent's wash.
+            check(p, "ink", p.ink, "accentWash", p.accentWash, Contrast.TEXT, failures)
             check(p, "accent", p.accent, "page", p.page, Contrast.TEXT, failures)
             check(p, "accent", p.accent, "raised", p.raised, Contrast.TEXT, failures)
             check(p, "onAccent", p.onAccent, "accent", p.accent, Contrast.TEXT, failures)
@@ -54,6 +59,13 @@ class PaletteContrastTest {
     }
 
     /** Version compare: cut words are danger on a danger wash, words written since forest on a forest wash. */
+    /** Highlights, search matches and Tip callouts are drawn on gilt's wash; code wells are sunken, checked above. */
+    @Test fun inkReadsOnTheHighlightWash() {
+        val failures = mutableListOf<String>()
+        for (p in AllPalettes) check(p, "ink", p.ink, "giltWash", p.giltWash, Contrast.TEXT, failures)
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     @Test fun versionCompareMarksReadOnTheirWashes() {
         val failures = mutableListOf<String>()
         for (p in AllPalettes) {

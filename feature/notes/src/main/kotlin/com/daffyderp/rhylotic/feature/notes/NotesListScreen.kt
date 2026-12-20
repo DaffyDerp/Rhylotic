@@ -99,6 +99,7 @@ import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import androidx.compose.ui.unit.sp
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
+import com.daffyderp.rhylotic.core.designsystem.FirstTimeHint
 import com.daffyderp.rhylotic.core.designsystem.staggered
 import com.daffyderp.rhylotic.core.designsystem.pressScale
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
@@ -170,6 +171,8 @@ data class NotesListActions(
     val onToday: () -> Unit = {},
     /** The menu's Statistics. */
     val onOpenStatistics: () -> Unit = {},
+    /** The blank page's Try a sample note: a short note that shows what Rhylotic does, opened at once. */
+    val onTrySample: () -> Unit = {},
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -280,6 +283,7 @@ fun NotesListScreen(
             onOpenDay = { d -> scope.launch { onOpenNote(data.notes.dailyNote(d)) } },
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
             onOpenStatistics = onOpenStatistics,
+            onTrySample = { scope.launch { val id = data.notes.createNote(title = SampleNote.TITLE, body = SampleNote.body(java.time.LocalDate.now())); onOpenNote(id) } },
         )
     }
     val manuscripts by data.manuscripts.manuscripts.collectAsState(initial = emptyList())
@@ -496,8 +500,9 @@ fun NotesListContent(
                 state.searching && notes.itemCount == 0 -> MessageState(
                     RhyIcons.SearchOff, "Nothing found",
                     "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
+                    tip = "Words match the start of words: “ferr” finds ferry. Search tips, under the field, narrow by tag, folder or date.",
                 )
-                state.totalNotes == 0 && state.folders.isEmpty() -> BlankPage(trashCount = trashCount, onOpenTrash = actions.onOpenTrash, onNewFolder = { newFolderDialog = true })
+                state.totalNotes == 0 && state.folders.isEmpty() -> BlankPage(trashCount = trashCount, onOpenTrash = actions.onOpenTrash, onNewFolder = { newFolderDialog = true }, onTrySample = actions.onTrySample)
                 else -> Box(Modifier.fillMaxSize()) {
                     NoteList(
                         listState = listState,
@@ -549,6 +554,10 @@ fun NotesListContent(
                         onRememberSearch = actions.onRememberSearch,
                         selection = selection,
                         onToggleSelect = toggle,
+                        // The first time there are notes to swipe: what swiping does (as chosen in Settings → Customise).
+                        hint = if (!state.searching && !selecting && com.daffyderp.rhylotic.core.designsystem.LocalHints.current.shows(com.daffyderp.rhylotic.core.designsystem.HintIds.NOTE_SWIPES)) {
+                            { FirstTimeHint(com.daffyderp.rhylotic.core.designsystem.HintIds.NOTE_SWIPES, swipeHint(LocalSwipeActions.current)) }
+                        } else null,
                     )
                     // Cards scrolled up under the title soften into the canvas instead of being sliced.
                     val p = Rhy.palette
@@ -631,8 +640,9 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
  * sentence that points at the dock's New note (the screen's one primary action) instead of
  * offering a second button. It scrolls, so it fits at any text size.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit, onNewFolder: () -> Unit = {}) {
+private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit, onNewFolder: () -> Unit = {}, onTrySample: () -> Unit = {}) {
     val s = Rhy.spacing
     val p = Rhy.palette
     val large = com.daffyderp.rhylotic.core.designsystem.largeText()
@@ -656,13 +666,23 @@ private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit, onNewFolder: ()
                 color = p.inkSoft,
                 textAlign = TextAlign.Center,
             )
-            // A library can start with its folders: the list's "New folder" chip isn't here yet.
-            RhyActionChip(
-                onClick = onNewFolder,
-                label = { Text("New folder") },
-                leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            )
+            // A library can start with its folders: the list's "New folder" chip isn't here yet. Or
+            // with a sample: a short note that shows headings, a list, tasks, a link and a tag.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                RhyActionChip(
+                    onClick = onTrySample,
+                    label = { Text("Try a sample note") },
+                    leadingIcon = { Icon(RhyIcons.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("try-sample"),
+                )
+                RhyActionChip(
+                    onClick = onNewFolder,
+                    label = { Text("New folder") },
+                    leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+            com.daffyderp.rhylotic.core.designsystem.RhyTip("Settings → Help has a short guide to everything, each with a way to try it.")
             if (trashCount != null && trashCount > 0) {
                 RhyTextButton(onClick = onOpenTrash, contentColor = p.inkSoft) {
                     Icon(RhyIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -683,6 +703,11 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions, initi
     val s = Rhy.spacing
     var tipsOpen by rememberSaveable { mutableStateOf(initialTipsOpen) }
     if (state.query.isBlank()) Column(Modifier.padding(horizontal = s.gutter)) {
+        FirstTimeHint(
+            com.daffyderp.rhylotic.core.designsystem.HintIds.SEARCH_OPERATORS,
+            "Narrow a search with a few words: #tag, in:Folder, title:word, -word to leave one out. Search tips below lists them all.",
+            Modifier.padding(top = s.xs, bottom = s.xs),
+        )
         if (state.savedSearches.isNotEmpty()) {
             Text("SAVED", style = Rhy.type.overline, color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.sm, bottom = s.xs))
             state.savedSearches.forEach { q ->
@@ -829,6 +854,8 @@ private fun NoteList(
     onOpenSearchResult: ((String, String) -> Unit)? = null,
     selection: List<String> = emptyList(),
     onToggleSelect: (String) -> Unit = {},
+    /** A first-time hint shown among the notes (after the first two). */
+    hint: (@Composable () -> Unit)? = null,
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
@@ -908,20 +935,24 @@ private fun NoteList(
             }
             if (notes.itemCount == 0) {
                 item(key = "empty-folder") {
-                    Text(
-                        "No notes in this folder yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = s.gutter, vertical = s.xl),
-                    )
+                    // Teaches the two ways in: write here, or bring a note over.
+                    Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.xl).testTag("empty-folder"), verticalArrangement = Arrangement.spacedBy(s.sm)) {
+                        Text("No notes in this folder yet", style = MaterialTheme.typography.titleMedium, color = Rhy.palette.ink, modifier = Modifier.semantics { heading() })
+                        Text("Tap New note while you're here and it's written in this folder.", style = MaterialTheme.typography.bodyMedium, color = Rhy.palette.inkSoft)
+                        com.daffyderp.rhylotic.core.designsystem.RhyTip("To bring a note in, hold it in its folder and choose Move to folder…")
+                    }
                 }
             }
         }
         if (!state.searching && notes.itemCount > 0) {
             item(key = "sort") { SortControl(state.sort, onSort) }
         }
-        items(count = notes.itemCount, key = notes.itemKey { it.id }) { index ->
-            val note = notes[index] ?: return@items
+        val key = notes.itemKey { it.id }
+        // The first-time swipe hint sits after the first two notes: near the cards it's about, never
+        // pushing the first ones down (on a small phone they stay in view).
+        val head = if (hint != null) minOf(2, notes.itemCount) else notes.itemCount
+        val row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(Int) -> Unit = row@{ index ->
+            val note = notes[index] ?: return@row
             NoteRow(
                 note = note,
                 folders = state.folders,
@@ -943,6 +974,9 @@ private fun NoteList(
                 modifier = Modifier.animateItem(placementSpec = RhyMotion.placement).staggered(stagger, index),
             )
         }
+        items(count = head, key = key) { index -> row(index) }
+        if (hint != null && notes.itemCount > 0) item(key = "first-time-hint") { Box(Modifier.padding(horizontal = s.gutter, vertical = s.xs)) { hint() } }
+        items(count = notes.itemCount - head, key = { i -> key(i + head) }) { i -> row(i + head) }
     }
     renaming?.let { folder ->
         NameDialog(
@@ -1058,14 +1092,26 @@ private fun NoteRow(
         val (clean, ranges) = Highlight.markers(note.preview)
         Highlight.annotate(clean, ranges.ifEmpty { Highlight.termRanges(clean, terms) }, mark)
     }
-    // Swipe right to pin or unpin (the row springs back), left to trash (Undo is in the snackbar).
+    // Swipes do what the person chose (Settings → Customise; by default right pins or unpins and
+    // springs back, left trashes with Undo in the snackbar). Move opens this card's folder menu.
+    val swipes = LocalSwipeActions.current
     val pinNow by androidx.compose.runtime.rememberUpdatedState(onPin)
     val trashNow by androidx.compose.runtime.rememberUpdatedState(onTrash)
+    val act: (com.daffyderp.rhylotic.core.model.SwipeAction) -> Boolean = { a ->
+        when (a) {
+            com.daffyderp.rhylotic.core.model.SwipeAction.PIN -> { pinNow(); false }
+            com.daffyderp.rhylotic.core.model.SwipeAction.TRASH -> { trashNow(); true }
+            com.daffyderp.rhylotic.core.model.SwipeAction.MOVE -> { moveMenu = true; false }
+            com.daffyderp.rhylotic.core.model.SwipeAction.NONE -> false
+        }
+    }
+    val actNow by androidx.compose.runtime.rememberUpdatedState(act)
+    val swipesNow by androidx.compose.runtime.rememberUpdatedState(swipes)
     val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
             when (v) {
-                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> { pinNow(); false }
-                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> { trashNow(); true }
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> actNow(swipesNow.right)
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> actNow(swipesNow.left)
                 else -> false
             }
         },
@@ -1074,13 +1120,14 @@ private fun NoteRow(
     androidx.compose.runtime.LaunchedEffect(swipe.currentValue) {
         // Once the list has let go of a trashed row, put the swipe back: if Undo brings the note
         // back into this same row, it must not reappear swiped away.
-        if (swipe.currentValue == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) { kotlinx.coroutines.delay(700); swipe.snapTo(androidx.compose.material3.SwipeToDismissBoxValue.Settled) }
+        if (swipe.currentValue != androidx.compose.material3.SwipeToDismissBoxValue.Settled) { kotlinx.coroutines.delay(700); swipe.snapTo(androidx.compose.material3.SwipeToDismissBoxValue.Settled) }
     }
     androidx.compose.material3.SwipeToDismissBox(
         state = swipe, modifier = modifier,
         // In selection mode taps choose notes; swipes would act on one note, so they're off.
-        enableDismissFromStartToEnd = !selecting, enableDismissFromEndToStart = !selecting,
-        backgroundContent = { SwipeBackground(swipe.dismissDirection, swipe.targetValue != androidx.compose.material3.SwipeToDismissBoxValue.Settled, note.pinned) },
+        enableDismissFromStartToEnd = !selecting && swipes.right != com.daffyderp.rhylotic.core.model.SwipeAction.NONE,
+        enableDismissFromEndToStart = !selecting && swipes.left != com.daffyderp.rhylotic.core.model.SwipeAction.NONE,
+        backgroundContent = { SwipeBackground(swipe.dismissDirection, swipe.targetValue != androidx.compose.material3.SwipeToDismissBoxValue.Settled, note.pinned, right = swipes.right, left = swipes.left) },
     ) {
     val p = Rhy.palette
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1262,22 +1309,64 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
     }
 }
 
-/** What shows under a note row as it's swiped: pin on the left, trash on the right. */
+/** The first-time hint for swipes, in words that match what they do now. */
+internal fun swipeHint(sw: SwipeActions): String {
+    fun does(a: com.daffyderp.rhylotic.core.model.SwipeAction) = when (a) {
+        com.daffyderp.rhylotic.core.model.SwipeAction.PIN -> "pin it"
+        com.daffyderp.rhylotic.core.model.SwipeAction.MOVE -> "move it to a folder"
+        com.daffyderp.rhylotic.core.model.SwipeAction.TRASH -> "move it to the trash"
+        com.daffyderp.rhylotic.core.model.SwipeAction.NONE -> ""
+    }
+    val n = com.daffyderp.rhylotic.core.model.SwipeAction.NONE
+    val swipes = when {
+        sw.right != n && sw.left != n -> "Swipe a note right to ${does(sw.right)}, left to ${does(sw.left)}. "
+        sw.right != n -> "Swipe a note right to ${does(sw.right)}. "
+        sw.left != n -> "Swipe a note left to ${does(sw.left)}. "
+        else -> ""
+    }
+    return swipes + "Hold one for more. Settings → Customise changes swipes."
+}
+
+/**
+ * What shows under a note row as it's swiped: the action that direction does, on its own side (by
+ * default pin on the left, trash on the right). [inset] keeps the list's gutter around it.
+ */
 @Composable
-fun SwipeBackground(direction: androidx.compose.material3.SwipeToDismissBoxValue, armed: Boolean, pinned: Boolean) {
-    val pin = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
-    val trash = direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
+fun SwipeBackground(
+    direction: androidx.compose.material3.SwipeToDismissBoxValue,
+    armed: Boolean,
+    pinned: Boolean,
+    right: com.daffyderp.rhylotic.core.model.SwipeAction = com.daffyderp.rhylotic.core.model.SwipeAction.PIN,
+    left: com.daffyderp.rhylotic.core.model.SwipeAction = com.daffyderp.rhylotic.core.model.SwipeAction.TRASH,
+    inset: Boolean = true,
+) {
+    val fromStart = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+    val fromEnd = direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
+    val action = when { fromStart -> right; fromEnd -> left; else -> null }
     val p = Rhy.palette
-    val bg by androidx.compose.animation.animateColorAsState(
-        when { pin && armed -> p.giltWash; trash && armed -> p.dangerWash; else -> p.sunken }, RhyMotion.snappy(), label = "swipe",
-    )
-    val fg = when { pin -> if (p.dark) p.gilt else Color(0xFF6B4E14); trash -> p.danger; else -> p.inkSoft }
+    val (armedBg, fg) = when (action) {
+        com.daffyderp.rhylotic.core.model.SwipeAction.PIN -> p.giltWash to (if (p.dark) p.gilt else p.onGiltWash)
+        com.daffyderp.rhylotic.core.model.SwipeAction.TRASH -> p.dangerWash to p.danger
+        com.daffyderp.rhylotic.core.model.SwipeAction.MOVE -> p.forestWash to (if (p.dark) p.forest else p.onForestWash)
+        else -> p.sunken to p.inkSoft
+    }
+    val bg by androidx.compose.animation.animateColorAsState(if (armed && action != null) armedBg else p.sunken, RhyMotion.snappy(), label = "swipe")
+    val (icon, label) = when (action) {
+        com.daffyderp.rhylotic.core.model.SwipeAction.PIN -> RhyIcons.Pin to (if (pinned) "Unpin" else "Pin")
+        com.daffyderp.rhylotic.core.model.SwipeAction.TRASH -> RhyIcons.Delete to "Trash"
+        com.daffyderp.rhylotic.core.model.SwipeAction.MOVE -> RhyIcons.Move to "Move"
+        else -> null to null
+    }
     Row(
-        Modifier.fillMaxSize().padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.cardGap / 2).background(bg, RhyShapes.card).padding(horizontal = Rhy.spacing.xl),
-        horizontalArrangement = if (trash) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxSize()
+            .then(if (inset) Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.cardGap / 2) else Modifier)
+            .background(bg, RhyShapes.card).padding(horizontal = Rhy.spacing.xl),
+        horizontalArrangement = if (fromEnd) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (pin) { Icon(RhyIcons.Pin, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(if (pinned) "Unpin" else "Pin", color = fg, style = MaterialTheme.typography.labelLarge) }
-        if (trash) { Text("Trash", color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(RhyIcons.Delete, null, tint = fg) }
+        if (icon != null && label != null) {
+            if (fromEnd) { Text(label, color = fg, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(Rhy.spacing.sm)); Icon(icon, null, tint = fg) }
+            else { Icon(icon, null, tint = fg); Spacer(Modifier.width(Rhy.spacing.sm)); Text(label, color = fg, style = MaterialTheme.typography.labelLarge) }
+        }
     }
 }
 

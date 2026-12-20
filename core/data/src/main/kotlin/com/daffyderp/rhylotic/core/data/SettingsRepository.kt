@@ -14,6 +14,13 @@ class SettingsRepository(private val store: SettingsStore) {
     suspend fun setSort(value: NoteSort) { store.setSort(value) }
     suspend fun setOnboarded(value: Boolean) { store.setOnboarded(value) }
     suspend fun setAppLock(value: Boolean) { store.setAppLock(value) }
+    suspend fun setAccent(theme: String, accent: String?) = store.setAccent(theme, accent)
+    suspend fun setAppIcon(value: com.daffyderp.rhylotic.core.model.AppIconChoice) = store.setAppIcon(value)
+    suspend fun setSwipe(right: com.daffyderp.rhylotic.core.model.SwipeAction? = null, left: com.daffyderp.rhylotic.core.model.SwipeAction? = null) = store.setSwipe(right, left)
+    suspend fun setDockOrder(order: List<String>) = store.setDockOrder(order)
+    suspend fun setToolbar(order: List<String>, hidden: Set<String>) = store.setToolbar(order, hidden)
+    suspend fun markHintSeen(id: String) = store.markHintSeen(id)
+    suspend fun resetHints() = store.resetHints()
     val recentSearches: Flow<List<String>> = store.recentSearches
     suspend fun addRecentSearch(query: String) = store.addRecentSearch(query)
     suspend fun clearRecentSearches() = store.clearRecentSearches()

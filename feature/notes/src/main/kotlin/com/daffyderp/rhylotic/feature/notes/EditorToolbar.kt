@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -122,7 +123,11 @@ internal fun EditorToolbar(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         var group: ToolbarGroup? = null
-                        ToolbarAction.entries.forEach { a ->
+                        // The tools as the person arranged them in Settings → Customise (all of them, in
+                        // their groups, until they change it).
+                        val layout = LocalToolbarLayout.current
+                        val tools = remember(layout) { layout.arrange(ToolbarAction.entries) { it.name } }
+                        tools.forEach { a ->
                             // A short hairline between groups, as a rule between sections of a page.
                             if (group != null && a.group != group) GroupRule()
                             group = a.group

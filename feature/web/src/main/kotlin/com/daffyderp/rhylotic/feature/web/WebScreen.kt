@@ -284,6 +284,7 @@ fun WebContent(
                     RhyIcons.Web, "No links yet",
                     "The Web grows as you link notes with [[double brackets]]. Each linked note becomes a star, each link a thread.",
                     actionLabel = "Back to notes", onAction = onNotes,
+                    tip = "In a note, type [[ and pick another note's name: both appear here, joined.",
                 )
                 // The filter left nothing: say so, and keep the controls to change it.
                 shown.first.nodes.isEmpty() -> {

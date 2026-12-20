@@ -266,6 +266,11 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
 )
                         }
                     }
+                    if (s.items.isNotEmpty()) com.daffyderp.rhylotic.core.designsystem.FirstTimeHint(
+                        com.daffyderp.rhylotic.core.designsystem.HintIds.COLLECTION_VIEWS,
+                        "Each view shows the ${c.items} another way. The ⋮ menu filters them, and changes the fields and views.",
+                        Modifier.padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs),
+                    )
                     val activeFilters = remember(c, view) { CollectionFilters.active(c, view!!) }
                     if (activeFilters.isNotEmpty()) {
                         // What's filtering this view, each removable; tapping one edits it.
@@ -292,6 +297,7 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                             RhyIcons.Collections, "No ${c.items} yet",
                             // No button of its own: New ${c.item} is in the bar just below.
                             "Each ${c.item} is a note in this folder, with fields you can sort and group by.",
+                            tip = "Tap New ${c.item} below. Its fields (like ${c.fields.take(2).joinToString(" and ") { it.name }.ifEmpty { "a status" }}) are filled in at the top of its note.",
                         )
                     } else if (filtered.isEmpty()) {
                         MessageState(

@@ -212,7 +212,7 @@ private fun ResearchPanel(
             }
             Column(Modifier.fillMaxWidth().heightIn(max = listMax).verticalScroll(rememberScrollState()).padding(bottom = s.sm)) {
                 if (shelf.notes.isEmpty()) {
-                    Text("No research notes yet.", style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(horizontal = s.lg, vertical = s.md))
+                    Text("No research notes yet. Notes in the manuscript's Research folder show here, beside your draft.", style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(horizontal = s.lg, vertical = s.md))
                 }
                 shelf.notes.forEach { n -> ResearchRow(n, n.id == shown?.id) { onChoose(n.id) } }
             }

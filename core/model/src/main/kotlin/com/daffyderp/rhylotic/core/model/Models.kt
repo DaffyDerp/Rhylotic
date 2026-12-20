@@ -77,6 +77,11 @@ enum class ThemeChoice(val label: String) {
     DARK("Ink"),
     /** Stored as NIGHT (its old name was Night garden); shown as Lamplight. */
     NIGHT("Lamplight"),
+    SEPIA("Sepia"),
+    SLATE("Slate"),
+    FOREST("Forest"),
+    MIDNIGHT("Midnight"),
+    CONTRAST("High contrast"),
     SYSTEM("Follow system"),
 }
 
@@ -93,4 +98,6 @@ data class UserSettings(
     val onboarded: Boolean = false,
     /** "Lock Rhylotic": the lock password (or fingerprint) opens the app. */
     val appLock: Boolean = false,
+    /** Look and handling the person chose (accents, app icon, swipes, dock, toolbar, hints seen). */
+    val custom: Customisation = Customisation(),
 )

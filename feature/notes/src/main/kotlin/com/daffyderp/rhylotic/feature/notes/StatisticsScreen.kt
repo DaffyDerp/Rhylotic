@@ -153,6 +153,10 @@ fun StatisticsContent(stats: Statistics?, onBack: () -> Unit = {}, initialSelect
                     Text(if (stats.thisWeek == 1) " word" else " words", style = Rhy.type.caption.copy(fontSize = 18.sp), color = pal.inkSoft, modifier = Modifier.padding(bottom = 8.dp))
                 }
             }
+            // Nothing written yet: say how the numbers come, so empty tiles teach instead of looking broken.
+            if (stats.thisWeek == 0 && stats.todayWords == 0 && stats.longestStreak == 0) com.daffyderp.rhylotic.core.designsystem.RhyTip(
+                "Words are counted as you write in any note, and today's count fills in each time you pause. Write a few lines and come back.",
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm), maxItemsInEachRow = 3) {
                 val tile = Modifier.weight(1f).widthIn(min = 96.dp)
                 StatTile("Today", "%,d".format(stats.todayWords), if (stats.todayWords == 1) "word" else "words", tile.testTag("stats-today"))

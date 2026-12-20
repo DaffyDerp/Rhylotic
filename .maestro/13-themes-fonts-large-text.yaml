@@ -33,6 +33,12 @@ tags: [journey]
 - runFlow: { file: common/tour.yaml, env: { THEME: "Follow system", FONT: "Serif", SHOT: "13-x1.3-system-serif" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Ink", FONT: "Sans", SHOT: "13-x1.3-ink-sans" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Ink", FONT: "Mono", SHOT: "13-x1.3-ink-mono" } }
+# The themes added with Customise (journey 20 covers their accents): each once at 1.3x, at 2.0x below.
+- runFlow: { file: common/tour.yaml, env: { THEME: "Sepia", FONT: "Serif", SHOT: "13-x1.3-sepia-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Slate", FONT: "Sans", SHOT: "13-x1.3-slate-sans" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Forest", FONT: "Serif", SHOT: "13-x1.3-forest-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Midnight", FONT: "Mono", SHOT: "13-x1.3-midnight-mono" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "High contrast", FONT: "Sans", SHOT: "13-x1.3-contrast-sans" } }
 
 # 2.0x: the same.
 - runScript:
@@ -47,6 +53,11 @@ tags: [journey]
 - runFlow: { file: common/tour.yaml, env: { THEME: "Lamplight", FONT: "Sans", SHOT: "13-x2.0-lamplight-sans" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Follow system", FONT: "Mono", SHOT: "13-x2.0-system-mono" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Ink", FONT: "Serif", SHOT: "13-x2.0-ink-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Sepia", FONT: "Sans", SHOT: "13-x2.0-sepia-sans" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Slate", FONT: "Serif", SHOT: "13-x2.0-slate-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Forest", FONT: "Mono", SHOT: "13-x2.0-forest-mono" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "Midnight", FONT: "Serif", SHOT: "13-x2.0-midnight-serif" } }
+- runFlow: { file: common/tour.yaml, env: { THEME: "High contrast", FONT: "Serif", SHOT: "13-x2.0-contrast-serif" } }
 # Back to normal size for whoever is next (the runner resets it too).
 - runScript:
     file: scripts/host.js
