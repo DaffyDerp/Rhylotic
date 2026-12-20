@@ -40,6 +40,12 @@ fun LiveMarkdownEditor(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Called just before [onValueChange] when the text changed in the view (typing, undo): the
+     * edits that made the new text from the old one, in order, and the new text. Lets marks kept
+     * outside (find's highlights) move with the text without comparing whole notes.
+     */
+    onEdits: ((edits: List<TextEdit>, text: String) -> Unit)? = null,
     hint: String = "",
     focusMode: Boolean = false,
     typewriter: Boolean = false,
@@ -77,6 +83,7 @@ fun LiveMarkdownEditor(
 ) {
     val theme = rememberLiveTheme()
     val latestChange = rememberUpdatedState(onValueChange)
+    val latestEdits = rememberUpdatedState(onEdits)
     val latestValue = rememberUpdatedState(value)
     val latestLink = rememberUpdatedState(onLinkTap)
     val latestShortcut = rememberUpdatedState(onShortcut)
@@ -107,6 +114,9 @@ fun LiveMarkdownEditor(
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
                     val cur = latestValue.value
+                    // Taken at every change, so edits made from outside never linger into the next one.
+                    val edits = v.takeEdits()
+                    if (cur.text != text && edits.isNotEmpty()) latestEdits.value?.invoke(edits, text)
                     if (cur.text != text || cur.selection.start != a || cur.selection.end != b) {
                         latestChange.value(TextFieldValue(text, TextRange(a.coerceAtLeast(0), b.coerceAtLeast(0))))
                     }

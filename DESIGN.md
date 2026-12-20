@@ -55,6 +55,10 @@ font isn't available, the static cuts are used with tighter tracking at display 
 - **Measure:** reading text never wider than 66 characters (≈ 620 dp at 17.5 sp); centred on wide screens.
 - **Leading:** 1.55–1.6 for anything read in paragraphs.
 - **Small caps for metadata:** "EDITED 2H AGO · 412 WORDS" is set in true small caps, not shouting caps.
+- **Labels:** a section label over a group of rows ("Linked from", "Resolved · 2", "Saved") is an
+  Overline in capitals (`RhySectionLabel`); a label naming what a card, slip or field is ("Comment",
+  "Changed", a field's label, a callout's kind) is small-caps meta in `inkSoft`. Never tracked sans
+  in sentence case.
 - **Typography:** curly quotes and apostrophes, en dashes for ranges, em dashes for breaks, proper
   ellipses (`…`), non-breaking spaces before units. Rendered views apply smart punctuation.
 - **Hanging punctuation:** opening quotes in block quotes and pull quotes hang into the margin.
@@ -286,17 +290,22 @@ All live in `core:designsystem` and are the only versions used.
 - **View switch:** "Write | Read" in words in the editor's top bar, a two-segment control as wide
   as its words; its labels hold at 1.3× text so the bar keeps one row on a 360 dp phone at 2.0.
 - **Outline panel:** a sheet titled in Display type; one row per heading, indented 16 dp a level,
-  chapters in Display 18 sp and scenes in reading type, the section's word count in small-caps
-  figures, a short accent mark on the section under the cursor, and a six-dot drag handle in
+  higher levels reading stronger: parts and chapters (`#`) in the title cut at 18 sp semibold ink,
+  scenes (`##`) at 16 sp medium ink, deeper levels at 15.5 sp regular `inkSoft`; the section's word
+  count as "33 words" (no-break space) in small caps, beside the heading, or under it from 1.3× text
+  so it never squeezes it; a short accent mark on the section under the cursor, and a six-dot drag handle in
   `inkFaint` (three rules read as a menu). Dragging lifts the row with a shadow (its subsections
   follow, dimmed) above the rows it passes; those rows step aside on a settle spring, opening the gap
   it will land in, and an accent rule with a dot marks the gap.
 - **Find and replace:** the query has a row of its own (the field takes the width, never under
   120 dp, Close at its end); "1 of 8" / "No matches" sits under the field with the arrows and More,
   so it never squeezes or covers the query (one row only on a window 600 dp wide at up to 1.3×).
-  More opens a replacement field with Replace and All as quiet buttons (under the field above
-  1.3×), and Match case, Whole words and Regex as ink-dot chips; placeholders stay one line with an
-  ellipsis, labels never wrap; a bad pattern says so in danger under them.
+  More opens a replacement field with Replace and Replace all as quiet buttons (beside it only while
+  it keeps 120 dp there and text is at most 1.3×, else under it, ranged right), and Match case, Whole
+  words and Regex as ink-dot chips; placeholders stay one line with an ellipsis, labels never wrap;
+  a bad pattern, or one too slow for find's budget (Replace one included), says so in danger under
+  them. While typing with find open the highlights stay, moved with the text (one the edit touched
+  goes), until the next search lands; they never blink off at each keystroke.
 - **Version history:** a sheet listing saved versions newest first with their time and a one-line
   summary in small caps of how they differ from now by paragraph ("2 paragraphs changed · 1 cut",
   "1 paragraph added", or "Same as now"). Compare shows the version against now paragraph by
@@ -309,8 +318,11 @@ All live in `core:designsystem` and are the only versions used.
   back; either is one undo step.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
   margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
-  is written in an in-window slip (not a dialog) under the selection, its words washed in gilt in
-  the text while the slip is open, its placeholder on the cursor's baseline; resolved comments
+  is written in an in-window slip (not a dialog) under the selection, labelled COMMENT in small caps,
+  its words washed in gilt in the text while the slip is open, its placeholder on the cursor's
+  baseline. A quote (on the slip and on each card) is small italic `inkSoft` with a 2 dp gilt rule
+  beside it exactly as tall as its lines (the leading trimmed, so the rule starts and ends with the
+  words); resolved comments
   fold away under "Resolved". A card's Edit, Resolve and Delete sit beside its date when they fit
   whole, else they fold into one More button (never a label broken mid-word). Locking a note
   deletes its comments.
@@ -319,8 +331,9 @@ All live in `core:designsystem` and are the only versions used.
 - **The title's echo in Write:** a note whose body opens (after any front matter) with a heading
   that says the same as its title (`# The crossing` under "The crossing"; compared as Read compares
   them) shows that heading folded while the cursor is elsewhere: its `#` a faint mark, the words in
-  italic `inkSoft` at 0.82 of the body, no space above, and SAME AS TITLE after them in small
-  capitals. Nothing is hidden or removed; with the cursor on the line it is an ordinary heading.
+  italic `inkSoft` at 0.82 of the body, no space above, and nothing added after them (no tag: the
+  writing surface carries no chrome). Nothing is hidden or removed; with the cursor on the line it
+  is an ordinary heading.
   Read leaves it out altogether.
 - **Tables in Write:** off the cursor a Markdown table is drawn as a grid in the reading face: columns
   aligned (figures to the right, as Read sets them, or as the divider row says), the header in
@@ -343,13 +356,19 @@ All live in `core:designsystem` and are the only versions used.
   Large or Full (33/50/75/100%) chosen from one row of chips attached under the line (the text
   makes room, so it covers nothing; at large text two and two, never one alone), with its alt
   text as an italic caption close below; the same in Read. Under Lamplight pictures are drawn at
-  0.85 brightness, in Write and Read, so a white page doesn't glare.
+  0.85 brightness, in Write and Read, so a white page doesn't glare: the note's cover and a
+  collection card's picture cover too.
 - **Format bar:** docked, not floating: the tools on one opaque paper strip under a hairline,
   the full width, flush with the gesture bar or the keyboard; the page ends at its top.
-- **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field, then notes
+- **Keyboard shortcuts (Ctrl+/):** a sheet set like a reference card: each row at least 48 dp with
+  8 dp between, the name in reading type taking the width (it may wrap), the keys in small caps
+  on its first line's baseline; the card scrolls at large text rather than crush its rows.
+- **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field (its placeholder
+  one line, ending in an ellipsis before it would wrap), then notes
   matched by fuzzy title (matched letters in the accent), newest first; "Create “…”" when nothing
   matches; `>` turns it into commands, each with its shortcut in small caps (under the name from
-  1.3× text, so names keep their line). Names wrap to two lines before an ellipsis. Saved searches
+  1.3× text, so names keep their line). Names wrap to two lines before an ellipsis; a row's icon is
+  centred on its name's first line, not between two. Saved searches
   and Today's note are commands too.
 - **Unlinked mentions:** under a note in Read, other notes that name it in plain words, each
   sentence quoted with the name in bold and a quiet Link that turns just that mention into a link.

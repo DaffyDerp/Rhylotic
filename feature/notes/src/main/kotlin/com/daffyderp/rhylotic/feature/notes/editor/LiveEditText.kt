@@ -30,6 +30,15 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** Called after every change with the text and selection. */
     var onChange: ((text: String, selStart: Int, selEnd: Int) -> Unit)? = null
+
+    /**
+     * The edits made since the last [onChange] (in order, each in the text as it was then), taken
+     * by whoever handles the change: so marks kept outside the view (find's highlights) can move
+     * with the text without comparing whole notes. Changes the view is told to make from outside
+     * ([replaceWith], [setMarkdown]) are not reported; their maker knows what changed.
+     */
+    fun takeEdits(): List<TextEdit> = if (edits.isEmpty()) emptyList() else edits.toList().also { edits.clear() }
+    private val edits = ArrayList<TextEdit>()
     /** Called when a link off the cursor line is tapped: the wiki-link target or URL. */
     var onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null
     /** Keyboard shortcuts this view doesn't handle itself (Ctrl+P, Ctrl+N…); return true if consumed. */
@@ -121,6 +130,8 @@ class LiveEditText(context: Context) : EditText(context) {
     /** The last smart replacement, so a backspace right after it can take it back. */
     private var lastSmart: Pair<Int, String>? = null
     private var matches: List<IntRange> = emptyList()
+    /** Edits since the last restyle, to move find's highlights by. */
+    private val matchEdits = ArrayList<TextEdit>()
     /** Find and focus spans currently on the text, removed directly rather than searched for. */
     private val overlays = ArrayList<Any>()
     private val matchSpans = ArrayList<Any>()
@@ -171,6 +182,10 @@ class LiveEditText(context: Context) : EditText(context) {
                 val ins = inserted.substring(p, inserted.length - q)
                 val at = start + p
                 lastEdit = Triple(at, rem, ins)
+                if (rem.isNotEmpty() || ins.isNotEmpty()) {
+                    edits += TextEdit(at, rem.length, ins.length)
+                    matchEdits += TextEdit(at, rem.length, ins.length)
+                }
                 if (!applyingHistory) history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
                 if (internal > 0 || applyingHistory) return
                 val smart = lastSmart
@@ -257,6 +272,8 @@ class LiveEditText(context: Context) : EditText(context) {
         applyingHistory = true
         internal++
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
+        // A new text altogether: nothing to carry marks through.
+        edits.clear(); matchEdits.clear()
         setSelection(a, b)
         overlays.clear()
         updateFocus()
@@ -283,6 +300,7 @@ class LiveEditText(context: Context) : EditText(context) {
      * is one undo step and the rest of the text keeps its spans and scroll position.
      */
     fun replaceWith(target: String, selStart: Int, selEnd: Int = selStart) {
+        edits.clear()
         val cur = textString()
         if (cur == target) { setSelection(selStart.coerceIn(0, cur.length), selEnd.coerceIn(0, cur.length)); return }
         var p = 0
@@ -327,7 +345,13 @@ class LiveEditText(context: Context) : EditText(context) {
         // Lines added or removed move the window's lines; keep it anchored and covering the cursor.
         if (!window.isEmpty()) window = window.first.coerceAtMost(parsed.lineCount - 1).coerceAtLeast(0)..window.last.coerceAtMost(parsed.lineCount - 1)
         refreshCursorLines(force = false)
-        if (matches.isNotEmpty()) setMatches(emptyList(), -1)
+        // Find's highlights move with the edit (those it touched go) until the next result arrives.
+        if (matches.isNotEmpty() && matchEdits.isNotEmpty()) {
+            var moved = matches
+            for (e in matchEdits) moved = com.daffyderp.rhylotic.core.model.TextFind.shifted(moved, e.at, e.removed, e.inserted)
+            setMatches(moved, currentMatch.takeIf { it < moved.size } ?: -1)
+        }
+        matchEdits.clear()
         updateFocus()
         if (parsed.lineCount > 2 * WINDOW_MARGIN) post { followViewport() } else followViewport()
     }
@@ -568,6 +592,9 @@ class LiveEditText(context: Context) : EditText(context) {
         return l.getLineBottom(line) - span.px + totalPaddingTop
     }
 
+    /** For tests: where find's highlights are painted now. */
+    val shownMatches: List<IntRange> get() = editableText?.let { e -> matchSpans.map { e.getSpanStart(it) until e.getSpanEnd(it) } } ?: emptyList()
+
     /** For tests: the comments shown. */
     val shownComments: List<Pair<Long, IntRange>> get() = comments
 
@@ -795,3 +822,6 @@ class LiveEditText(context: Context) : EditText(context) {
         val attached: MutableSet<LiveEditText> = java.util.Collections.synchronizedSet(LinkedHashSet())
     }
 }
+
+/** One change to the text: [removed] characters at [at] replaced by [inserted] ones. */
+data class TextEdit(val at: Int, val removed: Int, val inserted: Int)

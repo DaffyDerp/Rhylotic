@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -76,7 +78,7 @@ fun CommentsPanel(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showResolved = !showResolved }.padding(horizontal = s.gutter),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Resolved · ${resolved.size}", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.weight(1f))
+                    com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Resolved · ${resolved.size}", Modifier.weight(1f))
                     Text(if (showResolved) "Hide" else "Show", style = Rhy.type.meta, color = pal.inkSoft)
                 }
             }
@@ -102,13 +104,7 @@ private fun CommentCard(
             .testTag("comment-${c.id}"),
     ) {
         // The words it is about, as a pencilled quotation with a gilt rule beside it.
-        Row(Modifier.padding(end = s.sm)) {
-            Box(Modifier.width(2.dp).heightIn(min = 18.dp).background(if (at == null) pal.inkFaint else pal.gilt, RhyShapes.pill))
-            Text(
-                c.quote, style = Rhy.type.reading.copy(fontSize = 14.sp, fontStyle = FontStyle.Italic, textDecoration = if (at == null) TextDecoration.LineThrough else null),
-                color = pal.inkSoft, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.sm),
-            )
-        }
+        QuotedWords(c.quote, if (at == null) pal.inkFaint else pal.gilt, maxLines = 3, struck = at == null, modifier = Modifier.padding(end = s.sm))
         if (at == null) Text("These words have changed; the comment is kept.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(top = s.xxs))
         Text(c.body, style = Rhy.type.reading.copy(fontSize = 16.sp), color = if (done) pal.inkSoft else pal.ink, modifier = Modifier.padding(top = s.xs, end = s.sm))
         CommentActions(
@@ -179,11 +175,9 @@ fun CommentSlip(quote: String, initial: String, onCancel: () -> Unit, onSave: (S
             .padding(start = s.md, end = s.xs, top = s.sm)
             .testTag("comment-slip"),
     ) {
-        Text(if (initial.isEmpty()) "Comment" else "Edit comment", style = Rhy.type.overline, color = pal.inkSoft)
-        Row(Modifier.padding(top = s.xxs, end = s.sm)) {
-            Box(Modifier.width(2.dp).heightIn(min = 18.dp).background(pal.gilt, RhyShapes.pill))
-            Text("“$quote”", style = Rhy.type.reading.copy(fontSize = 14.sp, fontStyle = FontStyle.Italic), color = pal.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.sm))
-        }
+        // What the slip is, in small caps like a field's label.
+        Text(if (initial.isEmpty()) "Comment" else "Edit comment", style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.testTag("comment-slip-label"))
+        QuotedWords("“$quote”", pal.gilt, maxLines = 2, modifier = Modifier.padding(top = s.xs, end = s.sm))
         RhyTextField(
             value = body, onValueChange = { body = it }, placeholder = { Text("Your note in the margin") }, minLines = 2, maxLines = 6,
             modifier = Modifier.fillMaxWidth().padding(top = s.sm, end = s.sm).focusRequester(focus).semantics { contentDescription = "Your note in the margin" },
@@ -192,6 +186,27 @@ fun CommentSlip(quote: String, initial: String, onCancel: () -> Unit, onSave: (S
             RhyTextButton(onClick = onCancel, contentColor = pal.ink) { Text("Cancel") }
             RhyTextButton(onClick = { onSave(body) }, enabled = body.isNotBlank()) { Text("Save") }
         }
+    }
+}
+
+/**
+ * Words quoted from the note, in small italic `inkSoft`, with a 2 dp rule in [rule] beside them
+ * exactly as tall as their lines (the text's leading is trimmed, so the rule starts and ends with
+ * the words, not above them).
+ */
+@Composable
+private fun QuotedWords(text: String, rule: androidx.compose.ui.graphics.Color, maxLines: Int, modifier: Modifier = Modifier, struck: Boolean = false) {
+    val pal = Rhy.palette
+    Row(modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        Box(Modifier.width(2.dp).fillMaxHeight().background(rule, RhyShapes.pill).testTag("quote-rule"))
+        Text(
+            text,
+            style = Rhy.type.reading.copy(
+                fontSize = 14.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, textDecoration = if (struck) TextDecoration.LineThrough else null,
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+            ),
+            color = pal.inkSoft, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Rhy.spacing.sm).testTag("quote-words"),
+        )
     }
 }
 

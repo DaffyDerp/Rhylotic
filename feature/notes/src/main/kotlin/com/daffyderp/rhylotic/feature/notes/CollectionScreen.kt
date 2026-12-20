@@ -92,6 +92,7 @@ import com.daffyderp.rhylotic.core.data.CollectionState
 import com.daffyderp.rhylotic.core.designsystem.LoadingState
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.imageFilter
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawWithContent
@@ -401,7 +402,8 @@ private fun coverOf(item: CollectionItem, coverField: CollectionField?): ImageBi
 private fun Cover(item: CollectionItem, field: CollectionField?, modifier: Modifier, byline: String? = null) {
     val bmp = coverOf(item, field)
     if (bmp != null) {
-        androidx.compose.foundation.Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clip(MaterialTheme.shapes.medium))
+        // Dimmed under Lamplight, as a note's pictures are.
+        androidx.compose.foundation.Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = Rhy.palette.imageFilter(), modifier = modifier.clip(MaterialTheme.shapes.medium))
     } else {
         // No picture: a typographic jacket set from the title (and the first text field as its byline).
         BookCover(item.note.title, byline, modifier)

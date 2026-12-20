@@ -62,14 +62,16 @@ class LivePreviewBlocksTest {
         assertEquals(1, spansIn<TitleEchoSpan>(0, 14).size)
         assertTrue(spansIn<SizeSpan>(0, 14).any { it.sizeChange == LiveStyler.ECHO_SCALE })
         assertTrue(spansIn<InkSpan>(0, 14).any { it.foregroundColor == theme.inkSoft })
-        assertEquals("the tail names it", 1, spansIn<EchoTailSpan>(13, 14).size)
+        // No tag drawn after it ("same as title" was chrome on the writing surface): nothing on
+        // the line draws anything but its own characters.
+        assertTrue("nothing drawn in place of its text", spansIn<android.text.style.ReplacementSpan>(0, 14).isEmpty())
         // The `# ` is a faint mark, not hidden: nothing of the heading is taken away.
         assertTrue(spansIn<HiddenSpan>(0, 14).isEmpty())
 
         // On the cursor line it is an ordinary heading again, its `# ` faint for editing.
         v.setSelection(5)
         assertTrue(spansIn<TitleEchoSpan>(0, 14).isEmpty())
-        assertTrue(spansIn<EchoTailSpan>(0, 14).isEmpty())
+        assertTrue(spansIn<android.text.style.ReplacementSpan>(0, 14).isEmpty())
         assertTrue(spansIn<SizeSpan>(0, 14).any { it.sizeChange == theme.headingScale[0] })
         assertEquals(body, v.text.toString())
 

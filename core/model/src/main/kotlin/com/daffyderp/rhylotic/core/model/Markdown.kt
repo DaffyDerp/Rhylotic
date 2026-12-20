@@ -96,8 +96,21 @@ object Markdown {
     private val coverLine = Regex("^cover:\\s*[\"']?(att:[\\w.-]+)[\"']?\\s*$", RegexOption.MULTILINE)
 
     /** The note's cover picture (`cover: att:<id>` in its front matter), or null. */
-    fun coverOf(md: String): String? =
-        frontMatter.find(md)?.groupValues?.get(1)?.let { coverLine.find(it)?.groupValues?.get(1) }
+    fun coverOf(md: String): String? {
+        val block = frontMatterBlock(md)
+        return if (block.isEmpty()) null else frontMatter.find(block)?.groupValues?.get(1)?.let { coverLine.find(it)?.groupValues?.get(1) }
+    }
+
+    /**
+     * The front matter at the top of [md], from its opening `---` through its closing one (the part
+     * [coverOf] reads), or "" if there is none. It reads only that far, so it is cheap at every
+     * keystroke; a screen can remember the cover keyed on this instead of on the whole text.
+     */
+    fun frontMatterBlock(md: String): String {
+        if (!md.startsWith("---\n")) return ""
+        val close = md.indexOf("\n---", 4)
+        return if (close < 0) "" else md.substring(0, close + 4)
+    }
 
     /**
      * Sets or removes the cover in the front matter, creating or dropping the

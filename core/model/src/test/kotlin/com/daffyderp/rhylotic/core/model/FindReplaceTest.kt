@@ -85,4 +85,33 @@ class FindReplaceTest {
         assertEquals(2, TextFind.find(this.text, "\\bcat\\b", Options(regex = true)).matches.size)
         assertNotNull(TextFind.find(this.text, "(", Options(regex = true)).error)
     }
+
+    /** Replace (one) ran its pattern with no time limit on the main thread; it has find's budget now. */
+    @Test fun replacingOneMatchGivesUpWithinTheBudget() {
+        val text = "a".repeat(60) + "!"
+        val t0 = System.nanoTime()
+        try {
+            TextFind.replaceAt(text, 0..59, "(.*a){30}", "x", Options(regex = true), deadline = System.nanoTime() + 200_000_000)
+            fail("should give up")
+        } catch (e: TextFind.TooSlow) { assertEquals("Pattern too slow", e.message) }
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("gave up in $ms ms", ms < 1_000)
+        // An ordinary pattern still replaces, groups and all, at the match's own place.
+        assertEquals("19/12/2026 and 2027-01-02" to 10, TextFind.replaceAt("2026-12-19 and 2027-01-02", 0..9, "(\\d{4})-(\\d{2})-(\\d{2})", "$3/$2/$1", Options(regex = true), deadline = System.nanoTime() + 200_000_000))
+        // Lookbehind still sees the text before the match.
+        assertEquals("ab-X" to 4, TextFind.replaceAt("ab-c", 3..3, "(?<=-)c", "X", Options(regex = true, matchCase = true)))
+    }
+
+    @Test fun highlightsMoveWithAnEditAndThoseItTouchesGo() {
+        val m = listOf(0..2, 10..12, 20..22)
+        // Typing before the second: it and the third move on; the first stays.
+        assertEquals(listOf(0..2, 13..15, 23..25), TextFind.shifted(m, 5, 0, 3))
+        // Deleting two characters before the third.
+        assertEquals(listOf(0..2, 10..12, 18..20), TextFind.shifted(m, 15, 2, 0))
+        // An edit inside or right against a match drops it (it may not match any more).
+        assertEquals(listOf(0..2, 21..23), TextFind.shifted(m, 11, 0, 1))
+        assertEquals(listOf(0..2, 21..23), TextFind.shifted(m, 13, 0, 1))
+        assertEquals(listOf(0..2, 21..23), TextFind.shifted(m, 9, 1, 2))
+        assertEquals(emptyList<IntRange>(), TextFind.shifted(emptyList(), 0, 0, 1))
+    }
 }

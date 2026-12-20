@@ -131,9 +131,14 @@ object TextFind {
      * What [match] becomes when replaced with [replacement]. With regex on, `$1`, `${name}` and
      * `$0` refer to the match's groups (as in most editors); otherwise the replacement is literal.
      */
-    fun replacementFor(text: String, match: IntRange, query: String, replacement: String, options: Options): String {
+    fun replacementFor(text: String, match: IntRange, query: String, replacement: String, options: Options, deadline: Long = Long.MAX_VALUE): String {
         if (!options.regex) return replacement
-        val m = pattern(query, options).find(text, match.first)?.takeIf { it.range == match } ?: return replacement
+        val re = try { pattern(query, options) } catch (e: Exception) { return replacement }
+        // Matched at the match's own place (lookbehind still sees the text before it), within the
+        // budget: a runaway pattern throws [TooSlow] rather than hold up the note.
+        val input: CharSequence = if (deadline == Long.MAX_VALUE) text else Budgeted(text, deadline)
+        val m = try { re.matchAt(input, match.first) } catch (e: StackOverflowError) { throw TooSlow("Pattern too complex") }
+            ?.takeIf { it.range == match } ?: return replacement
         return buildReplacement(m, replacement)
     }
 
@@ -193,10 +198,28 @@ object TextFind {
     }
 
     /** Replaces [match] (one of [matches]' results for this text) with [replacement]; returns the new text and where the cursor goes. */
-    fun replaceAt(text: String, match: IntRange, query: String, replacement: String, options: Options): Pair<String, Int>? {
+    fun replaceAt(text: String, match: IntRange, query: String, replacement: String, options: Options, deadline: Long = Long.MAX_VALUE): Pair<String, Int>? {
         if (match.first < 0 || match.last >= text.length) return null
-        val with = replacementFor(text, match, query, replacement, options)
+        val with = replacementFor(text, match, query, replacement, options, deadline)
         return text.substring(0, match.first) + with + text.substring(match.last + 1) to match.first + with.length
+    }
+
+    /**
+     * [ranges] (in order, as found) carried through an edit that replaced [removed] characters at
+     * [at] with [inserted] ones: those after it move by the difference, those before stay, and any
+     * the edit touched (overlapping it, or right against it, where it may have changed the match)
+     * are dropped. So highlights stay put while typing until the next search says where they are.
+     */
+    fun shifted(ranges: List<IntRange>, at: Int, removed: Int, inserted: Int): List<IntRange> {
+        if (ranges.isEmpty()) return ranges
+        val end = at + removed; val delta = inserted - removed
+        val out = ArrayList<IntRange>(ranges.size)
+        for (r in ranges) when {
+            r.last + 1 < at -> out += r
+            r.first > end -> out += (r.first + delta)..(r.last + delta)
+            else -> {} // touched
+        }
+        return out
     }
 
     /** The match to show first: the one at or after [cursor], else the first. */

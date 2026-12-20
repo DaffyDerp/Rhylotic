@@ -37,7 +37,7 @@ class FindReplaceUiTest {
         compose.waitForIdle()
         assertEquals("dog, Cat, concatenate, cat.", compose.noteText())
         compose.waitForText("1 of 2")
-        compose.onNodeWithText("All").performClick()
+        compose.onNodeWithText("Replace all").performClick()
         compose.waitForNoteText("dog, dog, concatenate, dog.")
         // One step undoes the whole Replace all.
         compose.runOnUiThread { compose.liveEditor().undo() }
@@ -52,7 +52,7 @@ class FindReplaceUiTest {
         compose.onNodeWithContentDescription("Find in note").performTextReplacement("(\\d+)-(\\d+)-(\\d+)")
         compose.onNodeWithContentDescription("Replace with").performTextReplacement("$3/$2/$1")
         compose.waitForText("1 of 1")
-        compose.onNodeWithText("All").performClick()
+        compose.onNodeWithText("Replace all").performClick()
         compose.waitForNoteText("19/12/2026")
     }
 

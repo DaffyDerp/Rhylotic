@@ -676,7 +676,9 @@ internal fun CoverImage(target: String, modifier: Modifier = Modifier) {
         bitmap = bitmap,
         contentDescription = "Cover picture",
         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
+        // Dimmed under Lamplight, as the note's other pictures are.
+        colorFilter = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.imageFilter(),
+        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).testTag("cover-picture"),
     )
 }
 

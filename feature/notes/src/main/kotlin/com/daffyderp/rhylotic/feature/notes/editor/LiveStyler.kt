@@ -137,28 +137,24 @@ internal object LiveStyler {
 
     /**
      * The opening heading that says the same as the title, folded: small italic `inkSoft` words after
-     * a faint `#`, no space above, and "same as title" in small type after them, so it reads as an
-     * echo of the title rather than the title twice. Nothing is hidden or removed: the words are all
-     * there, and putting the cursor on the line shows it as the heading it is.
+     * a faint `#`, no space above, so it reads as a quiet echo of the title rather than the title
+     * twice. Nothing is added to the writing surface (no tag after it), and nothing is hidden or
+     * removed: the words are all there, and putting the cursor on the line shows it as the heading it is.
      */
     private fun styleEcho(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, t: LiveTheme) {
-        val end = o + len
         fun put(span: Any, a: Int, b: Int) { if (b > a) s.setSpan(span, o + a, o + b, FLAGS) }
         put(TitleEchoSpan(), 0, len)
         put(SizeSpan(ECHO_SCALE), 0, len)
         put(InkSpan(t.inkSoft), 0, len)
         put(FaceSpan(t.face(400, true, LiveTheme.Role.Body)), 0, len)
         val heading = line.spans.first { it.kind == Kind.Heading }
-        val hidden = BooleanArray(len)
         for (r in line.syntax) {
             val a = r.first.coerceIn(0, len); val b = (r.last + 1).coerceIn(0, len)
             if (b <= a) continue
             // The `# ` stays as the fold's faint mark; other syntax (emphasis, a closing `#`) hides.
             if (a == 0 && b <= heading.start) put(InkSpan(t.inkFaint), a, b) // faint-ok: Markdown syntax ghost
-            else { put(HiddenSpan(), a, b); for (i in a until b) hidden[i] = true }
+            else put(HiddenSpan(), a, b)
         }
-        val last = (len - 1 downTo heading.start).firstOrNull { !hidden[it] && !s[o + it].isWhitespace() } ?: return
-        if (end <= s.length) s.setSpan(EchoTailSpan("same as title", t.inkSoft), o + last, o + last + 1, FLAGS)
     }
 
     /** The folded title heading's size against the body. */
