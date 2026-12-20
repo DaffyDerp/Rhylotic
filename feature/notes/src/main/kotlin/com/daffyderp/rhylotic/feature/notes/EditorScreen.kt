@@ -155,6 +155,8 @@ class EditorActions(
     val storeAttachment: (suspend (id: String, name: String, mime: String, bytes: ByteArray) -> Unit)? = null,
     /** The templates a snippet can come from: yours, then the starters. */
     val templates: suspend () -> List<com.daffyderp.rhylotic.core.model.NoteTemplate> = { emptyList() },
+    /** The note info panel's folder path and attachment details. */
+    val whereabouts: suspend (folderId: String?, attachmentIds: List<String>) -> NoteWhereabouts = { _, _ -> NoteWhereabouts(emptyList(), emptyList()) },
     /** "Search for it" in the selection menu: search every note for these words. */
     val onSearchFor: (String) -> Unit = {},
     /** Titles for `[[` autocomplete. */
@@ -388,6 +390,11 @@ fun EditorScreen(
                 storeAttachment = { id, name, mime, bytes -> data.attachments.put(id, name, mime, System.currentTimeMillis(), bytes) },
                 templates = { data.templates.yours.first() + data.templates.starters },
                 onSearchFor = onSearchFor,
+                whereabouts = { folderId, ids ->
+                    val folders = data.notes.folderList.first().associateBy { it.id }
+                    val path = generateSequence(folderId?.let { folders[it] }) { f -> f.parentId?.let { folders[it] } }.take(32).map { it.name }.toList().reversed()
+                    NoteWhereabouts(path, ids.mapNotNull { id -> data.attachments.get(id)?.let { AttachmentRow(it.id, it.name, it.mime, it.size) } })
+                },
             ),
         )
     }
@@ -643,6 +650,8 @@ fun EditorContent(
     // (Not state: it is set again at every composition, and Read reads it through a stable lambda.)
     val openSketchHolder = remember { arrayOfNulls<(String) -> Unit>(1) }
     val openSketch = remember { androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>({ id: String -> openSketchHolder[0]?.invoke(id); Unit }) }
+    /** The note info panel (More → Note info). */
+    var infoOpen by remember { mutableStateOf(false) }
     /** The selection menu's Format: its slip of emphasis shows over the format bar. */
     var formatSlip by remember { mutableStateOf(initialFormatSlip) }
     /** The format bar's highlight colours are showing. */
@@ -959,6 +968,7 @@ fun EditorContent(
                                     }
                                 },
                             )
+                            RhyMenuItem("Note info", onClick = { menu = false; infoOpen = true })
                             RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
@@ -1479,6 +1489,26 @@ fun EditorContent(
             onMoveUp = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveUp(field.text, i)) },
             onMoveDown = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveDown(field.text, i)) },
         )
+    }
+    if (infoOpen && state.note != null) RhySheet(onDismissRequest = { infoOpen = false }) {
+        val note = state.note
+        // Worked out off the main thread (a long note's counts and links), once per opening and text.
+        val facts by androidx.compose.runtime.produceState<NoteFacts?>(null, field.text, note.tags) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { NoteFacts.of(field.text, note.tags) }
+        }
+        val where by androidx.compose.runtime.produceState<NoteWhereabouts?>(null, note.folderId, facts?.attachmentIds) {
+            facts?.let { f -> value = actions.whereabouts(note.folderId, f.attachmentIds) }
+        }
+        facts?.let { f ->
+            NoteInfoPanel(
+                title = state.title, createdAt = note.createdAt, updatedAt = note.updatedAt, facts = f, whereabouts = where,
+                backlinks = backlinks.map { it.id to it.displayTitle }, versions = versions.size,
+                onOpenLink = { t -> infoOpen = false; actions.onWikiLink(t) },
+                onOpenNote = { id -> infoOpen = false; actions.onOpenNote(id) },
+                onOpenAttachment = { id -> attachments?.open(id) },
+                onVersions = { infoOpen = false; historyOpen = true },
+            )
+        } ?: androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp))
     }
     if (lockDialog) {
         val (setUp, open, _) = actions.vault()

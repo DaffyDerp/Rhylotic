@@ -563,6 +563,15 @@ All live in `core:designsystem` and are the only versions used.
   an open task (a bullet becomes one); Copy as Markdown copies the words with the whole of any
   element they cut into (selecting the visible "fresh bread" of `**fresh** bread` copies the
   marks too); Search for it opens Notes searching every note for the words. Each edit is one Undo step.
+- **Note info:** More → Note info (first of the note's housekeeping), a sheet as the outline is:
+  "Note info" in Title 2 with the note's title in caption italics under it; then facts set like a
+  colophon, each its name in small caps over its value in body: Created and Edited (weekday, date
+  and time), Folder (the path, "Work › Boats", or "Not in a folder"), Tags, Length ("1,204 words ·
+  6,830 characters · about 5 min to read", at 230 words a minute). Then sections under overlines
+  with their counts (LINKS OUT · 2): links out and Linked from as accent italic rows (48 dp) that
+  open their note, Attachments as rows with a kind icon, the name and its size in small caps
+  (tapping opens it), and Versions ("7 saved versions." with Version history as an ink text
+  button). Counts are worked out off the main thread; the folder and files are looked up after.
 - **The writing column on wide windows:** Write sets its text in the same 620 dp reading column as
   Read, centred (equal margins), while the whole width still scrolls. The find slip, a comment being
   written, the picture size control and the format bar's tools stand over or under that column

@@ -127,6 +127,17 @@ class ScreenshotTest {
         "editor-insert-read" to { EditorContent(SampleData.editorFormatted.copy(title = "Harbour notes", body = SampleWriting.inserted), emptyList(), emptyList(), EditorActions()) },
         "editor-sketch" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(storeAttachment = { _, _, _, _ -> }), initialSketch = SampleWriting.sketch) },
         "editor-format-slip" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.formatted.indexOf("Lamps"), initialFormatSlip = true) },
+        "editor-note-info" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            com.daffyderp.rhylotic.feature.notes.NoteInfoPanel(
+                title = "Harbour notes", createdAt = 1_765_000_000_000L, updatedAt = 1_766_200_000_000L,
+                facts = com.daffyderp.rhylotic.feature.notes.NoteFacts.of(SampleWriting.formatted + "\n\nSee [[Tide tables]] and [[Boats]].\n\n![](att:p1)\n[📎 Mooring plan.pdf](att:f1)", listOf("harbour")),
+                whereabouts = com.daffyderp.rhylotic.feature.notes.NoteWhereabouts(listOf("Work", "Boats"), listOf(
+                    com.daffyderp.rhylotic.feature.notes.AttachmentRow("p1", "Quay at low tide.jpg", "image/jpeg", 1_840_000),
+                    com.daffyderp.rhylotic.feature.notes.AttachmentRow("f1", "Mooring plan.pdf", "application/pdf", 212_000))),
+                backlinks = listOf("r" to "Rota", "w" to "Winter jobs"), versions = 7,
+                onOpenLink = {}, onOpenNote = {}, onOpenAttachment = {}, onVersions = {},
+            )
+        } },
         "editor-footnotes" to { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.footnoted), emptyList(), emptyList(), EditorActions()) },
         // Section 2 evidence: the switcher, the shortcuts card, focus, full screen, the session line,
         // mentions and block references in Read, the outline mid-drag, a table and a daily note in Read.
