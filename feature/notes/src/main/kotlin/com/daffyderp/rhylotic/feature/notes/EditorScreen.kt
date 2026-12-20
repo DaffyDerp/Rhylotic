@@ -343,12 +343,19 @@ fun EditorContent(
                         IconButton(onClick = actions.onRedo, enabled = state.canRedo) { Icon(RhyIcons.Redo, contentDescription = "Redo") }
                     }
                     // Said in words, not a quill or an eye: which view you are in, and the other one beside it.
-                    com.daffyderp.rhylotic.core.designsystem.RhySegmented(
-                        options = listOf(false, true), selected = state.formatted, onSelect = { actions.onFormatted(it) },
-                        label = { if (it) "Read" else "Write" },
-                        // As wide as its two words, segments equal: it must leave room for the menu.
-                        modifier = Modifier.padding(end = 4.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("view-switch"),
-                    )
+                    // Its words grow with the text size only to 1.3x (as the dock's labels hold), so back,
+                    // undo, redo, the switch and the menu still share one row on a 360dp phone at 2.0.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(VIEW_SWITCH_MAX_FONT_SCALE)),
+                    ) {
+                        com.daffyderp.rhylotic.core.designsystem.RhySegmented(
+                            options = listOf(false, true), selected = state.formatted, onSelect = { actions.onFormatted(it) },
+                            label = { if (it) "Read" else "Write" },
+                            // As wide as its two words, segments equal: it must leave room for the menu.
+                            modifier = Modifier.padding(end = 4.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("view-switch"),
+                        )
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -673,6 +680,9 @@ private fun BodyField(
         },
     )
 }
+
+/** The Write | Read switch's largest text scale (see the top bar). */
+private const val VIEW_SWITCH_MAX_FONT_SCALE = 1.3f
 
 /** No-break space: binds a number to its unit ("102\u00A0words") so a line never breaks between them. */
 private const val NBSP = '\u00A0'
