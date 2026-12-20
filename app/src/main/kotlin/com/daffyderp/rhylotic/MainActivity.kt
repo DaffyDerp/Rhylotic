@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -289,10 +290,12 @@ private fun RhyloticNavHost() {
     androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalSharedTransitionScope provides this) {
     // Ctrl+Shift+F in a note opens search in the list (beside it on wide screens, back to it on phones).
     var searchRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var searchPreset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     // Ctrl+P anywhere: the quick switcher, drawn over the page in this window.
     var switcherOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     var switcherNotes by androidx.compose.runtime.remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     val switcherApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
+    val savedSearches by switcherApp.data.settings.savedSearches.collectAsState(initial = emptyList())
     androidx.compose.runtime.LaunchedEffect(switcherOpen) { if (switcherOpen) switcherNotes = switcherApp.data.notes.titlesByRecent() }
     /** A note to open beside the list on wide screens (the Notes destination opens it). */
     var openRequest by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
@@ -346,6 +349,7 @@ private fun RhyloticNavHost() {
                     onPhotoNote = { nav.navigate(Routes.capture("PHOTO")) },
                     onOpenSearchResult = { id, word -> show(id, find = word) },
                     searchRequest = searchRequest,
+                    searchPreset = searchPreset,
                     onQuickSwitch = { switcherOpen = true },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
@@ -363,7 +367,7 @@ private fun RhyloticNavHost() {
                             noteId = id, isNew = openNew, startCursor = openCursor, find = openFind,
                             onBack = { open = null },
                             onOpenNote = { show(it) },
-                            onSearchAll = { searchRequest++ },
+                            onSearchAll = { searchPreset = null; searchRequest++ },
                             onOpenNoteAt = { nid, f -> show(nid, find = f) },
                             onQuickSwitch = { switcherOpen = true },
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
@@ -423,7 +427,7 @@ private fun RhyloticNavHost() {
                 startCursor = entry.arguments?.getInt("cursor")?.takeIf { it >= 0 },
                 find = entry.arguments?.getString("find"),
                 onBack = { nav.popBackStack() },
-                onSearchAll = { searchRequest++; nav.popBackStack(Routes.NOTES, inclusive = false) },
+                onSearchAll = { searchPreset = null; searchRequest++; nav.popBackStack(Routes.NOTES, inclusive = false) },
                 onOpenNoteAt = { nid, f -> nav.navigate(Routes.editor(nid, find = f)) },
                 onQuickSwitch = { switcherOpen = true },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
@@ -457,13 +461,16 @@ private fun RhyloticNavHost() {
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, "Ctrl N") {
                 switcherScope.launch { val id = switcherApp.data.notes.createNote(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openFromSwitcher(id) } }
             },
-            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Search every note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, "Ctrl Shift F") { nav.goPlace(Place.Notes); searchRequest++ },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Search every note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, "Ctrl Shift F") { searchPreset = null; nav.goPlace(Place.Notes); searchRequest++ },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan) { nav.navigate(Routes.capture("TYPE")) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Tasks", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Tasks) { nav.goPlace(Place.Tasks) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Web", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Web) { nav.goPlace(Place.Web) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Settings", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Settings) { nav.goPlace(Place.Settings) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Trash", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Delete) { nav.navigate(Routes.TRASH) },
-        )
+        ) + savedSearches.map { q ->
+            // Each saved search is a command: "Saved search: #chapter-3 has:task" runs it in Notes.
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Saved search: $q", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Star) { searchPreset = q; nav.goPlace(Place.Notes); searchRequest++ }
+        }
         androidx.activity.compose.BackHandler { switcherOpen = false }
         com.daffyderp.rhylotic.feature.notes.QuickSwitcher(
             notes = switcherNotes, commands = commands,

@@ -183,6 +183,8 @@ fun NotesListScreen(
     banner: @Composable (notes: Int) -> Unit = {},
     /** Bumped from elsewhere (Ctrl+Shift+F in a note) to open search here. */
     searchRequest: Int = 0,
+    /** What to search for when [searchRequest] is bumped (a saved search from the quick switcher); null keeps the field as it is. */
+    searchPreset: String? = null,
     onQuickSwitch: () -> Unit = {},
 ) {
     val data = dataContainer()
@@ -258,7 +260,7 @@ fun NotesListScreen(
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, searchRequest = searchRequest)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -293,6 +295,8 @@ fun NotesListContent(
     trashCount: Int? = null,
     /** Bumped to open search from outside (Ctrl+Shift+F in a note). */
     searchRequest: Int = 0,
+    /** Typed into search when [searchRequest] is bumped; null leaves it alone. */
+    searchPreset: String? = null,
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -304,7 +308,7 @@ fun NotesListContent(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchOpen by rememberSaveable { mutableStateOf(initialSearchOpen || state.searching) }
     var newFolderDialog by rememberSaveable { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(searchRequest) { if (searchRequest > 0) searchOpen = true }
+    androidx.compose.runtime.LaunchedEffect(searchRequest) { if (searchRequest > 0) { searchOpen = true; searchPreset?.let(actions.onQuery) } }
     var shortcutsOpen by rememberSaveable { mutableStateOf(false) }
     // A hardware keyboard: Ctrl+N a new note, Ctrl+F or Ctrl+Shift+F search, Ctrl+/ the shortcuts card.
     val keys = remember { androidx.compose.ui.focus.FocusRequester() }

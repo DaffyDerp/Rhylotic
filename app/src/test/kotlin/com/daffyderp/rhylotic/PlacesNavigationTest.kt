@@ -1,5 +1,11 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -70,5 +76,29 @@ class PlacesNavigationTest {
         go("Tasks"); settle("Tasks") { current("Tasks") }
         compose.onAllNodes(hasContentDescription("New note") or hasText("New note"))[0].performClick()
         settle("a new note opened") { has(hasContentDescription("Note text")) }
+    }
+
+    /** A saved search is a quick-switcher command: from any place it opens Notes searching for it. */
+    @Test fun aSavedSearchRunsFromTheQuickSwitcher() {
+        val data = (compose.activity.application as RhyloticApplication).data
+        runBlocking {
+            data.settings.setOnboarded(true)
+            data.settings.addSavedSearch("#chapter-3 has:task")
+            data.notes.createNote(title = "The crossing", body = "The ferry left late. #chapter-3\n- [ ] Check the tide tables")
+            data.notes.createNote(title = "Research", body = "Ferry timetable")
+        }
+        settle("Notes") { has(hasTestTag("places-dock")) && has(hasText("Research")) }
+        go("Tasks"); settle("Tasks") { current("Tasks") }
+        go("Notes"); settle("Notes") { current("Notes") }
+        compose.onNodeWithContentDescription("More").performClick()
+        settle("the menu") { has(hasText("Go to a note…")) }
+        compose.onAllNodes(hasText("Go to a note…"))[0].performSemanticsAction(SemanticsActions.OnClick)
+        settle("the switcher") { has(hasTestTag("switcher-field")) }
+        compose.onNodeWithTag("switcher-field").performTextReplacement(">saved")
+        settle("the saved search offered") { has(hasText("Saved search: #chapter-3 has:task", substring = true)) }
+        compose.onNodeWithTag("switcher-field").performImeAction()
+        settle("search running with its operators as chips") { has(hasText("open tasks")) && has(hasText("#chapter-3")) }
+        // Results follow the field after the search's short debounce.
+        settle("only the tagged note with an open task found") { has(hasText("The crossing")) && !has(hasText("Research")) }
     }
 }
