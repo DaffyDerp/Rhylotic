@@ -31,6 +31,8 @@ import com.daffyderp.rhylotic.feature.notes.DockPrimary
 import com.daffyderp.rhylotic.feature.notes.DockWay
 import com.daffyderp.rhylotic.feature.notes.Place
 import com.daffyderp.rhylotic.feature.notes.PlacesDock
+import com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary
+import androidx.compose.ui.test.onRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -107,6 +109,51 @@ class DockLooksTest {
 
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
     @Test fun theBookmarkStillReadsAtDoubleTextSize() = assertBookmarkOnTasks("2.0x")
+
+    /**
+     * Font scale 2.0 on a 360dp phone, New note's label dropped: the place labels don't clump. Every
+     * pair of neighbouring labels is at least 16dp apart and the outer ones at least 12dp from the
+     * screen's edges, the labels still enlarged (at least 1.1x), all on one row, and the dock no
+     * more than 14% of a 640dp phone's height.
+     */
+    @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
+    @Test fun largeTextLabelsKeepTheirDistanceFromEachOtherAndTheEdges() {
+        compose.setContent {
+            RhyloticTheme {
+                Box(Modifier.fillMaxSize()) {
+                    PlacesDock(current = Place.Notes, onPlace = {}, primary = newNoteDockPrimary({}, {}, {}, {}, {}), modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                }
+            }
+        }
+        compose.waitForIdle()
+        fun dp(px: Float) = with(compose.density) { px.toDp().value }
+        val inDock = hasAnyAncestor(hasTestTag("places-dock"))
+        assertTrue("New note shows no label at 2.0x", compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        val boxes = Place.entries.map { place ->
+            val node = compose.onNode(hasText(place.label) and inDock, useUnmergedTree = true)
+            val results = mutableListOf<TextLayoutResult>()
+            node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+            val l = results.single()
+            assertTrue("${place.label} still enlarged (${l.layoutInput.density.fontScale}x)", l.layoutInput.density.fontScale >= 1.1f - 1e-3f)
+            assertEquals("${place.label} on one line", 1, l.lineCount)
+            // The label's box is its one line's width (it is laid out unwrapped), in root coordinates.
+            node.fetchSemanticsNode().boundsInRoot
+        }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("every label on one row (${boxes.map { it.top }})", boxes.maxOf { it.top } - boxes.minOf { it.top } < 2f)
+        val gaps = boxes.zipWithNext { a, b -> dp(b.left - a.right) }
+        val face = compose.onNodeWithTag("dock-primary-face", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        // Notes-Tasks and Web-Settings are neighbours; Tasks and Web have New note between them.
+        assertTrue("NOTES to TASKS is ${gaps[0]}dp", gaps[0] >= 16f - 0.5f)
+        assertTrue("WEB to SETTINGS is ${gaps[2]}dp", gaps[2] >= 16f - 0.5f)
+        assertTrue("TASKS to New note is ${dp(face.left - boxes[1].right)}dp", dp(face.left - boxes[1].right) >= 16f - 0.5f)
+        assertTrue("New note to WEB is ${dp(boxes[2].left - face.right)}dp", dp(boxes[2].left - face.right) >= 16f - 0.5f)
+        assertTrue("NOTES is ${dp(boxes[0].left - screen.left)}dp from the left edge", dp(boxes[0].left - screen.left) >= 12f - 0.5f)
+        assertTrue("SETTINGS is ${dp(screen.right - boxes[3].right)}dp from the right edge", dp(screen.right - boxes[3].right) >= 12f - 0.5f)
+        val dock = compose.onNodeWithTag("places-dock").fetchSemanticsNode().boundsInRoot
+        assertTrue("the dock is ${dp(dock.height)}dp, ${dock.height / screen.height * 100}% of the screen", dock.height <= screen.height * 0.14f)
+        assertTrue("the screen is a 640dp phone (${dp(screen.height)}dp)", kotlin.math.abs(dp(screen.height) - 640f) < 1f)
+    }
 
     /** On a tablet the dock's labels start larger than on a phone (12.5sp read as a whisper there). */
     @Config(qualifiers = "w1024dp-h768dp-large-notlong-notround-land-mdpi")

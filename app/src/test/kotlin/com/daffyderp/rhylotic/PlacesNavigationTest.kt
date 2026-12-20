@@ -9,6 +9,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.onRoot
+import org.junit.Assert.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -97,5 +101,40 @@ class PlacesNavigationTest {
             go(place); settle(place) { current(place) }
             org.junit.Assert.assertEquals("tabs don't shift on $place", onNotes, tabLefts())
         }
+    }
+
+    private fun count(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /**
+     * Choosing notes on a wide screen: the window's dock gives way, so the selection's actions are
+     * the one bottom bar (at the bottom of the list pane); leaving the selection brings the dock back.
+     */
+    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp")
+    fun onATabletChoosingNotesLeavesOneBottomBar() {
+        val data = (compose.activity.application as RhyloticApplication).data
+        runBlocking {
+            data.settings.setOnboarded(true)
+            data.notes.createNote(title = "Chapter one", body = "The lighthouse keeper's first night")
+            data.notes.createNote(title = "Research", body = "Tide tables")
+        }
+        settle("the dock and the notes") { has(hasTestTag("places-dock")) && has(hasText("Chapter one")) }
+        assertEquals("one bottom bar before choosing", 1, count("places-dock") + count("selection-dock"))
+        // Choose a note (the card's own Select action, as TalkBack offers it).
+        val card = compose.onAllNodes(hasText("Chapter one") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))[0]
+        compose.runOnUiThread {
+            card.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Select" }.action()
+        }
+        settle("choosing") { count("selection-dock") == 1 && count("places-dock") == 0 }
+        assertEquals("one bottom bar while choosing: the selection's actions", 1, count("places-dock") + count("selection-dock"))
+        // The actions sit at the bottom of the list pane, along the window's bottom edge.
+        val bar = compose.onAllNodes(hasTestTag("selection-dock"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals("the actions reach the window's bottom", window.bottom, bar.bottom, 1.5f)
+        assertTrue("the actions are within the list pane ($bar)", bar.left <= 0.5f && bar.right < window.width / 2)
+        for (action in listOf("Pin", "Move", "Tag", "Trash")) assertTrue("$action offered", has(hasText(action) and hasAnyAncestor(hasTestTag("selection-dock"))))
+        // Leaving the selection (back) brings the dock back.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle("the dock back") { count("places-dock") == 1 && count("selection-dock") == 0 }
+        assertTrue("Notes is current again", current("Notes"))
     }
 }

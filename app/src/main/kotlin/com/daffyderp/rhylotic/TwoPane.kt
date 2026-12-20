@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.paperGrain
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,33 @@ fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?
                 else MessageState(RhyIcons.Book, "No note open", "Pick a note on the left, or start a new one.")
             }
         }
+    }
+}
+
+/**
+ * Notes on a wide screen, as the app draws it: the two panes over one window-wide places dock, so
+ * the places sit where they do on every other place. While notes are being chosen the dock gives
+ * way and the selection's actions take the bottom of the list pane, under the cards they act on and
+ * in the same pane as the "2 selected" bar above them (the note beside the list isn't part of the
+ * selection); the window never shows two bottom bars. MainActivity and the screenshot tests both
+ * draw wide Notes through this.
+ *
+ * [list] gets the callback to report selection with ([NotesListContent]'s onSelectingChanged).
+ */
+@Composable
+fun NotesWideLayout(
+    onPlace: (com.daffyderp.rhylotic.feature.notes.Place) -> Unit,
+    primary: com.daffyderp.rhylotic.feature.notes.DockPrimary,
+    detail: (@Composable () -> Unit)?,
+    initialFanOpen: Boolean = false,
+    list: @Composable (onSelectingChanged: (Boolean) -> Unit) -> Unit,
+) {
+    var selecting by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    com.daffyderp.rhylotic.feature.notes.PlaceLayout(
+        com.daffyderp.rhylotic.feature.notes.Place.Notes, onPlace, primary,
+        initialFanOpen = initialFanOpen, showDock = !selecting,
+    ) {
+        NotesTwoPane(list = { list { selecting = it } }, detail = detail)
     }
 }
 

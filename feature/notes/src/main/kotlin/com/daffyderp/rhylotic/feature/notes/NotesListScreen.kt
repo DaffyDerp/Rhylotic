@@ -173,6 +173,8 @@ fun NotesListScreen(
     showDock: Boolean = true,
     /** Bumped from another place's From template: open the template picker here. */
     templateRequest: Int = 0,
+    /** Whether notes are being chosen: on wide screens the window's dock gives way while they are. */
+    onSelectingChanged: (Boolean) -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -244,7 +246,7 @@ fun NotesListScreen(
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, showDock = showDock)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, showDock = showDock, onSelectingChanged = onSelectingChanged)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -277,6 +279,8 @@ fun NotesListContent(
     trashCount: Int? = null,
     /** False when the window draws the dock itself (wide screens). */
     showDock: Boolean = true,
+    /** Called with true when choosing notes starts and false when it ends (or the list goes away). */
+    onSelectingChanged: (Boolean) -> Unit = {},
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -314,20 +318,19 @@ fun NotesListContent(
         scroll.state.heightOffset = limit
     }
     val newNote = remember(actions) {
-        DockPrimary(
-            label = "New note",
-            icon = RhyIcons.Quill,
-            onClick = actions.onCreateNote,
-            ways = listOf(
-                DockWay("Voice note", RhyIcons.Mic, start = actions.onVoiceNote ?: actions.onQuickCapture),
-                DockWay("Photo", RhyIcons.Camera, start = actions.onPhotoNote ?: actions.onQuickCapture),
-                DockWay("From template", RhyIcons.Copy, start = actions.onNewFromTemplate),
-                // Not a duplicate of Voice and Photo: Capture also reads text or a code from the camera and jots tasks for today.
-                DockWay("Quick capture", RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = actions.onQuickCapture),
-            ),
-            waysLabel = "More ways to start a note",
+        newNoteDockPrimary(
+            onNew = actions.onCreateNote,
+            onVoice = actions.onVoiceNote ?: actions.onQuickCapture,
+            onPhoto = actions.onPhotoNote ?: actions.onQuickCapture,
+            onTemplate = actions.onNewFromTemplate,
+            onCapture = actions.onQuickCapture,
         )
     }
+    // Tells the window whether notes are being chosen, so on wide screens its dock gives way to
+    // the selection's actions (one bottom bar at a time, as on a phone).
+    val reportSelecting by androidx.compose.runtime.rememberUpdatedState(onSelectingChanged)
+    androidx.compose.runtime.LaunchedEffect(selecting) { reportSelecting(selecting) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { reportSelecting(false) } }
 
     RhyScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),

@@ -315,16 +315,8 @@ private fun Modifier.androidxBackground(): Modifier = this.then(androidx.compose
 private fun asPlace(place: Place, fanOpen: Boolean = false, content: @Composable () -> Unit) =
     com.daffyderp.rhylotic.feature.notes.PlaceLayout(
         place, onPlace = {}, initialFanOpen = fanOpen,
-        primary = com.daffyderp.rhylotic.feature.notes.DockPrimary(
-            "New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, onClick = {},
-            ways = listOf(
-                com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}),
-                com.daffyderp.rhylotic.feature.notes.DockWay("Photo", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Camera, start = {}),
-                com.daffyderp.rhylotic.feature.notes.DockWay("From template", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Copy, start = {}),
-                com.daffyderp.rhylotic.feature.notes.DockWay("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = {}),
-            ),
-            waysLabel = "More ways to start a note",
-        ),
+        // The same factory every place in the app uses, so the shots can't drift from it.
+        primary = com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(onNew = {}, onVoice = {}, onPhoto = {}, onTemplate = {}, onCapture = {}),
         content = content,
     )
 
