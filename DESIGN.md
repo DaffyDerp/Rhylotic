@@ -98,6 +98,35 @@ Ink and Lamplight are both dark, so they are told apart at a glance by temperatu
 cold and crisp (blue-black, ice-white type, fountain-pen blue, no vignette); Lamplight is warm
 and glowing (brown-black under an amber lamp, cream type, a deep vignette).
 
+Five more themes (section 4b) each have their own character, and none reads as another
+(`ThemesTest` keeps canvas, ink and accent together far apart for every pair):
+- **Sepia** (light): an old photograph. Tea-stained tan paper #E4D3B0, brown ink #3A2716, burnt
+  sienna #9A4518; a 12% vignette and stronger grain. Deeper, yellower and browner than Paper.
+- **Slate** (light): cool grey stationery in daylight, Paper's cool sibling. Blue-grey #E6E9EC,
+  graphite #1B2128, slate teal #2B5A6E; little grain, no vignette.
+- **Forest** (dark): a wood at dusk. Moss-black #0D1410, pale sage type #E4EBDB, a lichen accent
+  #C8D27A; 30% vignette; pictures at 0.9 brightness.
+- **Midnight** (dark): a clear night, violet where Ink is blue. Indigo #17112A, moonlit lilac type
+  #EEE6FA, lavender #C6A0F7; a faint cool light from above (10%), 25% vignette; pictures at 0.85.
+- **High contrast** (light): white paper on a #F2F2F2 window, black type, near-black secondary text
+  #2E2E2E, cobalt #0037B3, no grain. Text and the accent reach 7:1 (AAA), marks 4.5:1.
+
+Every theme defines every role (the table's, and washes, gilt, danger, the shadow or luminous edge,
+grain, vignette, glow, picture brightness). Code wells are `sunken`, highlights and matches
+`giltWash`. Material's container roles that Paper once fixed by hand are palette fields now
+(`container`, `containerHigh`, `outlineSoft`, `onForestWash`, `onGiltWash`, `onDangerWash`,
+`scrimTone`), with Paper keeping its exact values and the others derived.
+
+**Accents.** Each theme offers three or four curated accents, its own first (Settings → Appearance
+→ Accent), each with its `onAccent`, wash and deep: Paper Oxblood, Lapis, Verdigris, Plum; Ink
+Fountain blue, Lilac, Honey; Lamplight Amber, Rosewood, Lamp teal; Sepia Sienna, Bottle green,
+Faded indigo; Slate Slate teal, Cobalt, Aubergine; Forest Lichen, Copper, Bluebell; Midnight
+Lavender, Moon gold, Aurora; High contrast Cobalt, Magenta, Rust. The choice is kept per theme
+(Follow system uses the accent chosen for whichever of Paper and Ink it shows). Every accent is held
+to the same rules as the theme's own (`PaletteContrastTest` and `SettingsColoursTest` run over
+`AllPaletteVariants`): 4.5:1 on page and raised, 3:1 on sunken, `onAccent` and `accentDeep` 4.5:1,
+ink 4.5:1 on its wash, and far from ink (so a switch that is on never looks like the accent).
+
 | Role | Paper | Ink | Lamplight |
 |---|---|---|---|
 | `canvas` (window) | #F3ECDF warm ivory | #0A0E16 blue-black | #140E08 brown-black |
@@ -187,6 +216,13 @@ A custom set, **Rhylotic Line**, replaces every Material icon.
   a luggage label for tags, a wicker basket for trash, a portfolio for folders, a constellation
   for the Web, a brass compass rose for settings.
 - Icons inherit `LocalContentColor`; the accent is only for the active item.
+
+**App icon variants** (Settings → Appearance → App icon): the same mark recoloured on its own
+ground (`tools/icons/icon_variants.py`): Paper (default), Ink (ice R and fountain-blue leaf on
+blue-black), Lamplight (amber R on brown-black), Forest (sage R and lichen leaf on moss-black),
+Oxblood (ivory R on oxblood). Each is a launcher activity-alias of MainActivity, exactly one
+enabled; themed (monochrome) icons use the one mark. The picker shows each as the launcher will,
+round-masked on its ground, the chosen one ringed in ink.
 
 **Wordmark:** "Rhylotic" in Literata Light at display optical size, tracked −2%, with a swash
 `R` whose leg ends in a leaf. **App icon:** the leaf-legged R in oxblood on ivory, set inside a
@@ -667,6 +703,56 @@ All live in `core:designsystem` and are the only versions used.
   time in small caps (danger when passed), wrapping at large text rather than cut. The notification
   (channel "Reminders", shared with tasks) is titled with the note, opens it, and offers Done: a
   repeating reminder moves to its next time still to come, a one-off is taken away.
+
+### Making it yours (section 4b)
+- **Settings → Appearance:** Theme, as a grid of live miniatures three abreast (two at large text),
+  each at most 104 dp wide: the theme's canvas with its lamp glow and vignette, a raised card with
+  ink and soft-ink lines, a selected row's wash and the accent's pill, all in the accent chosen for
+  that theme; the chosen one has a 2 dp accent border and its name in the accent; Follow system is
+  split diagonally between Paper and Ink. Then **Accent**: a caption naming the theme and the
+  accent in use ("For Midnight: … Now Moon gold."), and the theme's accents as 40 dp ink wells (the
+  accent on the theme's own page), the chosen one ringed in ink, each named under it. Reading font
+  as before, then **App icon** (above).
+- **Help and customising** is Settings' first card: Help ("Search the guides") and Customise
+  ("Swipes, dock order, editor toolbar") as `RhyCardAction`s.
+- **Customise** (its own page, top bar with a back arrow): three `SettingsCard`s.
+  SWIPE ON A NOTE: a caption, then Swipe right and Swipe left, each a row of chips (Pin, Move, Trash,
+  Nothing; the chosen one in the accent wash), and the two sides as the list will show them (the
+  real `SwipeBackground`s). DOCK: a caption, the real dock in the chosen order as a preview (read to
+  TalkBack as one line), then a row per place with 48 dp chevrons left and right (a chevron that
+  can't move is `inkFaint`), and "Back to the usual order" when it isn't. EDITOR TOOLBAR: a caption,
+  the strip of shown tools as it will look, a rule, then a row per tool (its glyph, its name, up and
+  down chevrons, a switch that shows or hides it; a hidden tool's name in `inkSoft`), and "Back to
+  the usual toolbar". At large text each row's name takes the width and its buttons sit under it.
+- **Swipes on a note card** show the action that direction does, on its own side: Pin in gilt's wash
+  (the pin and "Pin"/"Unpin" in gilt on dark themes, `onGiltWash` on light), Move in forest's wash
+  (the move glyph and "Move"), Trash in danger's wash; Nothing turns that direction off. Move opens
+  the card's own folder menu and springs back; Trash keeps its Undo snackbar.
+- **Help** (Settings → Help): a top bar "Help", a search field ("Search the guides"), a small-caps
+  count ("41 guides") with Show tips again in ink beside it (stacked at large text; "Tips will show
+  again" once pressed). Unsearched, guides are grouped under small-caps area labels (Writing,
+  Organising, Finding, Tasks and days, Capturing, Collections and manuscripts, Keeping notes safe,
+  Making it yours); searched, best match first with the area over each title. A guide is a raised
+  card: its title in Title 3, a one-line summary in `inkSoft`, a chevron; tapped, it opens to
+  numbered steps (the figure in `inkSoft`, the step in ink) and its Try it as a secondary button
+  ("Open Customise", "Start a note") that goes where the feature is. Nothing found: the magnifier
+  engraving, "No guide for “…”", a caption, and Show every guide. Guides are data
+  (`HelpGuides.kt`); `HelpGuidesTest` fails when a guide names a card or menu item the app doesn't show.
+- **First-time hints** (`FirstTimeHint`, core/designsystem): a gilt `RhyNotice` with the lightbulb
+  and one or two sentences, a × ("Dismiss tip") and no other action. Drawn inline in the page,
+  never over content: on the notes list after the first two cards (what swipes do, in words that
+  follow Settings → Customise), under the search field (operators), under Tasks' quick add (tasks
+  in notes), at the top of a manuscript's binder (drag to reorder), above a collection's items
+  (views and the ⋮ menu), and in Help (how to search). Each shows until dismissed, folds away, and
+  is remembered; Help → Show tips again brings them all back.
+- **Empty states that teach:** `MessageState` takes a `tip`, drawn as a `RhyTip`: a slip of gilt's
+  wash (60% light, 45% dark) with a 2 dp gilt rule down its left edge, the lightbulb in gilt and one
+  sentence in ink caption italic (4.5:1 on the slip). Every screen that can be empty has one: the
+  blank page (with Try a sample note, a short note that shows a heading, a list, tasks with a date,
+  a link and a tag), an empty folder ("No notes in this folder yet", how notes get in), no search
+  results, Tasks, Trash (in words that follow the swipes), Activity, Attachments, Statistics before
+  any words, a collection without items, a manuscript without chapters, the research pane, the Web
+  without links, and the wide screen with no note open.
 
 ## 7. Motion
 

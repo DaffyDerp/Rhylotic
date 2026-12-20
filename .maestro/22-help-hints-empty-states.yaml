@@ -1,0 +1,98 @@
+# Journey 22: the app teaches. The blank page's tip and "Try a sample note" (a note that shows a
+# heading, a list, tasks with a date, a link and a tag); an empty folder that says how notes get in;
+# the swipe hint shown until dismissed and not again; Settings → Help searched for "swipe", a
+# guide's steps and Try it (Customise opens); a search with no guide; Show tips again brings the
+# hint back; the empty Trash's tip.
+appId: com.daffyderp.rhylotic
+name: "22 Help, first-time hints and empty states that teach"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- assertVisible: "A blank page"
+- assertVisible: ".*Settings → Help has a short guide.*"
+- tapOn: "Try a sample note"
+- extendedWaitUntil:
+    visible: "Welcome to Rhylotic"
+    timeout: 10000
+- assertVisible: ".*Switch between.*"
+- takeScreenshot: 22-sample-note
+- tapOn: "Back to notes"
+
+# An empty folder teaches the way in.
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Letters"
+- tapOn: "Create"
+- tapOn: "Letters"
+- assertVisible: "No notes in this folder yet"
+- assertVisible: ".*hold it in its folder and choose Move to folder.*"
+- tapOn: "Up one folder"
+
+# The swipe hint: dismissed once, gone for good.
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Tide table"
+      BODY: "High water at six."
+- extendedWaitUntil:
+    visible: ".*Swipe a note right to pin it.*"
+    timeout: 10000
+- takeScreenshot: 22-swipe-hint
+- tapOn: "Dismiss tip"
+- assertNotVisible: ".*Swipe a note right to pin it.*"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Tide table.*"
+    timeout: 20000
+- assertNotVisible: ".*Swipe a note right to pin it.*"
+
+# Help: search, a guide, Try it.
+- tapOn: "Settings"
+- tapOn:
+    id: "open-help"
+- extendedWaitUntil:
+    visible:
+      id: "help-search"
+    timeout: 10000
+- tapOn:
+    id: "help-search"
+- inputText: "swipe"
+- extendedWaitUntil:
+    visible:
+      id: "guide-customise"
+    timeout: 5000
+- tapOn:
+    id: "guide-customise"
+- assertVisible: ".*New note stays in the middle.*"
+- takeScreenshot: 22-help-guide
+- tapOn:
+    id: "try-customise"
+- extendedWaitUntil:
+    visible: "Swipe on a note"
+    timeout: 10000
+- back
+
+# No guide, then every guide again; Show tips again.
+- tapOn: "Clear search"
+- tapOn:
+    id: "help-search"
+- inputText: "zebra crossing"
+- assertVisible: "No guide for “zebra crossing”"
+- tapOn: "Show every guide"
+- tapOn:
+    id: "show-tips-again"
+- assertVisible: "Tips will show again"
+- back
+- tapOn: "Notes"
+- extendedWaitUntil:
+    visible: ".*Swipe a note right to pin it.*"
+    timeout: 10000
+
+# The empty Trash says how notes get there.
+- tapOn: "More"
+- tapOn: "Trash"
+- assertVisible: "Trash is empty"
+- assertVisible: ".*Swipe a note left in the list to move it here.*"
+- takeScreenshot: 22-trash-tip

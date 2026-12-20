@@ -1,0 +1,20 @@
+# Sub-flow (journey 20): on Settings, choose the theme THEME (a ThemeChoice name) from its miniature,
+# visit the notes list in it and come back to Settings. SHOT names the notes list's screenshot.
+appId: com.daffyderp.rhylotic
+---
+- scrollUntilVisible:
+    element:
+      id: "theme-${THEME}"
+    direction: UP
+- tapOn:
+    id: "theme-${THEME}"
+- tapOn: "Notes"
+- extendedWaitUntil:
+    visible: "Tide table.*"
+    timeout: 10000
+- takeScreenshot: ${SHOT}
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible:
+      id: "theme-grid"
+    timeout: 10000

@@ -125,7 +125,7 @@ fun AppIconPicker(chosen: AppIconChoice, onChoose: (AppIconChoice) -> Unit) {
                     val ground = Color(ctx.getColor(AppIcons.background(c)))
                     Canvas(Modifier.size(56.dp)) {
                         if (on) drawCircle(ui.ink, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
-                        else drawCircle(ui.inkFaint.copy(alpha = 0.5f), size.minDimension / 2 - 4.dp.toPx(), style = Stroke(1.dp.toPx()))
+                        else drawCircle(ui.inkFaint.copy(alpha = 0.5f), size.minDimension / 2 - 4.dp.toPx(), style = Stroke(1.dp.toPx())) // faint-ok: the ring around an unchosen icon, a mark
                     }
                     // The 108-unit adaptive foreground: the middle 72 units are what a launcher's mask shows.
                     Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ground), contentAlignment = Alignment.Center) {

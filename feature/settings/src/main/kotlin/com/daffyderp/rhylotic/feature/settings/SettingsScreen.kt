@@ -246,7 +246,7 @@ private fun AccentPicker(settings: UserSettings, onAccent: (String, String) -> U
                     drawCircle(base.page, r)
                     drawCircle(a.accent, r * 0.62f)
                     if (on) drawCircle(ui.ink, r - 1.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                    else drawCircle(ui.inkFaint.copy(alpha = 0.5f), r - 0.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                    else drawCircle(ui.inkFaint.copy(alpha = 0.5f), r - 0.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())) // faint-ok: the ring around an unchosen accent, a mark
                 }
                 Text(a.name, style = MaterialTheme.typography.labelMedium, color = if (on) ui.ink else ui.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }

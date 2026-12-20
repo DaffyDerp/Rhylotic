@@ -1,0 +1,80 @@
+# Journey 20: themes, accents and app icons. Settings → Appearance: each of the five new themes from
+# its live miniature (the notes list visited in each, screenshot for review), an accent chosen for
+# Midnight that Paper doesn't share, and the app icon switched to Ink and back to Paper.
+appId: com.daffyderp.rhylotic
+name: "20 Themes, accents and app icons"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Tide table"
+      BODY: "High water at six."
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible:
+      id: "theme-grid"
+    timeout: 10000
+
+# Every new theme, then a look at the notes list in it.
+- runFlow: { file: common/theme-visit.yaml, env: { THEME: "SEPIA", SHOT: "20-sepia" } }
+- runFlow: { file: common/theme-visit.yaml, env: { THEME: "SLATE", SHOT: "20-slate" } }
+- runFlow: { file: common/theme-visit.yaml, env: { THEME: "FOREST", SHOT: "20-forest" } }
+- runFlow: { file: common/theme-visit.yaml, env: { THEME: "CONTRAST", SHOT: "20-high-contrast" } }
+- runFlow: { file: common/theme-visit.yaml, env: { THEME: "MIDNIGHT", SHOT: "20-midnight" } }
+
+# Midnight's accents, and one chosen: the caption names it.
+- scrollUntilVisible:
+    element:
+      id: "accent-Moon gold"
+    direction: DOWN
+- assertVisible:
+    id: "accent-Lavender"
+- assertVisible:
+    id: "accent-Aurora"
+- assertNotVisible:
+    id: "accent-Lapis"
+- tapOn:
+    id: "accent-Moon gold"
+- assertVisible: ".*Now Moon gold.*"
+- takeScreenshot: 20-midnight-moon-gold
+
+# Back to Paper: its own accent is untouched.
+- scrollUntilVisible:
+    element:
+      id: "theme-LIGHT"
+    direction: UP
+- tapOn:
+    id: "theme-LIGHT"
+- scrollUntilVisible:
+    element:
+      id: "accent-Oxblood"
+    direction: DOWN
+- assertVisible: ".*Now Oxblood.*"
+
+# The app icon: Ink, then Paper again. The launcher entry changes; the app stays open.
+- scrollUntilVisible:
+    element:
+      id: "app-icon-INK"
+    direction: DOWN
+- tapOn:
+    id: "app-icon-INK"
+- extendedWaitUntil:
+    visible:
+      id: "app-icon-INK"
+    timeout: 10000
+- takeScreenshot: 20-icon-ink
+- pressKey: Home
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "places-dock"
+    timeout: 20000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "app-icon-PAPER"
+    direction: DOWN
+- tapOn:
+    id: "app-icon-PAPER"
