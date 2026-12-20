@@ -161,6 +161,10 @@ data class NotesListActions(
     val onSaveSearch: () -> Unit = {},
     val onRemoveSavedSearch: (String) -> Unit = {},
     val onRemoveOperator: (Int) -> Unit = {},
+    /** Opens a day's note, making it if needed. */
+    val onOpenDay: (java.time.LocalDate) -> Unit = {},
+    /** Opens today's note (the menu's Today's note). */
+    val onToday: () -> Unit = {},
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -186,9 +190,16 @@ fun NotesListScreen(
     /** What to search for when [searchRequest] is bumped (a saved search from the quick switcher); null keeps the field as it is. */
     searchPreset: String? = null,
     onQuickSwitch: () -> Unit = {},
+    /** False on wide screens, where the window's own dock runs under both panes. */
+    showDock: Boolean = true,
+    /** Bumped from another place's From template: open the template picker here. */
+    templateRequest: Int = 0,
+    /** Whether notes are being chosen: on wide screens the window's dock gives way while they are. */
+    onSelectingChanged: (Boolean) -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
+    val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     val state by vm.state.collectAsStateWithLifecycle()
     val notes = vm.pagedNotes.collectAsLazyPagingItems()
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
@@ -256,11 +267,14 @@ fun NotesListScreen(
             onSaveSearch = { vm.saveSearch() },
             onRemoveSavedSearch = { vm.removeSavedSearch(it) },
             onRemoveOperator = { vm.removeOperator(it) },
+            onOpenDay = { d -> scope.launch { onOpenNote(data.notes.dailyNote(d)) } },
+            onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
         )
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset)
+    androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -297,6 +311,14 @@ fun NotesListContent(
     searchRequest: Int = 0,
     /** Typed into search when [searchRequest] is bumped; null leaves it alone. */
     searchPreset: String? = null,
+    /** Days with a daily note: in the Daily folder they show as a calendar strip above the notes. */
+    dailyNotes: Map<java.time.LocalDate, String> = emptyMap(),
+    /** Today, for the strip (screenshots fix it). */
+    today: java.time.LocalDate = java.time.LocalDate.now(),
+    /** False when the window draws the dock itself (wide screens). */
+    showDock: Boolean = true,
+    /** Called with true when choosing notes starts and false when it ends (or the list goes away). */
+    onSelectingChanged: (Boolean) -> Unit = {},
 ) {
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
@@ -339,20 +361,19 @@ fun NotesListContent(
         scroll.state.heightOffset = limit
     }
     val newNote = remember(actions) {
-        DockPrimary(
-            label = "New note",
-            icon = RhyIcons.Quill,
-            onClick = actions.onCreateNote,
-            ways = listOf(
-                DockWay("Voice note", RhyIcons.Mic, start = actions.onVoiceNote ?: actions.onQuickCapture),
-                DockWay("Photo", RhyIcons.Camera, start = actions.onPhotoNote ?: actions.onQuickCapture),
-                DockWay("From template", RhyIcons.Copy, start = actions.onNewFromTemplate),
-                // Not a duplicate of Voice and Photo: Capture also reads text or a code from the camera and jots tasks for today.
-                DockWay("Quick capture", RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = actions.onQuickCapture),
-            ),
-            waysLabel = "More ways to start a note",
+        newNoteDockPrimary(
+            onNew = actions.onCreateNote,
+            onVoice = actions.onVoiceNote ?: actions.onQuickCapture,
+            onPhoto = actions.onPhotoNote ?: actions.onQuickCapture,
+            onTemplate = actions.onNewFromTemplate,
+            onCapture = actions.onQuickCapture,
         )
     }
+    // Tells the window whether notes are being chosen, so on wide screens its dock gives way to
+    // the selection's actions (one bottom bar at a time, as on a phone).
+    val reportSelecting by androidx.compose.runtime.rememberUpdatedState(onSelectingChanged)
+    androidx.compose.runtime.LaunchedEffect(selecting) { reportSelecting(selecting) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { reportSelecting(false) } }
 
     if (shortcutsOpen) com.daffyderp.rhylotic.core.designsystem.RhySheet(onDismissRequest = { shortcutsOpen = false }) { ShortcutsSheet() }
     RhyScaffold(
@@ -365,6 +386,7 @@ fun NotesListContent(
                     androidx.compose.ui.input.key.Key.F -> { searchOpen = true; true }
                     androidx.compose.ui.input.key.Key.Slash -> { shortcutsOpen = true; true }
                     androidx.compose.ui.input.key.Key.P -> { actions.onQuickSwitch(); true }
+                    androidx.compose.ui.input.key.Key.D -> { actions.onToday(); true }
                     else -> false
                 }
             },
@@ -377,7 +399,7 @@ fun NotesListContent(
                 onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
                 onTag = { taggingMany = true },
                 onTrash = { actions.onTrashMany(selection); selection = emptyList() },
-            ) else PlacesDock(
+            ) else if (showDock) PlacesDock(
                 current = Place.Notes,
                 onPlace = { place ->
                     when (place) {
@@ -426,6 +448,7 @@ fun NotesListContent(
                         onTags = { tagSheet = true },
                         onTrash = actions.onOpenTrash,
                         onGoTo = actions.onQuickSwitch,
+                        onToday = actions.onToday,
                     )
                 },
                 scrollBehavior = scroll,
@@ -486,6 +509,9 @@ fun NotesListContent(
                                 )
                             }
                         },
+                        folderHeader = if (state.currentFolder?.let { it.parentId == null && it.name.equals(com.daffyderp.rhylotic.core.model.DailyNotes.FOLDER, ignoreCase = true) } == true) {
+                            { DailyStrip(today = today, selected = null, withNotes = dailyNotes.keys, onDay = actions.onOpenDay) }
+                        } else null,
                         onClearTag = { actions.onFilterTag(null) },
                         onPin = actions.onPin,
                         onDuplicate = actions.onDuplicate,
@@ -543,7 +569,7 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
@@ -554,6 +580,13 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
                 leadingIcon = { Icon(RhyIcons.Forward, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
                 trailingIcon = { Text("Ctrl P", style = Rhy.type.meta, color = p.inkSoft) },
                 onClick = { open = false; onGoTo() },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            DropdownMenuItem(
+                text = { Text("Today’s note") },
+                leadingIcon = { Icon(RhyIcons.Calendar, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+                trailingIcon = { Text("Ctrl D", style = Rhy.type.meta, color = p.inkSoft) },
+                onClick = { open = false; onToday() },
                 modifier = Modifier.heightIn(min = 48.dp),
             )
             if (showTags) DropdownMenuItem(
@@ -752,6 +785,8 @@ private fun NoteList(
     onNewFolder: () -> Unit,
     onSort: (NoteSort) -> Unit = {},
     folderExtra: @Composable () -> Unit = {},
+    /** Above the notes in a folder, under its chips (the Daily folder's calendar strip). */
+    folderHeader: (@Composable () -> Unit)? = null,
     onClearTag: () -> Unit,
     onPin: (NoteSummary) -> Unit,
     onDuplicate: (NoteSummary) -> Unit,
@@ -835,6 +870,9 @@ private fun NoteList(
                     items(state.childFolders, key = { it.id }) { folder -> folderChip(folder) }
                     item(key = "new-folder") { newFolderChip() }
                 }
+            }
+            if (!state.searching && state.tagFilter == null && folderHeader != null) item(key = "folder-header") {
+                Box(Modifier.padding(horizontal = s.gutter)) { folderHeader() }
             }
             if (notes.itemCount == 0) {
                 item(key = "empty-folder") {

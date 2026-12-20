@@ -11,21 +11,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import com.daffyderp.rhylotic.core.designsystem.paperGrain
 import androidx.compose.ui.unit.dp
 
 /**
- * A top-level place (Tasks, Web, Settings) with the dock under it: the screen's own bottom inset
- * becomes the dock's. The app's navigation and the screenshot tests both draw places through
- * this, so what is reviewed is what ships.
+ * A top-level place (Tasks, Web, Settings, and Notes on wide screens) with the dock under it: the
+ * screen's own bottom inset becomes the dock's. The app's navigation and the screenshot tests both
+ * draw places through this, so what is reviewed is what ships.
+ *
+ * [showDock] false lets the dock give way (wide Notes while choosing notes: the selection's own
+ * actions take the bottom of the list pane, so the window never shows two bottom bars). The
+ * content then reaches the window's bottom and keeps the gesture-bar inset for itself.
  */
 @Composable
-fun PlaceLayout(place: Place, onPlace: (Place) -> Unit, primary: DockPrimary?, content: @Composable () -> Unit) {
+fun PlaceLayout(
+    place: Place,
+    onPlace: (Place) -> Unit,
+    primary: DockPrimary?,
+    initialFanOpen: Boolean = false,
+    showDock: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars), contentAlignment = Alignment.TopCenter) {
-            // Lists and forms keep a readable measure on wide screens; the Web is a sky and fills it.
-            Box(if (place == Place.Web) Modifier.fillMaxSize() else Modifier.widthIn(max = MAX_PLACE_WIDTH).fillMaxSize()) { content() }
+        val capped = place == Place.Tasks || place == Place.Settings
+        val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+        Box(
+            Modifier.weight(1f).fillMaxWidth().then(if (showDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)
+                // A capped column on a wide screen: the paper (grain, lamp glow, vignette) is laid once
+                // across the whole window, and the screen inside paints none of its own.
+                .then(if (capped) Modifier.background(pal.canvas).paperGrain(pal) else Modifier),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            // Tasks and Settings keep a readable measure on wide screens; the Web (a sky) and the
+            // Notes two-pane fill the window.
+            if (capped) androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalCanvasPainted provides true) {
+                Box(Modifier.widthIn(max = MAX_PLACE_WIDTH).fillMaxSize()) { content() }
+            } else Box(Modifier.fillMaxSize()) { content() }
         }
-        PlacesDock(current = place, onPlace = onPlace, primary = primary)
+        if (showDock) PlacesDock(current = place, onPlace = onPlace, primary = primary, initialFanOpen = initialFanOpen)
     }
 }
 

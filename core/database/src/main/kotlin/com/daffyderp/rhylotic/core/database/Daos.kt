@@ -68,6 +68,14 @@ interface NoteDao {
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun titlesByRecent(): List<IdTitle>
 
+    /** Live notes titled with a date (`2026-12-19`): daily notes, for the calendar strip. */
+    @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL AND title GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'")
+    fun observeDated(): Flow<List<IdTitle>>
+
+    /** The live note with exactly this title, if any (the oldest when there are several). */
+    @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND title = :title ORDER BY createdAt LIMIT 1")
+    suspend fun idByTitle(title: String): String?
+
     /** For the Web: each live note's title and folder (the folder colours and clusters it). */
     @Query("SELECT id, title, folderId FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitlesWithFolder(): List<IdTitleFolder>

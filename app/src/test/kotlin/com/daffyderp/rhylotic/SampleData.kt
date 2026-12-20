@@ -23,63 +23,63 @@ object SampleData {
     private const val H = 3_600_000L
 
     val folders = listOf(
-        Folder("f1", "Garden journal", null, 0, now),
+        Folder("f1", "Novel drafts", null, 0, now),
         Folder("f2", "Reading", null, 0, now),
         Folder("f3", "Letters", null, 0, now),
     )
 
     val body = """
-        # The north bed
-        Moved the **foxgloves** to the shade by the wall. See [[Seed list]] and [[Frost dates|last frost]].
+        # The crossing
+        Mara takes the **night ferry** to the island. See [[Character notes]] and [[Harbour research|the harbour]].
 
         ## To do
-        - [x] Turn the compost
-        - [ ] Order *Digitalis* seed
-        - [ ] Mend the gate
+        - [x] Cut the prologue
+        - [ ] Rename *Calloway* in chapter 2
+        - [ ] Check the March tide tables
 
-        > The garden is a love song, a duet between a human being and Mother Nature.
+        > Every draft is a map of an island you have not found yet.
 
-        | Plant | Sown | Spacing |
+        | Scene | Words | Status |
         | --- | --- | --- |
-        | Foxglove | March | 45 cm |
-        | Sweet pea | April | 15 cm |
+        | The quay | 2,400 | Revised |
+        | The crossing | 3,100 | Draft |
 
         ```
-        water: 2x weekly
+        target: 1,000 words a day
         ```
     """.trimIndent()
 
     val notes = listOf(
-        Note("n1", "The north bed", body, null, emptyList(), pinned = true, favorite = false, createdAt = now - 90 * H, updatedAt = now - 2 * H, inlineTags = listOf("garden")),
-        Note("n2", "Letters to send", "Write to Aunt May about the move. Thank-you note for the knife sharpening customers.", null, listOf("people"), false, false, now - 30 * H, now - 5 * H),
-        Note("n3", "Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium (trailing)\n- Calendula", null, emptyList(), false, false, now - 200 * H, now - 26 * H, inlineTags = listOf("garden", "spring")),
+        Note("n1", "The crossing", body, null, emptyList(), pinned = true, favorite = false, createdAt = now - 90 * H, updatedAt = now - 2 * H, inlineTags = listOf("novel")),
+        Note("n2", "Letters to send", "Thank the editor at Harbour Review for her notes. Write to Aunt May about the move. Thank-you note for the knife sharpening customers.", null, listOf("people"), false, false, now - 30 * H, now - 5 * H),
+        Note("n3", "Character notes", "- Mara Quinn, the ferry pilot's daughter\n- Tom Calloway, harbourmaster\n- Edie, who keeps the lighthouse\n- The ferryman (never named)", null, emptyList(), false, false, now - 200 * H, now - 26 * H, inlineTags = listOf("novel", "research")),
         Note("n4", "Reading notes: The Name of the Rose", "Adso's account of the library; the labyrinth as a map of the world's knowledge.", null, emptyList(), false, false, now - 400 * H, now - 80 * H),
-        Note("n5", "", "A thought with no title yet, scribbled on the bus home.", null, emptyList(), false, false, now - 500 * H, now - 300 * H),
-        Note("n6", "Frost dates", "Last frost around mid-April. First frost early October.", null, emptyList(), false, false, now - 900 * H, now - 900 * H),
+        Note("n5", "", "What if the ferry never comes back for her? Scribbled on the bus home.", null, emptyList(), false, false, now - 500 * H, now - 300 * H),
+        Note("n6", "Harbour research", "Spring tides come around the equinox. In winter the last ferry leaves the quay at ten.", null, emptyList(), false, false, now - 900 * H, now - 900 * H),
     )
 
     val summaries = notes.map {
         NoteSummary(it.id, it.title, Markdown.preview(it.body, NoteSummary.PREVIEW_CHARS, title = it.title), it.folderId, it.pinned, it.createdAt, it.updatedAt, it.allTags)
     }
 
-    val tags = listOf(TagCount("garden", 14), TagCount("reading", 9), TagCount("people", 4), TagCount("spring", 3), TagCount("work", 2))
+    val tags = listOf(TagCount("novel", 14), TagCount("reading", 9), TagCount("people", 4), TagCount("research", 3), TagCount("work", 2))
     val list = NotesListState(loading = false, folders = folders, sort = NoteSort.UPDATED, totalNotes = notes.size, tags = tags)
-    val tagFiltered = list.copy(tagFilter = "garden")
-    val searching = list.copy(query = "foxglove")
+    val tagFiltered = list.copy(tagFilter = "novel")
+    val searching = list.copy(query = "ferry")
     val searchResults = listOf(
-        summaries[0].copy(preview = "…Moved the \u0001foxgloves\u0002 to the shade by the wall. See Seed list…"),
-        summaries[2].copy(preview = "\u0001Foxglove\u0002 Sweet pea Nasturtium (trailing) Calendula"),
-        summaries[5].copy(title = "Foxglove care", preview = "…keep \u0001foxgloves\u0002 out of full sun after June…"),
+        summaries[0].copy(preview = "…Mara takes the night \u0001ferry\u0002 to the island. See Character notes…"),
+        summaries[2].copy(preview = "Mara Quinn, the \u0001ferry\u0002 pilot's daughter Tom Calloway, harbourmaster"),
+        summaries[5].copy(title = "Ferry timetable", preview = "…the last \u0001ferry\u0002 leaves the quay at ten in winter…"),
     )
-    val recent = list.copy(recentSearches = listOf("foxglove", "frost dates", "letters", "#garden moss"))
-    val scoped = list.copy(query = "foxglove", folderId = "f1", recentSearches = emptyList())
+    val recent = list.copy(recentSearches = listOf("ferry", "harbour research", "letters", "#novel lighthouse"))
+    val scoped = list.copy(query = "ferry", folderId = "f1", recentSearches = emptyList())
     /** Search opened with saved searches above the recent ones. */
     val searchSaved = list.copy(savedSearches = listOf("#chapter-3 has:task", "in:\"Novel drafts\" -draft", "has:comment"), recentSearches = listOf("ferry", "tide tables"))
     /** A search with operators: each shows as a removable chip; this one is saved. */
     val searchOperators = list.copy(query = "ferry #chapter-3 has:task after:2026-12-01", savedSearches = listOf("ferry #chapter-3 has:task after:2026-12-01"))
     val listLoading = NotesListState(loading = true)
     val listEmpty = NotesListState(loading = false)
-    val searchNoResults = NotesListState(loading = false, query = "lavender", totalNotes = notes.size)
+    val searchNoResults = NotesListState(loading = false, query = "zeppelin", totalNotes = notes.size)
 
     /** Paged items for list screens; empty list for the empty and no-results states. */
     @Composable
@@ -89,40 +89,40 @@ object SampleData {
             flowOf(PagingData.from(items, sourceLoadStates = LoadStates(done, done, done)))
         }.collectAsLazyPagingItems()
 
-    val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, tags = listOf("north-bed"), formatted = true)
+    val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, tags = listOf("chapter-3"), formatted = true)
     val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)
     val editorMissing = EditorState(loading = false, missing = true)
     val backlinks = listOf(notes[2], notes[5])
 
-    /** A believable garden-and-reading web: two clusters joined through "Seed list". */
+    /** A believable novel-and-reading web: two clusters joined through "Character notes". */
     val web: com.daffyderp.rhylotic.core.data.WebGraph by lazy {
         val titles = listOf(
-            "The north bed", "Seed list", "Frost dates", "Foxglove care", "Sweet pea trial", "Compost", "Wall border", "Herb spiral",
-            "Rain log", "Tool shed", "Pond notes", "Quillwort", "Reading list", "The Name of the Rose", "Labyrinths", "Libraries",
-            "Margins", "Letters to send", "Aunt May", "Knife sharpening", "Customers", "Spring plan", "Bulbs", "Mulch",
+            "The crossing", "Character notes", "Harbour research", "Ferry timetable", "Mara Quinn", "Cut scenes", "Tide tables", "The lighthouse",
+            "Storm of 1962", "Old drafts", "Island myths", "Selkies", "Reading list", "The Name of the Rose", "Labyrinths", "Libraries",
+            "Margins", "Letters to send", "Aunt May", "Knife sharpening", "Customers", "Chapter outline", "Act two", "Ending ideas",
         )
         val e = listOf(0 to 1, 0 to 2, 0 to 3, 1 to 4, 1 to 21, 2 to 21, 3 to 6, 5 to 23, 0 to 5, 6 to 7, 7 to 1, 8 to 2, 9 to 5, 10 to 11,
             10 to 8, 12 to 13, 13 to 14, 14 to 15, 15 to 12, 16 to 13, 12 to 1, 17 to 18, 17 to 20, 19 to 20, 21 to 22, 22 to 23, 21 to 0)
         val deg = IntArray(titles.size).also { d -> e.forEach { (a, b) -> d[a]++; d[b]++ } }
-        // Folders, as the Web colours them: the garden journal, reading, letters and the shop.
-        val folder = { i: Int -> when (i) { in 0..11, in 21..23 -> "garden"; in 12..16 -> "reading"; 17, 18 -> "letters"; else -> "shop" } }
+        // Folders, as the Web colours them: the novel drafts, reading, letters and the shop.
+        val folder = { i: Int -> when (i) { in 0..11, in 21..23 -> "novel"; in 12..16 -> "reading"; 17, 18 -> "letters"; else -> "shop" } }
         com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i], folder(i)) }, e)
     }
     fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() })
 
     val yourTemplates = listOf(
-        com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Plant card", "Sowing, spacing and where it went", "{{ask:Plant}}", "## {{ask:Plant}}\n"),
+        com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Scene card", "Setting, point of view and what changes", "{{ask:Scene}}", "## {{ask:Scene}}\n"),
         com.daffyderp.rhylotic.core.model.NoteTemplate("t2", "Knife job", "Customer, blade, work done, price", "{{ask:Customer}} {{date:MMM D}}", ""),
     )
     val editorTemplate = EditorState(
         loading = false,
-        note = notes[0].copy(id = "t1", title = "Plant card", folderId = com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID),
-        title = "Plant card",
-        body = "---\nnew-title: {{ask:Plant}}\ndescription: Sowing, spacing and where it went\n---\n## {{ask:Plant}}\nSown {{date:MMM D}} · {{cursor}}\n\n| Sown | Spacing | Bed |\n| --- | --- | --- |\n| | | |\n",
+        note = notes[0].copy(id = "t1", title = "Scene card", folderId = com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID),
+        title = "Scene card",
+        body = "---\nnew-title: {{ask:Scene}}\ndescription: Setting, point of view and what changes\n---\n## {{ask:Scene}}\nDrafted {{date:MMM D}} · {{cursor}}\n\n| POV | Words | Chapter |\n| --- | --- | --- |\n| | | |\n",
     )
     val editorFromTemplate: EditorState by lazy {
         val f = com.daffyderp.rhylotic.core.model.TemplateEngine.fill(
-            com.daffyderp.rhylotic.core.model.BuiltInTemplates.byId("b:decision")!!, mapOf("What needs deciding?" to "Which shed to buy"),
+            com.daffyderp.rhylotic.core.model.BuiltInTemplates.byId("b:decision")!!, mapOf("What needs deciding?" to "First or third person"),
             java.time.LocalDateTime.of(2026, 12, 18, 9, 30),
         )
         EditorState(loading = false, note = notes[0].copy(id = "d1", title = f.title, body = f.body), title = f.title, body = f.body, formatted = true)
@@ -137,12 +137,12 @@ object SampleData {
     }
     private val bookItems: List<com.daffyderp.rhylotic.core.data.CollectionItem> by lazy {
         listOf(
-            "The Name of the Rose" to "status: Finished\nauthor: Umberto Eco\nrating: 5\ngenre: [Fiction, Mystery]\nfinished on: 2026-12-04\ncover: att:fern",
+            "The Name of the Rose" to "status: Finished\nauthor: Umberto Eco\nrating: 5\ngenre: [Fiction, Mystery]\nfinished on: 2026-12-04\ncover: att:harbour",
             "Labyrinths" to "status: Reading\nauthor: Jorge Luis Borges\nrating: 4.5\ngenre: [Fiction]\nprogress: 60",
-            "The Overstory" to "status: Want to read\nauthor: Richard Powers\ngenre: [Fiction]",
-            "Braiding Sweetgrass" to "status: Finished\nauthor: Robin Wall Kimmerer\nrating: 4\ngenre: [Non-fiction, Biography]\nfinished on: 2026-12-11",
+            "Middlemarch" to "status: Want to read\nauthor: George Eliot\ngenre: [Fiction]",
+            "On Writing" to "status: Finished\nauthor: Stephen King\nrating: 4\ngenre: [Non-fiction, Biography]\nfinished on: 2026-12-11",
             "Piranesi" to "status: Reading\nauthor: Susanna Clarke\nrating: 4\ngenre: [Fantasy]\nprogress: 25",
-            "The Hidden Life of Trees" to "status: Stopped\nauthor: Peter Wohlleben\ngenre: [Non-fiction]",
+            "The Elements of Style" to "status: Stopped\nauthor: Strunk and White\ngenre: [Non-fiction]",
             "A Wizard of Earthsea" to "status: Finished\nauthor: Ursula K. Le Guin\nrating: 5\ngenre: [Fantasy]\nfinished on: 2026-12-18",
         ).mapIndexed { i, (t, fm) ->
             val body = "---\n$fm\n---\nNotes on $t."
@@ -181,9 +181,9 @@ object SampleData {
     val tasks: List<com.daffyderp.rhylotic.core.model.TaskItem> by lazy {
         val bills = "- [ ] Pay rent [due:: 2027-01-01] [repeat:: every month] [id:: rent02]\n  - [ ] Check balance\n  - [x] Transfer\n- [x] Pay rent [due:: 2026-12-01] [repeat:: every month] [done:: 2026-12-16] [next:: rent02] [id:: rent01]"
         val shop = "- [ ] Sharpen the paring knife for Mrs. Ortiz [due:: 2026-12-16] [priority:: high] [id:: knife1]\n- [ ] Order whetstone 1000/6000 [due:: 2026-12-18 14:00] [id:: stone1]\n- [ ] Post the holiday hours [due:: 2026-12-19] [priority:: medium] [id:: hours1]\n- [ ] Update the price list [id:: price1]"
-        val garden = "- [ ] Water the ferns [due:: 2026-12-18 08:30] [repeat:: every 3 days] [remind:: at due] [id:: fern01]\n- [ ] Order seed catalogue [due:: 2026-12-22] [id:: seed01]\n- [ ] Plan the north bed [due:: 2027-01-09] [priority:: low] [id:: bed001]"
+        val novel = "- [ ] Back up the manuscript [due:: 2026-12-18 08:30] [repeat:: every 3 days] [remind:: at due] [id:: backup]\n- [ ] Send the short story to Harbour Review [due:: 2026-12-22] [id:: story1]\n- [ ] Outline act two [due:: 2027-01-09] [priority:: low] [id:: act002]"
         com.daffyderp.rhylotic.core.model.Tasks.extract("t1", "Bills", null, bills) +
             com.daffyderp.rhylotic.core.model.Tasks.extract("t2", "Sotera Works", null, shop) +
-            com.daffyderp.rhylotic.core.model.Tasks.extract("t3", "The north bed", null, garden)
+            com.daffyderp.rhylotic.core.model.Tasks.extract("t3", "The crossing", null, novel)
     }
 }

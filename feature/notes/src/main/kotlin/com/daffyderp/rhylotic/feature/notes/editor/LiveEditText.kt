@@ -201,7 +201,7 @@ class LiveEditText(context: Context) : EditText(context) {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.textSize)
         typeface = t.face(400, false, LiveTheme.Role.Body)
         setTextColor(t.ink)
-        setHintTextColor(t.inkFaint) // faint-ok: placeholder
+        setHintTextColor(t.inkSoft) // the body's hint is its only label: inkSoft, 4.5:1
         highlightColor = t.accentWash
         // The platform multiplies the font's own line height (about 1.3 em for Literata), not the size:
         // work out the multiplier that gives exactly the reading style's leading.

@@ -22,11 +22,11 @@ class PasteLinkUiTest {
 
     @Test fun pastingAnAddressOffersAMarkdownLink() {
         var body = ""
-        val state = SampleData.editorFormatted.copy(formatted = false, body = "Seeds: ")
+        val state = SampleData.editorFormatted.copy(formatted = false, body = "Tides: ")
         compose.setContent { RhyloticTheme { EditorContent(state, emptyList(), emptyList(), EditorActions(onBody = { body = it })) } }
-        compose.liveEditor().let { v -> compose.runOnUiThread { v.requestFocus(); v.editableText.insert(v.selectionStart.coerceAtLeast(0), "https://example.com/seeds") } }; compose.waitForIdle()
-        compose.onNodeWithText("Link to example.com/seeds").assertExists()
+        compose.liveEditor().let { v -> compose.runOnUiThread { v.requestFocus(); v.editableText.insert(v.selectionStart.coerceAtLeast(0), "https://example.com/tides") } }; compose.waitForIdle()
+        compose.onNodeWithText("Link to example.com/tides").assertExists()
         compose.onNodeWithText("Make it a link").performClick()
-        assertTrue(body, body.endsWith("[example.com/seeds](https://example.com/seeds)"))
+        assertTrue(body, body.endsWith("[example.com/tides](https://example.com/tides)"))
     }
 }

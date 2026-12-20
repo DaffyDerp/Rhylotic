@@ -208,28 +208,40 @@ private fun androidx.navigation.NavController.goPlace(place: Place) {
  * offers New note in the dock's centre, so the places never shift sideways between tabs.
  */
 @androidx.compose.runtime.Composable
-private fun PlaceFrame(place: Place, nav: androidx.navigation.NavController, content: @androidx.compose.runtime.Composable () -> Unit) {
+private fun PlaceFrame(place: Place, nav: androidx.navigation.NavController, onTemplate: () -> Unit, content: @androidx.compose.runtime.Composable () -> Unit) {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val primary = androidx.compose.runtime.remember(nav) {
-        com.daffyderp.rhylotic.feature.notes.DockPrimary(
-            label = "New note",
-            icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill,
-            onClick = {
-                scope.launch {
-                    val id = app.data.notes.createNote()
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { nav.navigate(Routes.editor(id, isNew = true)) }
-                }
-            },
-            ways = listOf(
-                com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = { nav.navigate(Routes.capture("VOICE")) }),
-                com.daffyderp.rhylotic.feature.notes.DockWay("Photo", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Camera, start = { nav.navigate(Routes.capture("PHOTO")) }),
-                com.daffyderp.rhylotic.feature.notes.DockWay("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = { nav.navigate(Routes.capture("TYPE")) }),
-            ),
-            waysLabel = "More ways to start a note",
+    val primary = rememberNewNotePrimary(
+        nav,
+        onNew = {
+            scope.launch {
+                val id = app.data.notes.createNote()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { nav.navigate(Routes.editor(id, isNew = true)) }
+            }
+        },
+        onTemplate = onTemplate,
+    )
+    com.daffyderp.rhylotic.feature.notes.PlaceLayout(place, onPlace = { nav.goPlace(it) }, primary = primary, content = content)
+}
+
+/**
+ * The dock's New note ([com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary]), the same on every
+ * place and screen size, wired to this app's navigation. Remembered per NavController; the latest
+ * [onNew] and [onTemplate] are always the ones called.
+ */
+@androidx.compose.runtime.Composable
+private fun rememberNewNotePrimary(nav: androidx.navigation.NavController, onNew: () -> Unit, onTemplate: () -> Unit): com.daffyderp.rhylotic.feature.notes.DockPrimary {
+    val latestNew = androidx.compose.runtime.rememberUpdatedState(onNew)
+    val latestTemplate = androidx.compose.runtime.rememberUpdatedState(onTemplate)
+    return androidx.compose.runtime.remember(nav) {
+        com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(
+            onNew = { latestNew.value() },
+            onVoice = { nav.navigate(Routes.capture("VOICE")) },
+            onPhoto = { nav.navigate(Routes.capture("PHOTO")) },
+            onTemplate = { latestTemplate.value() },
+            onCapture = { nav.navigate(Routes.capture("TYPE")) },
         )
     }
-    com.daffyderp.rhylotic.feature.notes.PlaceLayout(place, onPlace = { nav.goPlace(it) }, primary = primary, content = content)
 }
 
 private object Routes {
@@ -288,6 +300,9 @@ private fun RhyloticNavHost() {
     // and rounds as the back gesture is drawn) both ride on these transitions. DESIGN.md §7.
     androidx.compose.animation.SharedTransitionLayout {
     androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalSharedTransitionScope provides this) {
+    // From template on another place opens the picker on Notes.
+    var templateRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val openTemplates: () -> Unit = { templateRequest++; nav.goPlace(Place.Notes) }
     // Ctrl+Shift+F in a note opens search in the list (beside it on wide screens, back to it on phones).
     var searchRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var searchPreset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -334,7 +349,7 @@ private fun RhyloticNavHost() {
                 val id = open
                 if (!wide && id != null) { open = null; nav.navigate(Routes.editor(id, find = openFind)) }
             }
-            val list: @Composable () -> Unit = {
+            val list: @Composable (onSelectingChanged: (Boolean) -> Unit) -> Unit = { onSelectingChanged ->
                 NotesListScreen(
                     onOpenNote = { show(it) },
                     onCreateNote = { show(it, isNew = true) },
@@ -351,14 +366,25 @@ private fun RhyloticNavHost() {
                     searchRequest = searchRequest,
                     searchPreset = searchPreset,
                     onQuickSwitch = { switcherOpen = true },
+                    showDock = !wide,
+                    onSelectingChanged = onSelectingChanged,
+                    templateRequest = templateRequest,
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
                         com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.goPlace(Place.Settings) })
                     },
                 )
             }
-            if (!wide) list()
-            else NotesTwoPane(list = list, detail = open?.let { id ->
+            val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
+            val newScope = androidx.compose.runtime.rememberCoroutineScope()
+            // On wide screens the dock runs under both panes, like every other place's.
+            val widePrimary = rememberNewNotePrimary(
+                nav,
+                onNew = { newScope.launch { val id = app.data.notes.createNote(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { show(id, isNew = true) } } },
+                onTemplate = { templateRequest++ },
+            )
+            if (!wide) list {}
+            else NotesWideLayout(onPlace = { nav.goPlace(it) }, primary = widePrimary, list = list, detail = open?.let { id ->
                 {
                     // Keyed by note, so each note gets its own editor state.
                     androidx.compose.runtime.key(id) {
@@ -393,7 +419,7 @@ private fun RhyloticNavHost() {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
         rhyComposable(Routes.TASKS) {
-            PlaceFrame(Place.Tasks, nav) {
+            PlaceFrame(Place.Tasks, nav, openTemplates) {
                 com.daffyderp.rhylotic.feature.notes.TasksScreen(onBack = null, onOpenNote = { nav.navigate(Routes.editor(it)) })
             }
         }
@@ -409,7 +435,7 @@ private fun RhyloticNavHost() {
             val focus = entry.arguments?.getString("focus")
             // From a note ("Show in Web") it is a detour with a back arrow; as a place it gets the dock.
             if (focus != null) WebScreen(focusId = focus, onOpenNote = { nav.navigate(Routes.editor(it)) }, onBack = { nav.popBackStack() })
-            else PlaceFrame(Place.Web, nav) {
+            else PlaceFrame(Place.Web, nav, openTemplates) {
                 WebScreen(focusId = null, onOpenNote = { nav.navigate(Routes.editor(it)) }, onBack = null, onNotes = { nav.goPlace(Place.Notes) })
             }
         }
@@ -440,7 +466,7 @@ private fun RhyloticNavHost() {
             val updater = remember {
                 Updater(context.applicationContext, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE)
             }
-            PlaceFrame(Place.Settings, nav) {
+            PlaceFrame(Place.Settings, nav, openTemplates) {
                 SettingsScreen(
                     versionName = BuildConfig.VERSION_NAME,
                     onBack = null,
@@ -462,6 +488,9 @@ private fun RhyloticNavHost() {
                 switcherScope.launch { val id = switcherApp.data.notes.createNote(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openFromSwitcher(id) } }
             },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Search every note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, "Ctrl Shift F") { searchPreset = null; nav.goPlace(Place.Notes); searchRequest++ },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Today’s note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Calendar, "Ctrl D") {
+                switcherScope.launch { val id = switcherApp.data.notes.dailyNote(java.time.LocalDate.now()); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openFromSwitcher(id) } }
+            },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan) { nav.navigate(Routes.capture("TYPE")) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Tasks", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Tasks) { nav.goPlace(Place.Tasks) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Web", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Web) { nav.goPlace(Place.Web) },

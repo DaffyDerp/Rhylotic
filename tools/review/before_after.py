@@ -18,7 +18,7 @@ GROUPS = {
     "editor": ["editor-formatted", "editor-raw", "editor-locked", "editor-find", "editor-item", "editor-paste-link"],
     "showpieces": ["web", "web-around-note", "collection-gallery", "collection-table"],
     "lists": ["tasks", "tasks-calendar", "collection-board", "collection-list", "trash", "activity"],
-    "settings": ["settings", "settings-backups", "settings-locked-notes", "app-lock", "welcome-first-run", "capture"],
+    "settings": ["settings", "app-lock", "welcome-first-run", "capture"],
 }
 THEMES = ["light", "dark", "night"]
 W = 200  # thumbnail width

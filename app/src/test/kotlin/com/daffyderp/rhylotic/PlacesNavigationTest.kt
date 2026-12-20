@@ -1,6 +1,5 @@
 package com.daffyderp.rhylotic
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
@@ -15,6 +14,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.onRoot
+import org.junit.Assert.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -100,5 +103,71 @@ class PlacesNavigationTest {
         settle("search running with its operators as chips") { has(hasText("open tasks")) && has(hasText("#chapter-3")) }
         // Results follow the field after the search's short debounce.
         settle("only the tagged note with an open task found") { has(hasText("The crossing")) && !has(hasText("Research")) }
+    }
+
+    /** The New note button offers the same four ways everywhere (TalkBack's custom actions list them). */
+    @Test fun newNoteOffersTheSameFourWaysOnEveryPlace() {
+        runBlocking { (compose.activity.application as RhyloticApplication).data.settings.setOnboarded(true) }
+        settle("the dock on Notes") { has(hasTestTag("places-dock")) && current("Notes") }
+        fun ways() = compose.onAllNodes(hasContentDescription("New note"))[0].fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].map { it.label }
+        val onNotes = ways()
+        org.junit.Assert.assertEquals(listOf("Voice note", "Photo", "From template", "Quick capture"), onNotes.filter { it != "More ways to start a note" })
+        for (place in listOf("Tasks", "Web", "Settings")) {
+            go(place); settle(place) { current(place) }
+            org.junit.Assert.assertEquals("ways on $place", onNotes, ways())
+        }
+    }
+
+    /** On a tablet the dock runs under both panes on Notes too, so the tabs sit where they do on every other place. */
+    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp")
+    fun placesStayPutOnATablet() {
+        runBlocking { (compose.activity.application as RhyloticApplication).data.settings.setOnboarded(true) }
+        settle("the dock on Notes") { has(hasTestTag("places-dock")) && current("Notes") }
+        assertTrue("one dock only", compose.onAllNodes(hasTestTag("places-dock"), useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+        val onNotes = tabLefts()
+        for (place in listOf("Tasks", "Web", "Settings")) {
+            go(place); settle(place) { current(place) }
+            org.junit.Assert.assertEquals("tabs don't shift on $place", onNotes, tabLefts())
+        }
+    }
+
+    private fun count(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /**
+     * Choosing notes on a wide screen: the window's dock gives way, so the selection's actions are
+     * the one bottom bar (at the bottom of the list pane); leaving the selection brings the dock back.
+     */
+    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp")
+    fun onATabletChoosingNotesLeavesOneBottomBar() {
+        val data = (compose.activity.application as RhyloticApplication).data
+        runBlocking {
+            data.settings.setOnboarded(true)
+            data.notes.createNote(title = "Chapter one", body = "The lighthouse keeper's first night")
+            data.notes.createNote(title = "Research", body = "Tide tables")
+        }
+        settle("the dock and the notes") { has(hasTestTag("places-dock")) && has(hasText("Chapter one")) }
+        assertEquals("one bottom bar before choosing", 1, count("places-dock") + count("selection-dock"))
+        // Choose a note (the card's own Select action, as TalkBack offers it).
+        val card = compose.onAllNodes(hasText("Chapter one") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))[0]
+        compose.runOnUiThread {
+            card.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Select" }.action()
+        }
+        settle("choosing") { count("selection-dock") == 1 && count("places-dock") == 0 }
+        assertEquals("one bottom bar while choosing: the selection's actions", 1, count("places-dock") + count("selection-dock"))
+        // The actions sit at the bottom of the list pane, along the window's bottom edge.
+        val bar = compose.onAllNodes(hasTestTag("selection-dock"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals("the actions reach the window's bottom", window.bottom, bar.bottom, 1.5f)
+        assertTrue("the actions are within the list pane ($bar)", bar.left <= 0.5f && bar.right < window.width / 2)
+        for (action in listOf("Pin", "Move", "Tag", "Trash")) assertTrue("$action offered", has(hasText(action) and hasAnyAncestor(hasTestTag("selection-dock"))))
+        // With New note stepped aside, the empty pane beside the list doesn't offer it.
+        assertTrue("the empty pane says what choosing does", has(hasText("Choosing notes")))
+        assertTrue("and doesn't offer a new note", !has(hasText("Pick a note on the left, or start a new one.")))
+        // Leaving the selection (back) brings the dock back.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle("the dock back") { count("places-dock") == 1 && count("selection-dock") == 0 }
+        assertTrue("Notes is current again", current("Notes"))
+        assertTrue("the empty pane offers a new note again", has(hasText("Pick a note on the left, or start a new one.")))
     }
 }

@@ -52,6 +52,10 @@ class ScreenshotTest {
         Phone("w411dp-h891dp-normal-long-notround-port-hdpi"),
         SmallPhone("w360dp-h640dp-normal-notlong-notround-port-hdpi"),
         Tablet("w1024dp-h768dp-large-notlong-notround-land-mdpi"),
+        /** A phone's width on a canvas tall enough for a whole page (Settings top to colophon). */
+        WholePage("w411dp-h3000dp-normal-long-notround-port-hdpi"),
+        /** At double text size the same page is about twice as long. */
+        WholePageTall("w411dp-h6400dp-normal-long-notround-port-hdpi"),
     }
 
     private val themes = listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT)
@@ -60,8 +64,8 @@ class ScreenshotTest {
         "notes-list" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) },
         "notes-backup-nudge" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.feature.backup.BackupNudgeContent("Last backup 3 weeks ago", "Back up now", {}, {}) }) },
         "notes-selecting" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialSelection = listOf(SampleData.summaries[1].id, SampleData.summaries[2].id)) },
-        "notes-tag-filter" to { NotesListContent(SampleData.tagFiltered, SampleData.paged(SampleData.summaries.filter { "garden" in it.tags }), NotesListActions()) },
-        "tag-sheet" to { TagSheetContent(SampleData.tags, selected = "garden", onPick = {}, onRename = {}) },
+        "notes-tag-filter" to { NotesListContent(SampleData.tagFiltered, SampleData.paged(SampleData.summaries.filter { "novel" in it.tags }), NotesListActions()) },
+        "tag-sheet" to { TagSheetContent(SampleData.tags, selected = "novel", onPick = {}, onRename = {}) },
         "search-results" to { NotesListContent(SampleData.searching, SampleData.paged(SampleData.searchResults), NotesListActions(), initialSearchOpen = true) },
         "search-recent" to { NotesListContent(SampleData.recent, SampleData.paged(SampleData.summaries), NotesListActions(), initialSearchOpen = true) },
         "search-saved" to { NotesListContent(SampleData.searchSaved, SampleData.paged(SampleData.summaries), NotesListActions(), initialSearchOpen = true) },
@@ -76,7 +80,7 @@ class ScreenshotTest {
         "notes-empty-first-run" to { NotesListContent(SampleData.listEmpty, SampleData.paged(emptyList()), NotesListActions()) },
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
         "editor-find" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "the") },
-        "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/seeds/heirloom-tomatoes", {}, {}) } },
+        "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/tides/harbour-1962", {}, {}) } },
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         // Section 2: the writing tools.
@@ -94,28 +98,28 @@ class ScreenshotTest {
         "editor-image" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
                 EditorContent(
-                    SampleData.editorFormatted.copy(body = "Pressed this one in October.\n\n![A fern frond](att:fern)\n\nThe frond is about 30 cm."),
+                    SampleData.editorFormatted.copy(body = "Drew this at the quay in October.\n\n![Harbour sketch](att:harbour)\n\nThe view from the ferry's rail, for chapter 3."),
                     emptyList(), emptyList(), EditorActions(),
                 )
             }
         },
         "editor-link-autocomplete" to {
-            val body = "Moved the foxgloves. See [[Se"
+            val body = "Mara takes the night ferry. See [[Ch"
             EditorContent(
                 SampleData.editorRaw.copy(body = body),
                 emptyList(), emptyList(),
-                EditorActions(suggestTitles = { listOf("Seed list", "Seed swap 2026", "Sweet pea trial") }),
+                EditorActions(suggestTitles = { listOf("Character notes", "Chapter outline", "Chapter 3 draft") }),
                 initialCursor = body.length,
             )
         },
         "editor-embed" to {
             CompositionLocalProvider(
                 LocalNoteLookup provides com.daffyderp.rhylotic.feature.notes.NoteLookup { t ->
-                    if (t == "Seed list") com.daffyderp.rhylotic.feature.notes.EmbeddedNoteText("Seed list", "- Foxglove\n- Sweet pea\n- Nasturtium") else null
+                    if (t == "Character notes") com.daffyderp.rhylotic.feature.notes.EmbeddedNoteText("Character notes", "- Mara Quinn\n- Tom Calloway\n- Edie") else null
                 },
             ) {
                 EditorContent(
-                    SampleData.editorFormatted.copy(body = "Sowing this weekend:\n\n![[Seed list]]\n\nAnd the plan:\n\n![[Spring plan]]"),
+                    SampleData.editorFormatted.copy(body = "Who is on the ferry:\n\n![[Character notes]]\n\nAnd the plan:\n\n![[Chapter outline]]"),
                     emptyList(), emptyList(), EditorActions(),
                 )
             }
@@ -123,7 +127,7 @@ class ScreenshotTest {
         "editor-cover" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
                 EditorContent(
-                    SampleData.editorFormatted.copy(body = "---\ncover: att:fern\n---\nPressed in October; the frond is about 30 cm.\n\n## Where\nNorth bed, by the wall."),
+                    SampleData.editorFormatted.copy(body = "---\ncover: att:harbour\n---\nDrawn at the quay in October, the morning the ferry was late.\n\n## Where\nThe harbour wall, looking east."),
                     emptyList(), emptyList(), EditorActions(),
                 )
             }
@@ -172,7 +176,7 @@ class ScreenshotTest {
         "tasks-calendar" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), initialCalendar = true, now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         "tasks-empty" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(emptyList()), today = java.time.LocalDate.of(2026, 12, 18), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         "tasks-loading" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Loading, actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
-        "task-sheet" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.TaskSheetContent(SampleData.tasks.first { it.id == "fern01" }, java.time.LocalDate.of(2026, 12, 18), com.daffyderp.rhylotic.feature.notes.TasksActions(), onDone = {}) } },
+        "task-sheet" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.TaskSheetContent(SampleData.tasks.first { it.id == "backup" }, java.time.LocalDate.of(2026, 12, 18), com.daffyderp.rhylotic.feature.notes.TasksActions(), onDone = {}) } },
         "capture" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Knife intake\nMrs. Ortiz, paring knife, chipped tip", false, listOf(com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Photo 1.jpg", "image/jpeg"), com.daffyderp.rhylotic.feature.notes.CaptureItemUi("Voice note.m4a", "audio/mp4", 42_000)), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-recording" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("", false, emptyList(), 17_000, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
         "capture-task" to { com.daffyderp.rhylotic.feature.notes.CaptureContent("Call the supplier about whetstones", true, emptyList(), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) },
@@ -182,7 +186,7 @@ class ScreenshotTest {
             com.daffyderp.rhylotic.feature.notes.ActivityContent(
                 listOf(
                     com.daffyderp.rhylotic.core.data.ActivityEntry(7, base + 5 * h, com.daffyderp.rhylotic.core.data.ActivityKind.BACKED_UP, null, "Rhylotic backup 2026-12-18.sealed", null),
-                    com.daffyderp.rhylotic.core.data.ActivityEntry(6, base + 4 * h, com.daffyderp.rhylotic.core.data.ActivityKind.EDITED, "n1", "The north bed", null),
+                    com.daffyderp.rhylotic.core.data.ActivityEntry(6, base + 4 * h, com.daffyderp.rhylotic.core.data.ActivityKind.EDITED, "n1", "The crossing", null),
                     com.daffyderp.rhylotic.core.data.ActivityEntry(5, base + 2 * h, com.daffyderp.rhylotic.core.data.ActivityKind.TRASHED, "n2", "Old idea", null),
                     com.daffyderp.rhylotic.core.data.ActivityEntry(4, base + h, com.daffyderp.rhylotic.core.data.ActivityKind.CREATED, "n3", "Knife intake", null),
                     com.daffyderp.rhylotic.core.data.ActivityEntry(3, base - 20 * h, com.daffyderp.rhylotic.core.data.ActivityKind.IMPORTED, null, "410 new, 0 updated", "57 attachments"),
@@ -211,33 +215,28 @@ class ScreenshotTest {
                 }
             }
         },
-        "tablet-two-pane" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) },
-        "tablet-no-note" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = null) },
+        "tablet-two-pane" to { asPlace(Place.Notes) { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), showDock = false) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) } },
+        "tablet-no-note" to { asPlace(Place.Notes) { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), showDock = false) }, detail = null) } },
         "trash" to { com.daffyderp.rhylotic.feature.notes.TrashContent(SampleData.trashed, SampleData.folders) },
         "trash-empty" to { com.daffyderp.rhylotic.feature.notes.TrashContent(emptyList(), emptyList()) },
-        "settings-storage" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, listOf(com.daffyderp.rhylotic.core.data.Attachment("a", "a.jpg", "image/jpeg", 2_100_000, 0), com.daffyderp.rhylotic.core.data.Attachment("b", "b.jpg", "image/jpeg", 2_000_000, 0)), 0), checked = true, message = null) }) },
-        "settings-locks-new" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = false, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = false, message = null) }) },
         "app-lock" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = null, fingerprint = true, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
         "app-lock-wrong" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = "That isn't the lock password.", fingerprint = false, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
-        "settings-locked-notes" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = true, appLockOn = true, fingerprintOn = true, fingerprintAvailable = true, hasRecoveryKey = true, message = null); com.daffyderp.rhylotic.feature.notes.ActivityLink {} }) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
-        "settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null) } },
+        "settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
+        // Whole pages (shot on a 3000dp-tall canvas by settingsWhole): Settings as it ships, every
+        // section in the app's order, and each state seen in place among the others.
+        "page-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
+        "page-settings-backing-up" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(backupBusy = true, backupStatus = "Saved “Rhylotic backup 2026-12-18.sealed”.") }) } },
+        "page-settings-locks-new" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(locksSetUp = false) }) } },
+        "page-settings-update-ready" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(update = com.daffyderp.rhylotic.feature.update.UpdateUi.Available(com.daffyderp.rhylotic.feature.update.ReleaseInfo(140, "0.1.140", "Margin comments, an outline you can drag, and version history that shows what changed.", "", 4_000_000))) }) } },
+        "page-settings-update-failed" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(update = com.daffyderp.rhylotic.feature.update.UpdateUi.Failed("Couldn't reach GitHub. Check your connection and try again.")) }) } },
         // The places on a wide screen, as the app draws them.
         "tablet-tasks" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         "tablet-web" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null) } },
-        "tablet-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null) } },
+        "tablet-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
         "welcome-first-run" to { WelcomeContent(onImport = {}, onStartFresh = {}) },
-        "settings-import" to { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = { ImportSectionContent(onImport = {}) }) },
-        "settings-backups" to {
-            SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, extraSections = {
-                BackupSectionContent(
-                    BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = System.currentTimeMillis() - 3_600_000),
-                    status = "Saved “Rhylotic backup 2026-12-18.sealed”.", busy = false, actions = BackupActions(),
-                )
-            })
-        },
     )
 
     @Test fun phone() = shootAll(Size.Phone)
@@ -246,6 +245,13 @@ class ScreenshotTest {
 
     /** Wide screens: the list and the open note side by side. */
     @Test fun tablet() = shootAll(Size.Tablet, only = "tablet-")
+
+    /** Whole pages, top to bottom, in every theme, and again at the largest text size. */
+    @Test fun settingsWhole() {
+        shootAll(Size.WholePage, only = "page-", dir = "WholePage")
+        RuntimeEnvironment.setFontScale(2f)
+        try { shootAll(Size.WholePageTall, only = "page-settings", dir = "WholePageLargeText") } finally { RuntimeEnvironment.setFontScale(1f) }
+    }
 
     /** The largest system text size (font scale 2.0): layout faults show here first, in every theme. */
     @Test fun largeText() {
@@ -260,7 +266,7 @@ class ScreenshotTest {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         for (theme in themes) {
             shooting = theme
-            val wanted = screens.filter { (n, _) -> if (only != null) n.startsWith(only) else !n.startsWith("tablet-") }
+            val wanted = screens.filter { (n, _) -> if (only != null) n.startsWith(only) else !n.startsWith("tablet-") && !n.startsWith("page-") }
             for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
                 captureRoboImage("build/outputs/roborazzi/$dir/${theme.name.lowercase()}/$name.png") {
                     CompositionLocalProvider(LocalInspectionMode provides true) {
@@ -275,36 +281,57 @@ class ScreenshotTest {
 }
 
 
-/** A generated picture standing in for an attachment: a soft green gradient with a dark stem. */
+/** A generated picture standing in for an attachment: an ink-and-wash harbour (sky, sea, a pier, a lighthouse, a boat). */
 object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolver {
     private val file: java.io.File by lazy {
         val bmp = android.graphics.Bitmap.createBitmap(800, 500, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
-        val p = android.graphics.Paint().apply {
-            shader = android.graphics.LinearGradient(0f, 0f, 800f, 500f, 0xFFDCE6D9.toInt(), 0xFF5E7D63.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        fun paint(color: Long, stroke: Float = 0f) = android.graphics.Paint().apply {
+            this.color = color.toInt(); isAntiAlias = true
+            if (stroke > 0f) { style = android.graphics.Paint.Style.STROKE; strokeWidth = stroke; strokeCap = android.graphics.Paint.Cap.ROUND }
         }
-        c.drawRect(0f, 0f, 800f, 500f, p)
-        val stem = android.graphics.Paint().apply { color = 0xFF2F4A3A.toInt(); strokeWidth = 10f; isAntiAlias = true }
-        c.drawLine(200f, 460f, 620f, 60f, stem)
-        for (i in 1..9) {
-            val x = 200f + i * 42f; val y = 460f - i * 40f
-            c.drawLine(x, y, x - 60f, y - 70f, stem); c.drawLine(x, y, x + 70f, y + 40f, stem)
-        }
-        java.io.File.createTempFile("fern", ".png").apply { outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        // Sky to horizon, then the sea.
+        c.drawRect(0f, 0f, 800f, 300f, android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, 300f, 0xFFE9E2D2.toInt(), 0xFFC9D3D6.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        c.drawRect(0f, 300f, 800f, 500f, android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 300f, 0f, 500f, 0xFF8FA4AB.toInt(), 0xFF51666F.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        // Low hills on the far shore.
+        c.drawPath(android.graphics.Path().apply {
+            moveTo(0f, 300f); quadTo(140f, 250f, 280f, 285f); quadTo(400f, 262f, 520f, 292f); lineTo(520f, 300f); close()
+        }, paint(0xFF9AA79E))
+        // The pier running out from the right.
+        c.drawRect(470f, 318f, 800f, 334f, paint(0xFF3B3430))
+        for (x in listOf(500f, 560f, 620f, 680f, 740f)) c.drawRect(x, 334f, x + 8f, 380f, paint(0xFF3B3430))
+        // Lighthouse at the pier's end: tower, a red band, the lamp room.
+        c.drawPath(android.graphics.Path().apply { moveTo(690f, 318f); lineTo(700f, 150f); lineTo(740f, 150f); lineTo(750f, 318f); close() }, paint(0xFFF4EFE6))
+        c.drawRect(694f, 220f, 746f, 244f, paint(0xFFA4473A))
+        c.drawRect(696f, 128f, 744f, 150f, paint(0xFF3B3430))
+        c.drawCircle(720f, 139f, 7f, paint(0xFFF0C46A))
+        c.drawPath(android.graphics.Path().apply { moveTo(692f, 128f); lineTo(720f, 104f); lineTo(748f, 128f); close() }, paint(0xFF3B3430))
+        // A small boat with a sail, and a few strokes of swell.
+        c.drawPath(android.graphics.Path().apply { moveTo(190f, 372f); lineTo(330f, 372f); lineTo(306f, 396f); lineTo(212f, 396f); close() }, paint(0xFF3B3430))
+        c.drawLine(262f, 372f, 262f, 262f, paint(0xFF3B3430, 4f))
+        c.drawPath(android.graphics.Path().apply { moveTo(266f, 270f); lineTo(266f, 364f); lineTo(326f, 364f); close() }, paint(0xFFF4EFE6))
+        val swell = paint(0xFFD7DFE1, 3f)
+        for ((x, y) in listOf(80f to 430f, 380f to 452f, 560f to 420f, 140f to 470f, 640f to 470f)) c.drawLine(x, y, x + 70f, y, swell)
+        java.io.File.createTempFile("harbour", ".png").apply { outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
-    override fun file(id: String) = if (id == "fern") file else null
+    override fun file(id: String) = if (id == "harbour") file else null
     override fun open(id: String) {}
 }
 
 @Composable
 private fun Modifier.androidxBackground(): Modifier = this.then(androidx.compose.ui.Modifier.background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)))
 
-/** A place as the app draws it: the screen with the dock (and its New note) under it. */
+/** A place as the app draws it: the screen with the dock (and its New note, four ways) under it. */
 @Composable
-private fun asPlace(place: Place, content: @Composable () -> Unit) =
+private fun asPlace(place: Place, fanOpen: Boolean = false, content: @Composable () -> Unit) =
     com.daffyderp.rhylotic.feature.notes.PlaceLayout(
-        place, onPlace = {},
-        primary = com.daffyderp.rhylotic.feature.notes.DockPrimary("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, onClick = {}, ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}))),
+        place, onPlace = {}, initialFanOpen = fanOpen,
+        // The same factory every place in the app uses, so the shots can't drift from it.
+        primary = com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(onNew = {}, onVoice = {}, onPhoto = {}, onTemplate = {}, onCapture = {}),
         content = content,
     )
 
@@ -366,7 +393,7 @@ object SampleWriting {
         | The storm | 1,120 | Ada | notes |
     """.trimIndent()
 
-    val withImage = "Morning on the north shore, before the ferry.\n\n![The north shore in March|75](att:fern)\n\nThe fronds unrolled overnight, as they do after rain."
+    val withImage = "Morning on the north shore, before the ferry.\n\n![The harbour in March|75](att:harbour)\n\nThe lamps along the wall were still lit when the boat came in."
 
     val footnoted = """
         The island had no doctor, only a ferry timetable and ==a cupboard of remedies== that Ada kept locked.[^1] Nobody asked where the key was.[^2]
@@ -377,4 +404,24 @@ object SampleWriting {
         [^1]: Her grandmother's, according to the parish book.
         [^2]: It was in the teapot.
     """.trimIndent()
+}
+
+/** Every Settings section below the theme and font, in the order MainActivity adds them; one state can differ. */
+@Composable
+private fun allSections(
+    backupBusy: Boolean = false,
+    backupStatus: String? = null,
+    locksSetUp: Boolean = true,
+    update: com.daffyderp.rhylotic.feature.update.UpdateUi = com.daffyderp.rhylotic.feature.update.UpdateUi.Idle,
+) {
+    BackupSectionContent(
+        // A fixed time, so every theme's shot says the same thing.
+        BackupSettings(folderUri = "content://x", folderName = "Rhylotic backups", autoDaily = true, hasPassword = true, lastBackupAt = 1_797_634_800_000),
+        status = backupStatus, busy = backupBusy, actions = BackupActions(),
+    )
+    ImportSectionContent(onImport = {})
+    com.daffyderp.rhylotic.feature.update.UpdateSectionContent(update)
+    com.daffyderp.rhylotic.feature.notes.LockedNotesSectionContent(setUp = locksSetUp, appLockOn = false, fingerprintOn = false, fingerprintAvailable = true, hasRecoveryKey = locksSetUp, message = null)
+    com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, emptyList(), 0), checked = true, message = null)
+    com.daffyderp.rhylotic.feature.notes.ActivityLink {}
 }

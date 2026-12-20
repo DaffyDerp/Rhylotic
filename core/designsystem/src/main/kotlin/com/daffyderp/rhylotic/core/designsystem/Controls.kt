@@ -300,7 +300,12 @@ fun RhyCheckbox(
     }
 }
 
-/** A brass-and-ivory toggle: the accent fills the track from the thumb outward. */
+/**
+ * A brass-and-ivory toggle: on, gilt (the brass) fills the track from the thumb outward. Not the
+ * accent: a switch is a setting, and the accent is kept for the screen's one primary action
+ * (DESIGN.md §3, "One accent"). Gilt reaches 3:1 against the off track and the card in every theme;
+ * the thumb reaches 3:1 against the lit track ([switchThumbColor]).
+ */
 @Composable
 fun RhySwitch(
     checked: Boolean,
@@ -320,12 +325,30 @@ fun RhySwitch(
                 val h = size.height
                 drawRoundRect(p.sunken, cornerRadius = CornerRadius(h / 2))
                 val x = h / 2 + (size.width - h) * t
-                if (t > 0.01f) drawRoundRect(p.accent.copy(alpha = t), size = Size(x + h / 2, h), cornerRadius = CornerRadius(h / 2))
+                if (t > 0.01f) drawRoundRect(switchOnColor(p).copy(alpha = t), size = Size(x + h / 2, h), cornerRadius = CornerRadius(h / 2))
                 drawCircle(Color.Black.copy(alpha = if (p.dark) 0.35f else 0.14f), radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2 + 1.dp.toPx()))
-                drawCircle(if (p.dark) lerp(p.ink, p.raised, 0.15f) else p.raised, radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2))
+                drawCircle(lerp(switchThumbColor(p, false), switchThumbColor(p, true), t), radius = h / 2 - 3.dp.toPx(), center = Offset(x, h / 2))
             },
         )
     }
+}
+
+/**
+ * The colour of a switch's track when on: ink. A setting is not the screen's primary action, so never
+ * the accent, and it must not look like it either: gilt sat too near the accent in Lamplight (brass
+ * beside amber), so Settings read as all amber. Ink is far from every theme's accent and reaches well
+ * over 3:1 against the off track and the card.
+ */
+fun switchOnColor(p: RhyPalette): Color = p.ink
+
+/**
+ * The thumb: ivory, raised on Paper's dark ink track; on a dark theme's pale ink track an ivory thumb
+ * would melt in, so there it turns to the page's dark, and "on" reads at a glance (3:1 or more).
+ */
+fun switchThumbColor(p: RhyPalette, on: Boolean): Color = when {
+    !p.dark -> p.raised
+    on -> p.page
+    else -> lerp(p.ink, p.raised, 0.15f)
 }
 
 /** A radio dot in ink: an outline ring, with the accent dot springing in when chosen. */

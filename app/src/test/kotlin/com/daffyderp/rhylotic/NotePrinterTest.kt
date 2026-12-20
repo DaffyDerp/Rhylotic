@@ -17,11 +17,11 @@ import org.robolectric.shadows.ShadowWebView
 class NotePrinterTest {
     @Test fun printingLaysOutTheNoteOffline() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        val view = NotePrinter.print(activity, "Seed list", "- [ ] Foxglove\n![fern](att:none)", null)
+        val view = NotePrinter.print(activity, "Character notes", "- [ ] Mara Quinn\n![sketch](att:none)", null)
         val loaded: ShadowWebView.LoadDataWithBaseURL = org.robolectric.Shadows.shadowOf(view).lastLoadDataWithBaseURL
         assertNull("no base URL: nothing relative can reach the network", loaded.baseUrl)
         assertEquals("text/html", loaded.mimeType)
-        assertTrue(loaded.data.contains("<h1 class=\"title\">Seed list</h1>"))
-        assertTrue(loaded.data.contains("☐</span> Foxglove"))
+        assertTrue(loaded.data.contains("<h1 class=\"title\">Character notes</h1>"))
+        assertTrue(loaded.data.contains("☐</span> Mara Quinn"))
     }
 }

@@ -37,7 +37,7 @@ class WebThemesScreenshotTest {
 
     /** A bigger library: eight folders and loose notes, so every star colour shows. */
     private val library: WebGraph by lazy {
-        val folders = listOf("garden", "reading", "letters", "shop", "recipes", "travel", "music", "dreams")
+        val folders = listOf("novel", "reading", "letters", "shop", "recipes", "travel", "music", "dreams")
         val words = listOf("Fern", "Ledger", "Quill", "Harbour", "Orchard", "Lantern", "Atlas", "Thimble", "Juniper", "Vellum", "Cinder", "Meadow")
         val n = 140
         val rnd = java.util.Random(7)

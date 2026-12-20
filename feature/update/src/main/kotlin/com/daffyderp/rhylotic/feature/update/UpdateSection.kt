@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private sealed interface UpdateUi {
+sealed interface UpdateUi {
     data object Idle : UpdateUi
     data object Checking : UpdateUi
     data object UpToDate : UpdateUi
@@ -50,6 +50,24 @@ fun UpdateSection(updater: Updater) {
         }
     }
 
+    UpdateSectionContent(
+        ui = ui,
+        onInstall = ::install,
+        onCheck = {
+            scope.launch {
+                ui = UpdateUi.Checking
+                ui = runCatching { updater.check() }.fold(
+                    onSuccess = { info -> if (info == null) UpdateUi.UpToDate else UpdateUi.Available(info) },
+                    onFailure = { UpdateUi.Failed("Couldn't reach GitHub. Check your connection and try again.") },
+                )
+            }
+        },
+    )
+}
+
+/** The updates card for a given state; stateless, so screenshots and tests can draw every state. */
+@Composable
+fun UpdateSectionContent(ui: UpdateUi, onInstall: (ReleaseInfo) -> Unit = {}, onCheck: () -> Unit = {}) {
     com.daffyderp.rhylotic.core.designsystem.SettingsCard("Updates") {
         when (val u = ui) {
             UpdateUi.Idle -> Text("New versions come from GitHub Releases.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -60,7 +78,7 @@ fun UpdateSection(updater: Updater) {
                 if (u.info.notes.isNotBlank()) {
                     Text(u.info.notes.take(600), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                RhyButton(onClick = { install(u.info) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Download and install") }
+                RhyButton(onClick = { onInstall(u.info) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Download and install") }
             }
             is UpdateUi.Downloading -> {
                 Text("Downloading…", style = MaterialTheme.typography.bodyMedium)
@@ -70,15 +88,7 @@ fun UpdateSection(updater: Updater) {
         }
         if (ui !is UpdateUi.Available && ui !is UpdateUi.Downloading) {
             RhySecondaryButton(
-                onClick = {
-                    scope.launch {
-                        ui = UpdateUi.Checking
-                        ui = runCatching { updater.check() }.fold(
-                            onSuccess = { info -> if (info == null) UpdateUi.UpToDate else UpdateUi.Available(info) },
-                            onFailure = { UpdateUi.Failed("Couldn't reach GitHub. Check your connection and try again.") },
-                        )
-                    }
-                },
+                onClick = onCheck,
                 modifier = Modifier.heightIn(min = 48.dp),
 ) { Text("Check for updates") }
         }

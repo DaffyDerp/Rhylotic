@@ -23,6 +23,9 @@ import com.daffyderp.rhylotic.feature.notes.EditorActions
 import com.daffyderp.rhylotic.feature.notes.EditorContent
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
 import com.daffyderp.rhylotic.feature.notes.NotesListContent
+import com.daffyderp.rhylotic.feature.notes.Place
+import com.daffyderp.rhylotic.feature.notes.PlaceLayout
+import com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.flow.first
 import org.junit.Rule
@@ -62,9 +65,11 @@ class NotesBarsScreenshotTest {
     private val folder: Pair<String, @Composable () -> Unit> = "folder" to { NotesListContent(SampleData.scoped.copy(query = ""), SampleData.paged(SampleData.summaries.take(3)), NotesListActions()) }
     private val search: Pair<String, @Composable () -> Unit> = "search" to { NotesListContent(SampleData.searching, SampleData.paged(SampleData.searchResults), NotesListActions(), initialSearchOpen = true) }
 
-    private val twoPane: Pair<String, @Composable () -> Unit> = "two-pane" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) }
-    private val twoPaneFan: Pair<String, @Composable () -> Unit> = "two-pane-fan" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialFanOpen = true) }, detail = { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) }
-    private val twoPaneSelecting: Pair<String, @Composable () -> Unit> = "two-pane-selecting" to { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), initialSelection = chosen) }, detail = null) }
+    // Tablet Notes as MainActivity draws it: the two panes over the window-wide dock, with the real
+    // New note, the list drawn without its own dock, and the dock giving way while choosing.
+    private val twoPane: Pair<String, @Composable () -> Unit> = "two-pane" to { WideNotes(detail = true) }
+    private val twoPaneFan: Pair<String, @Composable () -> Unit> = "two-pane-fan" to { WideNotes(detail = true, fanOpen = true) }
+    private val twoPaneSelecting: Pair<String, @Composable () -> Unit> = "two-pane-selecting" to { WideNotes(detail = false, selection = chosen) }
 
     private val nudge: Pair<String, @Composable () -> Unit> = "backup-nudge" to { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), banner = { com.daffyderp.rhylotic.feature.backup.BackupNudgeContent("Last backup 3 weeks ago", "Back up now", {}, {}) }) }
 
@@ -81,8 +86,16 @@ class NotesBarsScreenshotTest {
     @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
     @Test fun largeText() = shoot("LargeText", listOf(top, empty, selecting, fan, end, search, nudge), themes)
 
+    /** Wide Notes: the window's dock under both panes, its fan opened from the window-centred New note, and choosing notes. */
     @Config(qualifiers = TABLET)
     @Test fun tablet() = shoot("Tablet", listOf(twoPane, twoPaneFan, twoPaneSelecting), themes)
+
+    /** The dock under an empty place, full width across a 1280dp window, as every place draws it on a big screen: its contents a centred group. */
+    private val wideDock: Pair<String, @Composable () -> Unit> = "dock-1280" to { EmptyPlace(fanOpen = false) }
+    private val wideDockFan: Pair<String, @Composable () -> Unit> = "dock-1280-fan" to { EmptyPlace(fanOpen = true) }
+
+    @Config(qualifiers = WIDE)
+    @Test fun wide() = shoot("Tablet", listOf(wideDock, wideDockFan), themes)
 
     private fun shoot(dir: String, which: List<Pair<String, @Composable () -> Unit>>, themes: List<ThemeChoice>) {
         var theme by mutableStateOf(themes.first())
@@ -108,6 +121,7 @@ class NotesBarsScreenshotTest {
         const val PHONE = "w411dp-h891dp-normal-long-notround-port-hdpi"
         const val SMALL_PHONE = "w360dp-h640dp-normal-notlong-notround-port-hdpi"
         const val TABLET = "w1024dp-h768dp-large-notlong-notround-land-mdpi"
+        const val WIDE = "w1280dp-h800dp-xlarge-notlong-notround-land-mdpi"
     }
 }
 
@@ -120,4 +134,29 @@ private fun ScrolledTo(target: (Int) -> Int, content: @Composable (LazyListState
         state.scrollToItem(target(state.layoutInfo.totalItemsCount))
     }
     content(state)
+}
+
+/** The dock's New note as the app builds it, doing nothing. */
+private val realPrimary = newNoteDockPrimary({}, {}, {}, {}, {})
+
+/** Wide Notes through the app's own layout: list (no dock of its own) beside the note, the window's dock under both. */
+@Composable
+private fun WideNotes(detail: Boolean, fanOpen: Boolean = false, selection: List<String> = emptyList()) {
+    NotesWideLayout(
+        onPlace = {}, primary = realPrimary, initialFanOpen = fanOpen,
+        detail = if (detail) ({ EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) }) else null,
+    ) { onSelectingChanged ->
+        NotesListContent(
+            SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(),
+            initialSelection = selection, showDock = false, onSelectingChanged = onSelectingChanged,
+        )
+    }
+}
+
+/** An empty place (Tasks) with the dock under it, through the app's own PlaceLayout. */
+@Composable
+private fun EmptyPlace(fanOpen: Boolean) {
+    PlaceLayout(Place.Tasks, onPlace = {}, primary = realPrimary, initialFanOpen = fanOpen) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize())
+    }
 }

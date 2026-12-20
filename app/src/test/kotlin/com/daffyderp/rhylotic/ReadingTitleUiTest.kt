@@ -32,21 +32,21 @@ class ReadingTitleUiTest {
     }
 
     @Test fun readingShowsTheTitleOnce() {
-        show(SampleData.editorFormatted.copy(title = "The North Bed", body = "# *The north bed.*\n\nFoxgloves by the wall.\n\n## To do\n- Mend the gate"))
-        compose.onAllNodesWithText("The North Bed", ignoreCase = true).assertCountEquals(1)
-        compose.onAllNodesWithText("The north bed.", ignoreCase = true).assertCountEquals(0)
+        show(SampleData.editorFormatted.copy(title = "The Crossing", body = "# *The crossing.*\n\nMara takes the night ferry.\n\n## To do\n- Cut the prologue"))
+        compose.onAllNodesWithText("The Crossing", ignoreCase = true).assertCountEquals(1)
+        compose.onAllNodesWithText("The crossing.", ignoreCase = true).assertCountEquals(0)
         // Other headings stay.
         compose.onAllNodesWithText("To do").assertCountEquals(1)
     }
 
     @Test fun aDifferentOpeningHeadingStays() {
-        show(SampleData.editorFormatted.copy(title = "The north bed", body = "# Where it went\n\nFoxgloves by the wall."))
-        compose.onAllNodesWithText("Where it went").assertCountEquals(1)
+        show(SampleData.editorFormatted.copy(title = "The crossing", body = "# Where she went\n\nMara takes the night ferry."))
+        compose.onAllNodesWithText("Where she went").assertCountEquals(1)
     }
 
     @Test fun rawModeStillShowsTheHeading() {
-        show(SampleData.editorFormatted.copy(title = "The north bed", body = "# The north bed\n\nFoxgloves by the wall.", formatted = false))
+        show(SampleData.editorFormatted.copy(title = "The crossing", body = "# The crossing\n\nMara takes the night ferry.", formatted = false))
         // Writing mode is the native live editor: the heading is in its text (shown as a heading).
-        org.junit.Assert.assertTrue(compose.noteText().startsWith("# The north bed"))
+        org.junit.Assert.assertTrue(compose.noteText().startsWith("# The crossing"))
     }
 }

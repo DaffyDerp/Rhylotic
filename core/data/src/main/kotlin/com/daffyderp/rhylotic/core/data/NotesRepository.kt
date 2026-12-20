@@ -129,6 +129,24 @@ class NotesRepository(private val db: RhyloticDatabase) {
     /** The Web: linked notes and their links, at most [maxNodes] of the most-linked notes. */
     suspend fun webGraph(maxNodes: Int = WEB_MAX_NODES): WebGraph = WebGraphBuilder.build(db, maxNodes)
 
+    /** Days that have a daily note, each with the note's id. */
+    val dailyNotes: Flow<Map<java.time.LocalDate, String>> = notes.observeDated().map { rows ->
+        rows.mapNotNull { r -> com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(r.title)?.let { it to r.id } }.toMap()
+    }
+
+    /**
+     * The note for [date], made if there isn't one: titled by the date, in the Daily folder (made
+     * too, at the top level, the first time). An existing note with that title anywhere is used
+     * as it is, so a journal imported from elsewhere is picked up rather than doubled.
+     */
+    suspend fun dailyNote(date: java.time.LocalDate, now: Long = System.currentTimeMillis()): String {
+        val title = com.daffyderp.rhylotic.core.model.DailyNotes.title(date)
+        notes.idByTitle(title)?.let { return it }
+        val folder = folders.allActive().firstOrNull { it.parentId == null && it.name.equals(com.daffyderp.rhylotic.core.model.DailyNotes.FOLDER, ignoreCase = true) }?.id
+            ?: createFolder(com.daffyderp.rhylotic.core.model.DailyNotes.FOLDER, null)
+        return createNote(folderId = folder, title = title, now = now)
+    }
+
     /** Every live note as (id, title), most recently edited first: what the quick switcher searches. */
     suspend fun titlesByRecent(): List<Pair<String, String>> = notes.titlesByRecent().map { it.id to it.title }
 

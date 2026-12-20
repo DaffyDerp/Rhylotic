@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -105,6 +106,8 @@ class EditorActions(
     val onSearchAll: () -> Unit = {},
     /** Ctrl+P: the quick switcher. */
     val onQuickSwitch: () -> Unit = {},
+    /** Ctrl+D: today's daily note. */
+    val onToday: () -> Unit = {},
     /** Links an unlinked mention in another note (by that note, where, this note's title). */
     val onLinkMention: (noteId: String, range: IntRange) -> Unit = { _, _ -> },
     val onTitle: (String) -> Unit = {},
@@ -166,6 +169,7 @@ fun EditorScreen(
         value = if (state.isLocked || state.title.isBlank()) emptyList() else data.notes.unlinkedMentions(state.title, noteId)
     }
     val knownTags by data.notes.tagCounts.collectAsState(initial = emptyList())
+    val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
@@ -245,6 +249,10 @@ fun EditorScreen(
             initialFind = find,
             comments = comments,
             mentions = mentions,
+            daily = DailyInfo(java.time.LocalDate.now(), dailyDays.keys) { d ->
+                // Another day: its note, made if needed. Opened as a page on top, so Back returns here.
+                scope.launch { onOpenNote(data.notes.dailyNote(d)) }
+            },
             actions = EditorActions(
                 onLinkMention = { id, r -> scope.launch { data.notes.linkMention(id, r, state.title); mentionsVersion++ } },
                 onAddComment = { q, at, body -> scope.launch { data.comments.add(noteId, q, at, body) } },
@@ -271,6 +279,7 @@ fun EditorScreen(
                 onNewNote = { scope.launch { onCreateNote(data.notes.createNote()) } },
                 onSearchAll = onSearchAll,
                 onQuickSwitch = onQuickSwitch,
+                onToday = { scope.launch { data.notes.dailyNote(java.time.LocalDate.now()).let { if (it != noteId) onOpenNote(it) } } },
                 onUnlock = vm::unlockWith,
                 onLock = vm::lock,
                 onRemoveLock = vm::removeLock,
@@ -342,6 +351,8 @@ fun EditorContent(
     initialCommentsOpen: Boolean = false,
     /** For previews/screenshots: the find bar opened out to replace and its options. */
     initialReplaceOpen: Boolean = false,
+    /** For a daily note (titled by its date): the calendar strip's days and what a tap does. */
+    daily: DailyInfo? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -643,6 +654,11 @@ fun EditorContent(
                         color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
                     )
+                    val day = remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }
+                    if (day != null && daily != null) DailyStrip(
+                        today = daily.today, selected = day, withNotes = daily.withNotes, onDay = { if (it != day) daily.onDay(it) },
+                        modifier = Modifier.padding(bottom = s.md),
+                    )
                     if (!state.formatted) statsLine?.let { Text(it, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md)) }
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
                     TagRow(
@@ -752,6 +768,7 @@ fun EditorContent(
                                         android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
                                         android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
                                     android.view.KeyEvent.KEYCODE_P -> { actions.onQuickSwitch(); true }
+                                    android.view.KeyEvent.KEYCODE_D -> { actions.onToday(); true }
                                         android.view.KeyEvent.KEYCODE_M -> { if (canComment) requestComment(); canComment }
                                         else -> false
                                     }
@@ -863,18 +880,27 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Title" },
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.outline)) // faint-ok: placeholder
+                // The title field's only label, so inkSoft (4.5:1), not a faint mark.
+                if (value.isEmpty()) Text("Title", style = style.copy(color = Rhy.palette.inkSoft))
                 inner()
             }
         },
     )
 }
 
-private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
+/** No-break space: binds a number to its unit ("102\u00A0words") so a line never breaks between them. */
+private const val NBSP = '\u00A0'
+
+/**
+ * The header's meta line: "Edited 2h ago · 102 words · 3 min read". Each part holds together (its
+ * spaces are no-break), and the separator's dot stays with the part before it, so when the line has
+ * to wrap (large text) it breaks after a " · ", never inside "102 words".
+ */
+internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): String {
     val words = Markdown.wordCount(body)
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
-        val r = relativeTime(updatedAt)
+        val r = relativeTime(updatedAt, now)
         parts += when {
             r == "now" -> "Edited just now"
             r.length <= 4 -> "Edited $r ago" // short forms like "5m", "3h", "2d"
@@ -884,7 +910,7 @@ private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
     parts += if (words == 1) "1 word" else "%,d words".format(words)
     com.daffyderp.rhylotic.core.model.TextFind.readingMinutes(words).takeIf { it >= 2 }?.let { parts += "$it min read" }
     if (!saved) parts += "Saving…"
-    return parts.joinToString("  ·  ")
+    return parts.joinToString("$NBSP$NBSP·  ") { it.replace(' ', NBSP) }
 }
 
 /** Find in note: the query, where you are among the matches, previous, next and close. */
@@ -921,7 +947,7 @@ internal fun FindBar(
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
                 modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } }, // faint-ok: placeholder
+                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
             )
             Text(
                 when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
@@ -944,7 +970,7 @@ internal fun FindBar(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
                     cursorBrush = SolidColor(pal.accent),
                     modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).semantics { contentDescription = "Replace with" },
-                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkFaint); inner() } }, // faint-ok: placeholder
+                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
                 )
                 com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace") }
                 com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All") }
@@ -997,7 +1023,7 @@ internal fun ShortcutsSheet() {
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
         "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
         "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
-        "Ctrl N" to "New note", "Ctrl P" to "Go to a note, or a command", "Ctrl /" to "This list",
+        "Ctrl N" to "New note", "Ctrl D" to "Today’s note", "Ctrl P" to "Go to a note, or a command", "Ctrl /" to "This list",
     )
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
         Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md).semantics { heading() })

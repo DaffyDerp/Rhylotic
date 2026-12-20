@@ -19,16 +19,16 @@ class OutlineFoldTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun tappingAHeadingFoldsItsSectionUntilTheNextHeading() {
-        val body = "## To do\n- sow seeds\n### Later\n- prune\n## Done\n- turned compost"
+        val body = "## To do\n- draft the quay scene\n### Later\n- revise\n## Done\n- cut the prologue"
         compose.setContent {
             RhyloticTheme { EditorContent(SampleData.editorFormatted.copy(body = body), emptyList(), emptyList(), EditorActions()) }
         }
-        compose.onNodeWithText("sow seeds").assertIsDisplayed()
+        compose.onNodeWithText("draft the quay scene").assertIsDisplayed()
         compose.onNodeWithText("To do").performClick()
-        compose.onNodeWithText("sow seeds").assertDoesNotExist()
-        compose.onNodeWithText("prune").assertDoesNotExist() // the sub-heading's section folds too
-        compose.onNodeWithText("turned compost").assertIsDisplayed()
+        compose.onNodeWithText("draft the quay scene").assertDoesNotExist()
+        compose.onNodeWithText("revise").assertDoesNotExist() // the sub-heading's section folds too
+        compose.onNodeWithText("cut the prologue").assertIsDisplayed()
         compose.onNodeWithText("To do").performClick()
-        compose.onNodeWithText("prune").assertIsDisplayed()
+        compose.onNodeWithText("revise").assertIsDisplayed()
     }
 }

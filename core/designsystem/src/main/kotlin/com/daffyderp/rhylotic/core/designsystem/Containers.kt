@@ -90,7 +90,9 @@ fun RhyScaffold(
 ) {
     val p = Rhy.palette
     Scaffold(
-        modifier = modifier.background(p.canvas).paperGrain(p),
+        // Inside a frame that already painted the canvas (a place on a wide screen), don't paint a
+        // second one: its grain and lamp glow would stop in a hard edge at the column's sides.
+        modifier = if (LocalCanvasPainted.current) modifier else modifier.background(p.canvas).paperGrain(p),
         topBar = topBar,
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
@@ -101,6 +103,9 @@ fun RhyScaffold(
         content = content,
     )
 }
+
+/** True inside a frame that painted the canvas (paper, grain, lamp glow) itself; RhyScaffold then paints none. */
+val LocalCanvasPainted = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** A screen's top bar: a Literata title over the canvas, bare icons, no container. */
 @OptIn(ExperimentalMaterial3Api::class)

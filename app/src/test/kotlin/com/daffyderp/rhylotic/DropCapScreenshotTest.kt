@@ -21,8 +21,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The reading view's opening: a three-line drop cap in each reading font, theme and text size,
- * and the title heading shown once. Images go to app/build/outputs/roborazzi/DropCap/.
+ * The reading view's opening: a three-line drop cap in each reading font, theme and text size (a
+ * raised initial where the column beside a cap would be too narrow), and the title heading shown once. Images go to app/build/outputs/roborazzi/DropCap/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -37,25 +37,25 @@ class DropCapScreenshotTest {
 
     /** A chapter opening; the body repeats the title as its first heading, as imported notes often do. */
     private val chapter = """
-        # The north bed
+        # The crossing
 
-        Moved the foxgloves to the shade by the wall this morning, six of them from the seed swap, staked against the wind that comes over the field in March. The soil there is heavy, so each hole got a spadeful of grit and a little leaf mould before planting. See [[Seed list]] for what is left to sow.
+        Mara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail while the harbour lights went out one by one behind her. The deck was wet, so she kept to the lee of the wheelhouse until the bell rang for the open water. See [[Character notes]] for who else was aboard.
 
-        By noon the light had gone round to the gate and the bed was in shadow again, which is what they want. Next year the sweet peas go on the south fence instead.
+        By midnight the wind had gone round to the east and the boat was pitching again, which is what the old pilots warned her about. Next draft, Tom Calloway meets her on the quay instead.
 
         ## To do
-        - [ ] Order *Digitalis* seed
-        - [ ] Mend the gate
+        - [ ] Rename *Calloway* in chapter 2
+        - [ ] Check the March tide tables
     """.trimIndent()
 
-    private val quoted = chapter.replace("Moved the foxgloves", "\u201CMove the foxgloves,\u201D she said, so I moved the foxgloves")
+    private val quoted = chapter.replace("Mara took the night ferry", "\u201CTake the night ferry,\u201D he said, so Mara took the night ferry")
 
-    private val short = "# The north bed\n\nMoved the foxgloves to the shade.\n\nThe rest of the bed stays as it is until the frost has passed and the soil is dry enough to work."
+    private val short = "# The crossing\n\nMara took the night ferry.\n\nThe rest of the chapter stays as it is until the island scenes are drafted and the timeline is fixed."
 
     private fun shoot(name: String, size: Size, theme: ThemeChoice = ThemeChoice.LIGHT, font: FontChoice = FontChoice.SERIF, scale: Float = 1f, body: String = chapter) {
         RuntimeEnvironment.setQualifiers(size.qualifiers)
         RuntimeEnvironment.setFontScale(scale)
-        val state = SampleData.editorFormatted.copy(title = "The north bed", body = body)
+        val state = SampleData.editorFormatted.copy(title = "The crossing", body = body)
         captureRoboImage("build/outputs/roborazzi/DropCap/$name.png") {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 RhyloticTheme(theme = theme, font = font) {
@@ -88,19 +88,34 @@ class DropCapScreenshotTest {
         shoot("smallphone-light-serif-2.0", Size.SmallPhone, scale = 2f)
         shoot("smallphone-ink-sans-2.0", Size.SmallPhone, ThemeChoice.DARK, FontChoice.SANS, scale = 2f)
         shoot("phone-light-mono-2.0", Size.Phone, font = FontChoice.MONO, scale = 2f)
-        // Room for a real line beside the cap only on a wide page: phones set the paragraph plainly.
+        // Room for a real line beside the cap only on a wide page: phones open with a raised initial.
         shoot("phone-light-serif-2.0", Size.Phone, scale = 2f)
+        shoot("phone-ink-serif-2.0", Size.Phone, ThemeChoice.DARK, scale = 2f)
+        shoot("phone-night-serif-2.0", Size.Phone, ThemeChoice.NIGHT, scale = 2f)
+        // A raised initial's quote: inline at the initial's size where the margin can't take it.
+        shoot("smallphone-night-serif-quote-2.0", Size.SmallPhone, ThemeChoice.NIGHT, scale = 2f, body = quoted)
+        shoot("smallphone-light-mono-quote-2.0", Size.SmallPhone, font = FontChoice.MONO, scale = 2f, body = quoted)
         shoot("tablet-light-serif-2.0", Size.Tablet, scale = 2f)
     }
 
+    /** A chapter opening with an epigraph: its large mark top-aligned with line 1's capitals. */
+    private val epigraph = chapter.replace("# The north bed\n\n", "# The north bed\n\n> Gardens are not made by singing \u201COh, how beautiful,\u201D and sitting in the shade.\n\n")
+
     @Test fun openingQuoteAndShortParagraph() {
-        // The quote hangs in the margin; the letter keeps the text edge.
+        // A phone's margin can't take a quote at a real size beside the cap: it stands inline at the
+        // text edge, sized to the cap, the letter after it with 2dp or more between their inks.
         shoot("phone-light-serif-quote", Size.Phone, body = quoted)
+        shoot("phone-ink-serif-quote", Size.Phone, ThemeChoice.DARK, body = quoted)
+        shoot("smallphone-light-serif-quote", Size.SmallPhone, body = quoted)
         shoot("phone-night-serif-quote", Size.Phone, ThemeChoice.NIGHT, body = quoted)
         shoot("phone-light-sans-quote", Size.Phone, font = FontChoice.SANS, body = quoted)
         shoot("phone-light-mono-quote", Size.Phone, font = FontChoice.MONO, body = quoted)
         shoot("phone-light-serif-quote-1.3", Size.Phone, scale = 1.3f, body = quoted)
         shoot("tablet-light-serif-quote", Size.Tablet, body = quoted)
         shoot("phone-light-serif-short", Size.Phone, body = short)
+        shoot("phone-night-mono-quote", Size.Phone, ThemeChoice.NIGHT, font = FontChoice.MONO, body = quoted)
+        shoot("tablet-light-sans-quote", Size.Tablet, font = FontChoice.SANS, body = quoted)
+        shoot("phone-light-serif-epigraph", Size.Phone, body = epigraph)
+        shoot("phone-night-serif-epigraph-2.0", Size.Phone, ThemeChoice.NIGHT, scale = 2f, body = epigraph)
     }
 }
