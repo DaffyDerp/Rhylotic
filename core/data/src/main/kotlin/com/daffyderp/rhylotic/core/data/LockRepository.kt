@@ -98,7 +98,20 @@ class LockRepository(private val db: RhyloticDatabase, private val notes: NotesR
         db.pendingRenames().clear(noteId)
         // Comments quote the note's words, so they would leak what the lock hides.
         db.comments().deleteFor(noteId)
+        scrubDisk()
         return true
+    }
+
+    /**
+     * The words a lock just hid must not stay readable in the file: the full-text index keeps old
+     * entries in segments until they are merged, and the write-ahead log keeps old pages until a
+     * checkpoint. Merge the index, then copy the log in and empty it (freed pages are zeroed:
+     * secure_delete is on, see RhyloticDatabase.Scrub).
+     */
+    private suspend fun scrubDisk() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val w = db.openHelper.writableDatabase
+        runCatching { w.execSQL("INSERT INTO notes_fts(notes_fts) VALUES('optimize')") }
+        runCatching { w.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() } }
     }
 
     suspend fun read(noteId: String): NoteVault.Locked? {

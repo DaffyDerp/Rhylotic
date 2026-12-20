@@ -33,13 +33,25 @@ abstract class RhyloticDatabase : RoomDatabase() {
         fun create(context: Context): RhyloticDatabase =
             Room.databaseBuilder(context, RhyloticDatabase::class.java, "rhylotic.db")
                 .addMigrations(*Migrations.ALL)
+                .addCallback(Scrub)
                 .build()
+
+        /**
+         * Deleted text is overwritten on disk, not just unlinked: a locked note's earlier words must
+         * not linger in freed pages of the file.
+         */
+        object Scrub : RoomDatabase.Callback() {
+            override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+            }
+        }
 
         /** For tests: an in-memory database, optionally running all queries on [executor] (e.g. a test dispatcher). */
         fun inMemory(context: Context, executor: java.util.concurrent.Executor? = null): RhyloticDatabase =
             Room.inMemoryDatabaseBuilder(context, RhyloticDatabase::class.java)
                 .allowMainThreadQueries()
                 .apply { if (executor != null) { setQueryExecutor(executor); setTransactionExecutor(executor) } }
+                .addCallback(Scrub)
                 .build()
     }
 }
