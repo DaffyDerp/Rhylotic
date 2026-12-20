@@ -17,6 +17,16 @@ class LockRepositoryTest : RepoTestBase() {
     @get:Rule val tmp = TemporaryFolder()
     private val locks by lazy { LockRepository(db, repo, VaultStore(tmp.newFile("vault.json").also { it.delete() }), iterations = 1_000) }
 
+    @Test fun onlyNotesWithoutALockMayKeepAnUndoHistory() = runBlocking {
+        val open = repo.createNote(title = "Open", body = "plain")
+        val trashed = repo.createNote(title = "Gone", body = "can come back")
+        repo.trash(trashed)
+        val secret = repo.createNote(title = "Secret", body = "sapphire")
+        locks.setUp("moss".toCharArray())
+        assertTrue(locks.lock(secret, hideTitle = false))
+        assertEquals(setOf(open, trashed), repo.unlockedIds().toSet())
+    }
+
     @Test fun lockedTextIsNowhereButThePayload() = runBlocking {
         val id = repo.createNote(title = "Diary", body = "The paring knife is #private and see [[Seed list]], sapphire")
         repo.saveEdit(repo.getNote(id)!!.copy(body = "sapphire, older version kept in history"), now = 10_000_000)

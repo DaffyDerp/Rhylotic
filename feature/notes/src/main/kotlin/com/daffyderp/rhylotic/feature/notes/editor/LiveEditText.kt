@@ -30,6 +30,15 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** Called after every change with the text and selection. */
     var onChange: ((text: String, selStart: Int, selEnd: Int) -> Unit)? = null
+
+    /**
+     * The edits made since the last [onChange] (in order, each in the text as it was then), taken
+     * by whoever handles the change: so marks kept outside the view (find's highlights) can move
+     * with the text without comparing whole notes. Changes the view is told to make from outside
+     * ([replaceWith], [setMarkdown]) are not reported; their maker knows what changed.
+     */
+    fun takeEdits(): List<TextEdit> = if (edits.isEmpty()) emptyList() else edits.toList().also { edits.clear() }
+    private val edits = ArrayList<TextEdit>()
     /** Called when a link off the cursor line is tapped: the wiki-link target or URL. */
     var onLinkTap: ((target: String, wiki: Boolean) -> Unit)? = null
     /** Keyboard shortcuts this view doesn't handle itself (Ctrl+P, Ctrl+N…); return true if consumed. */
@@ -47,7 +56,7 @@ class LiveEditText(context: Context) : EditText(context) {
         if (t == null || loader == null) null else {
             val bmp = imageCache.get(img.target) ?: loader(img.target)?.also { imageCache.put(img.target, it) }
             val page = ((if (width > 0) width else resources.displayMetrics.widthPixels) - totalPaddingLeft - totalPaddingRight).coerceAtLeast(1)
-            ImageBlockSpan(bmp, img.caption, (img.width ?: 100) / 100f, page, t.inkSoft, t.inkFaint, t.face(400, true, LiveTheme.Role.Body), t.textSize)
+            ImageBlockSpan(bmp, img.caption, (img.width ?: 100) / 100f, page, t.inkSoft, t.inkFaint, t.face(400, true, LiveTheme.Role.Body), t.textSize, spacing = lineSpacingMultiplier, brightness = t.imageBrightness)
         }
     }
 
@@ -93,6 +102,16 @@ class LiveEditText(context: Context) : EditText(context) {
     /** Smart quotes, dashes and the ellipsis as you type. */
     var smartTypography = true
 
+    /**
+     * The note's title. An opening heading that repeats it (`# The crossing` under "The crossing")
+     * is folded to a quiet echo off the cursor line, as Read leaves it out; the text is unchanged.
+     */
+    var title: String? = null
+        set(value) { if (field != value) { field = value; if (theme != null) refreshEcho() } }
+
+    /** The line folded as the title's echo, or -1. */
+    private var echoLine = -1
+
     private val parsed = LiveMarkdown.Incremental()
     /**
      * The lines that carry live-preview spans: a window around what is on screen. Every span on a
@@ -111,6 +130,8 @@ class LiveEditText(context: Context) : EditText(context) {
     /** The last smart replacement, so a backspace right after it can take it back. */
     private var lastSmart: Pair<Int, String>? = null
     private var matches: List<IntRange> = emptyList()
+    /** Edits since the last restyle, to move find's highlights by. */
+    private val matchEdits = ArrayList<TextEdit>()
     /** Find and focus spans currently on the text, removed directly rather than searched for. */
     private val overlays = ArrayList<Any>()
     private val matchSpans = ArrayList<Any>()
@@ -145,10 +166,12 @@ class LiveEditText(context: Context) : EditText(context) {
         }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
+                snapshot = null
                 removedBefore = s.subSequence(start, start + count).toString()
                 selBefore = selectionStart.coerceAtLeast(0)
             }
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+                snapshot = null
                 val inserted = s.subSequence(start, start + count).toString()
                 // Keyboards re-send the whole word while composing; record only what really changed.
                 var p = 0
@@ -159,6 +182,10 @@ class LiveEditText(context: Context) : EditText(context) {
                 val ins = inserted.substring(p, inserted.length - q)
                 val at = start + p
                 lastEdit = Triple(at, rem, ins)
+                if (rem.isNotEmpty() || ins.isNotEmpty()) {
+                    edits += TextEdit(at, rem.length, ins.length)
+                    matchEdits += TextEdit(at, rem.length, ins.length)
+                }
                 if (!applyingHistory) history.record(at, rem, ins, selBefore, at + ins.length, System.currentTimeMillis())
                 if (internal > 0 || applyingHistory) return
                 val smart = lastSmart
@@ -187,12 +214,13 @@ class LiveEditText(context: Context) : EditText(context) {
             override fun afterTextChanged(s: Editable) {
                 android.os.Trace.beginSection("live.afterTextChanged")
                 try { afterChange(s) } finally { android.os.Trace.endSection() }
+                linesMoved()
             }
             fun afterChange(s: Editable) {
                 pending?.let { p -> pending = null; internal++; try { p() } finally { internal-- } }
                 if (internal > 0) return
                 reparse()
-                onChange?.invoke(s.toString(), selectionStart, selectionEnd)
+                onChange?.invoke(textString(), selectionStart, selectionEnd)
             }
         })
     }
@@ -216,6 +244,18 @@ class LiveEditText(context: Context) : EditText(context) {
         }
     }
 
+    /** The text as a String, copied once per change (a long note is not copied again for every reader). */
+    private var snapshot: String? = null
+
+    /**
+     * The text now as a String. The copy is made once after each change and shared: a keystroke in
+     * a 100,000-word note copies the text once, not once per listener, cursor move or recomposition.
+     */
+    fun textString(): String {
+        snapshot?.let { if (it.length == length()) return it }
+        return text.toString().also { snapshot = it }
+    }
+
     /** Replaces [start, end) with [text] and moves the cursor, as one recorded edit. */
     private fun edit(start: Int, end: Int, text: String, cursor: Int) {
         val e = editableText ?: return
@@ -232,6 +272,8 @@ class LiveEditText(context: Context) : EditText(context) {
         applyingHistory = true
         internal++
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
+        // A new text altogether: nothing to carry marks through.
+        edits.clear(); matchEdits.clear()
         setSelection(a, b)
         overlays.clear()
         updateFocus()
@@ -245,9 +287,11 @@ class LiveEditText(context: Context) : EditText(context) {
         cursorLines = if (parsed.lineCount == 0 || (!hasFocus() && !isFocusedForStyling)) IntRange.EMPTY else parsed.lineAt(minOf(a, b))..parsed.lineAt(maxOf(a, b))
         val centre = if (parsed.lineCount == 0) 0 else parsed.lineAt(a)
         window = windowAround(centre, centre)
+        echoLine = titleEchoLine()
         for (k in window) {
-            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan)
+            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine)
         }
+        if (!window.isEmpty()) gridTables(out, window, t)
         return out
     }
 
@@ -256,7 +300,8 @@ class LiveEditText(context: Context) : EditText(context) {
      * is one undo step and the rest of the text keeps its spans and scroll position.
      */
     fun replaceWith(target: String, selStart: Int, selEnd: Int = selStart) {
-        val cur = text.toString()
+        edits.clear()
+        val cur = textString()
         if (cur == target) { setSelection(selStart.coerceIn(0, cur.length), selEnd.coerceIn(0, cur.length)); return }
         var p = 0
         while (p < cur.length && p < target.length && cur[p] == target[p]) p++
@@ -266,15 +311,15 @@ class LiveEditText(context: Context) : EditText(context) {
         setSelection(selStart.coerceIn(0, target.length), selEnd.coerceIn(0, target.length))
     }
 
-    fun undo(): Boolean = applyHistory(history.undo(text.toString(), System.currentTimeMillis()))
-    fun redo(): Boolean = applyHistory(history.redo(text.toString(), System.currentTimeMillis()))
+    fun undo(): Boolean = applyHistory(history.undo(textString(), System.currentTimeMillis()))
+    fun redo(): Boolean = applyHistory(history.redo(textString(), System.currentTimeMillis()))
 
     private fun applyHistory(r: Pair<String, Int>?): Boolean {
         r ?: return false
         applyingHistory = true
         try { replaceWith(r.first, r.second) } finally { applyingHistory = false }
         reparse()
-        onChange?.invoke(text.toString(), selectionStart, selectionEnd)
+        onChange?.invoke(textString(), selectionStart, selectionEnd)
         return true
     }
 
@@ -288,7 +333,10 @@ class LiveEditText(context: Context) : EditText(context) {
             val k = parsed.lineAt(edit.first)
             Triple(k, parsed.line(k), edit.first - parsed.lineStart(k))
         } else null
-        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(text.toString())
+        val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(textString())
+        val oldEcho = echoLine
+        echoLine = titleEchoLine()
+        if (oldEcho != echoLine) { if (oldEcho >= 0) restyle(oldEcho..oldEcho); if (echoLine >= 0) restyle(echoLine..echoLine) }
         if (!changed.isEmpty()) {
             val onlyMoved = before != null && changed.first == changed.last && changed.first == before.first &&
                 Shift.sameAfterEdit(before.second, parsed.line(before.first), before.third, edit!!.second.length, edit.third.length)
@@ -297,7 +345,13 @@ class LiveEditText(context: Context) : EditText(context) {
         // Lines added or removed move the window's lines; keep it anchored and covering the cursor.
         if (!window.isEmpty()) window = window.first.coerceAtMost(parsed.lineCount - 1).coerceAtLeast(0)..window.last.coerceAtMost(parsed.lineCount - 1)
         refreshCursorLines(force = false)
-        if (matches.isNotEmpty()) setMatches(emptyList(), -1)
+        // Find's highlights move with the edit (those it touched go) until the next result arrives.
+        if (matches.isNotEmpty() && matchEdits.isNotEmpty()) {
+            var moved = matches
+            for (e in matchEdits) moved = com.daffyderp.rhylotic.core.model.TextFind.shifted(moved, e.at, e.removed, e.inserted)
+            setMatches(moved, currentMatch.takeIf { it < moved.size } ?: -1)
+        }
+        matchEdits.clear()
         updateFocus()
         if (parsed.lineCount > 2 * WINDOW_MARGIN) post { followViewport() } else followViewport()
     }
@@ -307,7 +361,7 @@ class LiveEditText(context: Context) : EditText(context) {
         val e = editableText ?: return
         if (e.isEmpty() && parsed.lineCount <= 1) { parsed.update(""); return }
         val a = selectionStart.coerceAtLeast(0); val b = selectionEnd.coerceAtLeast(0); val y = viewportTop
-        val styled = styledCopy(e.toString(), a, b)
+        val styled = styledCopy(textString(), a, b)
         applyingHistory = true
         internal++
         try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
@@ -315,6 +369,7 @@ class LiveEditText(context: Context) : EditText(context) {
         scrollViewportTo(y)
         overlays.clear()
         updateFocus()
+        linesMoved()
     }
 
     private fun blockKind(k: Int): Kind? = if (k !in 0 until parsed.lineCount) null
@@ -367,15 +422,74 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun restyle(lines: IntRange) {
         val t = theme ?: return
         val s = editableText as? Spannable ?: return
-        for (k in lines) {
+        if (lines.isEmpty()) return
+        // A table is laid out as a whole (its columns depend on every row), so a row restyles its table.
+        var first = lines.first; var last = lines.last
+        if (isTableRow(first)) while (isTableRow(first - 1)) first--
+        if (isTableRow(last)) while (isTableRow(last + 1)) last++
+        val all = first..last
+        for (k in all) {
             if (k !in 0 until parsed.lineCount || k !in window) continue
             val o = parsed.lineStart(k)
             val len = parsed.lineText(k).length
             if (o + len > s.length) continue
             LiveStyler.clear(s, o, o + len)
-            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan)
+            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine)
+        }
+        gridTables(s, all, t)
+    }
+
+    private fun isTableRow(k: Int): Boolean = k in 0 until parsed.lineCount && parsed.line(k).spans.any { it.kind == Kind.TableRow }
+
+    /** Draws each whole table among [lines] (in the styled window) as a grid; see [LiveTables]. */
+    private fun gridTables(s: Spannable, lines: IntRange, t: LiveTheme) {
+        var k = maxOf(lines.first, window.first)
+        val last = minOf(lines.last, window.last, parsed.lineCount - 1)
+        while (k <= last) {
+            if (!isTableRow(k)) { k++; continue }
+            var e = k
+            while (e + 1 <= window.last && isTableRow(e + 1)) e++
+            val rows = (k..e).mapNotNull { j ->
+                val o = parsed.lineStart(j); val len = parsed.lineText(j).length
+                if (o + len > s.length) null else LiveTables.Row(o, len, j in cursorLines)
+            }
+            LiveTables.apply(s, rows, t, pageWidth())
+            k = e + 1
         }
     }
+
+    /** The width text is set in, in px (before layout: the screen's, less the padding). */
+    private fun pageWidth(): Int = ((if (width > 0) width else resources.displayMetrics.widthPixels) - totalPaddingLeft - totalPaddingRight).coerceAtLeast(1)
+
+    /**
+     * The first line of the body (after front matter and blank lines) if it is a heading that
+     * repeats [title], else -1. Front matter is looked through only so far, so a stray `---`
+     * opening a long note costs nothing per keystroke.
+     */
+    private fun titleEchoLine(): Int {
+        val t = title?.takeIf { it.isNotBlank() } ?: return -1
+        val n = parsed.lineCount
+        if (n == 0) return -1
+        var k = 0
+        if (parsed.lineText(0).trim() == "---") {
+            val close = (1 until minOf(n, 60)).firstOrNull { parsed.lineText(it).trim() == "---" } ?: return -1
+            k = close + 1
+        }
+        while (k < n && k < 80 && parsed.lineText(k).isBlank()) k++
+        if (k >= n) return -1
+        val h = parsed.line(k).spans.firstOrNull { it.kind == Kind.Heading } ?: return -1
+        val text = parsed.lineText(k)
+        return if (com.daffyderp.rhylotic.feature.notes.repeatsTitle(text.substring(h.start.coerceIn(0, text.length)), t)) k else -1
+    }
+
+    private fun refreshEcho() {
+        val old = echoLine
+        echoLine = titleEchoLine()
+        if (old != echoLine) { if (old >= 0) restyle(old..old); if (echoLine >= 0) restyle(echoLine..echoLine) }
+    }
+
+    /** For tests: the line folded as the title's echo, or -1. */
+    internal val titleEchoLineForTest: Int get() = echoLine
 
     private fun cursorLineRange(): IntRange {
         if (parsed.lineCount == 0 || !hasFocus() && !isFocusedForStyling) return IntRange.EMPTY
@@ -402,7 +516,7 @@ class LiveEditText(context: Context) : EditText(context) {
         refreshCursorLines(force = false)
         updateFocus()
         if (typewriter) keepCursorCentred(animate = true)
-        onChange?.invoke(text.toString(), selStart, selEnd)
+        onChange?.invoke(textString(), selStart, selEnd)
     }
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
@@ -446,6 +560,40 @@ class LiveEditText(context: Context) : EditText(context) {
         for ((_, r) in list) if (r.last < s.length) CommentSpan(t.comment).also { c -> commentSpans += c; s.setSpan(c, r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         invalidate()
     }
+
+    private var roomSpan: RoomBelowSpan? = null
+
+    /**
+     * Keeps [px] of room under the paragraph holding [at] (null: none), for a row of controls the
+     * parent draws there ([roomTop]); the room moves with the text as it is edited.
+     */
+    fun setRoomBelow(at: Int?, px: Int) {
+        val s = editableText ?: return
+        val old = roomSpan
+        if (at == null || px <= 0 || at > s.length) {
+            if (old != null) { s.removeSpan(old); roomSpan = null }
+            return
+        }
+        val a = if (at == 0) 0 else s.lastIndexOf('\n', at - 1) + 1
+        val b = s.indexOf('\n', at).let { if (it < 0) s.length else it }
+        if (old != null && old.px == px && s.getSpanStart(old) == a && s.getSpanEnd(old) == b) return
+        if (old != null) s.removeSpan(old)
+        if (b <= a) { roomSpan = null; return }
+        roomSpan = RoomBelowSpan(px, lineSpacingMultiplier).also { s.setSpan(it, a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+    }
+
+    /** The top of the room kept by [setRoomBelow], in this view's coordinates; null when there is none. */
+    fun roomTop(): Int? {
+        val span = roomSpan ?: return null
+        val l = layout ?: return null
+        val s = editableText ?: return null
+        val end = s.getSpanEnd(span).takeIf { it > 0 } ?: return null
+        val line = l.getLineForOffset(end - 1)
+        return l.getLineBottom(line) - span.px + totalPaddingTop
+    }
+
+    /** For tests: where find's highlights are painted now. */
+    val shownMatches: List<IntRange> get() = editableText?.let { e -> matchSpans.map { e.getSpanStart(it) until e.getSpanEnd(it) } } ?: emptyList()
 
     /** For tests: the comments shown. */
     val shownComments: List<Pair<Long, IntRange>> get() = comments
@@ -499,6 +647,38 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     // ----- scrolling -----
+
+    /**
+     * Pictures and tables are fitted to the page: drawn before the first layout they took the
+     * screen's width, so on a tablet's reading column pictures ran past the edge and tables were
+     * set to a guessed width. A new width redraws them to fit.
+     */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w == oldw) return
+        val e = editableText ?: return
+        if (e.getSpans(0, e.length, ImageBlockSpan::class.java).isNotEmpty()) { post { restyle(window); linesMoved() }; return }
+        if (theme != null && !window.isEmpty()) {
+            val tables = window.filter { isTableRow(it) }
+            if (tables.isNotEmpty()) post { restyle(tables.first()..tables.last()) }
+        }
+    }
+
+    /**
+     * Called (posted, once laid out) when lines may have moved: an edit, a restyle, a new width. For
+     * a row the parent lays over the text at a line ([roomTop]); a frame's pre-draw also covers it.
+     */
+    var onLinesMoved: (() -> Unit)? = null
+    private fun linesMoved() { onLinesMoved?.let { post(it) } }
+
+    /**
+     * In a scroll host the text is as tall as its lines and never scrolls itself: the host does.
+     * (A line growing under the cursor, as when room opens under it, could otherwise leave the
+     * text scrolled inside itself, sliding its first lines under the header.)
+     */
+    override fun scrollTo(x: Int, y: Int) {
+        if (scrollHost != null) super.scrollTo(0, 0) else super.scrollTo(x, y)
+    }
 
     override fun bringPointIntoView(offset: Int): Boolean {
         if (typewriter) { keepCursorCentred(animate = true); return true }
@@ -642,3 +822,6 @@ class LiveEditText(context: Context) : EditText(context) {
         val attached: MutableSet<LiveEditText> = java.util.Collections.synchronizedSet(LinkedHashSet())
     }
 }
+
+/** One change to the text: [removed] characters at [at] replaced by [inserted] ones. */
+data class TextEdit(val at: Int, val removed: Int, val inserted: Int)

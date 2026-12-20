@@ -16,6 +16,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyFeatures
 import com.daffyderp.rhylotic.core.designsystem.RhyFonts
@@ -26,13 +32,20 @@ import com.daffyderp.rhylotic.core.designsystem.RhyFonts
  * font the person chose.
  *
  * [historyKey] names the note: its undo history is loaded from [loadHistory] when it changes and
- * handed to [saveHistory] when the editor leaves, so undo survives closing the app.
+ * handed to [saveHistory] (on a background thread) when the app is stopped and when the editor
+ * leaves, so undo survives closing the app, even by swiping it away.
  */
 @Composable
 fun LiveMarkdownEditor(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Called just before [onValueChange] when the text changed in the view (typing, undo): the
+     * edits that made the new text from the old one, in order, and the new text. Lets marks kept
+     * outside (find's highlights) move with the text without comparing whole notes.
+     */
+    onEdits: ((edits: List<TextEdit>, text: String) -> Unit)? = null,
     hint: String = "",
     focusMode: Boolean = false,
     typewriter: Boolean = false,
@@ -57,10 +70,20 @@ fun LiveMarkdownEditor(
      * scroll container as the text, so the two move together in the same frame.
      */
     header: (@Composable () -> Unit)? = null,
+    /**
+     * A row of controls attached under the line holding this offset (the picture size picker on an
+     * image line), null for none. The text makes room for it, so it covers no words, and it scrolls
+     * with the text in the same frame. Needs a [header] (the shared scroll container).
+     */
+    accessoryAt: Int? = null,
+    accessory: (@Composable () -> Unit)? = null,
+    /** The note's title: an opening heading that repeats it is folded off the cursor line. */
+    title: String? = null,
     onView: (LiveEditText) -> Unit = {},
 ) {
     val theme = rememberLiveTheme()
     val latestChange = rememberUpdatedState(onValueChange)
+    val latestEdits = rememberUpdatedState(onEdits)
     val latestValue = rememberUpdatedState(value)
     val latestLink = rememberUpdatedState(onLinkTap)
     val latestShortcut = rememberUpdatedState(onShortcut)
@@ -69,6 +92,8 @@ fun LiveMarkdownEditor(
     val latestSave = rememberUpdatedState(saveHistory)
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
+    val latestAccessory = rememberUpdatedState(accessory)
+    val accessoryHolder = remember { arrayOfNulls<android.view.View>(1) }
     val parentComposition = androidx.compose.runtime.rememberCompositionContext()
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -85,9 +110,13 @@ fun LiveMarkdownEditor(
                 v.hint = hint
                 // Before the first styling pass, so image lines are drawn as pictures from the start.
                 v.imageLoader = loadImage
+                v.title = title
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
                     val cur = latestValue.value
+                    // Taken at every change, so edits made from outside never linger into the next one.
+                    val edits = v.takeEdits()
+                    if (cur.text != text && edits.isNotEmpty()) latestEdits.value?.invoke(edits, text)
                     if (cur.text != text || cur.selection.start != a || cur.selection.end != b) {
                         latestChange.value(TextFieldValue(text, TextRange(a.coerceAtLeast(0), b.coerceAtLeast(0))))
                     }
@@ -107,7 +136,33 @@ fun LiveMarkdownEditor(
                 setContent { latestHeader.value?.invoke() }
             }
             column.addView(headerView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-            column.addView(v, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            // The text, with the attached row (if any) laid over the room it keeps under its line.
+            val page = android.widget.FrameLayout(ctx)
+            page.addView(v, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            val accessoryView = androidx.compose.ui.platform.ComposeView(ctx).apply {
+                setParentCompositionContext(parentComposition)
+                setContent { latestAccessory.value?.invoke() }
+                visibility = android.view.View.GONE
+            }
+            page.addView(accessoryView, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
+            accessoryHolder[0] = accessoryView
+            // Its height is the room the text keeps; where the line is decides where it sits.
+            fun place() {
+                if (accessoryView.visibility != android.view.View.VISIBLE) return
+                val top = v.roomTop() ?: return
+                if (accessoryView.translationY != top.toFloat()) accessoryView.translationY = top.toFloat()
+            }
+            accessoryView.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                if (accessoryView.visibility == android.view.View.VISIBLE) {
+                    val at = accessoryView.tag as? Int
+                    v.setRoomBelow(at, bottom - top)
+                    place()
+                }
+            }
+            v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+            v.viewTreeObserver.addOnPreDrawListener { place(); true }
+            v.onLinesMoved = { place() }
+            column.addView(page, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             scroll.addView(column, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             v.scrollHost = scroll
             scroll.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> v.onViewportScrolled() })
@@ -120,7 +175,8 @@ fun LiveMarkdownEditor(
             if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
             v.focusMode = focusMode
             v.typewriter = typewriter
-            val cur = v.text.toString()
+            v.title = title
+            val cur = v.textString()
             // Changes made outside the view (toolbar commands, templates, find and replace) arrive
             // as a new value: apply them as a minimal replacement so they are one undo step.
             if (cur != value.text) v.replaceWith(value.text, value.selection.start, value.selection.end)
@@ -130,18 +186,52 @@ fun LiveMarkdownEditor(
             v.setMatches(matches, currentMatch)
             v.onCommentRequest = latestCommentRequest.value?.let { { latestCommentRequest.value?.invoke() } }
             v.setComments(comments)
+            accessoryHolder[0]?.let { av ->
+                val at = if (accessory != null) accessoryAt?.takeIf { it in 0..v.text.length } else null
+                av.tag = at
+                if (at == null) {
+                    av.visibility = android.view.View.GONE
+                    v.setRoomBelow(null, 0)
+                } else {
+                    av.visibility = android.view.View.VISIBLE
+                    if (av.height > 0) v.setRoomBelow(at, av.height)
+                    v.roomTop()?.let { av.translationY = it.toFloat() }
+                }
+            }
         },
     )
     LaunchedEffect(historyKey) {
         val k = historyKey ?: return@LaunchedEffect
-        holder[0]?.let { v -> v.history = loadHistory(k, v.text.toString()) }
+        holder[0]?.let { v -> v.history = loadHistory(k, v.textString()) }
     }
+    val latestKey = rememberUpdatedState(historyKey)
+    /**
+     * Hands a copy of the history, with the text it belongs to, to [saveHistory] off the main
+     * thread. Only when that text is the value the screen has (and so the body it saves): history
+     * saved against any other text would be thrown away on load.
+     */
+    fun persistHistory(k: String) {
+        val v = holder[0] ?: return
+        val text = v.textString()
+        if (text != latestValue.value.text) return
+        val history = v.history.copy()
+        val save = latestSave.value
+        HistoryWrites.scope.launch { save(k, history, text) }
+    }
+    // Swiping the app away from recents kills it without disposing anything: ON_STOP is the last
+    // sure moment, and the screen saves the body then too, so the two always match.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { latestKey.value?.let(::persistHistory) }
     DisposableEffect(historyKey) {
-        onDispose {
-            val k = historyKey ?: return@onDispose
-            holder[0]?.let { v -> latestSave.value(k, v.history, v.text.toString()) }
-        }
+        onDispose { historyKey?.let(::persistHistory) }
     }
+}
+
+/**
+ * Undo histories are written one at a time, in order, off the main thread, and outlive the screen
+ * that asked. Public only so tests can hold the queue (to land a write after a lock, say).
+ */
+object HistoryWrites {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 }
 
 /** Builds the editor's theme from the current Rhylotic palette, reading style and font choice. */
@@ -175,6 +265,7 @@ fun rememberLiveTheme(): LiveTheme {
             textSize = textPx, lineHeight = lineHeight,
             face = ::face,
             fontFeatures = RhyFeatures.READING,
+            imageBrightness = p.imageBrightness,
         )
     }
 }

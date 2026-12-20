@@ -17,6 +17,26 @@ class CommentAnchorTest {
         assertEquals(after.indexOf("quiet field") until after.indexOf("quiet field") + 11, CommentAnchor.locate(after, "quiet field", before.indexOf("quiet field")))
     }
 
+    @Test fun theNearbySearchFindsWhatTheWholeTextSearchFinds() {
+        val r = java.util.Random(7)
+        repeat(3_000) {
+            val text = buildString { repeat(r.nextInt(12_000)) { append("ab c".random(kotlin.random.Random(r.nextLong()))) } }
+            val quote = buildString { repeat(1 + r.nextInt(3)) { append("abc".random(kotlin.random.Random(r.nextLong()))) } }
+            val hint = r.nextInt(text.length + 40) - 20
+            assertEquals("hint $hint in ${text.length}", CommentAnchor.everywhere(text, quote, hint), CommentAnchor.locate(text, quote, hint))
+        }
+    }
+
+    @Test fun wordsNearTheirPlaceAreFoundWithoutReadingTheWholeNote() {
+        // A 100k-word note with the comment's words near its start: found by looking around the hint.
+        val note = "The quiet field. " + "words ".repeat(100_000) + "The quiet field."
+        assertEquals(4 until 15, CommentAnchor.locate(note, "quiet field", 6))
+        val start = System.nanoTime()
+        repeat(1_000) { CommentAnchor.locate(note, "quiet field", 6) }
+        val perCall = (System.nanoTime() - start) / 1_000
+        assert(perCall < 200_000) { "each look took ${perCall / 1000} µs" }
+    }
+
     @Test fun rewrittenWordsDetach() {
         assertNull(CommentAnchor.locate("Entirely new text.", "quiet field", 10))
         assertNull(CommentAnchor.locate("anything", "", 0))

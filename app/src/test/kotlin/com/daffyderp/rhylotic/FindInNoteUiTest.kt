@@ -27,13 +27,13 @@ class FindInNoteUiTest {
         assertTrue("sample needs several matches", n >= 3)
         compose.setContent { RhyloticTheme { EditorContent(state, emptyList(), emptyList(), EditorActions(), initialFind = "") } }
         compose.onNodeWithContentDescription("Find in note").performTextReplacement("the")
-        compose.onNodeWithText("of $n", substring = true).assertExists()
+        compose.waitForText("of $n", substring = true)
         compose.onNodeWithContentDescription("Next match").performClick()
         compose.onNodeWithContentDescription("Previous match").performClick()
         compose.onNodeWithContentDescription("Previous match").performClick()
         compose.onNodeWithText("$n of $n").assertExists() // wraps round from the first to the last
         compose.onNodeWithContentDescription("Find in note").performTextReplacement("zzzz")
-        compose.onNodeWithText("No matches").assertExists()
+        compose.waitForText("No matches")
         compose.onNodeWithContentDescription("Close find").performClick()
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Find in note")).fetchSemanticsNodes().isEmpty())
     }
@@ -50,6 +50,6 @@ class FindInNoteUiTest {
         compose.setContent { RhyloticTheme { EditorContent(SampleData.editorFormatted, emptyList(), emptyList(), EditorActions(onFormatted = { formatted = it }), initialFind = "ferry") } }
         compose.waitForIdle()
         org.junit.Assert.assertEquals(false, formatted) // switched to the text, where matches can be marked
-        compose.onNodeWithText("1 of", substring = true).assertExists()
+        compose.waitForText("1 of", substring = true)
     }
 }

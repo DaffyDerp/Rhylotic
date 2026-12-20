@@ -47,7 +47,7 @@ class OutlineUiTest {
         compose.onNodeWithText("5 sections", substring = true).assertExists()
         // Each row counts its whole section, scenes included.
         val two = Outline.headings(doc)[2]
-        compose.onNodeWithContentDescription("${com.daffyderp.rhylotic.core.model.Markdown.wordCount(doc.substring(two.start, two.end))} words").assertExists()
+        compose.onNodeWithText("${com.daffyderp.rhylotic.core.model.Markdown.wordCount(doc.substring(two.start, two.end))}\u00A0words", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("outline-row-3").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         assertEquals(doc.indexOf("## Two.1"), compose.liveEditor().selectionStart)

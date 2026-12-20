@@ -31,9 +31,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import com.daffyderp.rhylotic.core.designsystem.imageFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -209,6 +211,29 @@ internal fun parseBlocks(md: String): List<MdBlock> {
     return out
 }
 
+private val blockRefRe = Regex("""\[\[([^\]|\n#]+#\^[A-Za-z0-9-]+)]]""")
+
+/** "Note › words…" for each unaliased `[[Note#^id]]` in [md] whose paragraph [lookup] finds. */
+internal suspend fun blockRefLabels(md: String, lookup: NoteLookup?): Map<String, String> {
+    lookup ?: return emptyMap()
+    val out = HashMap<String, String>()
+    for (m in blockRefRe.findAll(md)) {
+        val target = m.groupValues[1].trim()
+        if (target in out) continue
+        val title = target.substringBefore("#^").trim()
+        val body = lookup.byTitle(title)?.body ?: continue
+        val words = com.daffyderp.rhylotic.core.model.BlockRefs.block(body, target.substringAfter("#^").trim()) ?: continue
+        out[target] = "$title › ${blockSnippet(words)}"
+    }
+    return out
+}
+
+/** The first few words of a linked paragraph, with an ellipsis if there are more. */
+internal fun blockSnippet(paragraph: String, words: Int = 5): String {
+    val w = com.daffyderp.rhylotic.core.model.Markdown.preview(paragraph, 300).split(Regex("\\s+")).filter { it.isNotBlank() }
+    return if (w.size <= words) w.joinToString(" ") else w.take(words).joinToString(" ").trimEnd(',', ';', ':', '.', '—', '–') + "…"
+}
+
 internal val inlineRe = Regex(
     """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~|==([^=\n]+)==|\[\^([^\]\s]+)](?!:)""",
 )
@@ -224,6 +249,8 @@ internal fun inline(
     markBg: Color = Color.Unspecified,
     /** Footnote label → its number, from [footnoteNumbers]. */
     footnotes: Map<String, Int> = emptyMap(),
+    /** `Note#^id` → "Note › words…", from [blockRefLabels]. */
+    blockLabels: Map<String, String> = emptyMap(),
 ): AnnotatedString = buildAnnotatedString {
     var last = 0
     val linkStyle = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
@@ -235,7 +262,7 @@ internal fun inline(
                 // The whole target goes to the handler (a #heading or #^block anchor included); the
                 // words shown are the alias, or the title with a heading after a ›.
                 val target = g[1].trim()
-                val shown = g[2].ifEmpty { target.substringBefore("#^").replace("#", " › ") }
+                val shown = g[2].ifEmpty { blockLabels[target] ?: target.substringBefore("#^").replace("#", " › ") }
                 withLink(LinkAnnotation.Clickable("wiki:$target", linkStyle) { onWikiLink(target) }) { append(shown) }
             }
             g[4].isNotEmpty() -> {
@@ -280,21 +307,29 @@ internal fun MarkdownView(
     val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
     val rhyType = com.daffyderp.rhylotic.core.designsystem.Rhy.type
     val reading = rhyType.reading.copy(color = pal.ink)
-    // The paragraph that may get the drop cap: the first one, if it opens the note. DropCapParagraph
-    // sets it plainly when it is too short to wrap three lines or doesn't open with a letter.
+    // The paragraph that may get the drop cap: the first one, if it opens the note (after its
+    // heading and any epigraph, as a book chapter's does). DropCapParagraph sets it plainly when it is
+    // too short to wrap three lines or doesn't open with a letter.
     val capIndex = remember(blocks, dropCap) {
         if (!dropCap || embedDepth > 0) -1
         else blocks.indexOfFirst { it is MdBlock.Paragraph }.takeIf { i ->
-            i >= 0 && blocks.take(i).none { it is MdBlock.Paragraph || it is MdBlock.ListItem || it is MdBlock.Quote }
+            i >= 0 && blocks.take(i).none { it is MdBlock.Paragraph || it is MdBlock.ListItem }
         } ?: -1
     }
+    // Quotes before the first paragraph are epigraphs: set smaller, with their attribution apart.
+    val firstParagraph = remember(blocks) { blocks.indexOfFirst { it is MdBlock.Paragraph || it is MdBlock.ListItem }.let { if (it < 0) blocks.size else it } }
     val uri = LocalUriHandler.current
     val attachments = LocalAttachments.current
     val open: (String) -> Unit = { url ->
         if (url.startsWith("att:")) attachments?.open(url.removePrefix("att:")) else runCatching { uri.openUri(url) }
     }
     val noteNumbers = remember(md) { footnoteNumbers(md) }
-    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers)
+    // A block reference reads "Note › words…": the linked paragraph's opening words, looked up.
+    val lookup = LocalNoteLookup.current
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    val firstLabels = remember(md, lookup) { if (inspecting && lookup != null) kotlinx.coroutines.runBlocking { blockRefLabels(md, lookup) } else emptyMap() }
+    val blockLabels by androidx.compose.runtime.produceState(firstLabels, md, lookup) { value = blockRefLabels(md, lookup) }
+    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers, blockLabels = blockLabels)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
     var hideBelow: Int? = null
@@ -363,12 +398,22 @@ internal fun MarkdownView(
                 is MdBlock.Callout -> CalloutCard(b, ::ann)
                 // A block quote set in italic, its opening mark hung in the margin like a book's.
                 is MdBlock.Quote -> Box(Modifier.fillMaxWidth().padding(start = QUOTE_INDENT, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                    val epigraph = index < firstParagraph && embedDepth == 0
+                    val (words, attribution) = if (epigraph) Epigraphs.split(b.text) else b.text to null
+                    // An epigraph is set a little smaller than the text, as books set them.
+                    val quoteStyle = reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft).let { if (epigraph) it.copy(fontSize = it.fontSize * EPIGRAPH_SCALE, lineHeight = it.lineHeight * EPIGRAPH_SCALE) else it }
+                    Column {
                     HangingQuoteText(
-                        ann(b.text), reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft),
+                        ann(words), quoteStyle,
                         markStyle = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp),
                         markColor = pal.accent.copy(alpha = 0.55f),
                         roomPx = with(androidx.compose.ui.platform.LocalDensity.current) { (QUOTE_INDENT + readingMargin()).toPx() },
                     )
+                    // The attribution on its own line, ranged right, in small caps.
+                    attribution?.let { a ->
+                        Text(a, style = rhyType.meta.copy(color = pal.inkSoft), textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("epigraph-attribution"))
+                    }
+                    }
                 }
                 // Code in a recessed well, Plex Mono, with a thin accent margin rule like a ledger.
                 is MdBlock.Code -> Box(
@@ -507,6 +552,8 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
                 bitmap = state.bitmap,
                 contentDescription = caption.ifBlank { "Image" },
                 contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                // Under Lamplight, a little dimmer, as in Write, so a white page doesn't glare.
+                colorFilter = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.imageFilter(),
                 modifier = Modifier.fillMaxWidth((width ?: 100) / 100f).clip(MaterialTheme.shapes.medium),
             )
             if (caption.isNotBlank()) Text(
@@ -629,7 +676,9 @@ internal fun CoverImage(target: String, modifier: Modifier = Modifier) {
         bitmap = bitmap,
         contentDescription = "Cover picture",
         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
+        // Dimmed under Lamplight, as the note's other pictures are.
+        colorFilter = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.imageFilter(),
+        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).testTag("cover-picture"),
     )
 }
 
@@ -670,7 +719,8 @@ private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
 
 /**
  * A table set like a book's: no box, a header in small capitals over a single rule, rows parted
- * by space, figures tabular and right-aligned, a hairline under the last row. Scrolls sideways.
+ * by space, figures tabular and right-aligned, a hairline under the last row. It fits the page:
+ * long cells wrap between words; only a table whose words can't all fit scrolls, its edge fading.
  */
 @Composable
 private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString) {
@@ -680,21 +730,91 @@ private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString
         val cols = rows.maxOfOrNull { it.size } ?: 0
         BooleanArray(cols) { c -> rows.drop(1).mapNotNull { it.getOrNull(c)?.trim() }.filter { it.isNotEmpty() }.let { v -> v.isNotEmpty() && v.all { it.matches(Regex("""[-+]?[$£€]?\d[\d.,]*\s*(%|cm|mm|m|kg|g)?""")) } } }
     }
-    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+    val headStyle = t.meta.copy(color = p.inkSoft)
+    val bodyBase = MaterialTheme.typography.bodyMedium
+    fun cellStyle(c: Int) = bodyBase.copy(color = p.ink, fontFeatureSettings = if (numeric.getOrElse(c) { false }) "tnum, lnum" else "onum")
+    val bodyStyles = (0 until (rows.maxOfOrNull { it.size } ?: 0)).map { cellStyle(it) }
+    // Each column's natural width (its widest cell on one line) and its longest word, measured once
+    // per table; the columns then share the page (TableFit), so the columns line up from row to row,
+    // the rules run exactly under them, and long cells wrap between words instead of running off.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val measured = remember(rows, headStyle, bodyStyles, density) {
+        val natural = ArrayList<Float>(); val word = ArrayList<Float>()
+        for (c in bodyStyles.indices) {
+            var wide = 0; var longest = 0
+            rows.forEachIndexed { r, row ->
+                val cell = row.getOrNull(c) ?: return@forEachIndexed
+                val text = ann(cell)
+                val style = if (r == 0) headStyle else bodyStyles[c]
+                wide = maxOf(wide, measurer.measure(text, style = style, maxLines = 1, softWrap = false).size.width)
+                for (m in TABLE_WORD.findAll(text.text)) {
+                    longest = maxOf(longest, measurer.measure(text.subSequence(m.range.first, m.range.last + 1), style = style, maxLines = 1, softWrap = false).size.width)
+                }
+            }
+            // A pixel's slack each, so rounding never leaves a word a hair too wide for its column.
+            natural += wide / density.density + 1f; word += longest / density.density + 1f
+        }
+        natural to word
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val fit = remember(measured, maxWidth) {
+        // A little short of the page, so the columns' rounding never pushes the last one past it.
+        TableFit.fit(measured.first, measured.second, maxWidth.value - 2f, TABLE_COL_GAP.value, TABLE_MIN_COL.value, TABLE_MAX_COL.value, TABLE_SQUEEZE_MIN.value)
+    }
+    val widths = fit.widths.mapIndexed { c, w -> w.dp + if (c == fit.widths.lastIndex) 0.dp else TABLE_COL_GAP }
+    val total = fit.total.dp + TABLE_COL_GAP * (widths.size - 1).coerceAtLeast(0)
+    val scroll = rememberScrollState()
+    // Only a table whose words can't all fit scrolls, and then its edge fades (as the table editor's does).
+    MoreEdge(scroll, p.canvas, Modifier.fillMaxWidth(), tag = "table-more-edge", scrolls = fit.scrolls) {
+    Column((if (fit.scrolls) Modifier.horizontalScroll(scroll) else Modifier).padding(vertical = 4.dp).testTag("book-table")) {
         rows.forEachIndexed { r, row ->
             Row(Modifier.padding(vertical = if (r == 0) 0.dp else 5.dp)) {
-                row.forEachIndexed { c, cell ->
+                widths.forEachIndexed { c, w ->
                     Text(
-                        ann(cell),
-                        style = if (r == 0) t.meta.copy(color = p.inkSoft) else MaterialTheme.typography.bodyMedium.copy(color = p.ink, fontFeatureSettings = if (numeric.getOrElse(c) { false }) "tnum, lnum" else "onum"),
+                        ann(row.getOrNull(c).orEmpty()),
+                        style = if (r == 0) headStyle else bodyStyles[c],
                         textAlign = if (numeric.getOrElse(c) { false }) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
-                        modifier = Modifier.widthIn(min = 84.dp, max = 220.dp).padding(end = 18.dp, bottom = if (r == 0) 6.dp else 0.dp),
+                        modifier = Modifier.width(w).padding(end = if (c == widths.lastIndex) 0.dp else TABLE_COL_GAP, bottom = if (r == 0) 6.dp else 0.dp).testTag("table-cell-$r-$c"),
                     )
                 }
             }
-            if (r == 0) Box(Modifier.padding(bottom = 4.dp).height(1.dp).width((row.size * 102).dp).background(p.ink.copy(alpha = 0.55f)))
+            if (r == 0) Box(Modifier.padding(bottom = 4.dp).height(1.dp).width(total).background(p.ink.copy(alpha = 0.55f)).testTag("table-head-rule"))
         }
-        Box(Modifier.padding(top = 6.dp).height(0.6.dp).width(((rows.firstOrNull()?.size ?: 1) * 102).dp).background(p.inkFaint.copy(alpha = 0.5f)))
+        Box(Modifier.padding(top = 6.dp).height(0.6.dp).width(total).background(p.inkFaint.copy(alpha = 0.5f))) // faint-ok: a rule
+    }
+    }
+    }
+}
+
+/** A column's width when the table has room: within these (a longer cell wraps at the widest). */
+private val TABLE_MIN_COL = 84.dp
+private val TABLE_MAX_COL = 220.dp
+/** When space is short a column may go this narrow, or down to its longest word if that is wider. */
+private val TABLE_SQUEEZE_MIN = 48.dp
+/** The words of a cell, for its longest: a column never goes narrower than that. */
+private val TABLE_WORD = Regex("""\S+""")
+/** The gap after every column but the last. */
+private val TABLE_COL_GAP = 18.dp
+
+
+/** How much smaller an epigraph is than the text it opens. */
+private const val EPIGRAPH_SCALE = 0.9f
+
+internal object Epigraphs {
+    private val dash = Regex("""^\s*(—|–|--|―)\s*""")
+    /** The quote's words and its attribution (a last line or sentence opening with a dash), if it has one. */
+    fun split(text: String): Pair<String, String?> {
+        val lines = text.trimEnd().lines()
+        val last = lines.lastOrNull() ?: return text to null
+        if (lines.size > 1 && dash.containsMatchIn(last)) return lines.dropLast(1).joinToString("\n").trimEnd() to "— " + last.replace(dash, "")
+        // "Words. — Author" on one line.
+        val m = Regex("""^(.*\S)\s+(—|–|--)\s*([^—–]+)$""").find(text.trim())
+        // Only a short name-like tail counts (a capital, six words at most): "the ferry — late again — left at
+        // six" is a sentence with dashes, not an attribution.
+        val who = m?.groupValues?.get(3)?.trim()
+        if (m != null && who != null && who.first().isUpperCase() && who.split(Regex("\\s+")).size <= 6) return m.groupValues[1] to "— $who"
+        return text to null
     }
 }
 

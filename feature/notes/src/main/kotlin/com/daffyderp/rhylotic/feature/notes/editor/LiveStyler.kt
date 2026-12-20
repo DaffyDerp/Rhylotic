@@ -24,6 +24,8 @@ data class LiveTheme(
     /** Margin comments: the wash over their words and the mark beside their line. */
     val comment: Int = 0,
     val commentMark: Int = 0,
+    /** Pictures are drawn at this brightness (0.85 under Lamplight, so they don't glare). */
+    val imageBrightness: Float = 1f,
 ) {
     enum class Role { Body, Heading, Mono }
 }
@@ -43,9 +45,12 @@ internal object LiveStyler {
      * Styles the line at [o] (document offset) of length [len] using [line]. On the cursor line
      * ([editing]) the syntax stays visible but faint; elsewhere it is hidden. [prevKind]/[nextKind]
      * say what the neighbouring lines are, so blocks (fences, callouts) round their ends.
+     * [echo] marks the note's opening heading when it repeats the title: off the cursor line it is
+     * folded to a quiet echo (see [styleEcho]); on it, it is an ordinary heading to edit.
      */
-    fun style(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, editing: Boolean, t: LiveTheme, prevBlock: Kind?, nextBlock: Kind?, image: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?)? = null) {
+    fun style(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, editing: Boolean, t: LiveTheme, prevBlock: Kind?, nextBlock: Kind?, image: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?)? = null, echo: Boolean = false) {
         val end = o + len
+        if (echo && !editing && len > 0 && line.spans.any { it.kind == Kind.Heading }) { styleEcho(s, o, len, line, t); return }
         // An image on its own line, away from the cursor, is shown as the picture.
         if (!editing && image != null && len > 0 && line.spans.any { it.kind == Kind.Image }) {
             com.daffyderp.rhylotic.core.model.ImageMarkup.parseLine(s.subSequence(o, end).toString())?.let { img ->
@@ -98,7 +103,8 @@ internal object LiveStyler {
                 Kind.Rule -> { para(RuleSpan(t.inkFaint)); if (!editing) put(HiddenSpan(), 0, len) else put(InkSpan(t.inkFaint), 0, len) } // faint-ok: Markdown syntax ghost
                 Kind.Fence -> { mono = true; para(BlockSpan(t.codeWell, t.textSize * 0.4f, prevBlock != Kind.FenceBody, nextBlock != Kind.FenceBody)); put(InkSpan(t.inkFaint), 0, len); put(SizeSpan(0.8f), 0, len) } // faint-ok: Markdown syntax ghost
                 Kind.FenceBody -> { mono = true; para(BlockSpan(t.codeWell, t.textSize * 0.4f, prevBlock != Kind.Fence && prevBlock != Kind.FenceBody, nextBlock != Kind.Fence && nextBlock != Kind.FenceBody)); put(SizeSpan(0.88f), 0, len) }
-                Kind.TableRow -> mono = true
+                // Raw rows (the cursor's) are set in mono; rows drawn as a grid (LiveTables) in the reading face.
+                Kind.TableRow -> if (editing) mono = true
             }
         }
         // A blank line (not inside a fence) is a paragraph break, set short.
@@ -128,4 +134,29 @@ internal object LiveStyler {
             if (editing) put(InkSpan(t.inkFaint), a, b) else put(HiddenSpan(), a, b) // faint-ok: Markdown syntax ghost
         }
     }
+
+    /**
+     * The opening heading that says the same as the title, folded: small italic `inkSoft` words after
+     * a faint `#`, no space above, so it reads as a quiet echo of the title rather than the title
+     * twice. Nothing is added to the writing surface (no tag after it), and nothing is hidden or
+     * removed: the words are all there, and putting the cursor on the line shows it as the heading it is.
+     */
+    private fun styleEcho(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, t: LiveTheme) {
+        fun put(span: Any, a: Int, b: Int) { if (b > a) s.setSpan(span, o + a, o + b, FLAGS) }
+        put(TitleEchoSpan(), 0, len)
+        put(SizeSpan(ECHO_SCALE), 0, len)
+        put(InkSpan(t.inkSoft), 0, len)
+        put(FaceSpan(t.face(400, true, LiveTheme.Role.Body)), 0, len)
+        val heading = line.spans.first { it.kind == Kind.Heading }
+        for (r in line.syntax) {
+            val a = r.first.coerceIn(0, len); val b = (r.last + 1).coerceIn(0, len)
+            if (b <= a) continue
+            // The `# ` stays as the fold's faint mark; other syntax (emphasis, a closing `#`) hides.
+            if (a == 0 && b <= heading.start) put(InkSpan(t.inkFaint), a, b) // faint-ok: Markdown syntax ghost
+            else put(HiddenSpan(), a, b)
+        }
+    }
+
+    /** The folded title heading's size against the body. */
+    const val ECHO_SCALE = 0.82f
 }

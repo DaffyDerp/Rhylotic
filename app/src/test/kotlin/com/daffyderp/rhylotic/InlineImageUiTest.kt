@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 class InlineImageUiTest {
     @get:Rule val compose = createComposeRule()
 
-    private val body = "![Fern in March|50](att:fern)\n\nThe new fronds came up overnight."
+    private val body = "![Harbour in March|50](att:harbour)\n\nThe lamps along the wall were still lit."
 
     private fun open(formatted: Boolean) {
         compose.setContent {
@@ -48,17 +48,17 @@ class InlineImageUiTest {
         assertEquals("on its line the Markdown shows", 0, pictureSpans())
         compose.onNodeWithText("Large").performClick()
         compose.waitForIdle()
-        assertTrue(compose.noteText().startsWith("![Fern in March|75](att:fern)\n"))
-        compose.onNodeWithText("Full width").performClick()
+        assertTrue(compose.noteText().startsWith("![Harbour in March|75](att:harbour)\n"))
+        compose.onNodeWithText("Full").performClick()
         compose.waitForIdle()
-        assertTrue(compose.noteText().startsWith("![Fern in March](att:fern)\n"))
+        assertTrue(compose.noteText().startsWith("![Harbour in March](att:harbour)\n"))
         compose.runOnUiThread { v.undo() }
-        assertTrue(compose.noteText().startsWith("![Fern in March|75](att:fern)\n"))
+        assertTrue(compose.noteText().startsWith("![Harbour in March|75](att:harbour)\n"))
     }
 
     @Test fun readingShowsTheCaption() {
         open(formatted = true)
         // The picture loads off the main thread; its caption is read once, as the picture's description.
-        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Fern in March")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Harbour in March")).fetchSemanticsNodes().isNotEmpty() }
     }
 }

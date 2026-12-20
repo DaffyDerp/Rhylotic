@@ -47,8 +47,9 @@ internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = M
     val p = Rhy.palette
     val compact = androidx.compose.ui.platform.LocalDensity.current.fontScale >= TemplateBarCompactFontScale - 0.001f
     val explain = "Template placeholders, filled in for each new note"
+    val slip = p.giltWash.copy(alpha = 0.55f).compositeOver(p.canvas)
     Surface(
-        color = p.giltWash.copy(alpha = 0.55f).compositeOver(p.canvas),
+        color = slip,
         modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control).testTag("template-bar"),
     ) {
         Column(Modifier.padding(vertical = Rhy.spacing.xs)) {
@@ -57,10 +58,13 @@ internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = M
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Rhy.spacing.gutter),
             )
+            // Whole chips: the row scrolls, its end fading into the slip while more lie past it.
+            val scroll = rememberScrollState()
+            MoreEdge(scroll, slip, Modifier.fillMaxWidth(), tag = "template-bar-more") {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter),
+                modifier = Modifier.horizontalScroll(scroll).padding(horizontal = Rhy.spacing.gutter).testTag("template-chips"),
             ) {
                 if (compact) Text(
                     "Placeholders", style = Rhy.type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
@@ -69,10 +73,11 @@ internal fun TemplateBar(onInsert: (Placeholder) -> Unit, modifier: Modifier = M
                 for (ph in templatePlaceholders) {
                     RhyActionChip(
                         onClick = { onInsert(ph) },
-                        label = { Text(ph.label, maxLines = 1) },
+                        label = { Text(ph.label, maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = ph.spoken },
                     )
                 }
+            }
             }
         }
     }

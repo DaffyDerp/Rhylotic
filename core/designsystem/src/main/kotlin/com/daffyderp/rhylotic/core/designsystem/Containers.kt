@@ -51,6 +51,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +72,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -390,6 +395,81 @@ fun RhyDropdownMenu(
         tonalElevation = 0.dp,
         shadowElevation = if (p.dark) 2.dp else 10.dp,
         border = if (p.dark) androidx.compose.foundation.BorderStroke(1.dp, p.edgeLight) else null,
+        content = content,
+    )
+}
+
+/**
+ * A row of a [RhyDropdownMenu]: words in ink (Work Sans, the label face) on the menu's paper, 48 dp
+ * tall at least, answering a press with a soft ink wash rather than a Material ripple. [leading]
+ * holds a checkbox or an icon in a 24 dp slot; [trailing] is a quiet aside (a count, a shortcut)
+ * in small caps; [danger] sets a destructive row in the danger colour; [selected] marks the current
+ * choice of a pick-one menu (a sort order) in the accent, with a check at the row's end.
+ */
+@Composable
+fun RhyMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    selected: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: String? = null,
+) {
+    val p = Rhy.palette
+    val ink = when { danger -> p.danger; selected -> p.accent; else -> p.ink }
+    RhyMenuRow(onClick, modifier.then(if (selected) Modifier.semantics { this.selected = true } else Modifier), enabled, ink) {
+        if (leading != null) {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides ink) { leading() }
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 21.sp), color = ink, modifier = Modifier.weight(1f, fill = false))
+        if (trailing != null || selected) Spacer(Modifier.weight(1f).widthIn(min = 16.dp))
+        if (trailing != null) Text(trailing, style = Rhy.type.meta, color = p.inkSoft)
+        if (selected) {
+            if (trailing != null) Spacer(Modifier.width(10.dp))
+            androidx.compose.material3.Icon(RhyIcons.CheckCircle, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/**
+ * A menu row holding something other than words (a coloured choice pill), framed and pressed
+ * like [RhyMenuItem]. Give it a [label] so TalkBack reads the row as one choice.
+ */
+@Composable
+fun RhyMenuItem(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    RhyMenuRow(onClick, modifier.semantics(mergeDescendants = true) { contentDescription = label }, enabled, Rhy.palette.ink, content)
+}
+
+@Composable
+private fun RhyMenuRow(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    ink: Color,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .background(if (pressed) ink.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(interaction, indication = null, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.4f)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }

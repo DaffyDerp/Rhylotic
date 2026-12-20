@@ -1,6 +1,8 @@
 package com.daffyderp.rhylotic
 
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
@@ -91,17 +93,30 @@ class ScreenshotTest {
         "tablet-manuscript-corkboard" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialMode = com.daffyderp.rhylotic.feature.notes.ManuscriptMode.Corkboard) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         // Section 2: the writing tools.
-        "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "foxglove", initialReplaceOpen = true) },
+        "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "ferry", initialReplaceOpen = true) },
         "editor-outline" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.OutlinePanel(SampleWriting.manuscript, SampleWriting.manuscript.indexOf("The ferry"), {}, { _, _ -> }, {}, {}) } },
         "editor-versions" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}) } },
         "editor-version-compare" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}, initiallyOpen = 2) } },
         "editor-comments" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), comments = SampleWriting.comments, initialCursor = 0) },
         "editor-comments-sheet" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.CommentsPanel(SampleWriting.comments, SampleWriting.chapterNow, { _, _ -> }, {}, { _, _ -> }, {}) } },
-        "editor-comment-slip" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.CommentSlip("the light went flat", initial = "", onCancel = {}, onSave = {}); EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = 0) } },
+        "editor-comment-slip" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = 0, initialCommentDraft = "the light went flat" to SampleWriting.chapterNow.indexOf("the light went flat")) },
         "editor-table" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.TableEditor(com.daffyderp.rhylotic.core.model.MarkdownTable.at(SampleWriting.table, 1)!!.table, isNew = false, onDone = {}, onCancel = {}) } },
         "editor-image-size" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.withImage.indexOf("![") + 3) } },
         "editor-image-reading" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions()) } },
         "editor-footnotes" to { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.footnoted), emptyList(), emptyList(), EditorActions()) },
+        // Section 2 evidence: the switcher, the shortcuts card, focus, full screen, the session line,
+        // mentions and block references in Read, the outline mid-drag, a table and a daily note in Read.
+        "switcher" to { androidx.compose.foundation.layout.Box { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()); com.daffyderp.rhylotic.feature.notes.QuickSwitcher(SampleWriting.switcherNotes, SampleWriting.commands, {}, {}, {}) } },
+        "switcher-commands" to { androidx.compose.foundation.layout.Box { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions()); com.daffyderp.rhylotic.feature.notes.QuickSwitcher(SampleWriting.switcherNotes, SampleWriting.commands, {}, {}, {}, initialQuery = ">") } },
+        "editor-shortcuts" to { sheetOver({ EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) }) { com.daffyderp.rhylotic.feature.notes.ShortcutsSheet() } },
+        "editor-focus" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.chapterNow.indexOf("counted"), initialFocusMode = true) },
+        "editor-full-screen" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.chapterNow.length, initialFullScreen = true) },
+        "editor-session-stats" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), writingStats = SampleWriting.stats()) },
+        "editor-mentions" to { EditorContent(SampleData.editorFormatted.copy(body = SampleWriting.ferryLine), emptyList(), emptyList(), EditorActions(), mentions = SampleWriting.mentions) },
+        "editor-block-ref" to { CompositionLocalProvider(LocalNoteLookup provides SampleWriting.lookup) { EditorContent(SampleData.editorFormatted.copy(body = SampleWriting.withBlockRef), emptyList(), emptyList(), EditorActions()) } },
+        "editor-outline-drag" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.OutlinePanel(SampleWriting.manuscript, SampleWriting.manuscript.indexOf("The ferry"), {}, { _, _ -> }, {}, {}, initialDrag = 5 to -2) } },
+        "editor-table-grid" to { EditorContent(SampleData.editorRaw.copy(title = "Chapters", body = "Where the draft stands.\n\n" + SampleWriting.table + "\n\nThe storm needs a second pass."), emptyList(), emptyList(), EditorActions(), initialCursor = 0) },
+        "editor-daily-read" to { EditorContent(SampleData.editorDaily.copy(formatted = true), emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },
         "editor-image" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
                 EditorContent(
@@ -239,8 +254,19 @@ class ScreenshotTest {
         "page-settings-locks-new" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(locksSetUp = false) }) } },
         "page-settings-update-ready" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(update = com.daffyderp.rhylotic.feature.update.UpdateUi.Available(com.daffyderp.rhylotic.feature.update.ReleaseInfo(140, "0.1.140", "Margin comments, an outline you can drag, and version history that shows what changed.", "", 4_000_000))) }) } },
         "page-settings-update-failed" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections(update = com.daffyderp.rhylotic.feature.update.UpdateUi.Failed("Couldn't reach GitHub. Check your connection and try again.")) }) } },
+        // The writing tools on a wide screen: the open note beside the list, sheets over it as the app shows them.
+        "tablet-editor-find-replace" to { asPlace(Place.Notes) { NotesTwoPane(list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), showDock = false) }, detail = { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "ferry", initialReplaceOpen = true) }) } },
+        "tablet-editor-outline" to { sheetOver({ tabletEditor(SampleWriting.manuscript) }) { com.daffyderp.rhylotic.feature.notes.OutlinePanel(SampleWriting.manuscript, SampleWriting.manuscript.indexOf("The ferry"), {}, { _, _ -> }, {}, {}) } },
+        "tablet-editor-version-compare" to { sheetOver({ tabletEditor(SampleWriting.chapterNow) }) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}, initiallyOpen = 2) } },
+        "tablet-editor-comments-sheet" to { sheetOver({ tabletEditor(SampleWriting.chapterNow, SampleWriting.comments) }) { com.daffyderp.rhylotic.feature.notes.CommentsPanel(SampleWriting.comments, SampleWriting.chapterNow, { _, _ -> }, {}, { _, _ -> }, {}) } },
         // The places on a wide screen, as the app draws them.
         "tablet-tasks" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
+        // The editor's slips and sheets on a wide window: one-row find, the table's grid, the picture picker on its line.
+        "tablet-editor-find-replace-alone" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "ferry", initialReplaceOpen = true) },
+        "tablet-editor-comments-alone" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.CommentsPanel(SampleWriting.comments, SampleWriting.chapterNow, { _, _ -> }, {}, { _, _ -> }, {}) } },
+        "tablet-editor-comment-slip" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = 0, initialCommentDraft = "the light went flat" to SampleWriting.chapterNow.indexOf("the light went flat")) },
+        "tablet-editor-table" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.TableEditor(com.daffyderp.rhylotic.core.model.MarkdownTable.at(SampleWriting.table, 1)!!.table, isNew = false, onDone = {}, onCancel = {}) } },
+        "tablet-editor-image-size" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.withImage.indexOf("![") + 3) } },
         "tablet-web" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null) } },
         "tablet-settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
         "welcome-first-run" to { WelcomeContent(onImport = {}, onStartFresh = {}) },
@@ -329,6 +355,41 @@ object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolv
     override fun open(id: String) {}
 }
 
+/** The open note in Write beside the list, as a tablet shows it. */
+@Composable
+private fun tabletEditor(body: String, comments: List<com.daffyderp.rhylotic.core.model.NoteComment> = emptyList()) =
+    asPlace(Place.Notes) {
+        NotesTwoPane(
+            list = { NotesListContent(SampleData.list, SampleData.paged(SampleData.summaries), NotesListActions(), showDock = false) },
+            detail = { EditorContent(SampleData.editorRaw.copy(title = "The storm", body = body), emptyList(), emptyList(), EditorActions(), comments = comments, initialCursor = 0) },
+        )
+    }
+
+/**
+ * A sheet as RhySheet draws it (which a composable screenshot can't capture, being a window of its
+ * own): [behind] under the sheet's scrim, and [content] on grained paper rising from the bottom,
+ * 28 dp corners and a gilt grabber, at most 640 dp wide (centred on a tablet).
+ */
+@Composable
+private fun sheetOver(behind: @Composable () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        behind()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background((if (p.dark) androidx.compose.ui.graphics.Color.Black else p.shadow).copy(alpha = if (p.dark) 0.55f else 0.36f)))
+        androidx.compose.foundation.layout.Column(
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(top = 72.dp).widthIn(max = 640.dp).fillMaxWidth()
+                .background(if (p.dark) p.raised else p.page, com.daffyderp.rhylotic.core.designsystem.RhyShapes.sheet),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.padding(top = 12.dp, bottom = 10.dp).size(width = 36.dp, height = 4.dp)
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.gilt.copy(alpha = 0.5f), p.gilt, p.gilt.copy(alpha = 0.5f))), com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill),
+            )
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), content = content)
+        }
+    }
+}
+
 @Composable
 private fun Modifier.androidxBackground(): Modifier = this.then(androidx.compose.ui.Modifier.background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)))
 
@@ -399,6 +460,37 @@ object SampleWriting {
         | Letters | 1,980 | Tom | draft |
         | The storm | 1,120 | Ada | notes |
     """.trimIndent()
+
+    /** The quick switcher's notes (id, title), newest first, and its commands as MainActivity offers them. */
+    val switcherNotes = listOf("n1" to "The crossing", "s2" to "The storm", "n3" to "Character notes", "n6" to "Harbour research", "s5" to "Ferry timetable", "n2" to "Letters to send", "s7" to "2026-12-19")
+    val commands = listOf(
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Add, "Ctrl N") {},
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("Search every note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, "Ctrl Shift F") {},
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("Today’s note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Calendar, "Ctrl D") {},
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan) {},
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("Tasks", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Tasks) {},
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("Settings", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Settings) {},
+        com.daffyderp.rhylotic.feature.notes.PaletteCommand("Saved search: #chapter-3 has:task", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Star) {},
+    )
+
+    /** Today and the three days before written on: "312 words today · 4-day streak". */
+    fun stats(): com.daffyderp.rhylotic.feature.notes.editor.WritingStats {
+        val d = java.time.LocalDate.now()
+        return com.daffyderp.rhylotic.feature.notes.editor.WritingStats(mutableMapOf(d to 312, d.minusDays(1) to 640, d.minusDays(2) to 205, d.minusDays(3) to 980))
+    }
+
+    /** A short note about the crossing, named in plain words by two others (unlinked mentions). */
+    val ferryLine = "Mara crosses at night. The ferry is the only way over in winter, and the pilot owes her father."
+    val mentions = listOf(
+        com.daffyderp.rhylotic.core.data.NotesRepository.Mention("n2", "Letters to send", listOf(40..51), listOf("…ask the editor whether The crossing should open with the storm…")),
+        com.daffyderp.rhylotic.core.data.NotesRepository.Mention("n6", "Harbour research", listOf(12..23, 90..101), listOf("…the timings in The crossing assume a spring tide…", "…check The crossing against the 1962 timetable…")),
+    )
+
+    /** A note that links one paragraph of "The storm" by its block id. */
+    val withBlockRef = "Ada's count of the eggs matters later; see [[The storm#^eggs1]] for where it is planted.\n\nThe ferry scene follows it."
+    val lookup = com.daffyderp.rhylotic.feature.notes.NoteLookup { t ->
+        if (t == "The storm") com.daffyderp.rhylotic.feature.notes.EmbeddedNoteText("The storm", chapterNow.replace("on the back of the letter.", "on the back of the letter. ^eggs1")) else null
+    }
 
     val withImage = "Morning on the north shore, before the ferry.\n\n![The harbour in March|75](att:harbour)\n\nThe lamps along the wall were still lit when the boat came in."
 

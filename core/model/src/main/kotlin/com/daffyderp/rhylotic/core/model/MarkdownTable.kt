@@ -73,27 +73,38 @@ data class MarkdownTable(
     companion object {
         private val DIVIDER = Regex("^\\s*\\|?\\s*:?-{1,}:?\\s*(\\|\\s*:?-{1,}:?\\s*)*\\|?\\s*$")
 
-        /** The table whose lines include [offset], if the cursor is in one. */
+        /**
+         * The table whose lines include [offset], if the cursor is in one. Only the lines around the
+         * cursor are read, outward from its line to the first line that isn't a row each way, so it
+         * costs the table's size, not the note's (it runs at every keystroke and cursor move).
+         */
         fun at(text: String, offset: Int): Found? {
-            val lines = ArrayList<IntRange>()
-            var a = 0
-            while (a <= text.length) {
-                val nl = text.indexOf('\n', a).let { if (it < 0) text.length else it }
-                lines += a until nl
-                if (nl >= text.length) break
-                a = nl + 1
+            if (offset < 0 || offset > text.length) return null
+            fun startOf(i: Int) = text.lastIndexOf('\n', i - 1) + 1 // the line holding position i
+            fun endOf(i: Int) = text.indexOf('\n', i).let { if (it < 0) text.length else it }
+            fun isRow(a: Int, b: Int): Boolean {
+                var bar = false; var any = false
+                for (k in a until b) { val c = text[k]; if (c == '|') bar = true; if (!c.isWhitespace()) any = true }
+                return bar && any
             }
-            fun s(i: Int) = text.substring(lines[i].first, lines[i].last + 1)
-            fun isRow(i: Int) = s(i).trim().let { it.contains('|') && it.isNotEmpty() }
-            val here = lines.indexOfFirst { offset >= it.first && offset <= it.last + 1 }.takeIf { it >= 0 } ?: return null
-            if (!isRow(here)) return null
-            var first = here
-            while (first > 0 && isRow(first - 1)) first--
-            var last = here
-            while (last < lines.lastIndex && isRow(last + 1)) last++
-            if (last - first < 1 || !DIVIDER.matches(s(first + 1))) return null
-            val table = parse((first..last).map(::s)) ?: return null
-            return Found(table, lines[first].first, lines[last].last + 1)
+            val hereA = startOf(offset); val hereB = endOf(offset)
+            if (!isRow(hereA, hereB)) return null
+            // Outward: the lines above and below that are rows too.
+            val starts = ArrayDeque<Int>(); val ends = ArrayDeque<Int>()
+            starts += hereA; ends += hereB
+            while (starts.first() > 0) {
+                val b = starts.first() - 1; val a = startOf(b)
+                if (!isRow(a, b)) break
+                starts.addFirst(a); ends.addFirst(b)
+            }
+            while (ends.last() < text.length) {
+                val a = ends.last() + 1; val b = endOf(a)
+                if (!isRow(a, b)) break
+                starts.addLast(a); ends.addLast(b)
+            }
+            if (starts.size < 2 || !DIVIDER.matches(text.substring(starts[1], ends[1]))) return null
+            val table = parse(starts.indices.map { text.substring(starts[it], ends[it]) }) ?: return null
+            return Found(table, starts.first(), ends.last())
         }
 
         fun parse(lines: List<String>): MarkdownTable? {

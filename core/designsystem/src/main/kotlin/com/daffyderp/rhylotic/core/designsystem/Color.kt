@@ -58,6 +58,8 @@ data class RhyPalette(
     /** A soft pool of warm light near the top of the window, 0 for none (Lamplight). */
     val glow: Float = 0f,
     val glowColor: Color = Color.Transparent,
+    /** How bright pictures in notes are drawn, 0–1: under Lamplight's lamp a white page in a photo glares (DESIGN.md §6, Images). */
+    val imageBrightness: Float = 1f,
 )
 
 val PaperPalette = RhyPalette(
@@ -97,6 +99,7 @@ val LamplightPalette = RhyPalette(
     shadow = Color(0xFF000000), edgeLight = Color(0x14FFD9A0),
     grain = 0.04f, vignette = 0.46f,
     glow = 0.16f, glowColor = Color(0xFFFFB45A),
+    imageBrightness = 0.85f,
 )
 
 val LocalRhyPalette = staticCompositionLocalOf { PaperPalette }
@@ -135,3 +138,8 @@ val RhyPalette.onDanger: Color get() = if (dark) canvas else Color.White
 
 /** Every theme's palette, for checks that must hold in all of them. */
 val AllPalettes: List<RhyPalette> get() = listOf(PaperPalette, InkPalette, LamplightPalette)
+
+/** A colour filter drawing a picture at [RhyPalette.imageBrightness]; null where pictures are drawn as they are. */
+fun RhyPalette.imageFilter(): androidx.compose.ui.graphics.ColorFilter? =
+    if (imageBrightness >= 1f) null
+    else androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(imageBrightness, imageBrightness, imageBrightness, 1f) })

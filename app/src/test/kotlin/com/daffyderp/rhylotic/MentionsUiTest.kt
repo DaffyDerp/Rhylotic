@@ -25,7 +25,7 @@ class MentionsUiTest {
         var linked: Pair<String, IntRange>? = null
         val m = NotesRepository.Mention("n9", "The storm", listOf(0..2), listOf("Ada closed the shutters."))
         compose.setContent { RhyloticTheme { EditorContent(SampleData.editorFormatted, emptyList(), emptyList(), EditorActions(onLinkMention = { id, r -> linked = id to r }), mentions = listOf(m)) } }
-        compose.onNodeWithText("Mentioned in · 1").performScrollTo().assertExists()
+        compose.onNodeWithText("MENTIONED IN · 1").performScrollTo().assertExists()
         compose.onNodeWithText("Ada closed the shutters.").performScrollTo().assertExists()
         compose.onNodeWithText("Link").performScrollTo().performClick()
         assertEquals("n9" to 0..2, linked)

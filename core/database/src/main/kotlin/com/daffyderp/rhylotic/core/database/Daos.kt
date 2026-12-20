@@ -64,6 +64,10 @@ interface NoteDao {
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitles(): List<IdTitle>
 
+    /** Every note that isn't locked, trashed ones too (they can come back): those may keep an undo history. */
+    @Query("SELECT id FROM notes WHERE lockPayload IS NULL")
+    suspend fun unlockedIds(): List<String>
+
     /** For the quick switcher: every live note's title, most recently edited first. */
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun titlesByRecent(): List<IdTitle>

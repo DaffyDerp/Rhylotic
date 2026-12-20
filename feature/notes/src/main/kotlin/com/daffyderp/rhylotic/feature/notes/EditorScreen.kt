@@ -1,8 +1,11 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
 import com.daffyderp.rhylotic.core.designsystem.RhySheet
@@ -18,6 +21,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +48,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,6 +86,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.offset
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.model.Markdown
@@ -353,6 +358,14 @@ fun EditorContent(
     initialReplaceOpen: Boolean = false,
     /** For a daily note (titled by its date): the calendar strip's days and what a tap does. */
     daily: DailyInfo? = null,
+    /** For previews/screenshots: open writing a comment on these words (quote, where). */
+    initialCommentDraft: Pair<String, Int>? = null,
+    /** For previews/screenshots: focus mode on, whatever this phone has chosen (the menu still turns it off). */
+    initialFocusMode: Boolean = false,
+    /** For previews/screenshots: open writing in full screen. */
+    initialFullScreen: Boolean = false,
+    /** For previews/screenshots: the session line's word counts, in place of this phone's. */
+    writingStats: com.daffyderp.rhylotic.feature.notes.editor.WritingStats? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -372,7 +385,10 @@ fun EditorContent(
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val undoStore = remember { com.daffyderp.rhylotic.feature.notes.editor.UndoStore(appContext) }
     // A locked note's text must not sit in an undo file.
-    LaunchedEffect(state.isLocked, state.note?.id) { val id = state.note?.id; if (state.isLocked && id != null) undoStore.delete(id) }
+    // Refused before the editor's own save on leaving runs (that save is queued off the main thread).
+    val lockedId = state.note?.id?.takeIf { state.isLocked }
+    if (lockedId != null) remember(lockedId) { undoStore.refuse(lockedId) }
+    LaunchedEffect(state.isLocked, state.note?.id) { val id = state.note?.id ?: return@LaunchedEffect; if (state.isLocked) undoStore.refuse(id) else undoStore.allow(id) }
     LaunchedEffect(state.body) {
         // Undo, redo, restoring a version or ticking a box changes the text from outside.
         if (state.body != field.text) {
@@ -387,8 +403,50 @@ fun EditorContent(
     }
     var findOptions by remember { mutableStateOf(com.daffyderp.rhylotic.core.model.TextFind.Options()) }
     var replacement by remember { mutableStateOf("") }
-    val findError = if (findOptions.regex) com.daffyderp.rhylotic.core.model.TextFind.regexError(query) else null
-    val matches = remember(field.text, query, findOpen, findOptions) { if (findOpen) com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, query, findOptions) else emptyList() }
+    // Matches are worked out off the main thread, a moment after typing pauses, within a time
+    // budget: a long note or a runaway pattern like (a+)+b never holds up the keyboard.
+    // (Previews and screenshots work them out at once, so they show the matches.)
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    var found by remember { mutableStateOf(FindResult()) }
+    /** The highlights carried through edits since the last result, and the text and search they are for. */
+    var carried by remember { mutableStateOf<CarriedMarks?>(null) }
+    /** Once the next result is in, jump to the match nearest this position (a new query, a replace). */
+    var jumpFrom by remember { mutableStateOf<Int?>(null) }
+    val result = if (!inspecting) found else remember(field.text, query, findOpen, findOptions) {
+        FindResult(field.text, query, findOptions, if (findOpen && query.isNotEmpty()) com.daffyderp.rhylotic.core.model.TextFind.find(field.text, query, findOptions) else com.daffyderp.rhylotic.core.model.TextFind.Found(emptyList()))
+    }
+    LaunchedEffect(field.text, query, findOpen, findOptions) {
+        if (inspecting) return@LaunchedEffect
+        val text = field.text; val q = query; val o = findOptions
+        if (!findOpen || q.isEmpty()) { found = FindResult(text, q, o); return@LaunchedEffect }
+        kotlinx.coroutines.delay(FIND_DEBOUNCE_MS)
+        val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.daffyderp.rhylotic.core.model.TextFind.find(text, q, o) }
+        found = FindResult(text, q, o, f)
+        jumpFrom?.let { from ->
+            jumpFrom = null
+            current = com.daffyderp.rhylotic.core.model.TextFind.nearest(f.matches, from)
+            scrollTo = f.matches.getOrNull(current)
+        }
+    }
+    // Only matches found in this very text are marked; until the next result is in, the count
+    // stays as it was (rather than flashing "No matches" at every keystroke), and the last result's
+    // highlights are carried through the edits made since (moved by them, those an edit touched
+    // dropped), so they don't blink off at every keystroke.
+    val sameSearch = findOpen && result.query == query && result.options == findOptions
+    /** The highlights for [text] under the current search: the result's own, or those carried to it. Reads state, so edit callbacks see the latest. */
+    fun marksFor(text: String): List<IntRange> {
+        val r = if (inspecting) result else found
+        if (!findOpen || r.query != query || r.options != findOptions) return emptyList()
+        if (r.text == text) return r.found.matches
+        return carried?.takeIf { it.text == text && it.query == query && it.options == findOptions }?.ranges ?: emptyList()
+    }
+    val matches = if (sameSearch) marksFor(field.text) else emptyList()
+    val shownCount = if (findOpen) result.found.matches.size else 0
+    var replaceError by remember { mutableStateOf<String?>(null) }
+    val findScope = rememberCoroutineScope()
+    LaunchedEffect(query, findOptions) { replaceError = null }
+    val findError = (if (findOptions.regex) com.daffyderp.rhylotic.core.model.TextFind.regexError(query) else null)
+        ?: result.found.error?.takeIf { sameSearch } ?: replaceError
     fun showMatch(i: Int) {
         if (matches.isEmpty()) return
         current = ((i % matches.size) + matches.size) % matches.size
@@ -413,7 +471,11 @@ fun EditorContent(
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     /** The table being edited as a grid, and where it is in the text (null range: a new one). */
     var tableEditing by remember { mutableStateOf<Pair<com.daffyderp.rhylotic.core.model.MarkdownTable, IntRange?>?>(null) }
+    // Read outward from the cursor's line only, so a keystroke or cursor move costs the table, not the note.
     val tableHere = remember(field.text, field.selection.start) { com.daffyderp.rhylotic.core.model.MarkdownTable.at(field.text, field.selection.start) }
+    // The cover is remembered by the front matter it is read from (a cheap prefix), not the whole text.
+    val frontMatter = remember(state.body) { Markdown.frontMatterBlock(state.body) }
+    val cover = remember(frontMatter) { Markdown.coverOf(frontMatter) }
     val attachments = LocalAttachments.current
     /** The image line under the cursor, if any: (line start, line end, the image). */
     val imageHere = remember(field.text, field.selection.start) {
@@ -425,7 +487,7 @@ fun EditorContent(
     var commentsOpen by remember { mutableStateOf(initialCommentsOpen) }
     var commentFocus by remember { mutableStateOf<Long?>(null) }
     /** Writing a new comment on (quote, start), or editing one. */
-    var commentDraft by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var commentDraft by remember { mutableStateOf(initialCommentDraft) }
     var commentEditing by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.NoteComment?>(null) }
     val canComment = !state.isLocked && state.note != null
     // Where each open comment's words are now; once the text settles, remember the new places.
@@ -455,7 +517,9 @@ fun EditorContent(
     val s = Rhy.spacing
 
     // Full screen: only the words. Bars and system bars go; back (or the menu) brings them back.
-    var fullScreen by remember { mutableStateOf(false) }
+    var fullScreen by remember { mutableStateOf(initialFullScreen) }
+    var focusPreview by remember { mutableStateOf(initialFocusMode) }
+    val focusOn = reading.focus || focusPreview
     val writing = !state.formatted && state.note != null && !state.lockedClosed
     val inFullScreen = fullScreen && writing
     androidx.activity.compose.BackHandler(enabled = inFullScreen) { fullScreen = false }
@@ -470,13 +534,21 @@ fun EditorContent(
         onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
     // Words written today and the streak, counted when typing pauses (a long note isn't recounted per keystroke).
-    val stats = remember { com.daffyderp.rhylotic.feature.notes.editor.WritingStats.load(appContext) }
+    val stats = remember { writingStats ?: com.daffyderp.rhylotic.feature.notes.editor.WritingStats.load(appContext) }
     var countedWords by remember(state.note?.id) { mutableStateOf<Int?>(null) }
+    /** The meta line's word count: counted once as the note opens, then when typing pauses (off the main thread). */
+    var metaWords by remember(state.note?.id) { mutableStateOf(Markdown.wordCount(state.body)) }
+    /** Tags written in the text (#like-this): read as the note opens, then when typing pauses (off the main thread). */
+    var inlineTags by remember(state.note?.id) { mutableStateOf(Markdown.inlineTags(state.body)) }
     var statsLine by remember { mutableStateOf(stats.line(java.time.LocalDate.now())) }
     LaunchedEffect(field.text, state.note?.id) {
-        if (state.note == null || state.isLocked) return@LaunchedEffect
+        if (state.note == null) return@LaunchedEffect
         kotlinx.coroutines.delay(if (countedWords == null) 0 else 1_500)
-        val words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Markdown.wordCount(field.text) }
+        val text = field.text
+        val (words, tags) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Markdown.wordCount(text) to Markdown.inlineTags(text) }
+        metaWords = words
+        if (tags != inlineTags) inlineTags = tags
+        if (state.isLocked) return@LaunchedEffect
         countedWords?.let { before ->
             val today = java.time.LocalDate.now()
             if (words != before) { stats.record(before, words, today); com.daffyderp.rhylotic.feature.notes.editor.WritingStats.save(appContext, stats) }
@@ -519,30 +591,25 @@ fun EditorContent(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
+                            RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
-                            val hasCover = Markdown.coverOf(state.body) != null
-                            DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
-                            if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
-                            DropdownMenuItem(text = { Text("Find in note") }, onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
-                            if (state.formatted) DropdownMenuItem(
-                                text = { Text("Drop cap") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
+                            val hasCover = cover != null
+                            RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
+                            if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
+                            RhyMenuItem("Find in note", onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
+                            if (state.formatted) RhyMenuItem("Drop cap", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
                                 onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
                             ) else {
-                                DropdownMenuItem(
-                                    text = { Text("Focus mode") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.focus, null) },
-                                    onClick = { menu = false; reading.chooseFocus(!reading.focus) },
+                                RhyMenuItem("Focus mode", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(focusOn, null) },
+                                    onClick = { menu = false; reading.chooseFocus(!focusOn); focusPreview = false },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("Typewriter scrolling") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.typewriter, null) },
+                                RhyMenuItem("Typewriter scrolling", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.typewriter, null) },
                                     onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
                                 )
                             }
-                            if (writing) DropdownMenuItem(text = { Text("Outline") }, onClick = { menu = false; outlineOpen = true })
-                            if (writing && state.title.isNotBlank() && !state.isLocked) DropdownMenuItem(
-                                text = { Text("Copy link to this paragraph") },
+                            if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
+                            if (writing && state.title.isNotBlank() && !state.isLocked) RhyMenuItem("Copy link to this paragraph",
                                 onClick = {
                                     menu = false
                                     com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start)?.let { m ->
@@ -551,39 +618,29 @@ fun EditorContent(
                                     }
                                 },
                             )
-                            if (writing) DropdownMenuItem(
-                                text = { Text(if (tableHere != null) "Edit table" else "Insert table") },
+                            if (writing) RhyMenuItem(if (tableHere != null) "Edit table" else "Insert table",
                                 onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
                             )
-                            if (writing && canComment) DropdownMenuItem(text = { Text("Comment on selection") }, onClick = { menu = false; requestComment() })
-                            if (canComment) DropdownMenuItem(
-                                text = { Text(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments") },
+                            if (writing && canComment) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
+                            if (canComment) RhyMenuItem(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments",
                                 onClick = { menu = false; commentFocus = null; commentsOpen = true },
                             )
-                            if (writing) DropdownMenuItem(text = { Text("Full screen") }, onClick = { menu = false; fullScreen = true })
-                            if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
-                            DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
-                            DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
-                            if (state.isLocked) DropdownMenuItem(text = { Text("Remove lock") }, onClick = { menu = false; actions.onRemoveLock() })
-                            else if (!state.lockedClosed) DropdownMenuItem(text = { Text("Lock note…") }, onClick = { menu = false; lockDialog = true })
+                            if (writing) RhyMenuItem("Full screen", onClick = { menu = false; fullScreen = true })
+                            if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
+                            RhyMenuItem("Show in Web", onClick = { menu = false; actions.onShowInWeb() })
+                            RhyMenuItem("Print or save as PDF", onClick = { menu = false; actions.onPrint() })
+                            if (state.isLocked) RhyMenuItem("Remove lock", onClick = { menu = false; actions.onRemoveLock() })
+                            else if (!state.lockedClosed) RhyMenuItem("Lock note…", onClick = { menu = false; lockDialog = true })
                             // Not for locked notes: a template is an ordinary note, so it would expose the text.
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
-                                DropdownMenuItem(text = { Text("Save as template") }, onClick = { menu = false; actions.onSaveAsTemplate() })
+                                RhyMenuItem("Save as template", onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
-                            DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
-                            DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; actions.onTrash() })
+                            RhyMenuItem("Version history", onClick = { menu = false; historyOpen = true })
+                            RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; actions.onTrash() })
                         }
                     }
                 },
 )
-            if (!state.formatted) imageHere?.let { (a, b, img) ->
-                ImageSizeSlip(img.width) { w ->
-                    com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
-                        val t = field.text.replaceRange(a, b, line)
-                        applyEdit(Edit(t, a + line.length, a + line.length))
-                    }
-                }
-            }
             commentDraft?.let { (quote, start) ->
                 CommentSlip(quote, initial = "", onCancel = { commentDraft = null }, onSave = { body -> actions.onAddComment(quote, start, body); commentDraft = null })
             }
@@ -591,8 +648,8 @@ fun EditorContent(
                 CommentSlip(c.quote, initial = c.body, onCancel = { commentEditing = null }, onSave = { body -> actions.onEditComment(c.id, body); commentEditing = null })
             }
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
-                query = query, matches = matches.size, current = current,
-                onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q, findOptions); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
+                query = query, matches = shownCount, current = current.coerceAtMost((shownCount - 1).coerceAtLeast(0)), searching = !sameSearch || result.text != field.text,
+                onQuery = { q -> query = q; jumpFrom = field.selection.start },
                 onPrevious = { showMatch(current - 1) }, onNext = { showMatch(current + 1) },
                 onClose = { findOpen = false; query = "" },
                 options = findOptions,
@@ -600,15 +657,33 @@ fun EditorContent(
                 replacement = replacement,
                 onReplacement = { replacement = it },
                 onReplace = {
-                    com.daffyderp.rhylotic.core.model.TextFind.replaceOne(field.text, query, replacement, findOptions, current.coerceAtMost(matches.size - 1))?.let { (t, at) ->
-                        applyEdit(Edit(t, at, at))
-                        val next = com.daffyderp.rhylotic.core.model.TextFind.matches(t, query, findOptions)
-                        current = com.daffyderp.rhylotic.core.model.TextFind.nearest(next, at)
+                    // The match is already known: replace it, and find again (off the main thread) from there.
+                    // Within the same budget as find, so a runaway pattern says so rather than freeze the note.
+                    matches.getOrNull(current.coerceAtMost(matches.size - 1))?.let { m ->
+                        val done = try {
+                            com.daffyderp.rhylotic.core.model.TextFind.replaceAt(field.text, m, query, replacement, findOptions, deadline = System.nanoTime() + REPLACE_ONE_BUDGET_MS * 1_000_000)
+                        } catch (e: com.daffyderp.rhylotic.core.model.TextFind.TooSlow) { replaceError = e.message; null }
+                        done?.let { (t, at) ->
+                            // The other highlights stay where they are (moved by the change) until the next result.
+                            val base = matches
+                            applyEdit(Edit(t, at, at))
+                            carried = CarriedMarks(t, query, findOptions, com.daffyderp.rhylotic.core.model.TextFind.shifted(base, m.first, m.last + 1 - m.first, at - m.first))
+                            jumpFrom = at
+                        }
                     }
                 },
                 onReplaceAll = {
-                    val (t, n) = com.daffyderp.rhylotic.core.model.TextFind.replaceAll(field.text, query, replacement, findOptions)
-                    if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
+                    val text = field.text; val q = query; val o = findOptions; val with = replacement
+                    findScope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            try { com.daffyderp.rhylotic.core.model.TextFind.replaceAll(text, q, with, o, deadline = System.nanoTime() + REPLACE_BUDGET_MS * 1_000_000) }
+                            catch (e: com.daffyderp.rhylotic.core.model.TextFind.TooSlow) { replaceError = e.message; null }
+                        } ?: return@launch
+                        // Typing went on meanwhile: this replacement no longer fits the text.
+                        if (field.text != text) return@launch
+                        val (t, n) = r
+                        if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
+                    }
                 },
                 error = findError,
                 initiallyExpanded = initialReplaceOpen,
@@ -617,7 +692,14 @@ fun EditorContent(
         },
         bottomBar = {
             if (state.note != null && !state.formatted && !inFullScreen) {
-                Column(Modifier.navigationBarsPadding().imePadding()) {
+                // Docked, not floating: one opaque paper strip under a hairline, from the text's end
+                // down through the gesture bar (or to the keyboard), so no line shows around it.
+                val dockRule = Rhy.palette.inkFaint.copy(alpha = if (Rhy.palette.dark) 0.30f else 0.26f)
+                Column(
+                    Modifier.fillMaxWidth().background(Rhy.palette.page)
+                        .drawBehind { drawLine(dockRule, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 1.dp.toPx()) }
+                        .navigationBarsPadding().imePadding().testTag("editor-dock"),
+                ) {
                     if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                         TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
                     }
@@ -656,14 +738,28 @@ fun EditorContent(
                 val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
                 // Cover, title, meta, goal, tags and fields: above the text in both modes.
                 val header: @Composable () -> Unit = {
-                    Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
-                    TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
-                    // A daily note keeps its ISO title (it sorts and links); the date also reads in words.
-                    remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }?.let { d ->
-                        Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
+                    cover?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
+                    // A daily note keeps its ISO title (it sorts and links: it is the note's identity), but
+                    // reads as words: in Read the date in words is the title with the ISO date small under
+                    // it; in Write the ISO title stays editable with the words under it.
+                    val titleDay = remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }
+                    if (titleDay != null && state.formatted) {
+                        val words = com.daffyderp.rhylotic.core.model.DailyNotes.heading(titleDay)
+                        Text(
+                            words, style = MaterialTheme.typography.displaySmall.copy(color = Rhy.palette.ink),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("daily-title")
+                                .semantics { heading() }
+                                .clickable(onClickLabel = "Edit title", onClick = { actions.onFormatted(false) }),
+                        )
+                        Text(state.title.trim(), style = Rhy.type.meta.copy(fontFeatureSettings = "lnum, tnum"), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs).testTag("daily-iso"))
+                    } else {
+                        TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
+                        titleDay?.let { d ->
+                            Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
+                        }
                     }
                     MetaLine(
-                        metaParts(state.note?.updatedAt, state.body, state.saved),
+                        metaParts(state.note?.updatedAt, metaWords, state.saved),
                         style = Rhy.type.meta,
                         color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
@@ -673,11 +769,14 @@ fun EditorContent(
                         today = daily.today, selected = day, withNotes = daily.withNotes, onDay = { if (it != day) daily.onDay(it) },
                         modifier = Modifier.padding(bottom = s.md),
                     )
-                    if (!state.formatted) statsLine?.let { Text(it, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md)) }
-                    remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
+                    // Set like the meta line, so at large text it wraps between its parts, never after a dot.
+                    if (!state.formatted) statsLine?.let { MetaLine(it.split("  ·  "), style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md), tag = "editor-session") }
+                    // The goal is read from the front matter as you type; the words are the count taken when typing pauses.
+                    remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text) }
+                        ?.let { GoalLine(com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords), onEdit = { goalDialog = true }) }
                     TagRow(
                         explicit = state.tags,
-                        inline = remember(state.body) { Markdown.inlineTags(state.body) },
+                        inline = inlineTags,
                         known = knownTags,
                         onAdd = actions.onAddTag,
                         onRemove = actions.onRemoveTag,
@@ -730,12 +829,7 @@ fun EditorContent(
                         if (backlinks.isNotEmpty()) {
                             Spacer(Modifier.height(s.xxl))
                             RhyRule()
-                            Text(
-                                "Linked from",
-                                style = Rhy.type.overline,
-                                color = Rhy.palette.inkSoft,
-                                modifier = Modifier.padding(top = s.lg, bottom = s.sm),
-                            )
+                            com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Linked from", Modifier.padding(top = s.lg, bottom = s.sm))
                             backlinks.forEach { n ->
                                 Text(
                                     n.displayTitle,
@@ -755,13 +849,22 @@ fun EditorContent(
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                             com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
                                 value = field,
+                                onEdits = { edits, text ->
+                                    // While find is open, its highlights move with the edit until the next result lands.
+                                    var marks = marksFor(field.text)
+                                    if (marks.isNotEmpty()) {
+                                        for (e in edits) marks = com.daffyderp.rhylotic.core.model.TextFind.shifted(marks, e.at, e.removed, e.inserted)
+                                        carried = CarriedMarks(text, query, findOptions, marks)
+                                    }
+                                },
                                 onValueChange = {
                                     pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
                                     field = it; if (it.text != state.body) actions.onBody(it.text)
                                 },
-                                modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
+                                // The whole width scrolls; the text keeps the reading column, centred (as Read's is).
+                                modifier = Modifier.fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
                                 hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
-                                focusMode = reading.focus,
+                                focusMode = focusOn,
                                 typewriter = reading.typewriter,
                                 matches = matches,
                                 currentMatch = current,
@@ -769,11 +872,27 @@ fun EditorContent(
                                 loadHistory = undoStore::load,
                                 saveHistory = undoStore::save,
                                 onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
-                                padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
-                                header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
+                                padding = androidx.compose.foundation.layout.PaddingValues(start = readingMargin, end = readingMargin, bottom = s.xxxl * 2),
+                                header = { Column(Modifier.fillMaxWidth().padding(horizontal = readingMargin)) { header() } },
+                                // On an image line, its size picker is attached under the line itself.
+                                accessoryAt = imageHere?.first,
+                                accessory = imageHere?.let { (a, b, img) ->
+                                    {
+                                        ImageSizeSlip(img.width, Modifier.padding(horizontal = readingMargin)) { w ->
+                                            com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
+                                                val t = field.text.replaceRange(a, b, line)
+                                                applyEdit(Edit(t, a + line.length, a + line.length))
+                                            }
+                                        }
+                                    }
+                                },
+                                title = state.title,
                                 onView = { liveView.value = it },
-                                comments = anchors.map { (c, r) -> c.id to r },
-                                onCommentTap = { id -> commentFocus = id; commentsOpen = true },
+                                comments = anchors.map { (c, r) -> c.id to r } + listOfNotNull(
+                                    // While a comment is being written, its words are marked in the text (as a comment's are).
+                                    commentDraft?.let { (q, at) -> (DRAFT_COMMENT_ID to (at until at + q.length)).takeIf { at >= 0 && at + q.length <= field.text.length && q.isNotEmpty() } },
+                                ),
+                                onCommentTap = { id -> if (id != DRAFT_COMMENT_ID) { commentFocus = id; commentsOpen = true } },
                                 onCommentRequest = if (canComment) ({ requestComment() }) else null,
                                 loadImage = attachments?.let { r -> { target: String -> target.removePrefix("att:").takeIf { target.startsWith("att:") }?.let(r::file)?.let { f -> decodeSampled(f)?.asAndroidBitmap() } } },
                                 onShortcut = { key, shift ->
@@ -865,7 +984,8 @@ fun EditorContent(
         LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })
     }
     if (historyOpen) {
-        RhySheet(onDismissRequest = { historyOpen = false }) {
+        // Opens all the way: its button sits under the list, so a half-open sheet would hide it.
+        RhySheet(onDismissRequest = { historyOpen = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             VersionHistoryPanel(
                 versions = versions, current = field.text,
                 onRestoreWhole = { v -> actions.onRestoreVersion(v); historyOpen = false },
@@ -904,6 +1024,9 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
     )
 }
 
+/** The comment being written: its words are marked in the text under this id while the slip is open. */
+private const val DRAFT_COMMENT_ID = -1L
+
 /** The Write | Read switch's largest text scale (see the top bar). */
 private const val VIEW_SWITCH_MAX_FONT_SCALE = 1.3f
 
@@ -939,19 +1062,22 @@ internal fun wrapMeta(parts: List<String>, max: Int, width: (String) -> Int): St
 
 /** The meta line as drawn: [wrapMeta] at this width and style. */
 @Composable
-private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, tag: String = "editor-meta") {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val max = constraints.maxWidth
         val text = remember(parts, max, style, measurer) {
             wrapMeta(parts, max) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
         }
-        Text(text, style = style, color = color, modifier = Modifier.testTag("editor-meta"))
+        Text(text, style = style, color = color, modifier = Modifier.testTag(tag))
     }
 }
 
-internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
-    val words = Markdown.wordCount(body)
+internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> =
+    metaParts(updatedAt, Markdown.wordCount(body), saved, now)
+
+/** The meta line's parts for a note of [words] words (counted elsewhere, so not on every keystroke). */
+internal fun metaParts(updatedAt: Long?, words: Int, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
         val r = relativeTime(updatedAt, now)
@@ -967,7 +1093,27 @@ internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long
     return parts.map { it.replace(' ', NBSP) }
 }
 
-/** Find in note: the query, where you are among the matches, previous, next and close. */
+/** Matches of [query] under [options] in [text] (the text they were found in, to tell when they are stale). */
+/** Find highlights moved through edits made since the last result: the [text] and search they belong to. */
+private data class CarriedMarks(val text: String, val query: String, val options: com.daffyderp.rhylotic.core.model.TextFind.Options, val ranges: List<IntRange>)
+
+private data class FindResult(
+    val text: String = "", val query: String = "", val options: com.daffyderp.rhylotic.core.model.TextFind.Options = com.daffyderp.rhylotic.core.model.TextFind.Options(),
+    val found: com.daffyderp.rhylotic.core.model.TextFind.Found = com.daffyderp.rhylotic.core.model.TextFind.Found(emptyList()),
+)
+
+/** Find waits this long after the last keystroke before searching again. */
+private const val FIND_DEBOUNCE_MS = 120L
+/** Replace all may work this long on a pattern before giving up ("Pattern too slow"). */
+private const val REPLACE_BUDGET_MS = 2_000L
+/** Replace (one match) runs on the main thread, so it gets find's budget: past it, "Pattern too slow". */
+internal const val REPLACE_ONE_BUDGET_MS = 300L
+
+/**
+ * Find in note: the query on a row of its own (the field takes the width, Close at its end), then
+ * where you are among the matches and the way through. On a wide window at ordinary text sizes it
+ * is one row; elsewhere the count sits under the field, so it never squeezes or covers the query.
+ */
 @Composable
 internal fun FindBar(
     query: String, matches: Int, current: Int, onQuery: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit,
@@ -979,6 +1125,8 @@ internal fun FindBar(
     onReplaceAll: () -> Unit = {},
     error: String? = null,
     initiallyExpanded: Boolean = false,
+    /** A search is under way: the count shown is the last one, and "No matches" waits for the answer. */
+    searching: Boolean = false,
 ) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -987,61 +1135,125 @@ internal fun FindBar(
     // further, the replacement and how to match.
     val pal = Rhy.palette
     val s = Rhy.spacing
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
-            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
-            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
-            BasicTextField(
-                query, onQuery, singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
-                cursorBrush = SolidColor(pal.accent),
-                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
-                modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
-            )
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink)
+    // The placeholders are each field's only label: inkSoft, one line, an ellipsis before they would wrap.
+    val hintStyle = Rhy.type.caption.copy(fontSize = 16.sp)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.readingColumn().testTag("find-slip").padding(horizontal = s.md, vertical = s.xs)) {
+        val oneRow = maxWidth >= FIND_ONE_ROW_WIDTH && fontScale <= FIND_INLINE_MAX_FONT_SCALE
+        // Replace and All fit beside the replacement on any phone at ordinary sizes.
+        val replaceInline = fontScale <= FIND_INLINE_MAX_FONT_SCALE
+        val count: @Composable (Modifier) -> Unit = { m ->
             Text(
-                when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
-                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0) pal.danger else pal.inkSoft,
-                modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> if (searching) "" else "No matches"; else -> "${current + 1} of $matches" },
+                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0 && !searching) pal.danger else pal.inkSoft,
+                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = m.testTag("find-count").semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
             )
+        }
+        val steps: @Composable () -> Unit = {
             IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }
             IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronDown, contentDescription = "Next match") }
             if (onOptions != null) IconButton(onClick = { expanded = !expanded }) {
                 androidx.compose.material3.Icon(RhyIcons.More, contentDescription = if (expanded) "Hide replace and options" else "Replace and options")
             }
-            IconButton(onClick = onClose) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
         }
-        if (expanded && onOptions != null) {
-            com.daffyderp.rhylotic.core.designsystem.RhyRule()
-            Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.sm), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+        Column(
+            Modifier.fillMaxWidth()
+                .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+                .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
                 BasicTextField(
-                    replacement, { onReplacement?.invoke(it) }, singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+                    query, onQuery, singleLine = true,
+                    textStyle = fieldStyle,
                     cursorBrush = SolidColor(pal.accent),
-                    modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).semantics { contentDescription = "Replace with" },
-                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
+                    modifier = Modifier.weight(1f).widthIn(min = FIND_FIELD_MIN_WIDTH).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically)
+                        .focusRequester(focus).testTag("find-field").semantics { contentDescription = "Find in note" },
+                    decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = hintStyle, color = pal.inkSoft, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); inner() } },
                 )
-                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace") }
-                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All") }
+                if (oneRow) { count(Modifier.padding(end = s.xs)); steps() }
+                IconButton(onClick = onClose, modifier = Modifier.testTag("find-close")) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
             }
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.fillMaxWidth().padding(start = s.lg, end = s.lg, bottom = s.sm),
-                horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs),
-            ) {
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.matchCase, { onOptions(options.copy(matchCase = !options.matchCase)) }, label = { Text("Match case") })
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.wholeWord, { onOptions(options.copy(wholeWord = !options.wholeWord)) }, label = { Text("Whole words") })
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.regex, { onOptions(options.copy(regex = !options.regex)) }, label = { Text("Regex") })
+            if (!oneRow) {
+                // Under the field, its count lined up with the typed word; the steps at the end.
+                Row(Modifier.fillMaxWidth().padding(start = s.lg + 20.dp + s.sm, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
+                    count(Modifier.weight(1f).padding(end = s.sm))
+                    steps()
+                }
             }
-            if (error != null) Text(error, style = Rhy.type.caption, color = pal.danger, modifier = Modifier.padding(start = s.lg, end = s.lg, bottom = s.sm))
+            if (expanded && onOptions != null) {
+                com.daffyderp.rhylotic.core.designsystem.RhyRule()
+                val replaceField: @Composable (Modifier) -> Unit = { m ->
+                    BasicTextField(
+                        replacement, { onReplacement?.invoke(it) }, singleLine = true,
+                        textStyle = fieldStyle,
+                        cursorBrush = SolidColor(pal.accent),
+                        modifier = m.padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).testTag("find-replace-field").semantics { contentDescription = "Replace with" },
+                        decorationBox = { inner ->
+                            Box {
+                                if (replacement.isEmpty()) Text(
+                                    if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = hintStyle, color = pal.inkSoft,
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                inner()
+                            }
+                        },
+                    )
+                }
+                val buttons: @Composable () -> Unit = {
+                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace", maxLines = 1, softWrap = false) }
+                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("Replace all", maxLines = 1, softWrap = false) }
+                }
+                // Replace and Replace all sit beside the replacement when it keeps its 120 dp there;
+                // otherwise (large text, a narrow phone) the replacement keeps the row and they come under it.
+                val fieldStart = s.lg; val fieldEnd = s.sm
+                androidx.compose.ui.layout.Layout(
+                    contents = listOf(
+                        {
+                            Row(Modifier.padding(start = fieldStart, end = fieldEnd), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+                                replaceField(Modifier.weight(1f).widthIn(min = FIND_FIELD_MIN_WIDTH))
+                            }
+                        },
+                        { Row(Modifier.padding(end = s.sm), verticalAlignment = Alignment.CenterVertically) { buttons() } },
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("find-replace-row"),
+                ) { (fieldM, buttonsM), c ->
+                    val w = c.maxWidth
+                    val loose = c.copy(minWidth = 0, minHeight = 0)
+                    val b = buttonsM.single().measure(loose)
+                    val fieldNeeds = (fieldStart + 20.dp + FIND_FIELD_MIN_WIDTH + fieldEnd).roundToPx()
+                    val inline = replaceInline && w - b.width >= fieldNeeds
+                    val f = fieldM.single().measure(androidx.compose.ui.unit.Constraints.fixedWidth(if (inline) w - b.width else w).copy(minHeight = 0, maxHeight = c.maxHeight))
+                    if (inline) {
+                        val h = maxOf(f.height, b.height)
+                        layout(w, h) { f.place(0, (h - f.height) / 2); b.place(w - b.width, (h - b.height) / 2) }
+                    } else layout(w, f.height + b.height) { f.place(0, 0); b.place(w - b.width, f.height) }
+                }
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth().padding(start = s.lg, end = s.lg, bottom = s.sm),
+                    horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs),
+                ) {
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(options.matchCase, { onOptions(options.copy(matchCase = !options.matchCase)) }, label = { Text("Match case", maxLines = 1, softWrap = false) })
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(options.wholeWord, { onOptions(options.copy(wholeWord = !options.wholeWord)) }, label = { Text("Whole words", maxLines = 1, softWrap = false) })
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(options.regex, { onOptions(options.copy(regex = !options.regex)) }, label = { Text("Regex", maxLines = 1, softWrap = false) })
+                }
+                if (error != null) Text(error, style = Rhy.type.caption, color = pal.danger, modifier = Modifier.padding(start = s.lg, end = s.lg, bottom = s.sm))
+            }
         }
     }
 }
+
+/** The find slip is one row only this wide and up to this text scale; else the count goes under the field. */
+private val FIND_ONE_ROW_WIDTH = 560.dp
+private const val FIND_INLINE_MAX_FONT_SCALE = 1.3f
+/** The query and replacement fields never shrink below this, whatever shares their row. */
+private val FIND_FIELD_MIN_WIDTH = 120.dp
 
 /** After pasting a bare address: offer to make it a Markdown link named after the page's address. */
 @Composable
@@ -1049,7 +1261,7 @@ fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
     com.daffyderp.rhylotic.core.designsystem.RhyNotice(
         text = "Link to $label", icon = RhyIcons.Link,
         actionLabel = "Make it a link", onAction = onAccept, onDismiss = onDismiss, dismissLabel = "Keep as plain address",
-        modifier = Modifier.padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs),
+        modifier = Modifier.readingColumn().padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs),
     )
 }
 
@@ -1069,9 +1281,12 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
 
 
 
+/** Space between the shortcut card's rows. */
+private val SHORTCUT_ROW_GAP = 8.dp
+
 /** Ctrl+/ : the keyboard shortcuts, set like a reference card. */
 @Composable
-internal fun ShortcutsSheet() {
+fun ShortcutsSheet() {
     val s = Rhy.spacing
     val rows = listOf(
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
@@ -1079,34 +1294,98 @@ internal fun ShortcutsSheet() {
         "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
         "Ctrl N" to "New note", "Ctrl D" to "Today’s note", "Ctrl P" to "Go to a note, or a command", "Ctrl /" to "This list",
     )
-    Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
-        Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md).semantics { heading() })
+    // It scrolls: at large text the card is taller than the screen, and rows must keep their 48 dp.
+    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(SHORTCUT_ROW_GAP)) {
+        Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md - SHORTCUT_ROW_GAP).semantics { heading() })
         rows.forEach { (keys, what) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(what, style = Rhy.type.reading.copy(fontSize = 16.sp), color = Rhy.palette.ink, modifier = Modifier.weight(1f))
-                Text(keys, style = Rhy.type.meta, color = Rhy.palette.inkSoft)
+            // Each row at least 48 dp, centred in it; the name takes the width and may wrap, and the
+            // keys sit on its first line's baseline (not floating between two lines).
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shortcut-row"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(what, style = Rhy.type.reading.copy(fontSize = 16.sp), color = Rhy.palette.ink, modifier = Modifier.weight(1f).alignByBaseline().testTag("shortcut-name"))
+                    Text(keys, style = Rhy.type.meta, color = Rhy.palette.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = s.md).alignByBaseline().testTag("shortcut-keys"))
+                }
             }
         }
     }
 }
 
 
-/** With the cursor on an image line: how wide the picture is on the page. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * With the cursor on an image line: how wide the picture is on the page, as one segmented control
+ * attached under the line (Small, Medium, Large, Full): one lifted track, the chosen size in the
+ * accent wash. The four share one row whenever their names fit (any phone at ordinary sizes); at
+ * large text they go two and two, never three and one alone.
+ */
 @Composable
-internal fun ImageSizeSlip(width: Int?, onWidth: (Int?) -> Unit) {
-    val pal = Rhy.palette
+internal fun ImageSizeSlip(width: Int?, modifier: Modifier = Modifier, onWidth: (Int?) -> Unit) {
     val s = Rhy.spacing
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
-            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
-            .padding(horizontal = s.md, vertical = s.xs).testTag("image-size"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Picture", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm))
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-            for ((w, name) in listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full width")) {
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(width == w, { onWidth(w) }, label = { Text(name) })
+    val pal = Rhy.palette
+    val sizes = listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full")
+    val label = MaterialTheme.typography.labelLarge
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    // The track is a step brighter than the page on the dark themes (the sunken well read as a hole there).
+    val track = if (pal.dark) androidx.compose.ui.graphics.lerp(pal.raised, pal.ink, 0.07f) else pal.sunken
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = s.xs).testTag("image-size").semantics { contentDescription = "Picture size" }) {
+        val widest = with(androidx.compose.ui.platform.LocalDensity.current) { sizes.maxOf { measurer.measure(it.second, label, maxLines = 1, softWrap = false).size.width }.toDp() }
+        val perRow = if ((widest + SIZE_SEGMENT_PAD * 2) * sizes.size + SIZE_TRACK_PAD * 2 <= maxWidth) sizes.size else 2
+        Column(verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            for (line in sizes.chunked(perRow)) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp).background(track, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)
+                        .padding(SIZE_TRACK_PAD).selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for ((w, name) in line) {
+                        val on = width == w
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 40.dp)
+                                .background(if (on) pal.accentWash else androidx.compose.ui.graphics.Color.Transparent, com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)
+                                .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.pill)
+                                .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onWidth(w) }
+                                .padding(horizontal = SIZE_SEGMENT_PAD).testTag("image-size-$name"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(name, style = label.copy(fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else label.fontWeight), color = if (on) pal.accentDeep else pal.ink, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The picture size control's inner padding: round the four segments, and either side of a name. */
+private val SIZE_TRACK_PAD = 3.dp
+private val SIZE_SEGMENT_PAD = 10.dp
+
+/**
+ * Items in one row when they fit; otherwise in as few rows as they need with the same number in
+ * each (the last row may hold fewer, never one alone while another holds three), each row centred
+ * on the start edge as a chip row is.
+ */
+@Composable
+internal fun BalancedRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val gapPx = gap.roundToPx()
+        val items = measurables.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        if (items.isEmpty()) return@Layout layout(c.minWidth, c.minHeight) {}
+        val max = c.maxWidth
+        fun fits(perRow: Int) = items.chunked(perRow).all { row -> row.sumOf { it.width } + gapPx * (row.size - 1) <= max }
+        // The most per row that fit, then spread evenly over the rows that takes.
+        var perRow = items.size
+        while (perRow > 1 && !fits(perRow)) perRow--
+        val rows = (items.size + perRow - 1) / perRow
+        perRow = (items.size + rows - 1) / rows
+        val lines = items.chunked(perRow)
+        val heights = lines.map { row -> row.maxOf { it.height } }
+        val height = heights.sum() + gapPx / 2 * (lines.size - 1)
+        layout(c.constrainWidth(if (c.hasBoundedWidth) max else lines.maxOf { r -> r.sumOf { it.width } + gapPx * (r.size - 1) }), c.constrainHeight(height)) {
+            var y = 0
+            lines.forEachIndexed { i, row ->
+                var x = 0
+                for (p in row) { p.place(x, y + (heights[i] - p.height) / 2); x += p.width + gapPx }
+                y += heights[i] + gapPx / 2
             }
         }
     }
@@ -1124,7 +1403,7 @@ internal fun UnlinkedMentions(
     val s = Rhy.spacing
     Column(Modifier.fillMaxWidth().padding(top = s.xl)) {
         RhyRule()
-        Text("Mentioned in · ${mentions.sumOf { it.ranges.size }}", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.padding(top = s.lg))
+        com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Mentioned in · ${mentions.sumOf { it.ranges.size }}", Modifier.padding(top = s.lg))
         Text("These notes name this one without linking it.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(bottom = s.sm))
         mentions.forEach { m ->
             Text(

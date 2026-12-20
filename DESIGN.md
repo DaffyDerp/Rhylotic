@@ -55,10 +55,14 @@ font isn't available, the static cuts are used with tighter tracking at display 
 - **Measure:** reading text never wider than 66 characters (≈ 620 dp at 17.5 sp); centred on wide screens.
 - **Leading:** 1.55–1.6 for anything read in paragraphs.
 - **Small caps for metadata:** "EDITED 2H AGO · 412 WORDS" is set in true small caps, not shouting caps.
+- **Labels:** a section label over a group of rows ("Linked from", "Resolved · 2", "Saved") is an
+  Overline in capitals (`RhySectionLabel`); a label naming what a card, slip or field is ("Comment",
+  "Changed", a field's label, a callout's kind) is small-caps meta in `inkSoft`. Never tracked sans
+  in sentence case.
 - **Typography:** curly quotes and apostrophes, en dashes for ranges, em dashes for breaks, proper
   ellipses (`…`), non-breaking spaces before units. Rendered views apply smart punctuation.
 - **Hanging punctuation:** opening quotes in block quotes and pull quotes hang into the margin.
-- **Opening initial:** a note's first paragraph (three lines or more) opens with a three-line drop
+- **Opening initial:** a note's first paragraph (three lines or more; after its heading and any epigraph) opens with a three-line drop
   cap in the reading family's display cut, in the accent: its top on line 1's capitals, its
   baseline on line 3's, the text a fifth of an em from its ink. The column beside it must hold a
   real line (18 average characters, no line under 60% full); where it can't (font scale 2.0 on
@@ -75,8 +79,11 @@ font isn't available, the static cuts are used with tighter tracking at display 
   the letter's is measured to the letter's ink in the rows the quote occupies (a T's crossbar
   counts; an A's far-off foot doesn't, so the quote tucks over it): 0.12 em of the quote, never
   under 2 dp.
-- **Epigraph mark:** the large opening mark beside an epigraph is placed by its measured ink, its
-  top on line 1's cap top in every font, and shrinks rather than come within 12 dp of the edge.
+- **Epigraph:** a quote before a note's first paragraph is an epigraph: italic at 0.9 of the body,
+  its large opening mark placed by its measured ink (top on line 1's cap top in every font, shrunk
+  rather than come within 12 dp of the edge), and its attribution (a last line, or a short
+  capitalised tail, opening with a dash) on its own line, ranged right, in small caps. The first
+  paragraph after it still takes the drop cap, as a chapter's does.
 - **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
   counts (`tnum lnum`).
 - No ALL CAPS sentences; no underlines except links (thin, offset, accent-tinted).
@@ -223,9 +230,8 @@ All live in `core:designsystem` and are the only versions used.
   main button (tap: a new note; hold: the fan); the right half, a shade deeper, holds a chevron
   and is its own 48 dp button ("More ways to start a note") that opens the fan. The two 48 dp
   targets meet on the centre line, and the label NEW NOTE sits centred under the whole pill
-  (tapping its right half, below the chevron's target, still starts a note). From 1.5× font
-  scale the visible label is dropped; the icon, the name "New note" for TalkBack and both
-  targets stay. The fan is a hand of index cards with a faint red margin rule, each slightly
+  (tapping its right half, below the chevron's target, still starts a note), at every text size.
+  The fan is a hand of index cards with a faint red margin rule, each slightly
   tilted, all on one centre line so their rules run down the hand as one line, springing up one
   after another (snapping into place under reduced motion): Quick
   capture (with its hint), From template, Photo, Voice note; slide to choose. Each card's foot
@@ -261,11 +267,19 @@ All live in `core:designsystem` and are the only versions used.
   placeholder in `inkSoft` italics; focused: the well brightens and a 2 dp accent underline grows
   from the centre.
 - **Chip rows** wrap onto a second line rather than scroll or clip, so every chip is whole at 2.0.
+  A row that must stay one line (link suggestions and template placeholders in the editor's dock)
+  scrolls instead: its chips are whole (never ellipsized) and its end fades into the surface behind
+  it (`MoreEdge`, the same 40 dp fade as a collection's table) while more lies past the edge.
 - **Task rows:** the checkbox (and priority flag) is centred on the title's first line, halfway up
   its capitals, so a wrapped title keeps its box beside line 1.
 - **Tables (book style):** no grid or boxes. Header in small caps over a single 1 dp `inkFaint`
   rule; rows separated by space; numbers tabular, right-aligned; frozen first column with a soft
   fade where content scrolls beneath it.
+- **Tables in Read:** the same book style, fitted to the page. Each column takes its widest cell
+  (84–220 dp; a longer cell wraps at 220) when the table fits; when it doesn't, the columns share
+  the page, each giving way in proportion to how much it has to give, down to its longest word
+  (never under 48 dp unless its content is narrower), so long cells wrap between words and no word
+  is ever cut. Only a table whose words can't all fit scrolls, and then its edge fades.
 - **Empty states:** each has its own small engraved illustration (an open book, an empty vase,
   a magnifier over a blank page, a sleeping cat on a closed ledger, …), a Title 2 line and one
   sentence in Caption italics.
@@ -273,6 +287,10 @@ All live in `core:designsystem` and are the only versions used.
   scroll (and starts compact at large text), over the grained canvas with a soft fade beneath;
   actions are bare Rhylotic Line icons, at most two (Search and a labelled More menu) on Notes.
 - **Snackbars:** a small dark "ink slip" (Paper) or parchment slip (dark themes) with Label type.
+- **Menus:** `RhyDropdownMenu` on raised paper, its rows `RhyMenuItem` (never Material's
+  `DropdownMenuItem`): words in ink in the label face at 15 sp, rows at least 48 dp, a soft ink wash on
+  press instead of a ripple, a 24 dp leading slot for a checkbox or icon, an optional small-caps aside
+  on the right, and destructive rows (Move to trash) in `danger`.
 
 ---
 
@@ -280,50 +298,126 @@ All live in `core:designsystem` and are the only versions used.
 - **View switch:** "Write | Read" in words in the editor's top bar, a two-segment control as wide
   as its words; its labels hold at 1.3× text so the bar keeps one row on a 360 dp phone at 2.0.
 - **Outline panel:** a sheet titled in Display type; one row per heading, indented 16 dp a level,
-  chapters in Display 18 sp and scenes in reading type, the section's word count in small-caps
-  figures, a short accent mark on the section under the cursor, and a three-rule grip. Dragging
-  lifts the row with a shadow (its subsections follow, dimmed) and an accent rule with a dot
-  shows where it will land.
-- **Find and replace:** the find slip opens further (More) into a replacement field with Replace
-  and All as quiet buttons, and Match case, Whole words and Regex as ink-dot chips; a bad pattern
-  says so in danger under them.
-- **Version history:** a sheet listing saved versions newest first with their time and a one-line
-  summary in small caps of how they differ from now by paragraph ("2 changed · 1 cut since", or
-  "Same as now"). Compare shows the version against now paragraph by paragraph: words that are
-  new since then underlined in the accent on an accent wash, words cut since struck through in
-  `danger` on a danger wash; each changed paragraph has its own Restore, and Restore this version
-  takes the whole text back; either is one undo step.
+  higher levels reading stronger: parts and chapters (`#`) in the title cut at 18 sp semibold ink,
+  scenes (`##`) at 16 sp medium ink, deeper levels at 15.5 sp regular `inkSoft`; the section's word
+  count as "33 words" (no-break space) in small caps, beside the heading, or under it from 1.3× text
+  so it never squeezes it; a short accent mark on the section under the cursor, and a six-dot drag handle in
+  `inkFaint` (three rules read as a menu). Dragging lifts the row with a shadow (its subsections
+  follow, dimmed) above the rows it passes; those rows step aside on a settle spring, opening the gap
+  it will land in, and an accent rule with a dot marks the gap.
+- **Find and replace:** the query has a row of its own (the field takes the width, never under
+  120 dp, Close at its end); "1 of 8" / "No matches" sits under the field with the arrows and More,
+  so it never squeezes or covers the query (one row only on a window 600 dp wide at up to 1.3×).
+  More opens a replacement field with Replace and Replace all as quiet buttons (beside it only while
+  it keeps 120 dp there and text is at most 1.3×, else under it, ranged right), and Match case, Whole
+  words and Regex as ink-dot chips; placeholders stay one line with an ellipsis, labels never wrap;
+  a bad pattern, or one too slow for find's budget (Replace one included), says so in danger under
+  them. While typing with find open the highlights stay, moved with the text (one the edit touched
+  goes), until the next search lands; they never blink off at each keystroke.
+- **Version history:** a sheet listing saved versions newest first with their time (the chevron
+  beside it) and under it, across the row's whole width, a summary in small caps of how they differ
+  from now by paragraph ("2 paragraphs changed · 1 cut", "1 paragraph added", or "Same as now").
+  The summary is set like the editor's meta line: each part holds together and a line breaks only
+  between parts, the dot giving way to the break. Compare shows the version against now paragraph
+  by paragraph, pairing a paragraph with the one it became only when their words are still at
+  least 40% alike (otherwise it is cut and the other written): words that are new since then
+  underlined in `forest` on a forest wash, words cut since struck through in `danger` on a danger
+  wash (both 4.5:1 on their wash). Words are compared without their spaces and only words are
+  marked: a run of marked words never takes the space at either end. Its header is a short date
+  ("Dec 18, 5:20 PM"; from another year the time moves into the summary) with the back arrow by
+  its first line, pinned; the summary and the key scroll away with the cards. The cards take the
+  room left between the header and Restore the whole version, which stays pinned under them (on
+  screen at 2.0×; a tall phone's list runs to the button), and the list's foot fades while more
+  lies below. The differences are worked out off the main thread; until then the summary reads
+  "Comparing…" in `inkSoft`. Each changed paragraph has its own Restore, and Restore this version
+  takes the whole text back (the title stays as it is); either is one undo step. The sheet opens
+  fully, never half way.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
   margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
-  is written in an in-window slip (not a dialog) under the selection; resolved comments fold away
-  under "Resolved". Locking a note deletes its comments.
+  is written in an in-window slip (not a dialog) under the selection, labelled COMMENT in small caps,
+  its words washed in gilt in the text while the slip is open, its placeholder on the cursor's
+  baseline. A quote (on the slip and on each card) is small italic `inkSoft` with a 2 dp gilt rule
+  beside it exactly as tall as its lines (the leading trimmed, so the rule starts and ends with the
+  words); resolved comments
+  fold away under "Resolved". A card's Edit, Resolve and Delete sit beside its date when they fit
+  whole, else they fold into one More button (never a label broken mid-word). Locking a note
+  deletes its comments.
+- **Session line:** while writing, "312 words today · 4-day streak" in small caps under the meta
+  line, set the same way: at large text it breaks between its parts, never after a dot.
+- **The title's echo in Write:** a note whose body opens (after any front matter) with a heading
+  that says the same as its title (`# The crossing` under "The crossing"; compared as Read compares
+  them) shows that heading folded while the cursor is elsewhere: its `#` a faint mark, the words in
+  italic `inkSoft` at 0.82 of the body, no space above, and nothing added after them (no tag: the
+  writing surface carries no chrome). Nothing is hidden or removed; with the cursor on the line it
+  is an ordinary heading.
+  Read leaves it out altogether.
+- **Tables in Write:** off the cursor a Markdown table is drawn as a grid in the reading face: columns
+  aligned (figures to the right, as Read sets them, or as the divider row says), the header in
+  medium `inkSoft`, each pipe a faint hairline in the gap between columns, and the divider row one
+  `inkFaint` rule under the header. Only drawing: the text is the Markdown, untouched. The cursor's
+  row shows its raw Markdown in mono and is left out of the column widths, so typing in it never
+  moves the other rows. The gap between columns is 1.4× the text size when there's room and
+  closes up to 0.6× before the grid gives up (so a four-column table of short words is a grid on a
+  360 dp phone). A table too wide even then stays as text with faint pipes, but its divider row is
+  still drawn as the rule under the header, never as raw `|:--|--:|`.
 - **Footnotes, highlights and callouts:** `==highlight==` reads as a marker wash; footnote
   references are raised figures numbered by first use, their definitions gathered under a "Notes"
   rule at the end; `> [!note]` callouts are a tinted slip with a small-caps label.
 - **Table editor:** drawn over the editor (the text stays underneath so its undo history
-  survives): cells as sunken wells in a scrolling grid, aligned as their column is; chips under it
-  add a row below or a column right, delete the row or column (never the header or the last
-  column) and set the column's alignment; it writes the Markdown table back as one edit.
+  survives): cells as wells in a grid that scrolls sideways edge to edge with the gutter as its
+  margin, each column as wide as its longest cell (88–300 dp), aligned as the column is; a longer
+  cell wraps onto more lines within 300 dp, its well growing taller (a row is as tall as its tallest
+  cell; a line break typed into a cell becomes a space). A column may widen while you type in it but
+  never narrows under the cursor; it settles when you leave it. While
+  columns lie past the edge it fades as a collection's table does. Header wells are sunken on
+  Paper and a step lighter than the cells on the dark themes. Under it, sections named by what
+  they act on (the row's first cell, the column's header: "CHAPTER"): add a row below or a column
+  right, move it with both arrows in one well, delete it; what can't apply isn't shown (the header
+  row never moves or goes); then the column's alignment. It writes the table back as one edit.
 - **Images:** an image line reads as the picture once the cursor leaves it, at Small, Medium,
-  Large or Full width (33/50/75/100%) chosen from a slip on the line, with its alt text as an
-  italic caption below; the same in Read.
-- **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field, then notes
+  Large or Full (33/50/75/100%) chosen from one segmented control attached under the line (the
+  text makes room, so it covers nothing): one pill track (sunken on Paper, a step lighter than the
+  page on the dark themes so it reads as raised, never a hole), the chosen size in the accent wash
+  and semibold. The four share one row whenever their names fit (any phone at 1.0×); at large
+  text two and two, never one alone. With its alt
+  text as an italic caption close below; the same in Read. Under Lamplight pictures are drawn at
+  0.85 brightness, in Write and Read, so a white page doesn't glare: the note's cover and a
+  collection card's picture cover too.
+- **Format bar:** docked, not floating: the tools on one opaque paper strip under a hairline,
+  the full width, flush with the gesture bar or the keyboard; the page ends at its top. The tools
+  themselves keep to the reading column, centred under the text.
+- **The writing column on wide windows:** Write sets its text in the same 620 dp reading column as
+  Read, centred (equal margins), while the whole width still scrolls. The find slip, a comment being
+  written, the picture size control and the format bar's tools stand over or under that column
+  (`Modifier.readingColumn()`); strips and the dock run the full width. Beside the notes list the
+  pane is narrower than the column, so the text simply takes the pane with the gutter.
+- **Keyboard shortcuts (Ctrl+/):** a sheet set like a reference card: each row at least 48 dp with
+  8 dp between, the name in reading type taking the width (it may wrap), the keys in small caps
+  on its first line's baseline; the card scrolls at large text rather than crush its rows.
+- **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field (its placeholder
+  one line, ending in an ellipsis before it would wrap), then notes
   matched by fuzzy title (matched letters in the accent), newest first; "Create “…”" when nothing
-  matches; `>` turns it into commands, each with its shortcut in small caps. Saved searches and
-  Today's note are commands too.
+  matches; `>` turns it into commands, each with its shortcut in small caps (under the name from
+  1.3× text, so names keep their line). Names wrap to two lines before an ellipsis; a row's icon is
+  centred on its name's first line, not between two. Saved searches
+  and Today's note are commands too.
 - **Unlinked mentions:** under a note in Read, other notes that name it in plain words, each
   sentence quoted with the name in bold and a quiet Link that turns just that mention into a link.
 - **Block references:** "Copy link to this paragraph" gives the paragraph a `^id` and copies
-  `[[Note#^id]]`; such a link reads "Note › words…" and opens the note at that paragraph.
+  `[[Note#^id]]`; such a link reads "Note › words…" (the paragraph's first five words, looked up
+  from the note; just "Note" until found) and opens the note at that paragraph.
 - **Search operators:** `#tag`, `in:folder`, `title:`, `-word`, `has:task|done|image|link|comment`,
   `is:pinned|locked`, `before:/after:/on:` (with today, yesterday). Under the field each operator is
   a chip in plain words ("open tasks", "edited since 2026-12-01") with × to take it out. Search
   tips open in place: examples in Plex Mono in one column, meanings in italic beside them
-  (stacked at large text), each tappable.
+  (stacked at large text), each tappable. The Search tips / Hide search tips button is pulled left
+  by its inner padding so its words start on the same edge as the tips and RECENT.
 - **Saved searches:** "Save search" beside the chips (a star; "Saved" when it is); with the field
   empty they are listed first under SAVED, each with ×, above RECENT.
 - **Daily notes:** titled by ISO date (sorts, links, imports from Obsidian/Logseq) in a Daily
-  folder, but read as words: cards and the header say "Saturday 19 December 2026". The calendar
+  folder, but read as words: cards say "Saturday 19 December 2026"; in Read that is the note's large
+  title, with the ISO date (its identity) in small figures under it, and in Write the ISO title stays
+  the editable field with the date in words under it. The calendar
   strip shows one week, Monday first: weekday in small caps, the date in tabular figures in a 36 dp
   circle (ringed for today, filled with the accent for the day open), a gilt dot under days with a
   note, arrows for weeks and "This week" to come back. Numbers hold at 1.35× text so seven circles

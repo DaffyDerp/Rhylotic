@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -93,6 +94,7 @@ fun QuickSwitcher(
         }
     }
     val pick = at.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val list = rememberLazyListState()
     LaunchedEffect(pick) { if (rows.isNotEmpty()) list.animateScrollToItem(pick) }
     val focus = remember { FocusRequester() }
@@ -102,7 +104,7 @@ fun QuickSwitcher(
     // A scrim that closes it, and the slip itself near the top, where the eye already is.
     Box(
         Modifier.fillMaxSize().background(if (pal.dark) Color.Black.copy(alpha = 0.55f) else pal.shadow.copy(alpha = 0.32f))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close the quick switcher", onClick = onDismiss)
             .testTag("quick-switcher"),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -133,7 +135,11 @@ fun QuickSwitcher(
                         .semantics { contentDescription = "Go to a note" }.testTag("switcher-field"),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.heightIn(min = 56.dp)) {
-                            if (query.isEmpty()) Text("Go to a note, or > for a command", style = Rhy.type.caption.copy(fontSize = 17.sp), color = pal.inkSoft)
+                            // One line, ending in an ellipsis before it would wrap (as find's placeholder does), so the caret sits at its start.
+                            if (query.isEmpty()) Text(
+                                "Go to a note, or > for a command", style = Rhy.type.caption.copy(fontSize = 17.sp), color = pal.inkSoft,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("switcher-placeholder"),
+                            )
                             inner()
                         }
                     },
@@ -145,6 +151,8 @@ fun QuickSwitcher(
                 if (commanding) "No command by that name." else "No notes yet.",
                 style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(s.lg),
             )
+            val nameStyle = Rhy.type.reading.copy(fontSize = 16.sp)
+            val firstLineGuess = with(androidx.compose.ui.platform.LocalDensity.current) { nameStyle.lineHeight.toDp() }
             LazyColumn(Modifier.heightIn(max = 420.dp), state = list) {
                 itemsIndexed(rows) { i, r ->
                     Row(
@@ -156,12 +164,30 @@ fun QuickSwitcher(
                             .testTag("switcher-row-$i"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(r.icon, contentDescription = null, tint = if (i == pick) pal.accent else pal.inkSoft, modifier = Modifier.size(18.dp))
-                        Text(
-                            highlighted(r.label, r.positions, pal.accent), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = s.md),
-                        )
-                        r.keys?.let { Text(it, style = Rhy.type.meta, color = pal.inkSoft) }
+                        // The icon is centred on the name's first line, so on a two-line row it stays
+                        // beside the start of the name instead of floating between the lines.
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        var firstLine by remember { mutableStateOf(firstLineGuess) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.height(firstLine), contentAlignment = Alignment.Center) {
+                                Icon(r.icon, contentDescription = null, tint = if (i == pick) pal.accent else pal.inkSoft, modifier = Modifier.size(18.dp).testTag("switcher-icon-$i"))
+                            }
+                            val label = @Composable { m: Modifier ->
+                                Text(
+                                    highlighted(r.label, r.positions, pal.accent), style = nameStyle, color = pal.ink,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m.testTag("switcher-name-$i"),
+                                    onTextLayout = { l -> with(density) { l.getLineBottom(0).toDp() }.let { if (it != firstLine) firstLine = it } },
+                                )
+                            }
+                            // At large text a shortcut beside the name would squeeze it, so it goes under it.
+                            if (stacked && r.keys != null) Column(Modifier.weight(1f).padding(start = s.md)) {
+                                label(Modifier)
+                                Text(r.keys, style = Rhy.type.meta, color = pal.inkSoft, maxLines = 1)
+                            } else Row(Modifier.weight(1f)) {
+                                label(Modifier.weight(1f).padding(start = s.md, end = s.sm).alignByBaseline())
+                                r.keys?.let { Text(it, style = Rhy.type.meta, color = pal.inkSoft, maxLines = 1, modifier = Modifier.alignByBaseline()) }
+                            }
+                        }
                     }
                 }
             }

@@ -19,6 +19,27 @@ data class NoteComment(
 object CommentAnchor {
     fun locate(text: String, quote: String, hint: Int): IntRange? {
         if (quote.isEmpty()) return null
+        // Typing moves words only a little, so look outward from where they were first (nearest
+        // first, the earlier of two equally near, as the whole-text search below decides). Only words
+        // that moved further than [NEAR] are looked for through the whole text. (A hint past the end
+        // is clamped; every match then lies on one side of it, so the nearest is unchanged.)
+        val last = text.length - quote.length
+        if (last < 0) return null
+        val h = hint.coerceIn(0, last)
+        val first = quote[0]
+        for (d in 0..NEAR) {
+            val lo = h - d; val hi = h + d
+            if (lo < 0 && hi > last) break
+            if (lo >= 0 && text[lo] == first && text.regionMatches(lo, quote, 0, quote.length)) return lo until lo + quote.length
+            if (d > 0 && hi <= last && text[hi] == first && text.regionMatches(hi, quote, 0, quote.length)) return hi until hi + quote.length
+        }
+        return everywhere(text, quote, hint)
+    }
+
+    /** How far from its last place (in characters, each way) a comment's words are looked for first. */
+    private const val NEAR = 4_096
+
+    internal fun everywhere(text: String, quote: String, hint: Int): IntRange? {
         var best = -1
         var bestDistance = Int.MAX_VALUE
         var at = text.indexOf(quote)
