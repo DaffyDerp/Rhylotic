@@ -17,6 +17,12 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * A research note as the editor's research pane lists it (a locked one is listed, its text never
+ * shown). [updatedAt] tells the pane when the note it shows has been changed since it was read.
+ */
+data class ResearchNote(val id: String, val title: String, val locked: Boolean = false, val updatedAt: Long = 0)
+
 /** A manuscript as the binder shows it: its folder, its plan, and the plan applied. */
 data class ManuscriptState(val folder: Folder, val plan: ManuscriptPlan, val planned: PlannedManuscript, val bodies: Map<String, String>)
 
@@ -59,6 +65,27 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
                 )
             }
         }
+
+    /**
+     * The research notes beside a note in folder [folderId], oldest first: when that folder is a
+     * manuscript, one of its chapters or its research folder, and the manuscript has a research
+     * folder. Null for any other note (no manuscript, or no research folder).
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun research(folderId: String?): Flow<List<ResearchNote>?> {
+        if (folderId == null) return flowOf(null)
+        return db.folders().observeActive().map { folders ->
+            val byId = folders.associateBy { it.id }
+            val here = byId[folderId] ?: return@map null
+            val book = if (here.manuscript != null) here else here.parentId?.let(byId::get)?.takeIf { it.manuscript != null } ?: return@map null
+            ManuscriptJson.parse(book.manuscript)?.research?.takeIf { byId[it]?.parentId == book.id }
+        }.distinctUntilChanged().flatMapLatest { research ->
+            if (research == null) flowOf(null)
+            else db.notes().observeInFolders(listOf(research)).map { rows ->
+                rows.sortedBy { it.note.createdAt }.map { ResearchNote(it.note.id, it.note.title, it.note.lockPayload != null, it.note.updatedAt) }
+            }
+        }
+    }
 
     suspend fun moveChapter(folderId: String, chapterId: String, to: Int) {
         val s = state(folderId).first() ?: return

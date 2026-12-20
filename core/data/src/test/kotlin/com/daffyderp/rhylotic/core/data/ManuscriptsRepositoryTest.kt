@@ -66,6 +66,34 @@ class ManuscriptsRepositoryTest : RepoTestBase() {
         assertEquals(0, s.planned.words)
     }
 
+    @Test fun researchIsFoundFromAnyNoteOfTheManuscriptAndOnlyThere() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        val one = repo.createFolder("One", book)
+        val elsewhere = repo.createFolder("Recipes", null)
+        m.make(book)
+        assertNull("no research folder yet", m.research(one).first())
+        val research = m.setResearch(book, null, make = true)!!
+        val tides = repo.createNote(folderId = research, title = "Tide tables", body = "High water 06:10.", now = 10)
+        val museum = repo.createNote(folderId = research, title = "Museum interview", body = "The night boat ran until 1964.", now = 20)
+        val sealed = repo.createNote(folderId = research, title = "Letters", body = "", now = 30)
+        repo.getNote(sealed)!!.let { repo.save(it.copy(lockPayload = "rv1:x")) }
+        val expected = listOf(ResearchNote(tides, "Tide tables"), ResearchNote(museum, "Museum interview"), ResearchNote(sealed, "Letters", locked = true))
+        // From a scene in a chapter, from a note in the manuscript itself, and from the research folder.
+        suspend fun listed(from: String?) = m.research(from).first()?.map { it.copy(updatedAt = 0) }
+        assertEquals(expected, listed(one))
+        assertEquals(expected, listed(book))
+        assertEquals(expected, listed(research))
+        // Any other note, or one in no folder at all, has none.
+        assertNull(m.research(elsewhere).first())
+        assertNull(m.research(null).first())
+        // Turned off: none again; and an ordinary folder that was a manuscript keeps none.
+        m.setResearch(book, null)
+        assertNull(m.research(one).first())
+        m.setResearch(book, research)
+        m.unmake(book)
+        assertNull(m.research(one).first())
+    }
+
     @Test fun jsonRoundTripsAndToleratesJunk() {
         val p = ManuscriptPlan(author = "A", order = listOf("x", "y"), scenes = mapOf("x" to listOf("1", "2")), research = "r", target = 1000, sceneTitles = true, sceneBreak = "* * *")
         assertEquals(p, ManuscriptJson.parse(ManuscriptJson.encode(p)))

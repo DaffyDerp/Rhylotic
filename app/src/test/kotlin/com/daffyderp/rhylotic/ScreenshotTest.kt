@@ -111,6 +111,8 @@ class ScreenshotTest {
         "editor-shortcuts" to { sheetOver({ EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) }) { com.daffyderp.rhylotic.feature.notes.ShortcutsSheet() } },
         "editor-focus" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.chapterNow.indexOf("counted"), initialFocusMode = true) },
         "editor-full-screen" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.chapterNow.length, initialFullScreen = true) },
+        // A manuscript scene with its research up (a sheet over the writing on a phone).
+        "editor-research-pane" to { EditorContent(SampleData.editorRaw.copy(title = "The storm", body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), research = SampleManuscript.research, initialResearch = "r2", initialCursor = SampleWriting.chapterNow.indexOf("counted")) },
         "editor-session-stats" to { EditorContent(SampleData.editorRaw.copy(body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), writingStats = SampleWriting.stats()) },
         "editor-mentions" to { EditorContent(SampleData.editorFormatted.copy(body = SampleWriting.ferryLine), emptyList(), emptyList(), EditorActions(), mentions = SampleWriting.mentions) },
         "editor-block-ref" to { CompositionLocalProvider(LocalNoteLookup provides SampleWriting.lookup) { EditorContent(SampleData.editorFormatted.copy(body = SampleWriting.withBlockRef), emptyList(), emptyList(), EditorActions()) } },
@@ -262,6 +264,8 @@ class ScreenshotTest {
         // The places on a wide screen, as the app draws them.
         "tablet-tasks" to { asPlace(Place.Tasks) { com.daffyderp.rhylotic.feature.notes.TasksContent(com.daffyderp.rhylotic.feature.notes.TasksUi.Ready(SampleData.tasks), today = java.time.LocalDate.of(2026, 12, 18), now = java.time.LocalTime.of(9, 0), actions = com.daffyderp.rhylotic.feature.notes.TasksActions(onBack = null)) } },
         // The editor's slips and sheets on a wide window: one-row find, the table's grid, the picture picker on its line.
+        // Research beside the writing column on a wide window: the column keeps its measure.
+        "tablet-editor-research-pane" to { EditorContent(SampleData.editorRaw.copy(title = "The storm", body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), research = SampleManuscript.research, initialResearch = "r1", initialCursor = SampleWriting.chapterNow.indexOf("counted")) },
         "tablet-editor-find-replace-alone" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "ferry", initialReplaceOpen = true) },
         "tablet-editor-comments-alone" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.CommentsPanel(SampleWriting.comments, SampleWriting.chapterNow, { _, _ -> }, {}, { _, _ -> }, {}) } },
         "tablet-editor-comment-slip" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = 0, initialCommentDraft = "the light went flat" to SampleWriting.chapterNow.indexOf("the light went flat")) },

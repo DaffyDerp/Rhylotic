@@ -447,6 +447,20 @@ All live in `core:designsystem` and are the only versions used.
   page, scene titles (a working draft) or none (a reading copy), and the mark between scenes
   (⁂, * * *, #, §). Books are set as books: chapters on new pages, first paragraphs flush and the
   rest indented, front matter left out.
+- **Research beside the draft:** in the editor, a note of a manuscript (a scene, a chapter note or a
+  research note) whose research folder holds other notes has "Research" in More, and Ctrl+R. From an
+  editor 840 dp wide it is a pane beside the writing column: a sheet of page paper lying to the right
+  (lifted, 22 dp corners, as the open note lies beside the list), a third of the width (300–400 dp),
+  so on a 1024 dp window the column keeps its 620 dp measure. Narrower it is a sheet in the window
+  (not a dialog) over the editor, 88% of the height, on the shade; the keyboard steps away while it is
+  up and comes back with the caret where it was. Both read the same: "Research" in Display 24 sp with
+  Close; the notes as rows in the reading face at 16 sp (`inkSoft`, the one shown in ink with a short
+  accent mark, as the outline marks your section; a locked one carries a lock and is never read),
+  taking at most 38% of the height and scrolling on their own; a soft rule; then the chosen note's
+  title in Display 22 sp with Open (to the note itself) and its text in the reading view, scrolling
+  on its own. The writing under it is never rebuilt: caret, scroll and undo history stay; where the
+  pane narrows the text and it rewraps, the line being written keeps its place on screen. TalkBack:
+  the pane is titled "Research"; rows are buttons, the one shown selected.
 
 ## 7. Motion
 

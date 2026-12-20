@@ -32,4 +32,15 @@ object SampleManuscript {
         )
         ManuscriptState(Folder("book", "The Crossing", null, 0, 0), plan, planned, bodies)
     }
+
+    /** The research notes written out more fully, as the research pane reads them. */
+    val researchPages = mapOf(
+        "r1" to "Tide tables for March 1962, from the harbour office ledger.\n\n| Day | High | Low |\n|---|---|---|\n| 14 March | 06:10 | 12:24 |\n| 15 March | 06:52 | 13:05 |\n| 16 March | 07:31 | 13:47 |\n\nSpring tides on the 16th: the night boat would have crossed on a full flood, with the wind against it.",
+        "r2" to "Interview with the harbour museum, 3 October.\n\n> The night boat ran until 1964. After that the island had the morning ferry and nothing else.\n\n- A crew of four: master, mate, engineer, and a boy for the ropes.\n- The lamps along the harbour wall were lit by hand until 1958.\n- The archivist thinks the logbook for the winter of 1962 survives.",
+    )
+
+    /** The research folder as the editor's research pane gets it. */
+    val research: com.daffyderp.rhylotic.feature.notes.ResearchShelf by lazy {
+        com.daffyderp.rhylotic.feature.notes.ResearchShelf(state.planned.researchNotes.map { com.daffyderp.rhylotic.core.data.ResearchNote(it.id, it.title) }) { researchPages[it] ?: state.bodies[it] }
+    }
 }
