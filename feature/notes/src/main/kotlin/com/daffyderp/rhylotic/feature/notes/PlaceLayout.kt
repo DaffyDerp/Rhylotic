@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import com.daffyderp.rhylotic.core.designsystem.paperGrain
 import androidx.compose.ui.unit.dp
 
 /**
@@ -21,10 +23,20 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PlaceLayout(place: Place, onPlace: (Place) -> Unit, primary: DockPrimary?, initialFanOpen: Boolean = false, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars), contentAlignment = Alignment.TopCenter) {
+        val capped = place == Place.Tasks || place == Place.Settings
+        val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+        Box(
+            Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)
+                // A capped column on a wide screen: the paper (grain, lamp glow, vignette) is laid once
+                // across the whole window, and the screen inside paints none of its own.
+                .then(if (capped) Modifier.background(pal.canvas).paperGrain(pal) else Modifier),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             // Tasks and Settings keep a readable measure on wide screens; the Web (a sky) and the
             // Notes two-pane fill the window.
-            Box(if (place == Place.Tasks || place == Place.Settings) Modifier.widthIn(max = MAX_PLACE_WIDTH).fillMaxSize() else Modifier.fillMaxSize()) { content() }
+            if (capped) androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalCanvasPainted provides true) {
+                Box(Modifier.widthIn(max = MAX_PLACE_WIDTH).fillMaxSize()) { content() }
+            } else Box(Modifier.fillMaxSize()) { content() }
         }
         PlacesDock(current = place, onPlace = onPlace, primary = primary, initialFanOpen = initialFanOpen)
     }

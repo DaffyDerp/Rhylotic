@@ -48,7 +48,7 @@ Tablet) are in `docs/design/before-after/`: `notes.jpg`, `editor.jpg`, `showpiec
 | Capture (type, voice, task) | 4 | 9 | Writing on a ruled sheet with an accent margin rule; compact Save pill. (Pass 3.) |
 | Trash | 4 | 9 | Dimmed paper cards; "Trashed Dec 10" without this year's year; Restore and Delete drop under the date when they would crowd it; Restore in ink, Delete in red. (Pass 6.) |
 | Activity | 4 | 9 | A diary ledger: the time in the margin, a thread of ink with a bead per event, the verb in small caps over the note. At large text the time joins the verb line. (Pass 4.) |
-| Settings | 3 | 9 | A place in the dock: theme swatches, font specimens, then Backups, Import, Updates, Locks, Storage and Activity in one scroll (shot whole as settings-all); the accent marks only Back up now. (Pass 6.) |
+| Settings | 3 | 9 | A place in the dock: theme swatches, font specimens, then Backups, Import, Updates, Locks, Storage and Activity in one scroll (shot top to bottom, in every theme and at 2.0, as WholePage/page-settings*, each state in place among the others); the accent marks only Back up now. (Pass 6.) |
 | Settings sections (backups, import, locks, storage, updates, activity) | 3 | 9 | Secondary actions inside every card share one shape: hairline, inked icon, label, chevron. Warnings are notice slips. (Pass 4.) |
 | App lock | 3 | 9 | Engraved padlock, Literata title, one field, full-width Unlock. |
 | Welcome | 4 | 9.5 | A title page: inkwell engraving, wordmark, asterism, three promises with Rhylotic Line icons. |
