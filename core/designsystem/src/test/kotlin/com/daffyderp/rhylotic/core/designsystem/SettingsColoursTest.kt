@@ -34,6 +34,9 @@ class SettingsColoursTest {
                 val r = Contrast.ratio(switchOnColor(p), bg)
                 assertTrue("${p.name} switch on vs $what: $r", r >= Contrast.LARGE)
             }
+            // The thumb stands out from the lit track (Ink's steel and Lamplight's brass are pale, so their thumb turns dark).
+            val on = Contrast.ratio(switchThumbColor(p, true), switchOnColor(p))
+            assertTrue("${p.name} thumb on the lit track: $on", on >= Contrast.LARGE)
         }
     }
 }
