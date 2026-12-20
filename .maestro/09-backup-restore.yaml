@@ -24,7 +24,7 @@ tags: [journey]
 - inputText: "Coast"
 - tapOn: "Create"
 - longPressOn: "Keeper.*"
-- tapOn: "Move to folder…"
+- tapOn: "Move"
 - tapOn: "Coast"
 
 # Settings: choose the backup folder (Documents) in the system picker, then back up now.

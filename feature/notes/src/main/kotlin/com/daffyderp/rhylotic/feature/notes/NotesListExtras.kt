@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.daffyderp.rhylotic.core.data.DataContainer
 import com.daffyderp.rhylotic.core.model.Folder
+import com.daffyderp.rhylotic.core.model.scan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ object MarkdownZip {
                 val dir = note.folderId?.let { f -> folders.firstOrNull { it.id == f } }?.let { folderPath(it, folders).split(" / ").joinToString("/") { safeName(it) } + "/" }.orEmpty()
                 val path = unique(dir + safeName(note.displayTitle), ".md", usedPaths)
                 var body = note.body
-                for (att in ATT.findAll(note.body).map { it.groupValues[1] }.distinct().toList()) {
+                for (att in ATT.scan(note.body).map { it.groupValues[1] }.distinct().toList()) {
                     val name = attachmentNames[att] ?: run {
                         val a = data.attachments.get(att) ?: return@run null
                         val f = data.attachments.file(att) ?: return@run null

@@ -1,0 +1,72 @@
+# Journey 32: Undo for destructive actions. Delete a folder (its note moves up) and Undo; trash a
+# note from its own page and Undo on the list; Delete for good and Empty trash in the Trash, each
+# Undone before it happens.
+appId: com.daffyderp.rhylotic
+name: "32 Undo: folder delete, trash from a note, delete for good, empty trash"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Letters"
+- tapOn: "Create"
+- tapOn: "Letters"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "To Ada"
+      BODY: "Dear Ada."
+- tapOn: "Up one folder"
+
+# Delete the folder, then Undo: it comes back with its note.
+- longPressOn: "Letters"
+- tapOn: "Delete folder \\(keeps its notes\\)"
+- extendedWaitUntil:
+    visible: ".*Deleted folder “Letters”.*"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Letters"
+    timeout: 5000
+- tapOn: "Letters"
+- extendedWaitUntil:
+    visible: "To Ada.*"
+    timeout: 5000
+
+# Trash from the note's own page: the list offers it back.
+- tapOn: "To Ada.*"
+- tapOn: "More options"
+- tapOn: "Move to trash"
+- extendedWaitUntil:
+    visible: "Moved “To Ada” to trash"
+    timeout: 10000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "To Ada.*"
+    timeout: 5000
+
+# In the Trash: Delete for good, then Undo before it happens.
+- longPressOn: "To Ada.*"
+- tapOn: "Trash"
+- tapOn: "Up one folder"
+- tapOn: "More"
+- tapOn: "Trash.*"
+- tapOn: "Delete"
+- tapOn: "Delete for good"
+- extendedWaitUntil:
+    visible: "Deleted “To Ada” for good"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "To Ada"
+    timeout: 5000
+- tapOn: "Empty trash"
+- tapOn: "Delete for good"
+- extendedWaitUntil:
+    visible: ".*Emptied the trash.*"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "To Ada"
+    timeout: 5000

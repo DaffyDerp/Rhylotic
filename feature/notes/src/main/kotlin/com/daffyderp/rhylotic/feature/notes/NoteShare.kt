@@ -42,6 +42,7 @@ import com.daffyderp.rhylotic.core.designsystem.RhySheet
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.designsystem.palette
 import com.daffyderp.rhylotic.core.model.PlainText
+import com.daffyderp.rhylotic.core.model.scan
 import java.io.File
 
 /** The ways a note can leave the app through the share sheet. */
@@ -76,7 +77,7 @@ fun ShareNoteSheet(onPick: (ShareFormat) -> Unit, onDismiss: () -> Unit) {
                     Spacer(Modifier.size(s.md))
                     Column(Modifier.weight(1f)) {
                         Text(f.label, style = MaterialTheme.typography.titleMedium, color = p.ink)
-                        Text(f.detail, style = Rhy.type.meta, color = p.inkSoft)
+                        Text(f.detail, style = Rhy.type.caption, color = p.inkSoft)
                     }
                 }
             }
@@ -114,7 +115,7 @@ object NoteShare {
     /** The note's Markdown as it is, with its pictures' and files' links naming the file instead of the app's own `att:` id. */
     suspend fun markdown(out: File, body: String, attachmentName: suspend (String) -> String?): File {
         var text = body
-        for (id in Regex("""att:([\w.-]+)""").findAll(body).map { it.groupValues[1] }.distinct().toList()) {
+        for (id in Regex("""att:([\w.-]+)""").scan(body).map { it.groupValues[1] }.distinct().toList()) {
             val n = attachmentName(id) ?: continue
             text = text.replace("att:$id", n.replace(" ", "%20"))
         }
@@ -356,7 +357,7 @@ object NoteShare {
             out.append(s)
             spans.forEach { out.setSpan(it, start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         }
-        for (m in INLINE.findAll(text)) {
+        for (m in INLINE.scan(text)) {
             out.append(text, last, m.range.first)
             val g = m.groupValues
             when {

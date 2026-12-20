@@ -56,3 +56,9 @@ class PlainTextTest {
         assertEquals("snake_case stays", PlainText.inline("snake_case stays"))
     }
 }
+
+class PreviewFrontMatterTest {
+    @Test fun thePreviewLeavesFrontMatterOut() {
+        assertEquals("Beans along the fence.", Markdown.preview("---\ncover: att:pic1\nremind: 2026-12-24 09:00\n---\nBeans along the fence."))
+    }
+}

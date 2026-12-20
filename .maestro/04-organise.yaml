@@ -53,8 +53,9 @@ tags: [journey]
 - takeScreenshot: 04-folders
 
 # Move Beta into Projects / Drafts, then up into Projects.
+# A long press chooses the note; Move is in the selection's dock.
 - longPressOn: "Beta ideas.*"
-- tapOn: "Move to folder…"
+- tapOn: "Move"
 - tapOn: "Projects / Drafts"
 - extendedWaitUntil:
     notVisible: "Beta ideas.*"
@@ -65,7 +66,7 @@ tags: [journey]
     visible: "Beta ideas.*"
     timeout: 5000
 - longPressOn: "Beta ideas.*"
-- tapOn: "Move to folder…"
+- tapOn: "Move"
 - tapOn: "Projects"
 - extendedWaitUntil:
     visible: "No notes in this folder yet."
@@ -78,7 +79,7 @@ tags: [journey]
 
 # Pin Alpha: it carries the ribbon and stays first.
 - longPressOn: "Alpha plan.*"
-- tapOn: "Pin to top"
+- tapOn: "Pin"
 - extendedWaitUntil:
     visible: "Pinned"
     timeout: 5000
@@ -107,11 +108,8 @@ tags: [journey]
 - eraseText: 30
 - inputText: "Gamma ideas"
 - hideKeyboard
+# Leaving the renamed note points the links at its new title (nothing to answer).
 - tapOn: "Back to notes"
-- extendedWaitUntil:
-    visible: "Update links?"
-    timeout: 5000
-- tapOn: "Update links"
 - extendedWaitUntil:
     visible: "Gamma ideas.*"
     timeout: 5000
@@ -126,7 +124,7 @@ tags: [journey]
 
 # Delete Alpha, then bring it back from the Trash.
 - longPressOn: "Alpha plan.*"
-- tapOn: "Move to trash"
+- tapOn: "Trash"
 - extendedWaitUntil:
     notVisible: "Alpha plan.*"
     timeout: 5000

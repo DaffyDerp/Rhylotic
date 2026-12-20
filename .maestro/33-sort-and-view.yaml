@@ -1,0 +1,51 @@
+# Journey 33: sort and view per folder. In one folder Title and Compact, in another Word count and
+# Cards; each folder keeps its own after leaving and after the app is killed; All notes keeps the
+# app's order and the list.
+appId: com.daffyderp.rhylotic
+name: "33 Sort and view: per folder, list, compact, cards, word count"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Almanac"
+- tapOn: "Create"
+- tapOn: "Almanac"
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Zinnias"
+      BODY: "Sow in May."
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Asters"
+      BODY: "Late colour for the bees, and for the long autumn evenings."
+- tapOn: "Last edited"
+- tapOn: "Title"
+- tapOn:
+    id: "view-pick"
+- tapOn: "Compact"
+- extendedWaitUntil:
+    visible: "Compact"
+    timeout: 5000
+- takeScreenshot: 33-compact-by-title
+- tapOn: "Title"
+- tapOn: "Word count"
+- tapOn:
+    id: "view-pick"
+- tapOn: "Cards"
+- takeScreenshot: 33-cards-by-words
+- tapOn: "Up one folder"
+- extendedWaitUntil:
+    visible: "Almanac"
+    timeout: 5000
+# Killed and opened again: Almanac still shows cards by word count.
+- stopApp
+- launchApp
+- tapOn: "Almanac"
+- extendedWaitUntil:
+    visible: "Word count"
+    timeout: 10000
+- assertVisible: "Cards"
