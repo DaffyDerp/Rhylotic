@@ -38,6 +38,28 @@ internal class HiddenSpan : ReplacementSpan(), LiveMark {
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) = Unit
 }
 
+/**
+ * The folded front matter's opening `---`, drawn as one quiet line in its place: [label]
+ * ("Properties · 7") in small capitals, [scale] of the body size, in [color]. The line keeps the
+ * body's height, so a tap anywhere on it puts the caret in the block (which opens it).
+ */
+internal class FrontMatterSpan(val label: String, private val color: Int, private val face: Typeface, private val scale: Float) : ReplacementSpan(), LiveMark {
+    private val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private fun prep(paint: Paint) {
+        p.set(paint); p.typeface = face; p.textSize = paint.textSize * scale; p.color = color
+        p.fontFeatureSettings = "smcp, c2sc, lnum, tnum"; p.letterSpacing = 0.04f
+    }
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        prep(paint)
+        return kotlin.math.ceil(p.measureText(label)).toInt()
+    }
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        prep(paint)
+        canvas.drawText(label, x, y.toFloat(), p)
+    }
+}
+
 /** Draws [glyph] in place of a list marker (`- ` becomes a bullet), as wide as the glyph and a space. */
 internal class GlyphSpan(private val glyph: String, private val color: Int, private val face: Typeface?) : ReplacementSpan(), LiveMark {
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {

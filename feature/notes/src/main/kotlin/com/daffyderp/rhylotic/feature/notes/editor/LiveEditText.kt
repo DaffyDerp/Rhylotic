@@ -189,6 +189,15 @@ class LiveEditText(context: Context) : EditText(context) {
     private var echoLine = -1
 
     /**
+     * The note's leading front matter (its settings: status, icon, goal, reminder…), as lines from
+     * its opening `---` to its closing one, or empty. It is not prose, so off the cursor it folds to
+     * one quiet line, "Properties · 7" ([propertyCount]); a tap on that line, or the cursor moving
+     * into the block, opens it raw. Only spans change: offsets stay the note's.
+     */
+    private var fmLines = IntRange.EMPTY
+    private var propertyCount = 0
+
+    /**
      * A long note is written a window at a time (see [NoteWindow]): the view holds the paragraphs
      * around the cursor and what is on screen, and the text before and after them waits here as
      * plain text. Short notes keep both empty, so the view holds them whole, as it always did.
@@ -347,7 +356,12 @@ class LiveEditText(context: Context) : EditText(context) {
                 }
                 val smart = lastSmart
                 lastSmart = null
+                val folded = foldEnd()
                 when {
+                    // A key at the start of the words (Backspace) would reach into the folded front
+                    // matter and join its closing `---` to the first line: put back what it took.
+                    !replacing && folded >= 0 && at < folded && start < folded ->
+                        pending = { edit(at, at + ins.length, rem, at + rem.length) }
                     // Backspace straight after a smart replacement restores what was typed.
                     ins.isEmpty() && rem.length == 1 && smart != null && smart.first == at && smart.second == rem ->
                         Typing.undoSmart(rem)?.let { orig -> pending = { edit(at, at, orig, at + orig.length) } }
@@ -550,9 +564,10 @@ class LiveEditText(context: Context) : EditText(context) {
         cursorBlock = codeBlockAround(cursorLines)
         val centre = if (parsed.lineCount == 0) 0 else parsed.lineAt(a)
         window = windowAround(centre, centre)
+        findFrontMatter()
         echoLine = titleEchoLine()
         for (k in window) {
-            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines || k in cursorBlock, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine, sel = relSel(k, a, b))
+            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines || k in cursorBlock, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine, sel = relSel(k, a, b), front = frontLine(k))
         }
         if (!window.isEmpty()) gridTables(out, window, t)
         return out
@@ -653,6 +668,7 @@ class LiveEditText(context: Context) : EditText(context) {
             Triple(k, parsed.line(k), edit.first - parsed.lineStart(k))
         } else null
         val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(windowString())
+        refreshFrontMatter()
         val oldEcho = echoLine
         echoLine = titleEchoLine()
         if (oldEcho != echoLine) { if (oldEcho >= 0) restyle(oldEcho..oldEcho); if (echoLine >= 0) restyle(echoLine..echoLine) }
@@ -860,8 +876,10 @@ class LiveEditText(context: Context) : EditText(context) {
         window = if (window.isEmpty()) IntRange.EMPTY else (window.first + added)..(window.last + added)
         if (!cursorLines.isEmpty()) cursorLines = (cursorLines.first + added)..(cursorLines.last + added)
         if (!cursorBlock.isEmpty()) cursorBlock = (cursorBlock.first + added)..(cursorBlock.last + added)
+        val oldFront = fmLines
+        findFrontMatter()
         echoLine = titleEchoLine()
-        traced("live.prepend.restyle") { keepingViewport { restyle(added..added); if (echoLine >= 0) restyle(echoLine..echoLine) } }
+        traced("live.prepend.restyle") { keepingViewport { restyle(added..added); if (echoLine >= 0) restyle(echoLine..echoLine); if (fmLines != oldFront) restyle(fmLines) } }
     }
 
     /** Takes about a chunk from the start of the text after the window onto the window's end. */
@@ -900,6 +918,7 @@ class LiveEditText(context: Context) : EditText(context) {
         parsed.applyEdit(0, cut, "", text)
         fun moved(r: IntRange): IntRange = if (r.isEmpty() || r.last < removedLines) IntRange.EMPTY else (r.first - removedLines).coerceAtLeast(0)..(r.last - removedLines)
         window = moved(window); cursorLines = moved(cursorLines); cursorBlock = moved(cursorBlock)
+        findFrontMatter()
         echoLine = titleEchoLine()
     }
 
@@ -971,7 +990,7 @@ class LiveEditText(context: Context) : EditText(context) {
             val len = parsed.lineText(k).length
             if (o + len > s.length) continue
             LiveStyler.clear(s, o, o + len)
-            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines || k in cursorBlock, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine, sel = relSel(k))
+            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines || k in cursorBlock, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine, sel = relSel(k), front = frontLine(k))
         }
         gridTables(s, all, t)
     }
@@ -1010,7 +1029,8 @@ class LiveEditText(context: Context) : EditText(context) {
         val n = parsed.lineCount
         if (n == 0) return -1
         var k = 0
-        if (parsed.lineText(0).trim() == "---") {
+        if (!fmLines.isEmpty()) k = fmLines.last + 1
+        else if (parsed.lineText(0).trim() == "---") {
             val close = (1 until minOf(n, 60)).firstOrNull { parsed.lineText(it).trim() == "---" } ?: return -1
             k = close + 1
         }
@@ -1029,6 +1049,62 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** For tests: the line folded as the title's echo, or -1. */
     internal val titleEchoLineForTest: Int get() = echoLine
+
+    /** Finds the leading front matter in the window (only if the window starts the note) and counts its properties. */
+    private fun findFrontMatter() {
+        fmLines = IntRange.EMPTY; propertyCount = 0
+        val n = parsed.lineCount
+        if (head.isNotEmpty() || n < 2 || parsed.lineText(0).trimEnd() != "---") return
+        var chars = 4
+        var count = 0
+        for (k in 1 until minOf(n, FRONT_MATTER_LINES)) {
+            val line = parsed.lineText(k)
+            if (line.trimEnd() == "---") { fmLines = 0..k; propertyCount = count; return }
+            // Only settings fold: a note opening with a rule, some prose and another rule is prose.
+            when {
+                line.isBlank() || line[0].isWhitespace() || line.startsWith("#") || line.startsWith("- ") -> Unit
+                PROPERTY_LINE.containsMatchIn(line) -> count++
+                else -> return
+            }
+            chars += line.length + 1
+            if (chars > com.daffyderp.rhylotic.core.model.Markdown.FRONT_MATTER_REACH) return
+        }
+    }
+
+    /** Whether the front matter is folded: the cursor (with the text focused) is outside it. */
+    private fun frontFolded(): Boolean = cursorLines.isEmpty() || cursorLines.last < fmLines.first || cursorLines.first > fmLines.last
+
+    /** How line [k] is drawn if it is in the front matter, else null. */
+    private fun frontLine(k: Int): FrontLine? {
+        if (fmLines.isEmpty() || k !in fmLines) return null
+        return when {
+            frontFolded() -> if (k == fmLines.first) FrontLine.Summary(propertiesLabel(propertyCount)) else FrontLine.Hidden
+            k == fmLines.first || k == fmLines.last -> FrontLine.Fence
+            else -> FrontLine.Open
+        }
+    }
+
+    /** After an edit: the block found again, and restyled where it grew, shrank or its count changed. */
+    private fun refreshFrontMatter() {
+        val old = fmLines; val oldCount = propertyCount
+        findFrontMatter()
+        if (old == fmLines && oldCount == propertyCount) return
+        if (!old.isEmpty()) restyle(old.first..minOf(old.last, parsed.lineCount - 1))
+        if (!fmLines.isEmpty()) restyle(fmLines)
+    }
+
+    /**
+     * Where the words start after a folded front matter (the first line after its closing `---`),
+     * in the window's offsets, or -1 when there is none or it is open: typing never lands in it.
+     */
+    private fun foldEnd(): Int {
+        if (fmLines.isEmpty() || !frontFolded() || fmLines.last + 1 >= parsed.lineCount) return -1
+        return parsed.lineStart(fmLines.last + 1)
+    }
+
+    /** For tests: the front matter's lines, and whether it is folded now. */
+    internal val frontMatterForTest: IntRange get() = fmLines
+    internal val frontFoldedForTest: Boolean get() = !fmLines.isEmpty() && frontFolded()
 
     private fun cursorLineRange(): IntRange {
         if (parsed.lineCount == 0 || !hasFocus() && !isFocusedForStyling) return IntRange.EMPTY
@@ -1207,9 +1283,12 @@ class LiveEditText(context: Context) : EditText(context) {
         }
         val old = cursorLines
         val oldBlock = cursorBlock
+        val wasFolded = !fmLines.isEmpty() && frontFolded()
         holdingCursorLine {
             cursorLines = now
             cursorBlock = block
+            // The cursor came into the front matter (or left it): the whole block opens (or folds).
+            if (!fmLines.isEmpty() && wasFolded != frontFolded()) restyle(fmLines)
             if (!old.isEmpty()) restyle(old)
             if (!now.isEmpty()) restyle(now)
             // A code block's fences show while the cursor is anywhere in it.
@@ -1769,6 +1848,12 @@ class LiveEditText(context: Context) : EditText(context) {
         const val GHOST_RAISE_EM = 0.32f
         /** Marks longer than this are drawn short (`](…)`) while the caret is elsewhere in their element. */
         const val GHOST_LONG = 4
+        /** Front matter is looked for only this many lines down (and [com.daffyderp.rhylotic.core.model.Markdown.FRONT_MATTER_REACH] characters). */
+        private const val FRONT_MATTER_LINES = 200
+        /** A property line (`status: Draft`), as Props reads one. */
+        private val PROPERTY_LINE = Regex("""^[^\s:#][^:]*:""")
+        /** The folded front matter's line: "Properties · 7". */
+        internal fun propertiesLabel(n: Int): String = if (n == 0) "Properties" else "Properties \u00B7 $n"
         /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
         private const val WINDOW_MARGIN = 160
         /** The window grows when the cursor comes within this many characters of its edge. */

@@ -474,6 +474,17 @@ All live in `core:designsystem` and are the only versions used.
   them) is folded away entirely while the cursor is elsewhere: its characters hidden and the line no
   height at all, as Read leaves it out, so the first paragraph sits under the tags exactly where
   Read puts it. Nothing is removed; arrowing up into it shows it as an ordinary heading.
+- **Front matter in Write:** the note's leading `---` block (status, icon, colour, font, width,
+  goal, reminder, cover, tags…) is its settings, not prose, so while the cursor is elsewhere it
+  folds to one quiet line in its place: "Properties · 7" in small capitals, 80% of the body size,
+  `inkSoft`, a body line high (the rest of the block hidden, no height at all), with the first words
+  right under it. A tap on that line, or the cursor arrowed into the block, opens it raw for editing:
+  its lines small (82%) in the mono cut and `inkSoft`, its `---` fences faint; leaving it folds it
+  again (the page scrolls by as much, so the words under the finger stay put). Only spans change:
+  the text, offsets, undo and a long note's window are the note's. Enter at the title goes to the
+  first line after the block (making one if the note is only front matter), and Backspace at the
+  start of the words never joins them to the closing `---`. A block whose lines aren't properties
+  (prose between two rules) is left as it is. The chips under the title show what it holds.
 - **Write's blocks are Read's:** a Write screenshot and a Read screenshot of the same note are the
   same apart from the cursor's syntax (and Read's fold chevrons); `WriteReadParityTest` holds every
   block's first baseline within 2 px of Read's and checks no syntax glyph is drawn off the cursor.

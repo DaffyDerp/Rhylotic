@@ -106,8 +106,9 @@ internal object LiveStyler {
      * [echo] marks the note's opening heading when it repeats the title: off the cursor line it is
      * folded away entirely (see [styleEcho]); on it, it is an ordinary heading to edit.
      */
-    fun style(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, editing: Boolean, t: LiveTheme, prevBlock: Kind?, nextBlock: Kind?, image: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?)? = null, echo: Boolean = false, sel: IntRange? = null) {
+    fun style(s: Spannable, o: Int, len: Int, line: LiveMarkdown.Line, editing: Boolean, t: LiveTheme, prevBlock: Kind?, nextBlock: Kind?, image: ((com.daffyderp.rhylotic.core.model.ImageMarkup.Image) -> Any?)? = null, echo: Boolean = false, sel: IntRange? = null, front: FrontLine? = null) {
         val end = o + len
+        if (front != null) { styleFront(s, o, len, front, t); return }
         if (echo && !editing && len > 0 && line.spans.any { it.kind == Kind.Heading }) { styleEcho(s, o, len, t); return }
         // An image on its own line, away from the cursor, is shown as the picture.
         if (!editing && image != null && len > 0 && line.spans.any { it.kind == Kind.Image }) {
@@ -291,6 +292,32 @@ internal object LiveStyler {
         s.setSpan(ExactLineSpan(0f, spacing(t)), o, paraEnd, FLAGS)
     }
 
+    /**
+     * A line of the note's leading front matter (its settings: status, icon, goal, reminder…), which
+     * is not prose. Folded, the opening `---` is drawn as one quiet line, "Properties · 7", and every
+     * other line of the block is hidden with no height (as the title's echo is); open (the cursor in
+     * the block), the raw lines show small, in the mono cut and `inkSoft`, their `---` fences faint.
+     * Only spans: the text and its offsets are the note's, untouched.
+     */
+    private fun styleFront(s: Spannable, o: Int, len: Int, front: FrontLine, t: LiveTheme) {
+        val end = o + len
+        val paraEnd = if (end < s.length) end + 1 else end
+        fun put(span: Any) { if (len > 0) s.setSpan(span, o, end, FLAGS) }
+        when (front) {
+            is FrontLine.Summary -> put(FrontMatterSpan(front.label, t.inkSoft, t.face(500, false, LiveTheme.Role.Body), FRONT_LABEL_SCALE))
+            FrontLine.Hidden -> {
+                put(HiddenSpan())
+                if (paraEnd > o) s.setSpan(ExactLineSpan(0f, spacing(t)), o, paraEnd, FLAGS)
+            }
+            FrontLine.Fence -> { put(InkSpan(t.inkFaint)); put(SizeSpan(FRONT_OPEN_SCALE)) } // faint-ok: Markdown syntax ghost
+            FrontLine.Open -> { put(InkSpan(t.inkSoft)); put(SizeSpan(FRONT_OPEN_SCALE)); put(FaceSpan(t.face(400, false, LiveTheme.Role.Mono))) }
+        }
+    }
+
+    /** The folded front matter's line, and the open block's raw lines, against the body size. */
+    const val FRONT_LABEL_SCALE = 0.8f
+    const val FRONT_OPEN_SCALE = 0.82f
+
     /** Code wells, in body sizes: Read's 14 dp padding above and below, 18 dp inset, 12 dp corners, 2 dp rule, Plex Mono at 14.5 of 17.5 sp. */
     const val CODE_PAD_EM = 14f / 17.5f
     const val CODE_INSET_EM = 18f / 17.5f
@@ -308,6 +335,18 @@ internal object LiveStyler {
     const val HEADING_PAD_EM = 4.7f / 17.5f
     const val HEADING_PAD_SMALL_EM = 0f
     const val HEADING_BELOW_EM = 3.3f / 17.5f
+}
+
+/** How a line of the note's leading front matter is drawn in Write (see LiveStyler.styleFront). */
+internal sealed interface FrontLine {
+    /** The folded block's opening `---`, drawn as [label] ("Properties · 7"). */
+    data class Summary(val label: String) : FrontLine
+    /** Any other line of the folded block: no words, no height. */
+    data object Hidden : FrontLine
+    /** The open block's `---` lines. */
+    data object Fence : FrontLine
+    /** The open block's properties. */
+    data object Open : FrontLine
 }
 
 /** A leading margin live preview put there (so a restyle removes it with the rest). */

@@ -543,7 +543,10 @@ fun EditorContent(
      */
     fun titleEnter() {
         val v = liveView.value ?: return
-        val at = Markdown.frontMatterBlock(field.text).length.let { fm -> if (fm == 0) 0 else (fm + 1).coerceAtMost(field.text.length) }
+        val fm = Markdown.frontMatterBlock(field.text).length
+        // Front matter and nothing after it: a line for the words, so typing never lands in the block.
+        if (fm > 0 && fm == field.text.length) { field = TextFieldValue(field.text + "\n", TextRange(fm + 1)); actions.onBody(field.text) }
+        val at = if (fm == 0) 0 else (fm + 1).coerceAtMost(field.text.length)
         v.requestFocus()
         if (at <= v.length()) v.setSelection(at)
         field = field.copy(selection = TextRange(at))
