@@ -223,9 +223,8 @@ All live in `core:designsystem` and are the only versions used.
   main button (tap: a new note; hold: the fan); the right half, a shade deeper, holds a chevron
   and is its own 48 dp button ("More ways to start a note") that opens the fan. The two 48 dp
   targets meet on the centre line, and the label NEW NOTE sits centred under the whole pill
-  (tapping its right half, below the chevron's target, still starts a note). From 1.5× font
-  scale the visible label is dropped; the icon, the name "New note" for TalkBack and both
-  targets stay. The fan is a hand of index cards with a faint red margin rule, each slightly
+  (tapping its right half, below the chevron's target, still starts a note), at every text size.
+  The fan is a hand of index cards with a faint red margin rule, each slightly
   tilted, all on one centre line so their rules run down the hand as one line, springing up one
   after another (snapping into place under reduced motion): Quick
   capture (with its hint), From template, Photo, Voice note; slide to choose. Each card's foot
