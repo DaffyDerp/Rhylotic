@@ -24,6 +24,7 @@ import com.daffyderp.rhylotic.core.model.Reminders
 import com.daffyderp.rhylotic.core.model.Tasks
 import com.daffyderp.rhylotic.core.model.UpcomingReminder
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -69,7 +70,7 @@ object ReminderScheduler {
                 workName(key), ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<ReminderWorker>()
                     .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-                    .setInputData(workDataOf("title" to r.title, "note" to r.note, "due" to Tasks.dueLabel(r.due, r.at.toLocalDate()), "key" to key))
+                    .setInputData(workDataOf("title" to r.title, "note" to r.note, "due" to Tasks.dueLabel(r.due, r.at.toLocalDate()), "key" to key, "task" to r.taskId))
                     .addTag("rhylotic-reminder")
                     .build(),
             )
@@ -107,6 +108,14 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val tap = open?.let { PendingIntent.getActivity(ctx, key.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        // "Done" ticks the task off from the notification itself (ReminderDoneReceiver), as a person expects.
+        val done = inputData.getString("task")?.takeIf { it.isNotBlank() }?.let { task ->
+            PendingIntent.getBroadcast(
+                ctx, key.hashCode(),
+                Intent(ctx, ReminderDoneReceiver::class.java).putExtra(ReminderDoneReceiver.EXTRA_TASK, task).putExtra(ReminderDoneReceiver.EXTRA_NOTIFICATION, key.hashCode()),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
         val n = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(inputData.getString("title").orEmpty().ifBlank { "Task" })
@@ -115,6 +124,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(tap)
+            .apply { done?.let { addAction(android.R.drawable.checkbox_on_background, "Done", it) } }
             .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(key.hashCode(), n) }
         return Result.success()
@@ -126,5 +136,34 @@ class ReminderSyncWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         ReminderScheduler.sync(applicationContext)
         return Result.success()
+    }
+}
+
+/**
+ * The reminder's "Done" action: ticks the task in its note (a repeating task gets its next copy, as a
+ * tick in the app does) and takes the notification away. Works with the app closed.
+ */
+class ReminderDoneReceiver : android.content.BroadcastReceiver() {
+    companion object {
+        const val EXTRA_TASK = "rhylotic.task"
+        const val EXTRA_NOTIFICATION = "rhylotic.notification"
+
+        /** Ticks the open task with id [taskId], if it's still open; true if one was ticked. */
+        suspend fun complete(context: Context, taskId: String, notification: Int): Boolean {
+            val data = (context.applicationContext as DataContainerOwner).data
+            val task = data.tasks.tasks.first().firstOrNull { it.id == taskId && !it.done }
+            val ticked = task != null && data.tasks.toggle(task)
+            NotificationManagerCompat.from(context).cancel(notification)
+            return ticked
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val task = intent.getStringExtra(EXTRA_TASK) ?: return
+        val notification = intent.getIntExtra(EXTRA_NOTIFICATION, 0)
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try { complete(context.applicationContext, task, notification) } finally { pending?.finish() }
+        }
     }
 }
