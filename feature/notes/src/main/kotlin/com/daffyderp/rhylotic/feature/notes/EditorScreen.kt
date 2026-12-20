@@ -309,6 +309,8 @@ fun EditorContent(
     comments: List<com.daffyderp.rhylotic.core.model.NoteComment> = emptyList(),
     /** For previews/screenshots: open with the comments sheet showing. */
     initialCommentsOpen: Boolean = false,
+    /** For previews/screenshots: the find bar opened out to replace and its options. */
+    initialReplaceOpen: Boolean = false,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -549,6 +551,7 @@ fun EditorContent(
                     if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
                 },
                 error = findError,
+                initiallyExpanded = initialReplaceOpen,
             )
           }
         },

@@ -76,6 +76,18 @@ class ScreenshotTest {
         "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/seeds/heirloom-tomatoes", {}, {}) } },
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
+        // Section 2: the writing tools.
+        "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "foxglove", initialReplaceOpen = true) },
+        "editor-outline" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.OutlinePanel(SampleWriting.manuscript, SampleWriting.manuscript.indexOf("The ferry"), {}, { _, _ -> }, {}, {}) } },
+        "editor-versions" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}) } },
+        "editor-version-compare" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}, initiallyOpen = 2) } },
+        "editor-comments" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), comments = SampleWriting.comments, initialCursor = 0) },
+        "editor-comments-sheet" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.CommentsPanel(SampleWriting.comments, SampleWriting.chapterNow, { _, _ -> }, {}, { _, _ -> }, {}) } },
+        "editor-comment-slip" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.CommentSlip("the light went flat", initial = "", onCancel = {}, onSave = {}); EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = 0) } },
+        "editor-table" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.TableEditor(com.daffyderp.rhylotic.core.model.MarkdownTable.at(SampleWriting.table, 1)!!.table, isNew = false, onDone = {}, onCancel = {}) } },
+        "editor-image-size" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.withImage.indexOf("![") + 3) } },
+        "editor-image-reading" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions()) } },
+        "editor-footnotes" to { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.footnoted), emptyList(), emptyList(), EditorActions()) },
         "editor-image" to {
             CompositionLocalProvider(LocalAttachments provides SampleAttachments) {
                 EditorContent(
@@ -292,3 +304,74 @@ private fun asPlace(place: Place, content: @Composable () -> Unit) =
         primary = com.daffyderp.rhylotic.feature.notes.DockPrimary("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, onClick = {}, ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}))),
         content = content,
     )
+
+/** Writing-shaped sample text for the section 2 screens: a chapter, its versions, comments, a table. */
+object SampleWriting {
+    val manuscript = """
+        # Part One
+
+        ## The harbour
+        The town had one road down to the water and three ways back up.
+
+        ## The ferry
+        Nobody took the ferry in winter except Ada, and she paid in eggs.
+
+        # Part Two
+
+        ## Letters
+        The first letter came folded into a seed packet.
+
+        ## The storm
+        By noon the light went flat and the gulls came inland.
+    """.trimIndent()
+
+    val chapterNow = """
+        By noon the light went flat and the gulls came inland. Ada closed the shutters on the sea side first.
+
+        The ferry did not run. She counted the eggs twice and wrote the number on the back of the letter.
+
+        That night the harbour lamps went out one by one, as if someone were walking along the wall.
+    """.trimIndent()
+
+    private val chapterThen = """
+        By noon the sky was grey and the gulls came inland.
+
+        The storm reached the island before dark.
+
+        The ferry did not run. She counted the eggs and wrote the number down.
+    """.trimIndent()
+
+    val versions = listOf(
+        com.daffyderp.rhylotic.core.model.NoteVersion(3, "n", "The storm", chapterNow.substringBefore("\n\nThat night"), savedAt = 1_766_150_000_000),
+        com.daffyderp.rhylotic.core.model.NoteVersion(2, "n", "The storm", chapterThen, savedAt = 1_766_100_000_000),
+        com.daffyderp.rhylotic.core.model.NoteVersion(1, "n", "The storm", "By noon the sky was grey.", savedAt = 1_766_000_000_000),
+    )
+
+    val comments = listOf(
+        com.daffyderp.rhylotic.core.model.NoteComment(1, "n", "the light went flat", 8, "Too plain? Try the colour of the water instead.", createdAt = 1_766_120_000_000),
+        com.daffyderp.rhylotic.core.model.NoteComment(2, "n", "counted the eggs twice", 130, "Plant this in chapter two, when she sells them.", createdAt = 1_766_130_000_000),
+        com.daffyderp.rhylotic.core.model.NoteComment(3, "n", "the storm reached the island", 0, "Cut — said already.", createdAt = 1_766_000_000_000),
+        com.daffyderp.rhylotic.core.model.NoteComment(4, "n", "harbour lamps", 220, "Lovely. Keep.", createdAt = 1_766_140_000_000, resolvedAt = 1_766_145_000_000),
+    )
+
+    val table = """
+        | Chapter | Words | POV | Status |
+        |:--|--:|:--|:-:|
+        | The harbour | 3,200 | Ada | done |
+        | The ferry | 2,450 | Ada | draft |
+        | Letters | 1,980 | Tom | draft |
+        | The storm | 1,120 | Ada | notes |
+    """.trimIndent()
+
+    val withImage = "Morning on the north shore, before the ferry.\n\n![The north shore in March|75](att:fern)\n\nThe fronds unrolled overnight, as they do after rain."
+
+    val footnoted = """
+        The island had no doctor, only a ferry timetable and ==a cupboard of remedies== that Ada kept locked.[^1] Nobody asked where the key was.[^2]
+
+        > [!note] Research
+        > Check what a 1920s ferry cost in eggs.
+
+        [^1]: Her grandmother's, according to the parish book.
+        [^2]: It was in the teapot.
+    """.trimIndent()
+}
