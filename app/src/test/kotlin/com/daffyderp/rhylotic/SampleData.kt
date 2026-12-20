@@ -92,6 +92,25 @@ object SampleData {
     val editorFormatted = EditorState(loading = false, note = notes[0], title = notes[0].title, body = body, tags = listOf("chapter-3"), formatted = true)
     val editorRaw = editorFormatted.copy(formatted = false, canUndo = true)
     val editorMissing = EditorState(loading = false, missing = true)
+
+    // ----- Daily notes: a fixed "today" so the strip looks the same every run -----
+    val dailyToday: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 19)
+    /** Days with a note in the strip: most of this week and some of last. */
+    val dailyDays: Map<java.time.LocalDate, String> = listOf(8, 10, 11, 14, 15, 17, 19).associate { java.time.LocalDate.of(2026, 12, it) to "d$it" }
+    private val dailyFolder = Folder("fd", "Daily", null, 0, now)
+    private fun day(d: Int, body: String, hoursAgo: Long) = NoteSummary("d$d", "2026-12-%02d".format(d), Markdown.preview(body, NoteSummary.PREVIEW_CHARS, title = ""), "fd", false, now - hoursAgo * H, now - hoursAgo * H, emptyList())
+    /** The Daily folder open: its strip above the days' notes. */
+    val dailyFolderList = list.copy(folders = folders + dailyFolder, folderId = "fd")
+    val dailySummaries = listOf(
+        day(19, "Wrote 900 words of the storm chapter before work. Mara still sounds too calm.", 2),
+        day(17, "Read the tide tables for March 1962. The ferry couldn't have sailed at six.", 50),
+        day(15, "Letter to the magazine editor, then an hour on character notes.", 98),
+    )
+    /** A daily note open in the editor: the strip under the title, the day selected. */
+    val editorDaily = editorRaw.copy(
+        title = "2026-12-19", tags = emptyList(), canUndo = false,
+        body = "Wrote 900 words of the storm chapter before work. Mara still sounds too calm.\n\n- [x] Back up the manuscript\n- [ ] Send the short story to Harbour Review\n\nTomorrow: the lighthouse scene, from the keeper's side.",
+    )
     val backlinks = listOf(notes[2], notes[5])
 
     /** A believable novel-and-reading web: two clusters joined through "Character notes". */

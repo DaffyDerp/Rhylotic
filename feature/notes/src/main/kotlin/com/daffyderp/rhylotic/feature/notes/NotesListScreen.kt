@@ -1023,7 +1023,9 @@ private fun NoteRow(
     var moveMenu by remember { mutableStateOf(false) }
     // Search results: snippet markers (from FTS) or the typed words are highlighted, like a pencil underline.
     val mark = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
-    val title = remember(note.displayTitle, terms) { Highlight.annotate(note.displayTitle, Highlight.termRanges(note.displayTitle, terms), mark) }
+    // A daily note's card names its day in words ("Saturday 19 December 2026"), not its ISO title.
+    val shown = remember(note.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(note.title)?.let { com.daffyderp.rhylotic.core.model.DailyNotes.heading(it) } ?: note.displayTitle }
+    val title = remember(shown, terms) { Highlight.annotate(shown, Highlight.termRanges(shown, terms), mark) }
     val preview = remember(note.preview, terms) {
         val (clean, ranges) = Highlight.markers(note.preview)
         Highlight.annotate(clean, ranges.ifEmpty { Highlight.termRanges(clean, terms) }, mark)

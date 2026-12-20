@@ -63,6 +63,8 @@ fun DailyStrip(
     // The week shown, kept as its Monday's epoch day so it survives rotation.
     var weekStart by rememberSaveable { mutableLongStateOf(DailyNotes.strip(selected ?: today, weeks = 1).first().toEpochDay()) }
     val days = (0 until 7).map { LocalDate.ofEpochDay(weekStart + it) }
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val numberScale = fontScale.coerceIn(1f, MAX_NUMBER_SCALE)
     val month = days.last().let { "${it.month.getDisplayName(TextStyle.FULL, locale)} ${it.year}" }
     Column(modifier.fillMaxWidth().testTag("daily-strip")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -97,15 +99,17 @@ fun DailyStrip(
                         style = Rhy.type.overline.copy(fontSize = 10.sp), color = if (isToday) pal.accent else pal.inkSoft,
                     )
                     Spacer(Modifier.height(4.dp))
+                    // Seven columns share the width, so the numbers grow with the text size only to
+                    // 1.35x (as the dock's labels hold), and the circle grows with them: round, whole.
                     Box(
-                        Modifier.size(36.dp)
+                        Modifier.size(36.dp * numberScale).testTag("day-circle-$day")
                             .then(if (isSelected) Modifier.background(pal.accent, CircleShape) else Modifier)
                             .then(if (isToday && !isSelected) Modifier.border(1.5.dp, pal.accent, CircleShape) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            day.dayOfMonth.toString(), textAlign = TextAlign.Center,
-                            style = Rhy.type.figures.copy(fontSize = 16.sp),
+                            day.dayOfMonth.toString(), textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                            style = Rhy.type.figures.copy(fontSize = (16f * numberScale / fontScale).sp, lineHeight = (20f * numberScale / fontScale).sp),
                             color = when { isSelected -> pal.page; day.isAfter(today) -> pal.inkSoft; else -> pal.ink },
                         )
                     }
@@ -116,3 +120,6 @@ fun DailyStrip(
         }
     }
 }
+
+/** The day numbers' largest growth with the text size: seven 36dp circles at 1.35x still fit a 360dp phone. */
+private const val MAX_NUMBER_SCALE = 1.35f

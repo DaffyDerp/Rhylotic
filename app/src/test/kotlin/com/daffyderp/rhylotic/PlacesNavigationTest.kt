@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
@@ -169,5 +170,19 @@ class PlacesNavigationTest {
         settle("the dock back") { count("places-dock") == 1 && count("selection-dock") == 0 }
         assertTrue("Notes is current again", current("Notes"))
         assertTrue("the empty pane offers a new note again", has(hasText("Pick a note on the left, or start a new one.")))
+    }
+
+    /** Today's note from the list's menu: made once in the Daily folder, opened with the day in words and its strip. */
+    @Test fun todaysNoteFromTheMenu() {
+        val data = (compose.activity.application as RhyloticApplication).data
+        runBlocking { data.settings.setOnboarded(true) }
+        settle("Notes") { has(hasTestTag("places-dock")) && current("Notes") }
+        compose.onNodeWithContentDescription("More").performClick()
+        settle("the menu") { has(hasText("Today’s note")) }
+        compose.onAllNodes(hasText("Today’s note"))[0].performSemanticsAction(SemanticsActions.OnClick)
+        val today = java.time.LocalDate.now()
+        settle("today's note open") { has(hasText(com.daffyderp.rhylotic.core.model.DailyNotes.heading(today))) && has(hasTestTag("daily-strip")) }
+        val notes = runBlocking { data.notes.activeNotes.first() }
+        assertEquals("one note, titled by the date", listOf(com.daffyderp.rhylotic.core.model.DailyNotes.title(today)), notes.map { it.title })
     }
 }

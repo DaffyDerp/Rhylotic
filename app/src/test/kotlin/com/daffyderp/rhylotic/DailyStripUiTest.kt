@@ -55,4 +55,30 @@ class DailyStripUiTest {
         day("Sunday 20 December 2026").performClick()
         assertEquals(listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 20)), opened)
     }
+
+    /** At double text size the day numbers stay inside their circles (the circle grows). */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun numbersFitTheirCirclesAtLargeText() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        try {
+            compose.setContent { RhyloticTheme { DailyStrip(today = today, selected = today, withNotes = emptySet(), onDay = {}, locale = Locale.UK) } }
+            val text = compose.onNode(androidx.compose.ui.test.hasText("19"), useUnmergedTree = true).fetchSemanticsNode()
+            val circle = compose.onNode(androidx.compose.ui.test.hasTestTag("day-circle-2026-12-19"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val t = text.boundsInRoot
+            assertTrue("19 ($t) lies inside its circle ($circle)", t.left >= circle.left - 0.5f && t.right <= circle.right + 0.5f && t.top >= circle.top - 0.5f && t.bottom <= circle.bottom + 0.5f)
+            assertEquals("the circle stays round", circle.width, circle.height, 1f)
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    /** A daily note's card and header name the day in words; the ISO title stays the note's identity. */
+    @Test fun dailyNotesReadAsDates() {
+        compose.setContent {
+            RhyloticTheme {
+                com.daffyderp.rhylotic.feature.notes.NotesListContent(SampleData.dailyFolderList, SampleData.paged(SampleData.dailySummaries),
+                    com.daffyderp.rhylotic.feature.notes.NotesListActions(), dailyNotes = SampleData.dailyDays, today = SampleData.dailyToday)
+            }
+        }
+        compose.onNode(androidx.compose.ui.test.hasText(com.daffyderp.rhylotic.core.model.DailyNotes.heading(LocalDate.of(2026, 12, 19))), useUnmergedTree = true).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasTestTag("daily-strip")).assertExists()
+    }
 }

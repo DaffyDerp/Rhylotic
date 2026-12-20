@@ -648,6 +648,10 @@ fun EditorContent(
                 val header: @Composable () -> Unit = {
                     Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
                     TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
+                    // A daily note keeps its ISO title (it sorts and links); the date also reads in words.
+                    remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }?.let { d ->
+                        Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
+                    }
                     Text(
                         metaLine(state.note?.updatedAt, state.body, state.saved),
                         style = Rhy.type.meta,

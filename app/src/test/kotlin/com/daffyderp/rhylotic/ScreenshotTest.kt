@@ -82,6 +82,8 @@ class ScreenshotTest {
         "editor-find" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "the") },
         "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/tides/harbour-1962", {}, {}) } },
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
+        "daily-folder" to { NotesListContent(SampleData.dailyFolderList, SampleData.paged(SampleData.dailySummaries), NotesListActions(), dailyNotes = SampleData.dailyDays, today = SampleData.dailyToday) },
+        "editor-daily" to { EditorContent(SampleData.editorDaily, emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         // Section 2: the writing tools.
         "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "foxglove", initialReplaceOpen = true) },
@@ -267,7 +269,7 @@ class ScreenshotTest {
         for (theme in themes) {
             shooting = theme
             val wanted = screens.filter { (n, _) -> if (only != null) n.startsWith(only) else !n.startsWith("tablet-") && !n.startsWith("page-") }
-            for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
+            for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.split(",")?.any { p -> s.first.startsWith(p) } ?: true }) {
                 captureRoboImage("build/outputs/roborazzi/$dir/${theme.name.lowercase()}/$name.png") {
                     CompositionLocalProvider(LocalInspectionMode provides true) {
                         RhyloticTheme(theme = theme) {
