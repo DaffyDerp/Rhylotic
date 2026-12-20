@@ -490,7 +490,7 @@ fun NotesListContent(
                     RhyIcons.SearchOff, "Nothing found",
                     "No notes contain “${state.query.trim()}”. Try fewer or shorter words.",
                 )
-                state.totalNotes == 0 && state.folders.isEmpty() -> BlankPage(trashCount = trashCount, onOpenTrash = actions.onOpenTrash)
+                state.totalNotes == 0 && state.folders.isEmpty() -> BlankPage(trashCount = trashCount, onOpenTrash = actions.onOpenTrash, onNewFolder = { newFolderDialog = true })
                 else -> Box(Modifier.fillMaxSize()) {
                     NoteList(
                         listState = listState,
@@ -620,7 +620,7 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
  * offering a second button. It scrolls, so it fits at any text size.
  */
 @Composable
-private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit) {
+private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit, onNewFolder: () -> Unit = {}) {
     val s = Rhy.spacing
     val p = Rhy.palette
     val large = com.daffyderp.rhylotic.core.designsystem.largeText()
@@ -643,6 +643,13 @@ private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit) {
                 style = Rhy.type.caption.copy(fontSize = 15.sp, lineHeight = 22.sp),
                 color = p.inkSoft,
                 textAlign = TextAlign.Center,
+            )
+            // A library can start with its folders: the list's "New folder" chip isn't here yet.
+            RhyActionChip(
+                onClick = onNewFolder,
+                label = { Text("New folder") },
+                leadingIcon = { Icon(RhyIcons.NewFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.heightIn(min = 48.dp),
             )
             if (trashCount != null && trashCount > 0) {
                 RhyTextButton(onClick = onOpenTrash, contentColor = p.inkSoft) {
