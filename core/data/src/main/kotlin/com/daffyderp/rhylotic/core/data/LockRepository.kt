@@ -20,7 +20,9 @@ class VaultStore(private val file: File) {
  * Locking and unlocking notes. The vault key stays in memory only while the vault is open
  * (until [close], which the app calls when it goes to the background).
  */
-class LockRepository(private val db: RhyloticDatabase, private val notes: NotesRepository, private val store: VaultStore, private val iterations: Int = NoteVault.ITERATIONS) {
+class LockRepository(private val db: RhyloticDatabase, private val notes: NotesRepository, private val store: VaultStore, private val iterations: Int = NoteVault.ITERATIONS,
+    /** Where the on-disk scrub after locking runs; tests pass their own dispatcher so it finishes inside advanceUntilIdle. */
+    private val io: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO) {
     companion object { const val HIDDEN_TITLE = "Locked note" }
 
     @Volatile private var key: SecretKey? = null
@@ -108,7 +110,7 @@ class LockRepository(private val db: RhyloticDatabase, private val notes: NotesR
      * checkpoint. Merge the index, then copy the log in and empty it (freed pages are zeroed:
      * secure_delete is on, see RhyloticDatabase.Scrub).
      */
-    private suspend fun scrubDisk() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    private suspend fun scrubDisk() = kotlinx.coroutines.withContext(io) {
         val w = db.openHelper.writableDatabase
         runCatching { w.execSQL("INSERT INTO notes_fts(notes_fts) VALUES('optimize')") }
         runCatching { w.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() } }

@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class EditorLockTest : EditorTestBase() {
     @get:Rule val tmp = TemporaryFolder()
-    private val locks by lazy { LockRepository(db, repo, VaultStore(java.io.File(tmp.root, "vault.json")), iterations = 1_000) }
+    private val locks by lazy { LockRepository(db, repo, VaultStore(java.io.File(tmp.root, "vault.json")), iterations = 1_000, io = dispatcher) }
 
     @Test fun lockEditCloseAndUnlockAgain() = runTest(dispatcher) {
         val id = repo.createNote(title = "Codes", body = "garage 1234")
