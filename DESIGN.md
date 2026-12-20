@@ -482,9 +482,20 @@ Springs everywhere; durations only for fades.
 - **Staggered entrances:** list items rise 12 dp and fade in, 22 ms apart, capped at 10 items.
 - **Shared elements:** note card → editor (title and card surface morph),
   Web node → its note. Run on `Spring.gentle`.
+- **Web camera flight:** picking a note (the list, Go in its field, Centre) flies the chart there in
+  450 ms, `FastOutSlowIn`: the point under the target glides straight while the zoom eases
+  geometrically, rising (zooming out) midway on a far flight. Reduced motion jumps. A touch stops it.
+- **Web lonely notes:** a "Lonely notes · N" chip shows the notes with no links as small dim stars
+  (the loose-notes hue) on a dashed orbit just outside the chart's box, newest at the top; showing
+  it flies out to take the ring in. They are named once zoomed in (~1.7× the fit); one selected says
+  "Not linked yet" and offers "Link from…" (opens it). Opened from a lonely note, the ring is up.
+  No other name covers the selected star.
+- **Web preview:** long-press a star for a lifted card beside it (above when there is room): links
+  count, name, first lines in Read's serif at 15/23. Lifting or dragging past the touch slop puts it
+  away; the selection doesn't change. The list's rows carry a "Preview" accessibility action.
 - **Predictive back:** enabled app-wide; screens scale to 0.94 and round their corners as the
   back gesture progresses.
-- **Haptics:** `TextHandleMove`-light on ticks and chip selection; `LongPress` on drag start;
+- **Haptics:** `TextHandleMove`-light on ticks and chip selection; `LongPress` on drag start and a Web preview;
   `Confirm` on save of a goal reached; never on scroll.
 - **Reduced motion:** when animator scale is 0, springs snap, staggers and ambient drift stop.
 

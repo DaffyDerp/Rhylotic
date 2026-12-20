@@ -137,6 +137,8 @@ class WebBenchmark {
         web.swipe(Direction.LEFT, 0.6f, 1200)
         web.swipe(Direction.UP, 0.5f, 1200)
         web.pinchOpen(0.5f, 800)
+        // The lonely-notes ring, when there is one, must cost web.frame next to nothing.
+        device.findObject(By.textStartsWith("Lonely notes"))?.let { it.click(); SystemClock.sleep(600); web.swipe(Direction.RIGHT, 0.4f, 1000) }
         SystemClock.sleep(2_500) // settling physics and ambient drift
     }
 }
