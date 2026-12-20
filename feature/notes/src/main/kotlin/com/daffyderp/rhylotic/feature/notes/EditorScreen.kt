@@ -3,6 +3,7 @@ package com.daffyderp.rhylotic.feature.notes
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
 import com.daffyderp.rhylotic.core.designsystem.RhySheet
@@ -43,7 +44,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -353,6 +353,12 @@ fun EditorContent(
     initialReplaceOpen: Boolean = false,
     /** For a daily note (titled by its date): the calendar strip's days and what a tap does. */
     daily: DailyInfo? = null,
+    /** For previews/screenshots: focus mode on, whatever this phone has chosen (the menu still turns it off). */
+    initialFocusMode: Boolean = false,
+    /** For previews/screenshots: open writing in full screen. */
+    initialFullScreen: Boolean = false,
+    /** For previews/screenshots: the session line's word counts, in place of this phone's. */
+    writingStats: com.daffyderp.rhylotic.feature.notes.editor.WritingStats? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -455,7 +461,9 @@ fun EditorContent(
     val s = Rhy.spacing
 
     // Full screen: only the words. Bars and system bars go; back (or the menu) brings them back.
-    var fullScreen by remember { mutableStateOf(false) }
+    var fullScreen by remember { mutableStateOf(initialFullScreen) }
+    var focusPreview by remember { mutableStateOf(initialFocusMode) }
+    val focusOn = reading.focus || focusPreview
     val writing = !state.formatted && state.note != null && !state.lockedClosed
     val inFullScreen = fullScreen && writing
     androidx.activity.compose.BackHandler(enabled = inFullScreen) { fullScreen = false }
@@ -470,7 +478,7 @@ fun EditorContent(
         onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
     // Words written today and the streak, counted when typing pauses (a long note isn't recounted per keystroke).
-    val stats = remember { com.daffyderp.rhylotic.feature.notes.editor.WritingStats.load(appContext) }
+    val stats = remember { writingStats ?: com.daffyderp.rhylotic.feature.notes.editor.WritingStats.load(appContext) }
     var countedWords by remember(state.note?.id) { mutableStateOf<Int?>(null) }
     var statsLine by remember { mutableStateOf(stats.line(java.time.LocalDate.now())) }
     LaunchedEffect(field.text, state.note?.id) {
@@ -519,30 +527,25 @@ fun EditorContent(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (state.note?.pinned == true) "Unpin" else "Pin to top") },
+                            RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
                             val hasCover = Markdown.coverOf(state.body) != null
-                            DropdownMenuItem(text = { Text(if (hasCover) "Change cover picture" else "Add cover picture") }, onClick = { menu = false; actions.onPickCover() })
-                            if (hasCover) DropdownMenuItem(text = { Text("Remove cover picture") }, onClick = { menu = false; actions.onRemoveCover() })
-                            DropdownMenuItem(text = { Text("Find in note") }, onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
-                            if (state.formatted) DropdownMenuItem(
-                                text = { Text("Drop cap") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
+                            RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
+                            if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
+                            RhyMenuItem("Find in note", onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
+                            if (state.formatted) RhyMenuItem("Drop cap", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
                                 onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
                             ) else {
-                                DropdownMenuItem(
-                                    text = { Text("Focus mode") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.focus, null) },
-                                    onClick = { menu = false; reading.chooseFocus(!reading.focus) },
+                                RhyMenuItem("Focus mode", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(focusOn, null) },
+                                    onClick = { menu = false; reading.chooseFocus(!focusOn); focusPreview = false },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("Typewriter scrolling") }, leadingIcon = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.typewriter, null) },
+                                RhyMenuItem("Typewriter scrolling", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.typewriter, null) },
                                     onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
                                 )
                             }
-                            if (writing) DropdownMenuItem(text = { Text("Outline") }, onClick = { menu = false; outlineOpen = true })
-                            if (writing && state.title.isNotBlank() && !state.isLocked) DropdownMenuItem(
-                                text = { Text("Copy link to this paragraph") },
+                            if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
+                            if (writing && state.title.isNotBlank() && !state.isLocked) RhyMenuItem("Copy link to this paragraph",
                                 onClick = {
                                     menu = false
                                     com.daffyderp.rhylotic.core.model.BlockRefs.ensureId(field.text, field.selection.start)?.let { m ->
@@ -551,27 +554,25 @@ fun EditorContent(
                                     }
                                 },
                             )
-                            if (writing) DropdownMenuItem(
-                                text = { Text(if (tableHere != null) "Edit table" else "Insert table") },
+                            if (writing) RhyMenuItem(if (tableHere != null) "Edit table" else "Insert table",
                                 onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
                             )
-                            if (writing && canComment) DropdownMenuItem(text = { Text("Comment on selection") }, onClick = { menu = false; requestComment() })
-                            if (canComment) DropdownMenuItem(
-                                text = { Text(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments") },
+                            if (writing && canComment) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
+                            if (canComment) RhyMenuItem(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments",
                                 onClick = { menu = false; commentFocus = null; commentsOpen = true },
                             )
-                            if (writing) DropdownMenuItem(text = { Text("Full screen") }, onClick = { menu = false; fullScreen = true })
-                            if (!state.isLocked) DropdownMenuItem(text = { Text("Word goal…") }, onClick = { menu = false; goalDialog = true })
-                            DropdownMenuItem(text = { Text("Show in Web") }, onClick = { menu = false; actions.onShowInWeb() })
-                            DropdownMenuItem(text = { Text("Print or save as PDF") }, onClick = { menu = false; actions.onPrint() })
-                            if (state.isLocked) DropdownMenuItem(text = { Text("Remove lock") }, onClick = { menu = false; actions.onRemoveLock() })
-                            else if (!state.lockedClosed) DropdownMenuItem(text = { Text("Lock note…") }, onClick = { menu = false; lockDialog = true })
+                            if (writing) RhyMenuItem("Full screen", onClick = { menu = false; fullScreen = true })
+                            if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
+                            RhyMenuItem("Show in Web", onClick = { menu = false; actions.onShowInWeb() })
+                            RhyMenuItem("Print or save as PDF", onClick = { menu = false; actions.onPrint() })
+                            if (state.isLocked) RhyMenuItem("Remove lock", onClick = { menu = false; actions.onRemoveLock() })
+                            else if (!state.lockedClosed) RhyMenuItem("Lock note…", onClick = { menu = false; lockDialog = true })
                             // Not for locked notes: a template is an ordinary note, so it would expose the text.
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
-                                DropdownMenuItem(text = { Text("Save as template") }, onClick = { menu = false; actions.onSaveAsTemplate() })
+                                RhyMenuItem("Save as template", onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
-                            DropdownMenuItem(text = { Text("Version history") }, onClick = { menu = false; historyOpen = true })
-                            DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; actions.onTrash() })
+                            RhyMenuItem("Version history", onClick = { menu = false; historyOpen = true })
+                            RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; actions.onTrash() })
                         }
                     }
                 },
@@ -657,10 +658,24 @@ fun EditorContent(
                 // Cover, title, meta, goal, tags and fields: above the text in both modes.
                 val header: @Composable () -> Unit = {
                     Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
-                    TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
-                    // A daily note keeps its ISO title (it sorts and links); the date also reads in words.
-                    remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }?.let { d ->
-                        Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
+                    // A daily note keeps its ISO title (it sorts and links: it is the note's identity), but
+                    // reads as words: in Read the date in words is the title with the ISO date small under
+                    // it; in Write the ISO title stays editable with the words under it.
+                    val titleDay = remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }
+                    if (titleDay != null && state.formatted) {
+                        val words = com.daffyderp.rhylotic.core.model.DailyNotes.heading(titleDay)
+                        Text(
+                            words, style = MaterialTheme.typography.displaySmall.copy(color = Rhy.palette.ink),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("daily-title")
+                                .semantics { heading() }
+                                .clickable(onClickLabel = "Edit title", onClick = { actions.onFormatted(false) }),
+                        )
+                        Text(state.title.trim(), style = Rhy.type.meta.copy(fontFeatureSettings = "lnum, tnum"), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs).testTag("daily-iso"))
+                    } else {
+                        TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
+                        titleDay?.let { d ->
+                            Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
+                        }
                     }
                     MetaLine(
                         metaParts(state.note?.updatedAt, state.body, state.saved),
@@ -673,7 +688,8 @@ fun EditorContent(
                         today = daily.today, selected = day, withNotes = daily.withNotes, onDay = { if (it != day) daily.onDay(it) },
                         modifier = Modifier.padding(bottom = s.md),
                     )
-                    if (!state.formatted) statsLine?.let { Text(it, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md)) }
+                    // Set like the meta line, so at large text it wraps between its parts, never after a dot.
+                    if (!state.formatted) statsLine?.let { MetaLine(it.split("  ·  "), style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(bottom = s.md), tag = "editor-session") }
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.progress(field.text) }?.let { GoalLine(it, onEdit = { goalDialog = true }) }
                     TagRow(
                         explicit = state.tags,
@@ -761,7 +777,7 @@ fun EditorContent(
                                 },
                                 modifier = Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("editor").semantics { contentDescription = "Note text" },
                                 hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
-                                focusMode = reading.focus,
+                                focusMode = focusOn,
                                 typewriter = reading.typewriter,
                                 matches = matches,
                                 currentMatch = current,
@@ -771,6 +787,7 @@ fun EditorContent(
                                 onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
                                 padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
                                 header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
+                                title = state.title,
                                 onView = { liveView.value = it },
                                 comments = anchors.map { (c, r) -> c.id to r },
                                 onCommentTap = { id -> commentFocus = id; commentsOpen = true },
@@ -939,14 +956,14 @@ internal fun wrapMeta(parts: List<String>, max: Int, width: (String) -> Int): St
 
 /** The meta line as drawn: [wrapMeta] at this width and style. */
 @Composable
-private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, tag: String = "editor-meta") {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val max = constraints.maxWidth
         val text = remember(parts, max, style, measurer) {
             wrapMeta(parts, max) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
         }
-        Text(text, style = style, color = color, modifier = Modifier.testTag("editor-meta"))
+        Text(text, style = style, color = color, modifier = Modifier.testTag(tag))
     }
 }
 
@@ -1071,7 +1088,7 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
 
 /** Ctrl+/ : the keyboard shortcuts, set like a reference card. */
 @Composable
-internal fun ShortcutsSheet() {
+fun ShortcutsSheet() {
     val s = Rhy.spacing
     val rows = listOf(
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",

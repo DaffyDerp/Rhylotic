@@ -93,6 +93,7 @@ fun QuickSwitcher(
         }
     }
     val pick = at.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val list = rememberLazyListState()
     LaunchedEffect(pick) { if (rows.isNotEmpty()) list.animateScrollToItem(pick) }
     val focus = remember { FocusRequester() }
@@ -102,7 +103,7 @@ fun QuickSwitcher(
     // A scrim that closes it, and the slip itself near the top, where the eye already is.
     Box(
         Modifier.fillMaxSize().background(if (pal.dark) Color.Black.copy(alpha = 0.55f) else pal.shadow.copy(alpha = 0.32f))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close the quick switcher", onClick = onDismiss)
             .testTag("quick-switcher"),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -157,11 +158,20 @@ fun QuickSwitcher(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(r.icon, contentDescription = null, tint = if (i == pick) pal.accent else pal.inkSoft, modifier = Modifier.size(18.dp))
-                        Text(
-                            highlighted(r.label, r.positions, pal.accent), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = s.md),
-                        )
-                        r.keys?.let { Text(it, style = Rhy.type.meta, color = pal.inkSoft) }
+                        val label = @Composable { m: Modifier ->
+                            Text(
+                                highlighted(r.label, r.positions, pal.accent), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m,
+                            )
+                        }
+                        // At large text a shortcut beside the name would squeeze it, so it goes under it.
+                        if (stacked && r.keys != null) Column(Modifier.weight(1f).padding(start = s.md, top = s.xxs, bottom = s.xxs)) {
+                            label(Modifier)
+                            Text(r.keys, style = Rhy.type.meta, color = pal.inkSoft, maxLines = 1)
+                        } else {
+                            label(Modifier.weight(1f).padding(start = s.md, end = s.sm))
+                            r.keys?.let { Text(it, style = Rhy.type.meta, color = pal.inkSoft, maxLines = 1) }
+                        }
                     }
                 }
             }

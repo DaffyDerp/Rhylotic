@@ -210,6 +210,29 @@ internal fun parseBlocks(md: String): List<MdBlock> {
     return out
 }
 
+private val blockRefRe = Regex("""\[\[([^\]|\n#]+#\^[A-Za-z0-9-]+)]]""")
+
+/** "Note › words…" for each unaliased `[[Note#^id]]` in [md] whose paragraph [lookup] finds. */
+internal suspend fun blockRefLabels(md: String, lookup: NoteLookup?): Map<String, String> {
+    lookup ?: return emptyMap()
+    val out = HashMap<String, String>()
+    for (m in blockRefRe.findAll(md)) {
+        val target = m.groupValues[1].trim()
+        if (target in out) continue
+        val title = target.substringBefore("#^").trim()
+        val body = lookup.byTitle(title)?.body ?: continue
+        val words = com.daffyderp.rhylotic.core.model.BlockRefs.block(body, target.substringAfter("#^").trim()) ?: continue
+        out[target] = "$title › ${blockSnippet(words)}"
+    }
+    return out
+}
+
+/** The first few words of a linked paragraph, with an ellipsis if there are more. */
+internal fun blockSnippet(paragraph: String, words: Int = 5): String {
+    val w = com.daffyderp.rhylotic.core.model.Markdown.preview(paragraph, 300).split(Regex("\\s+")).filter { it.isNotBlank() }
+    return if (w.size <= words) w.joinToString(" ") else w.take(words).joinToString(" ").trimEnd(',', ';', ':', '.', '—', '–') + "…"
+}
+
 internal val inlineRe = Regex(
     """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~|==([^=\n]+)==|\[\^([^\]\s]+)](?!:)""",
 )
@@ -225,6 +248,8 @@ internal fun inline(
     markBg: Color = Color.Unspecified,
     /** Footnote label → its number, from [footnoteNumbers]. */
     footnotes: Map<String, Int> = emptyMap(),
+    /** `Note#^id` → "Note › words…", from [blockRefLabels]. */
+    blockLabels: Map<String, String> = emptyMap(),
 ): AnnotatedString = buildAnnotatedString {
     var last = 0
     val linkStyle = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
@@ -236,7 +261,7 @@ internal fun inline(
                 // The whole target goes to the handler (a #heading or #^block anchor included); the
                 // words shown are the alias, or the title with a heading after a ›.
                 val target = g[1].trim()
-                val shown = g[2].ifEmpty { target.substringBefore("#^").replace("#", " › ") }
+                val shown = g[2].ifEmpty { blockLabels[target] ?: target.substringBefore("#^").replace("#", " › ") }
                 withLink(LinkAnnotation.Clickable("wiki:$target", linkStyle) { onWikiLink(target) }) { append(shown) }
             }
             g[4].isNotEmpty() -> {
@@ -298,7 +323,12 @@ internal fun MarkdownView(
         if (url.startsWith("att:")) attachments?.open(url.removePrefix("att:")) else runCatching { uri.openUri(url) }
     }
     val noteNumbers = remember(md) { footnoteNumbers(md) }
-    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers)
+    // A block reference reads "Note › words…": the linked paragraph's opening words, looked up.
+    val lookup = LocalNoteLookup.current
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    val firstLabels = remember(md, lookup) { if (inspecting && lookup != null) kotlinx.coroutines.runBlocking { blockRefLabels(md, lookup) } else emptyMap() }
+    val blockLabels by androidx.compose.runtime.produceState(firstLabels, md, lookup) { value = blockRefLabels(md, lookup) }
+    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers, blockLabels = blockLabels)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
     var hideBelow: Int? = null

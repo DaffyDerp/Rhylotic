@@ -51,6 +51,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -392,6 +395,50 @@ fun RhyDropdownMenu(
         border = if (p.dark) androidx.compose.foundation.BorderStroke(1.dp, p.edgeLight) else null,
         content = content,
     )
+}
+
+/**
+ * A row of a [RhyDropdownMenu]: words in ink (Work Sans, the label face) on the menu's paper, 48 dp
+ * tall at least, answering a press with a soft ink wash rather than a Material ripple. [leading]
+ * holds a checkbox or an icon in a 24 dp slot; [trailing] is a quiet aside (a count, a shortcut)
+ * in small caps; [danger] sets a destructive row in the danger colour.
+ */
+@Composable
+fun RhyMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: String? = null,
+) {
+    val p = Rhy.palette
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val ink = if (danger) p.danger else p.ink
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .background(if (pressed) ink.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(interaction, indication = null, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.4f)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides ink) { leading() }
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 21.sp), color = ink, modifier = Modifier.weight(1f, fill = false))
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f).widthIn(min = 16.dp))
+            Text(trailing, style = Rhy.type.meta, color = p.inkSoft)
+        }
+    }
 }
 
 // ------------------------------------------------------------------ Snackbar

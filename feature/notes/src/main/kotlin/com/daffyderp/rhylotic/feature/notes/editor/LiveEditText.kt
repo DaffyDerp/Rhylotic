@@ -93,6 +93,16 @@ class LiveEditText(context: Context) : EditText(context) {
     /** Smart quotes, dashes and the ellipsis as you type. */
     var smartTypography = true
 
+    /**
+     * The note's title. An opening heading that repeats it (`# The crossing` under "The crossing")
+     * is folded to a quiet echo off the cursor line, as Read leaves it out; the text is unchanged.
+     */
+    var title: String? = null
+        set(value) { if (field != value) { field = value; if (theme != null) refreshEcho() } }
+
+    /** The line folded as the title's echo, or -1. */
+    private var echoLine = -1
+
     private val parsed = LiveMarkdown.Incremental()
     /**
      * The lines that carry live-preview spans: a window around what is on screen. Every span on a
@@ -245,9 +255,11 @@ class LiveEditText(context: Context) : EditText(context) {
         cursorLines = if (parsed.lineCount == 0 || (!hasFocus() && !isFocusedForStyling)) IntRange.EMPTY else parsed.lineAt(minOf(a, b))..parsed.lineAt(maxOf(a, b))
         val centre = if (parsed.lineCount == 0) 0 else parsed.lineAt(a)
         window = windowAround(centre, centre)
+        echoLine = titleEchoLine()
         for (k in window) {
-            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan)
+            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine)
         }
+        if (!window.isEmpty()) gridTables(out, window, t)
         return out
     }
 
@@ -289,6 +301,9 @@ class LiveEditText(context: Context) : EditText(context) {
             Triple(k, parsed.line(k), edit.first - parsed.lineStart(k))
         } else null
         val changed = if (edit != null && parsed.lineCount > 0) parsed.applyEdit(edit.first, edit.second.length, edit.third, text) else parsed.update(text.toString())
+        val oldEcho = echoLine
+        echoLine = titleEchoLine()
+        if (oldEcho != echoLine) { if (oldEcho >= 0) restyle(oldEcho..oldEcho); if (echoLine >= 0) restyle(echoLine..echoLine) }
         if (!changed.isEmpty()) {
             val onlyMoved = before != null && changed.first == changed.last && changed.first == before.first &&
                 Shift.sameAfterEdit(before.second, parsed.line(before.first), before.third, edit!!.second.length, edit.third.length)
@@ -367,15 +382,83 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun restyle(lines: IntRange) {
         val t = theme ?: return
         val s = editableText as? Spannable ?: return
-        for (k in lines) {
+        if (lines.isEmpty()) return
+        // A table is laid out as a whole (its columns depend on every row), so a row restyles its table.
+        var first = lines.first; var last = lines.last
+        if (isTableRow(first)) while (isTableRow(first - 1)) first--
+        if (isTableRow(last)) while (isTableRow(last + 1)) last++
+        val all = first..last
+        for (k in all) {
             if (k !in 0 until parsed.lineCount || k !in window) continue
             val o = parsed.lineStart(k)
             val len = parsed.lineText(k).length
             if (o + len > s.length) continue
             LiveStyler.clear(s, o, o + len)
-            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan)
+            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine)
+        }
+        gridTables(s, all, t)
+    }
+
+    private fun isTableRow(k: Int): Boolean = k in 0 until parsed.lineCount && parsed.line(k).spans.any { it.kind == Kind.TableRow }
+
+    /** Draws each whole table among [lines] (in the styled window) as a grid; see [LiveTables]. */
+    private fun gridTables(s: Spannable, lines: IntRange, t: LiveTheme) {
+        var k = maxOf(lines.first, window.first)
+        val last = minOf(lines.last, window.last, parsed.lineCount - 1)
+        while (k <= last) {
+            if (!isTableRow(k)) { k++; continue }
+            var e = k
+            while (e + 1 <= window.last && isTableRow(e + 1)) e++
+            val rows = (k..e).mapNotNull { j ->
+                val o = parsed.lineStart(j); val len = parsed.lineText(j).length
+                if (o + len > s.length) null else LiveTables.Row(o, len, j in cursorLines)
+            }
+            LiveTables.apply(s, rows, t, pageWidth())
+            k = e + 1
         }
     }
+
+    /** The width text is set in, in px (before layout: the screen's, less the padding). */
+    private fun pageWidth(): Int = ((if (width > 0) width else resources.displayMetrics.widthPixels) - totalPaddingLeft - totalPaddingRight).coerceAtLeast(1)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Tables were fitted to a guessed width; fit them to the real one.
+        if (w != oldw && theme != null && !window.isEmpty()) {
+            val tables = window.filter { isTableRow(it) }
+            if (tables.isNotEmpty()) post { restyle(tables.first()..tables.last()) }
+        }
+    }
+
+    /**
+     * The first line of the body (after front matter and blank lines) if it is a heading that
+     * repeats [title], else -1. Front matter is looked through only so far, so a stray `---`
+     * opening a long note costs nothing per keystroke.
+     */
+    private fun titleEchoLine(): Int {
+        val t = title?.takeIf { it.isNotBlank() } ?: return -1
+        val n = parsed.lineCount
+        if (n == 0) return -1
+        var k = 0
+        if (parsed.lineText(0).trim() == "---") {
+            val close = (1 until minOf(n, 60)).firstOrNull { parsed.lineText(it).trim() == "---" } ?: return -1
+            k = close + 1
+        }
+        while (k < n && k < 80 && parsed.lineText(k).isBlank()) k++
+        if (k >= n) return -1
+        val h = parsed.line(k).spans.firstOrNull { it.kind == Kind.Heading } ?: return -1
+        val text = parsed.lineText(k)
+        return if (com.daffyderp.rhylotic.feature.notes.repeatsTitle(text.substring(h.start.coerceIn(0, text.length)), t)) k else -1
+    }
+
+    private fun refreshEcho() {
+        val old = echoLine
+        echoLine = titleEchoLine()
+        if (old != echoLine) { if (old >= 0) restyle(old..old); if (echoLine >= 0) restyle(echoLine..echoLine) }
+    }
+
+    /** For tests: the line folded as the title's echo, or -1. */
+    internal val titleEchoLineForTest: Int get() = echoLine
 
     private fun cursorLineRange(): IntRange {
         if (parsed.lineCount == 0 || !hasFocus() && !isFocusedForStyling) return IntRange.EMPTY

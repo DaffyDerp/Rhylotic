@@ -222,3 +222,59 @@ internal class SpaceAboveSpan(private val px: Int) : android.text.style.LineHeig
         fm.ascent -= px; fm.top -= px
     }
 }
+
+/** Marks the opening heading folded because it repeats the title (see LiveStyler.styleEcho). Draws nothing. */
+internal class TitleEchoSpan : LiveMark
+
+/**
+ * The last visible character of the folded title heading, drawn as itself followed by [label] in
+ * small capitals, so the line says why it is quiet. Only drawing: the text is unchanged.
+ */
+internal class EchoTailSpan(private val label: String, private val color: Int) : ReplacementSpan(), LiveMark {
+    private fun labelPaint(p: Paint) = TextPaint(p).apply {
+        textSize = p.textSize * 0.8f; fontFeatureSettings = "smcp, c2sc"; letterSpacing = 0.05f; color = this@EchoTailSpan.color
+    }
+    private fun gap(p: Paint) = p.textSize * 0.6f
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        return (paint.measureText(text, start, end) + gap(paint) + labelPaint(paint).measureText(label)).toInt()
+    }
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val old = paint.color
+        paint.color = color
+        canvas.drawText(text, start, end, x, y.toFloat(), paint)
+        paint.color = old
+        canvas.drawText(label, x + paint.measureText(text, start, end) + gap(paint), y.toFloat(), labelPaint(paint))
+    }
+}
+
+/**
+ * Table preview: the pipe (with the spaces around it) between two cells, drawn as [width] px of
+ * space so the next cell starts at its column, with a faint hairline at [ruleAt] px in (none if
+ * negative). The pipe is still the text underneath; on the cursor's row the raw Markdown shows.
+ */
+internal class CellGapSpan(val width: Int, private val ruleAt: Float, private val color: Int) : ReplacementSpan(), LiveMark {
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        return width
+    }
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        if (ruleAt < 0) return
+        val old = paint.color; val w = paint.strokeWidth
+        paint.color = color; paint.strokeWidth = maxOf(1f, paint.textSize / 18f)
+        val rx = x + ruleAt
+        canvas.drawLine(rx, y - paint.textSize * 0.82f, rx, y + paint.textSize * 0.24f, paint)
+        paint.color = old; paint.strokeWidth = w
+    }
+}
+
+/** Table preview: the divider row under the header, drawn as one hairline [length] px long. */
+internal class TableRuleSpan(private val color: Int, private val length: Float) : LineBackgroundSpan, LiveMark {
+    override fun drawBackground(c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
+        val old = p.color; val w = p.strokeWidth
+        p.color = color; p.strokeWidth = maxOf(1f, p.textSize / 18f)
+        val cy = (top + bottom) / 2f
+        c.drawLine(left.toFloat(), cy, minOf(right.toFloat(), left + length), cy, p)
+        p.color = old; p.strokeWidth = w
+    }
+}
