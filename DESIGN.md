@@ -254,9 +254,13 @@ All live in `core:designsystem` and are the only versions used.
 - **Settings → About:** the last card, above the colophon: one caption line saying what Send
   feedback's file holds (and that it has no note text), then the "Send feedback" card action
   (quill icon, chevron), which reads "Preparing…" while the file is made.
-- **Selection dock:** while choosing notes the places dock gives way to labelled actions (Pin,
-  Move, Tag, Trash in danger) and the top bar reads "2 selected" in Literata, wrapping rather
-  than truncating.
+- **Selection dock:** a long press on a note (card, compact row or tile) chooses it at once; while
+  choosing, the places dock gives way to labelled actions (Pin, Move, Tag, Trash in danger) and the
+  top bar reads "2 selected" in Literata, wrapping rather than truncating, then "Select all" as an
+  ink text button and a More (Duplicate, Export as Markdown…, Lock…, each with its leading glyph).
+  Tag opens a raised paper slip above the dock (TAG 2 NOTES in small caps, a TAG field with a `#`
+  prefix, the library's matching tags as chips, Cancel in ink and Add tag in the accent), never a
+  dialog. Every change made to chosen notes is offered back on the ink slip with Undo.
 - **Collection New bar:** a collection's New item ("New book") is a primary button centred on the
   dock's paper strip (hairline, grain, gesture inset), under the content, never floating over it;
   the views end 24 dp above it. It is the only New on the screen (the empty state has none of its
@@ -306,6 +310,12 @@ All live in `core:designsystem` and are the only versions used.
   scroll (and starts compact at large text), over the grained canvas with a soft fade beneath;
   actions are bare Rhylotic Line icons, at most two (Search and a labelled More menu) on Notes.
 - **Snackbars:** a small dark "ink slip" (Paper) or parchment slip (dark themes) with Label type.
+  Every destructive change offers Undo on it for ten seconds, one slip at a time (a new one takes
+  the place of the one showing): moves, trashing (also from a note's own page: the list offers it
+  back), tags, pins, locks, deleting a folder, clearing recent searches, removing a saved search.
+  Deletions that can't be taken back once done (Delete for good, Empty trash, Clear the activity
+  list) leave the screen at once and happen only when their slip goes; in Settings, where there is
+  no slip, the card itself says "Deleting 3 unused attachments." with an Undo card action.
 - **Menus:** `RhyDropdownMenu` on raised paper, its rows `RhyMenuItem` (never Material's
   `DropdownMenuItem`): words in ink in the label face at 15 sp, rows at least 48 dp, a soft ink wash on
   press instead of a ripple, a 24 dp leading slot for a checkbox or icon, an optional small-caps aside
@@ -667,6 +677,36 @@ All live in `core:designsystem` and are the only versions used.
   time in small caps (danger when passed), wrapping at large text rather than cut. The notification
   (channel "Reminders", shared with tasks) is titled with the note, opens it, and offers Done: a
   repeating reminder moves to its next time still to come, a one-off is taken away.
+
+### Lists, sharing and two notes at once (section 4, branch `lists`)
+
+- **Sort and View:** above the notes one row says how they are arranged in words: "Sort  Last
+  edited ⌄" at the left and "View  List ⌄" at the right (stacked at the largest text), ink and
+  `inkSoft`, never the accent; each opens a `RhyMenuItem` menu with the current choice checked.
+  Sorts: Last edited, Date created, Title, Word count (longest first), and Manuscript order only in a
+  manuscript's folders. Views: List (the full cards), Compact (one line a note in titleSmall, a gilt
+  pin glyph when pinned, the folder in All notes and "5m ago" in small caps, a hairline rule under
+  each, 48 dp rows) and Cards (a grid, two across on a phone, one more each 170 dp, of raised paper
+  tiles: the cover picture, or the note's first picture, at 4:3 across the top, Lamplight dimming
+  it as everywhere, then the title in titleSmall, up to five lines of the opening words when there is
+  no picture, and when in small caps; the pin ribbon and the selection ring as on cards). Each
+  folder, tag and All notes keeps its own.
+- **Share…:** in a note's More, before Move to trash: a sheet "Share the note" (headlineSmall) with
+  four 56 dp rows, each a glyph, its name in titleMedium and what it gives in caption `inkSoft`:
+  Text (the words, for a message), Markdown file, PDF (A4 pages in Literata on Paper, as printed),
+  Picture (the note as one image, 1080 px wide, in the theme it is read in; a long note ends with
+  "… the rest is in Rhylotic" in italic after about five screens). Lists keep one tab stop for the
+  words whatever the mark (•, ☐, ☑, 1.), marks in the accent.
+- **Open beside… (split view):** in a note's More: the quick switcher, prompting "Open beside: a
+  note's title" (the open note left out); the two notes then share the window, each a whole note
+  page with its own bars: side by side with a hairline gutter at 600 dp and wider, one above the
+  other on an upright phone (the upper one stops at the gutter, the lower one has no status-bar
+  inset). Back closes the half last opened, leaving the other note open on its own.
+- **Folder chip → Move to folder…:** the folders it can go into by path (never itself or one inside
+  it), Top level first when it isn't there.
+- **Renaming a chapter:** a quill (inkSoft, 20 dp in a 48 dp target) at the end of each chapter
+  heading in the binder; it swaps the heading for a raised slip in place: RENAME CHAPTER in small
+  caps, a CHAPTER field, Cancel in ink and Rename in the accent.
 
 ## 7. Motion
 
