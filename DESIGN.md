@@ -64,11 +64,15 @@ font isn't available, the static cuts are used with tighter tracking at display 
   real line (18 average characters, no line under 60% full); where it can't (font scale 2.0 on
   most phones) the paragraph opens with a **raised initial** instead: the letter at 2.2× the body,
   in the accent and the cap face, standing on line 1's baseline and rising above it, with no
-  wrapped column. The letter's ink always sits on the text edge. An opening quote hangs left of it
-  in the margin, top-aligned with the cap, never nearer the screen's edge than 12 dp; it shrinks to
-  fit the hang room (gutter − 12 dp, so 8 dp on phones) down to body size, closing up to the
-  letter last. Only a margin too narrow for even a body-size quote (Plex Mono at 1.3× on a phone)
-  sets it inline at body size before the letter. A raised initial carries its quote inline.
+  wrapped column. An opening quote hangs left of the letter in the margin, top-aligned with the
+  cap, never nearer the screen's edge than 12 dp, with the letter's ink on the text edge; it may
+  shrink to fit the hang room (gutter − 12 dp) but not below 0.38 of the cap. When the room can't
+  hold it at that size (every phone and tablet today, since the room is the 20 dp gutter's 8 dp)
+  the quote is set **inline** instead: 0.42 of the cap, top-aligned with it, its ink on the text
+  edge and the letter after it. A raised initial's quote follows the same rule at the initial's
+  size. Between a quote's ink and the letter's there are always at least 2 dp.
+- **Epigraph mark:** the large opening mark beside an epigraph is placed by its measured ink, its
+  top on line 1's cap top in every font, and shrinks rather than come within 12 dp of the edge.
 - **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
   counts (`tnum lnum`).
 - No ALL CAPS sentences; no underlines except links (thin, offset, accent-tinted).
