@@ -359,7 +359,7 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | Selection menu: Format, Link to a note, Make it a task, Comment, Copy as Markdown, Search for it | Keeps the selection | Works | **app:** `SelectionMenuThroughAppTest`; flow 42 |
 | More → Note info | Dates, folder, tags, length, reading time, links both ways, attachments, versions | Works | **app:** `NoteInfoThroughAppTest`; flow 43 |
 | Settings → Help and customising → Customise: swipes, dock order, format bar order and hidden tools | Each with a live preview and a reset | Works | **app:** `CustomiseThroughAppTest`, `FormatBarThroughAppTest`; flow 21 |
-| Settings → Help: searchable guides with Try it; first-time hints; Show tips again | 45 guides written from the app | Works | **app:** `FeelThroughAppTest`; unit: `HelpGuidesTest` (every place a guide names exists); flow 22 |
+| Settings → Help: searchable guides with Try it; first-time hints; Show tips again | 44 guides written from the app | Works | **app:** `FeelThroughAppTest`; unit: `HelpGuidesTest` (every place a guide names exists); flow 22 |
 | Empty states with a tip (blank page with Try a sample note, empty folder, search, Tasks, Trash, Activity, Attachments, Statistics, collection, manuscript, research, Web) | Teach the next step | Works | **app:** `FeelThroughAppTest` (blank page, folder, Trash); the rest screen-level: `MakeItYoursScreenshotTest`; flow 22 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
