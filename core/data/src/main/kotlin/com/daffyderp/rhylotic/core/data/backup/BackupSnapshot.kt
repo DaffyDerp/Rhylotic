@@ -46,6 +46,8 @@ data class BackupFolder(
     val trashedAt: Long?,
     /** The collection definition (JSON), when the folder is a collection. */
     val collection: String? = null,
+    /** The manuscript plan (JSON), when the folder is a manuscript. */
+    val manuscript: String? = null,
 )
 
 data class BackupAttachment(

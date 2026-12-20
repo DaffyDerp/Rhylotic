@@ -109,6 +109,8 @@ data class FolderEntity(
     val trashedAt: Long?,
     /** Collection definition (Libraries 2's JSON shape) when the folder is a collection. */
     val collection: String? = null,
+    /** Manuscript plan (chapter and scene order, research folder) when the folder is a manuscript. */
+    val manuscript: String? = null,
 )
 
 @Entity(

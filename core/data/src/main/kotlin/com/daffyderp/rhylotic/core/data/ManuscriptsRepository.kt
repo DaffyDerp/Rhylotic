@@ -1,0 +1,118 @@
+package com.daffyderp.rhylotic.core.data
+
+import com.daffyderp.rhylotic.core.database.RhyloticDatabase
+import com.daffyderp.rhylotic.core.model.Folder
+import com.daffyderp.rhylotic.core.model.Manuscripts
+import com.daffyderp.rhylotic.core.model.ManuscriptPlan
+import com.daffyderp.rhylotic.core.model.Markdown
+import com.daffyderp.rhylotic.core.model.PlanFolder
+import com.daffyderp.rhylotic.core.model.PlanNote
+import com.daffyderp.rhylotic.core.model.PlannedManuscript
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A manuscript as the binder shows it: its folder, its plan, and the plan applied. */
+data class ManuscriptState(val folder: Folder, val plan: ManuscriptPlan, val planned: PlannedManuscript, val bodies: Map<String, String>)
+
+/**
+ * Manuscripts: folders laid out as books (see [ManuscriptPlan]). Making one changes nothing about
+ * its folders or notes; it only adds the plan, so it can be undone without losing a word.
+ */
+class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes: NotesRepository) {
+    val manuscripts: Flow<List<Folder>> = db.folders().observeManuscripts().map { rows -> rows.map { Folder(it.id, it.name, it.parentId, it.color, it.createdAt) } }
+
+    suspend fun make(folderId: String, author: String = "") {
+        if (db.folders().get(folderId)?.manuscript == null) db.folders().setManuscript(folderId, ManuscriptJson.encode(ManuscriptPlan(author = author.trim())))
+    }
+
+    /** Back to an ordinary folder; every chapter and scene stays where it is. */
+    suspend fun unmake(folderId: String) = db.folders().setManuscript(folderId, null)
+
+    suspend fun plan(folderId: String): ManuscriptPlan? = db.folders().get(folderId)?.manuscript?.let(ManuscriptJson::parse)
+
+    suspend fun savePlan(folderId: String, plan: ManuscriptPlan) = db.folders().setManuscript(folderId, ManuscriptJson.encode(plan))
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun state(folderId: String): Flow<ManuscriptState?> =
+        db.folders().observeActive().map { folders ->
+            val f = folders.firstOrNull { it.id == folderId } ?: return@map null
+            val plan = f.manuscript?.let(ManuscriptJson::parse) ?: return@map null
+            Triple(f, plan, folders.filter { it.parentId == folderId })
+        }.distinctUntilChanged().flatMapLatest { t ->
+            if (t == null) return@flatMapLatest flowOf(null)
+            val (f, plan, children) = t
+            db.notes().observeInFolders(listOf(folderId) + children.map { it.id }).map { rows ->
+                val bodies = rows.associate { it.note.id to it.note.body }
+                val byFolder: Map<String, List<PlanNote>> = rows.filter { it.note.folderId != null }.groupBy { it.note.folderId!! }.mapValues { (_, rs) ->
+                    rs.map { r -> PlanNote(r.note.id, r.note.title, if (r.note.lockPayload != null) 0 else Markdown.wordCount(r.note.body), r.note.createdAt) }
+                }
+                ManuscriptState(
+                    Folder(f.id, f.name, f.parentId, f.color, f.createdAt), plan,
+                    Manuscripts.arrange(plan, children.map { PlanFolder(it.id, it.name, it.createdAt) }, byFolder[folderId].orEmpty(), byFolder),
+                    bodies,
+                )
+            }
+        }
+
+    suspend fun moveChapter(folderId: String, chapterId: String, to: Int) {
+        val s = state(folderId).first() ?: return
+        savePlan(folderId, Manuscripts.moveChapter(s.plan, s.planned, chapterId, to))
+    }
+
+    suspend fun moveScene(folderId: String, chapterId: String, sceneId: String, to: Int) {
+        val s = state(folderId).first() ?: return
+        savePlan(folderId, Manuscripts.moveScene(s.plan, s.planned, chapterId, sceneId, to))
+    }
+
+    /** A new chapter folder at the end. */
+    suspend fun newChapter(folderId: String, title: String): String {
+        val id = notes.createFolder(title.ifBlank { "New chapter" }, folderId)
+        val s = state(folderId).first()
+        if (s != null) savePlan(folderId, s.plan.copy(order = s.planned.chapters.map { it.id }.filter { it != id } + id))
+        return id
+    }
+
+    /** A new scene at the end of chapter [chapterId]. */
+    suspend fun newScene(chapterId: String, title: String): String = notes.createNote(folderId = chapterId, title = title)
+
+    /** Uses [researchId] (a subfolder) as the research folder, or makes one called Research; null turns research off. */
+    suspend fun setResearch(folderId: String, researchId: String?, make: Boolean = false): String? {
+        val plan = plan(folderId) ?: return null
+        val id = researchId ?: if (make) notes.createFolder("Research", folderId) else null
+        savePlan(folderId, plan.copy(research = id))
+        return id
+    }
+}
+
+/** The plan as JSON in the folder's `manuscript` column (and in backups). */
+object ManuscriptJson {
+    fun encode(p: ManuscriptPlan): String = JSONObject().apply {
+        put("v", 1)
+        if (p.author.isNotEmpty()) put("author", p.author)
+        put("order", JSONArray(p.order))
+        put("scenes", JSONObject().apply { p.scenes.forEach { (k, v) -> put(k, JSONArray(v)) } })
+        p.research?.let { put("research", it) }
+        if (p.target > 0) put("target", p.target)
+        if (p.sceneTitles) put("sceneTitles", true)
+        if (p.sceneBreak != ManuscriptPlan().sceneBreak) put("sceneBreak", p.sceneBreak)
+    }.toString()
+
+    /** Null when [json] isn't a plan; unknown fields are ignored, missing ones take defaults. */
+    fun parse(json: String?): ManuscriptPlan? {
+        val o = runCatching { JSONObject(json ?: return null) }.getOrNull() ?: return null
+        fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optString(it).takeIf(String::isNotEmpty) }
+        val scenes = o.optJSONObject("scenes")?.let { s -> s.keys().asSequence().associateWith { strings(s.optJSONArray(it)) } } ?: emptyMap()
+        val d = ManuscriptPlan()
+        return ManuscriptPlan(
+            author = o.optString("author"), order = strings(o.optJSONArray("order")), scenes = scenes,
+            research = o.optString("research").takeIf { it.isNotEmpty() }, target = o.optInt("target"),
+            sceneTitles = o.optBoolean("sceneTitles"), sceneBreak = o.optString("sceneBreak").ifEmpty { d.sceneBreak },
+        )
+    }
+}

@@ -152,8 +152,10 @@ class Libraries2Importer(
                 if (f.key !in live) continue
                 val parent = f.parentKey?.let(::folderId) ?: f.notebookId?.takeIf { it in nbFolders }?.let(::notebookFolderId)
                 // A collection changed in Rhylotic since the last import is kept.
-                val existing = db.folders().get(folderId(f.key))?.collection
-                db.folders().upsert(FolderEntity(folderId(f.key), f.name, parent, 0, f.createdAt ?: now, null, existing ?: f.collection))
+                val before = db.folders().get(folderId(f.key))
+                val existing = before?.collection
+                // So is a manuscript made of it (Libraries 2 has no manuscripts to bring).
+                db.folders().upsert(FolderEntity(folderId(f.key), f.name, parent, 0, f.createdAt ?: now, null, existing ?: f.collection, before?.manuscript))
             }
             for (n in p.notes) {
                 if (n.locked) continue

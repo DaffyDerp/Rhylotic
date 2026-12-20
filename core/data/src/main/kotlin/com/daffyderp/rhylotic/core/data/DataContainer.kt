@@ -13,6 +13,7 @@ class DataContainer(context: Context) {
     val notes = NotesRepository(database)
     val templates = TemplatesRepository(database, notes)
     val collections = CollectionsRepository(database, notes)
+    val manuscripts = ManuscriptsRepository(database, notes)
     val tasks = TasksRepository(database, notes)
     val attachments = AttachmentRepository(context.applicationContext, database)
     val vaultStore = VaultStore(java.io.File(context.applicationContext.filesDir, "vault.json"))
