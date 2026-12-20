@@ -297,6 +297,8 @@ private object Routes {
     fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
     fun collection(folder: String) = "collection/$folder"
+    const val SPLIT = "split/{a}/{b}"
+    fun split(a: String, b: String) = "split/$a/$b"
     const val MANUSCRIPT = "manuscript/{folder}"
     fun manuscript(folder: String) = "manuscript/$folder"
     const val WEB = "web?focus={focus}"
@@ -375,6 +377,14 @@ private fun RhyloticNavHost() {
         if (wideNow) { nav.goPlace(Place.Notes); openRequest = id } else nav.navigate(Routes.editor(id))
     }
     val switcherScope = androidx.compose.runtime.rememberCoroutineScope()
+    // More → Open beside…: the note to open another beside (split view), while its note is picked.
+    var besideFor by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    var besideNotes by androidx.compose.runtime.remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    androidx.compose.runtime.LaunchedEffect(besideFor) { besideFor?.let { from -> besideNotes = switcherApp.data.notes.titlesByRecent().filter { it.first != from } } }
+    fun openBeside(from: String, other: String) {
+        besideFor = null
+        nav.navigate(Routes.split(from, other)) { launchSingleTop = true }
+    }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     NavHost(
         navController = nav,
@@ -462,6 +472,7 @@ private fun RhyloticNavHost() {
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
                             onOpenAttachments = { nav.navigate(Routes.attachments(id)) },
                             onCreateNote = { show(it, isNew = true) },
+                            onOpenBeside = { besideFor = id },
                         )
                       }
                     }
@@ -567,6 +578,24 @@ private fun RhyloticNavHost() {
                 onShowInWeb = { nav.navigate(Routes.web(id)) },
                 onOpenAttachments = { nav.navigate(Routes.attachments(id)) },
                 onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
+                onOpenBeside = { besideFor = id },
+            )
+        }
+        rhyComposable(Routes.SPLIT, arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType })) { entry ->
+            com.daffyderp.rhylotic.feature.notes.SplitNotesScreen(
+                first = entry.arguments?.getString("a").orEmpty(),
+                second = entry.arguments?.getString("b").orEmpty(),
+                // Closing a half leaves the other note open on its own, where the split was.
+                onClose = { stays ->
+                    nav.popBackStack()
+                    // Back where the split was opened from; unless that is already this note, it opens.
+                    val top = nav.currentBackStackEntry
+                    val showing = top?.destination?.route == Routes.EDITOR && top.arguments?.getString("id") == stays
+                    if (!showing) nav.navigate(Routes.editor(stays))
+                },
+                onShowInWeb = { nav.navigate(Routes.web(it)) },
+                onOpenAttachments = { nav.navigate(Routes.attachments(it)) },
+                onQuickSwitch = { switcherOpen = true },
             )
         }
         rhyComposable(Routes.SETTINGS) {
@@ -595,6 +624,16 @@ private fun RhyloticNavHost() {
                 )
             }
         }
+    }
+    besideFor?.let { from ->
+        androidx.activity.compose.BackHandler { besideFor = null }
+        com.daffyderp.rhylotic.feature.notes.QuickSwitcher(
+            notes = besideNotes, commands = emptyList(),
+            onOpenNote = { other -> openBeside(from, other) },
+            onCreateNote = { title -> switcherScope.launch { val id = switcherApp.data.notes.createNote(title = title); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openBeside(from, id) } } },
+            onDismiss = { besideFor = null },
+            prompt = "Open beside: a note’s title", fieldLabel = "Note to open beside",
+        )
     }
     if (switcherOpen) {
         val commands = listOf(

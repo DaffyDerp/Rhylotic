@@ -187,3 +187,6 @@ data class ActivityEntity(
     val title: String,
     val detail: String? = null,
 )
+
+/** A note and the text from its first `att:` reference on (the notes list's card pictures). */
+data class NoteRefRow(val id: String, val ref: String)

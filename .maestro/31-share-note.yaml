@@ -1,0 +1,55 @@
+# Journey 31: share a note out. More → Share… offers Text, Markdown file, PDF and Picture; each
+# hands the note to the system share sheet (files through the app's FileProvider).
+appId: com.daffyderp.rhylotic
+name: "31 Share a note: text, Markdown, PDF, picture through the share sheet"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Ferry times"
+      BODY: "The **first** ferry leaves at six.\n- Rope\n- Tar"
+- tapOn: "Ferry times.*"
+- extendedWaitUntil:
+    visible: "More options"
+    timeout: 10000
+- repeat:
+    times: 1
+    commands:
+      - tapOn: "More options"
+      - tapOn: "Share…"
+      - extendedWaitUntil:
+          visible: "Share the note"
+          timeout: 5000
+      - takeScreenshot: 31-share-sheet
+      - tapOn: "Text.*"
+      - extendedWaitUntil:
+          visible: "(?i).*(ferry times|share).*"
+          timeout: 10000
+      - back
+- tapOn: "More options"
+- tapOn: "Share…"
+- tapOn: "Markdown file.*"
+- extendedWaitUntil:
+    visible: "(?i).*(ferry times\\.md|share).*"
+    timeout: 10000
+- back
+- tapOn: "More options"
+- tapOn: "Share…"
+- tapOn: "PDF.*"
+- extendedWaitUntil:
+    visible: "(?i).*(ferry times\\.pdf|share).*"
+    timeout: 15000
+- back
+- tapOn: "More options"
+- tapOn: "Share…"
+- tapOn: "Picture.*"
+- extendedWaitUntil:
+    visible: "(?i).*(ferry times\\.png|share).*"
+    timeout: 15000
+- takeScreenshot: 31-picture-share
+- back
+- extendedWaitUntil:
+    visible: "More options"
+    timeout: 10000

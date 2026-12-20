@@ -251,7 +251,7 @@ class EditorViewModel(
      */
     fun flush() {
         saveJob?.cancel()
-        appScope.launch { finalSave() }
+        appScope.launch { finalSave(); linksFollowTitle() }
     }
 
     /** Saves right away (on Lifecycle ON_STOP), so switching apps or a process kill never loses text. */
@@ -300,10 +300,15 @@ class EditorViewModel(
         }
     }
 
-    /** "Keep old links": the user chose not to update them, so nothing is pending any more. */
-    fun keepOldLinks() {
-        titleAtOpen = _state.value.title
-        appScope.launch { notes.clearPendingRename(noteId) }
+    /**
+     * Links follow a rename: when the title has changed since the note opened and other notes link
+     * to the old one, their links are pointed at the new title (with this note's own, in one
+     * transaction). Called whenever the note is left, by Back or any other way (a link, the dock,
+     * the switcher). Returns how many other notes changed.
+     */
+    suspend fun linksFollowTitle(): Int {
+        val prompt = renamePrompt() ?: return 0
+        return applyRename(prompt)
     }
 
     /** Finds the note a `[[wiki link]]` points to, creating it if it doesn't exist yet. */

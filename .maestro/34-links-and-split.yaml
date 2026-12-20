@@ -1,0 +1,61 @@
+# Journey 34: links survive a rename (and a move), and split view. Rename a linked note and leave
+# it: the link in the other note names the new title, with nothing to answer. More → Open beside…:
+# the two notes stack on the upright phone and sit side by side when it is turned.
+appId: com.daffyderp.rhylotic
+name: "34 Links follow renames; Open beside (split view), rotated"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Cats"
+      BODY: "Whiskers."
+- runFlow:
+    file: common/linked-note.yaml
+    env:
+      TITLE: "Other"
+      BEFORE: "See [["
+      PARTIAL: "Ca"
+      TARGET: "Cats"
+- tapOn: "Cats.*"
+- runFlow: common/write-mode.yaml
+- tapOn: "Title"
+- eraseText: 10
+- inputText: "Felines"
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Felines.*"
+    timeout: 5000
+- assertNotVisible: "Update links\\?"
+- tapOn: "Other.*"
+- extendedWaitUntil:
+    visible: ".*Felines.*"
+    timeout: 5000
+
+# Split view.
+- tapOn: "More options"
+- tapOn: "Open beside…"
+- extendedWaitUntil:
+    visible: "Open beside: a note’s title"
+    timeout: 5000
+- inputText: "Feli"
+- tapOn: "Felines"
+- extendedWaitUntil:
+    visible:
+      id: "split-view"
+    timeout: 10000
+- takeScreenshot: 34-split-stacked
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: "split-view"
+    timeout: 10000
+- takeScreenshot: 34-split-side-by-side
+- setOrientation: PORTRAIT
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: "split-view"
+    timeout: 10000

@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -110,6 +111,8 @@ class ManuscriptActions(
     val onUnmake: () -> Unit = {},
     /** The author and word target from the binder's slip (target 0: none). */
     val onSetAuthorAndTarget: (author: String, target: Int) -> Unit = { _, _ -> },
+    /** A chapter renamed from the binder: a chapter folder's name, or a one-note chapter's title. */
+    val onRenameChapter: (id: String, name: String) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -181,6 +184,7 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
             onMakeResearch = { scope.launch { data.manuscripts.setResearch(folderId, null, make = true) } },
             onUnmake = { scope.launch { data.manuscripts.unmake(folderId); onBack() } },
             onSetAuthorAndTarget = { author, target -> scope.launch { data.manuscripts.setAuthorAndTarget(folderId, author, target) } },
+            onRenameChapter = { id, name -> scope.launch { data.manuscripts.renameChapter(folderId, id, name) } },
             onCompile = { format, options ->
                 val st = (ui as? ManuscriptUi.Ready)?.state ?: return@ManuscriptActions
                 // The sheet opens with these choices next time.
@@ -232,6 +236,8 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
     var compiling by rememberSaveable { mutableStateOf(initialCompileOpen) }
     // The author and target slip, at the top of the binder (in the window, not a dialog).
     var details by rememberSaveable { mutableStateOf(initialDetailsOpen) }
+    /** The chapter being renamed on its slip, if any. */
+    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     val ready = ui as? ManuscriptUi.Ready
     if (compiling && ready != null) CompileSheet(ready.state, initialConfirming = initialLockedWarning, onDismiss = { compiling = false }) { f, o -> compiling = false; actions.onCompile(f, o) }
     RhyScaffold(
@@ -367,7 +373,8 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                     shown.forEachIndexed { ci, chapter ->
                         if (lift is ManuscriptLift.Chapter && drop?.index == ci) item(key = "gap") { RowGap(liftH, board, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement)) }
                         item(key = "c-${chapter.id}") {
-                            ChapterHeading(chapter, ci, shown.size, actions, mode, rearranging, board, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement))
+                            if (renaming == chapter.id) ChapterRenameSlip(chapter.title, onCancel = { renaming = null }) { name -> renaming = null; actions.onRenameChapter(chapter.id, name) }
+                            else ChapterHeading(chapter, ci, shown.size, actions, mode, rearranging, board, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement), onRename = { renaming = chapter.id })
                         }
                         val gapAt = if (lift is ManuscriptLift.Scene && drop?.chapter == chapter.id) drop.index else null
                         // Neighbouring chapter folders, for TalkBack's "to the previous / next chapter".
@@ -526,6 +533,35 @@ internal fun DetailsSlip(author: String, target: Int, words: Int, onCancel: () -
     }
 }
 
+/** Renaming a chapter in the binder, in place of its heading: the name, Cancel and Rename. */
+@Composable
+internal fun ChapterRenameSlip(current: String, onCancel: () -> Unit, onRename: (String) -> Unit) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    var name by rememberSaveable { mutableStateOf(current) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val ok = name.isNotBlank() && name.trim() != current
+    Column(
+        Modifier.fillMaxWidth().padding(top = s.md, bottom = s.xs)
+            .raisedSurface(p, RhyShapes.control).clip(RhyShapes.control)
+            .padding(start = s.md, end = s.xs, top = s.sm)
+            .testTag("chapter-rename-slip"),
+    ) {
+        Text("Rename chapter", style = Rhy.type.meta, color = p.inkSoft, modifier = Modifier.semantics { heading() })
+        com.daffyderp.rhylotic.core.designsystem.RhyTextField(
+            value = name, onValueChange = { name = it.replace("\n", " ").take(200) }, label = { Text("Chapter") }, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) onRename(name.trim()) }),
+            modifier = Modifier.fillMaxWidth().padding(top = s.xs, end = s.sm).focusRequester(focus).testTag("chapter-rename-field"),
+        )
+        Row(Modifier.align(Alignment.End)) {
+            com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onCancel, contentColor = p.ink) { Text("Cancel", maxLines = 1, softWrap = false) }
+            com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = { onRename(name.trim()) }, enabled = ok) { Text("Rename", maxLines = 1, softWrap = false) }
+        }
+    }
+}
+
 private fun moveActions(index: Int, count: Int, name: String, move: (Int) -> Unit) = buildList {
     if (index > 0) add(CustomAccessibilityAction("Move $name up") { move(index - 1); true })
     if (index < count - 1) add(CustomAccessibilityAction("Move $name down") { move(index + 1); true })
@@ -538,7 +574,7 @@ private fun acrossActions(chapter: String, id: String, near: Pair<String?, Strin
 }
 
 @Composable
-private fun ChapterHeading(chapter: PlannedChapter, index: Int, count: Int, actions: ManuscriptActions, mode: ManuscriptMode, rearranging: Boolean = false, board: DragBoard? = null, modifier: Modifier = Modifier, ghost: Boolean = false) {
+private fun ChapterHeading(chapter: PlannedChapter, index: Int, count: Int, actions: ManuscriptActions, mode: ManuscriptMode, rearranging: Boolean = false, board: DragBoard? = null, modifier: Modifier = Modifier, ghost: Boolean = false, onRename: (() -> Unit)? = null) {
     val s = Rhy.spacing
     val p = Rhy.palette
     Column(modifier) {
@@ -556,7 +592,13 @@ private fun ChapterHeading(chapter: PlannedChapter, index: Int, count: Int, acti
             Text("%,d words".format(chapter.words) + if (ghost && chapter.isFolder) " · " + scenes(chapter.scenes.size) else "", style = Rhy.type.meta, color = p.inkSoft)
         }
         if (rearranging) ReorderButtons(index, count, "chapter") { actions.onMoveChapter(chapter.id, it) }
-        else if (mode == ManuscriptMode.Binder && (board != null || ghost)) DragGrip(board, ManuscriptLift.Chapter(chapter.id), "chapter-${chapter.id}")
+        else {
+            // The quill renames the chapter in place (new chapters all start as "New chapter").
+            if (onRename != null && !ghost) androidx.compose.material3.IconButton(onClick = onRename, modifier = Modifier.testTag("rename-chapter-${chapter.id}")) {
+                Icon(RhyIcons.Quill, contentDescription = "Rename ${chapter.title}", tint = p.inkSoft, modifier = Modifier.size(20.dp))
+            }
+            if (mode == ManuscriptMode.Binder && (board != null || ghost)) DragGrip(board, ManuscriptLift.Chapter(chapter.id), "chapter-${chapter.id}")
+        }
     }
     if (mode == ManuscriptMode.Binder && !ghost) Box(Modifier.fillMaxWidth().height(1.dp).background(p.inkFaint.copy(alpha = 0.3f))) // faint-ok: a rule
     }

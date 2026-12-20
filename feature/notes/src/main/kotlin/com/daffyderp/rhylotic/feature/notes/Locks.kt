@@ -98,7 +98,7 @@ private fun PasswordGate(title: String, message: String, error: String?, fingerp
  * after that it asks for the password only if the vault is closed.
  */
 @Composable
-fun LockDialog(setUp: Boolean, open: Boolean, onLock: (hideTitle: Boolean, password: CharArray?, onResult: (String?) -> Unit) -> Unit, onDismiss: () -> Unit) {
+fun LockDialog(setUp: Boolean, open: Boolean, onLock: (hideTitle: Boolean, password: CharArray?, onResult: (String?) -> Unit) -> Unit, onDismiss: () -> Unit, count: Int = 1) {
     var pw by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var hide by remember { mutableStateOf(false) }
@@ -108,7 +108,7 @@ fun LockDialog(setUp: Boolean, open: Boolean, onLock: (hideTitle: Boolean, passw
     val ready = !needsPw || (pw.isNotEmpty() && (setUp || (pw == again && pw.length >= 4)))
     RhyAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (setUp) "Lock this note" else "Choose a lock password") },
+        title = { Text(if (!setUp) "Choose a lock password" else if (count == 1) "Lock this note" else "Lock $count notes") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
                 if (!setUp) Text(

@@ -139,6 +139,10 @@ class EditorActions(
     val onOpenAttachments: () -> Unit = {},
     val onSaveAsTemplate: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    /** More → Share…: the note as text, a Markdown file, a PDF or a picture, through the share sheet. */
+    val onShare: ((ShareFormat) -> Unit)? = null,
+    /** More → Open beside…: another note next to this one (split view); null where there's no room for it. */
+    val onOpenBeside: (() -> Unit)? = null,
     val onUnlock: (CharArray) -> Unit = {},
     val onFingerprint: () -> Unit = {},
     val onLock: (Boolean, CharArray?, (String?) -> Unit) -> Unit = { _, _, _ -> },
@@ -189,6 +193,8 @@ fun EditorScreen(
     onOpenNoteAt: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
     /** Search every note for these words (the selection menu's "Search for it"). */
     onSearchFor: (String) -> Unit = { onSearchAll() },
+    /** More → Open beside…: pick a note to read or write next to this one; null hides the row. */
+    onOpenBeside: (() -> Unit)? = null,
 ) {
     val data = dataContainer()
     val placeContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -208,7 +214,6 @@ fun EditorScreen(
     val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
-    var renamePrompt by remember { mutableStateOf<RenamePrompt?>(null) }
     /**
      * Follows `[[Title]]`, `[[Title#Heading]]` or `[[Title#^block]]`: a missing note is made (by its
      * title, never with the anchor in it); an anchor opens the note at those words.
@@ -228,15 +233,17 @@ fun EditorScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveNow() }
     // Back from the background after the vault re-locked: hide the text again.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (vm.state.value.isLocked && !data.locks.isOpen) vm.reloadLocked() }
+    // Leaving: links to the note follow a new title (no question asked), then back.
     val leave: () -> Unit = {
         scope.launch {
-            val prompt = vm.renamePrompt()
-            if (prompt == null) onBack() else renamePrompt = prompt
+            vm.linksFollowTitle()
+            onBack()
         }
     }
     BackHandler { leave() }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val sharePalette = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
     val resolver = remember(data) {
         object : AttachmentResolver {
             override fun file(id: String) = data.attachments.file(id)
@@ -342,7 +349,7 @@ fun EditorScreen(
                 onBodyKeepingVersion = vm::setBodyKeepingVersion,
                 onFormatted = vm::setFormatted,
                 onTogglePin = { scope.launch { vm.togglePin() } },
-                onTrash = { scope.launch { vm.trash(); onBack() } },
+                onTrash = { scope.launch { vm.trash(); ListUndo.trashed(noteId, vm.state.value.title.ifBlank { "Untitled" }); onBack() } },
                 onWikiLink = { target -> scope.launch { openLink(target) } },
                 onOpenNote = onOpenNote,
                 onRestoreVersion = vm::restoreVersion,
@@ -368,6 +375,11 @@ fun EditorScreen(
                     val s = vm.state.value
                     (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }
                 },
+                onShare = { format ->
+                    val s = vm.state.value
+                    scope.launch { NoteShare.share(context, s.title, s.body, format, pictures = { data.attachments.file(it) }, attachmentName = { data.attachments.get(it)?.name }, screen = sharePalette) }
+                },
+                onOpenBeside = onOpenBeside,
                 onSaveAsTemplate = {
                     scope.launch {
                         vm.saveNow()
@@ -403,25 +415,6 @@ fun EditorScreen(
             ),
         )
     }
-    }
-
-    renamePrompt?.let { p ->
-        RhyAlertDialog(
-            onDismissRequest = { renamePrompt = null },
-            title = { Text("Update links?") },
-            text = {
-                Text(
-                    (if (p.count == 1) "1 note links" else "${p.count} notes link") +
-                        " to “${p.oldTitle}”. Point those links at “${p.newTitle}”?",
-                )
-            },
-            confirmButton = {
-                RhyTextButton(onClick = { scope.launch { vm.applyRename(p); renamePrompt = null; onBack() } }) { Text("Update links") }
-            },
-            dismissButton = {
-                RhyTextButton(onClick = { vm.keepOldLinks(); renamePrompt = null; onBack() }) { Text("Keep old links") }
-            },
-)
     }
 }
 
@@ -492,6 +485,7 @@ fun EditorContent(
     var reminderOpen by remember { mutableStateOf(initialReminderOpen) }
     var shortcutsOpen by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
+    var shareOpen by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
     /** The live editor while writing, for undo/redo and keyboard commands; null while reading. */
@@ -998,6 +992,8 @@ fun EditorContent(
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
                                 RhyMenuItem("Save as template", onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
+                            if (actions.onShare != null && !state.lockedClosed) RhyMenuItem("Share…", onClick = { menu = false; shareOpen = true })
+                            actions.onOpenBeside?.let { beside -> RhyMenuItem("Open beside…", onClick = { menu = false; beside() }) }
                             RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; actions.onTrash() })
                         }
                     }
@@ -1543,6 +1539,7 @@ fun EditorContent(
             )
         } ?: androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp))
     }
+    if (shareOpen) ShareNoteSheet(onPick = { f -> shareOpen = false; actions.onShare?.invoke(f) }, onDismiss = { shareOpen = false })
     if (lockDialog) {
         val (setUp, open, _) = actions.vault()
         LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })

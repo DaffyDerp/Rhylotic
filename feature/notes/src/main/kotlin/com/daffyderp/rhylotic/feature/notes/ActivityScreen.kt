@@ -60,8 +60,16 @@ fun ActivityScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit) {
     val data = dataContainer()
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val entries by produceState<List<ActivityEntry>?>(null) { data.notes.activity.recent.collect { value = it } }
-    ActivityContent(entries, onBack = onBack, onOpenNote = onOpenNote, onClear = { scope.launch { data.notes.activity.clear() } })
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    // Clearing waits for its Undo: the list empties at once, the record goes when the slip does.
+    val clearing = rememberPendingDeletes { data.notes.activity.clear() }
+    ActivityContent(
+        entries?.let { if (ALL in clearing.hidden) emptyList() else it }, onBack = onBack, onOpenNote = onOpenNote, snackbar = snackbar,
+        onClear = { scope.launch { clearing.offer(snackbar, listOf(ALL), "Cleared the activity list") } },
+    )
 }
+
+private const val ALL = "all"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,9 +80,11 @@ fun ActivityContent(
     onBack: () -> Unit = {},
     onOpenNote: (String) -> Unit = {},
     onClear: () -> Unit = {},
+    snackbar: androidx.compose.material3.SnackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() },
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     RhyScaffold(
+        snackbarHost = { com.daffyderp.rhylotic.core.designsystem.RhySnackbarHost(snackbar) },
         topBar = {
             RhyTopBar(
                 title = { Text("Activity") },

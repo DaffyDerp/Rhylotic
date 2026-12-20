@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
@@ -32,19 +33,28 @@ import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import com.daffyderp.rhylotic.core.model.Folder
 
 /**
- * The top of the list while notes are chosen: a close mark and "2 selected" in Literata. It is a
- * plain row rather than a fixed-height bar, so at the largest text the words wrap and the row
- * grows instead of shrinking to a bare number.
+ * The top of the list while notes are chosen: a close mark and "2 selected" in Literata, then
+ * Select all and the rarer actions under More (Duplicate, Export as Markdown, Lock). It is a plain
+ * row rather than a fixed-height bar, so at the largest text the words wrap and the row grows
+ * instead of shrinking to a bare number.
  */
 @Composable
-internal fun SelectionTopBar(count: Int, onClose: () -> Unit) {
+internal fun SelectionTopBar(
+    count: Int,
+    onClose: () -> Unit,
+    onSelectAll: (() -> Unit)? = null,
+    onDuplicate: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
+    onLock: (() -> Unit)? = null,
+) {
     val p = Rhy.palette
+    var more by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
             .heightIn(min = 64.dp)
-            .padding(start = 4.dp, end = Rhy.spacing.gutter, top = 4.dp, bottom = 4.dp)
+            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .testTag("selection-top-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -58,6 +68,20 @@ internal fun SelectionTopBar(count: Int, onClose: () -> Unit) {
                 .padding(start = 8.dp)
                 .semantics { heading(); liveRegion = LiveRegionMode.Polite },
         )
+        if (onSelectAll != null) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onSelectAll, contentColor = p.ink) {
+            Text("Select all", maxLines = 1, softWrap = false)
+        }
+        if (onDuplicate != null || onExport != null || onLock != null) Box {
+            IconButton(onClick = { more = true }) { Icon(RhyIcons.More, contentDescription = "More for the selected notes", tint = p.ink) }
+            RhyDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                if (onDuplicate != null) RhyMenuItem("Duplicate", onClick = { more = false; onDuplicate() },
+                    leading = { Icon(RhyIcons.Copy, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
+                if (onExport != null) RhyMenuItem("Export as Markdown…", onClick = { more = false; onExport() },
+                    leading = { Icon(RhyIcons.Download, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
+                if (onLock != null) RhyMenuItem("Lock…", onClick = { more = false; onLock() },
+                    leading = { Icon(RhyIcons.Lock, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
+            }
+        }
     }
 }
 

@@ -72,24 +72,26 @@ Status counts are at the end.
 | Up one folder (back arrow in a folder) | Goes to the parent folder | Works | app: NL `foldersAndSubfolders` |
 | Folder chip (tap) | Opens the folder; its subfolders show as chips | Works | app: NL `foldersAndSubfolders` |
 | Folder chip (long press) → Rename | Renames (asks in a dialog) | Works | app: NL `foldersAndSubfolders` (offered); dialog: read only, flow 04 |
-| Folder chip (long press) → Delete folder (keeps its notes) | Deletes the folder; its notes and subfolders move up | Works | app: NL `foldersAndSubfolders` |
+| Folder chip (long press) → Delete folder (keeps its notes), and Undo | Deletes the folder; its notes and subfolders move up; Undo brings it back (same id, collection or manuscript plan kept) with them inside | Works | app: NL `foldersAndSubfolders`, `UndoThroughAppTest.deletingAFolderCanBeUndone`; flow 32 |
+| Folder chip (long press) → Move to folder…, and Undo | Moves the folder into another (or to the top level); never into itself or its own subfolder, nor a manuscript into a manuscript | Works | app: `UndoThroughAppTest.movingAFolderIntoAnotherAndBack`; flow 35 |
 | New folder chip (also on the blank page) | Makes a folder in the open folder (asks the name) | Works | screen: `BlankLibraryFolderUiTest`; dialog: read only, flow 04 |
 | Make a manuscript / Open as manuscript / Open the manuscript (folder chip) | Lays the folder out as a manuscript, or opens it | Works | app: NL `aFolderBecomesACollectionOrAManuscript`, PL `aManuscript`; app: `ManuscriptThroughAppTest.aChapterFolderOffersItsManuscriptNotANewOne` (screen with the real database) |
 | Make a collection (folder chip) → starter sheet | Makes the folder a collection from a starter, opens it | Works | app: NL `aFolderBecomesACollectionOrAManuscript` |
 | Open as books / recipes / … (folder chip) | Opens the collection | Works | app: PL `aCollection` |
-| Sort (Last edited, Date created, Title) | Orders the list; remembered | Works | app: NL `sortingTheList` |
+| Sort (Last edited, Date created, Title, Word count; Manuscript order in a manuscript's folders) | Orders the list; remembered per folder, per tag and for All notes (the app's setting, which unarranged folders follow) | Works | app: NL `sortingTheList`, `SortAndViewThroughAppTest` (3 tests); flow 33 |
+| View (List, Compact, Cards) | Full cards; one ruled line a note; a grid of cards with the cover (or first) picture, or the opening words; remembered per folder | Works | app: `SortAndViewThroughAppTest.sortAndViewAreRememberedPerFolder`, `cardsShowPictures`; flow 33 |
 | Note card (tap) | Opens the note (from a search, with the word found) | Works | app: NL `searchingAndSavedSearches`, `NoteSafetyUiTest` |
-| Note card (long press) → Select | Starts choosing notes | Works | app: NL `choosingSeveralNotes` |
-| → Pin to top / Unpin | Pins (gilt ribbon) or unpins | Works | app: NL `aNotesMenu` |
-| → Duplicate | Copies the note | Works | app: NL `aNotesMenu` |
-| → Move to folder… | Moves it (folders by path) | Works | app: NL `aNotesMenu`; flow 04 |
-| → Move to trash, and Undo in the snackbar | Trashes it; Undo restores | Works | app: NL `aNotesMenu` |
+| Note card (long press) | Starts choosing notes, this one chosen (the note's actions are the selection's: one note can be chosen alone). The long-press menu it replaced is gone | Works | app: `BulkActionsThroughAppTest.aLongPressChoosesAndEachActionHasUndo`; flows 04, 30 |
 | Swipe right / left on a card | Pin or unpin / trash (Undo in the snackbar) | Works | screen: `NoteSwipeUiTest.swipeRightPinsAndSwipeLeftTrashes` |
-| Selection: tap cards, Leave selection, Back | Chooses notes; "N selected" | Works | app: NL `choosingSeveralNotes`; screen: `SelectionUiTest` |
-| Selection dock: Pin / Unpin | Pins every chosen note | Works | app: NL `choosingSeveralNotes` |
-| Selection dock: Move | Moves every chosen note | Works | app: NL `choosingSeveralNotes` |
-| Selection dock: Tag | Adds one tag to every chosen note (asks in a dialog) | Works | unit: `TagsTest`; dialog: read only |
-| Selection dock: Trash, and Undo | Trashes every chosen note; Undo brings them back | Works | app: NL `choosingSeveralNotes` |
+| Selection: tap cards, Leave selection, Back | Chooses notes; "N selected" | Works | app: `BulkActionsThroughAppTest`; screen: `SelectionUiTest` |
+| Selection bar: Select all | Chooses every note here (the folder's, the tag's or the search's, not only those drawn) | Works | app: `BulkActionsThroughAppTest.selectAllDuplicateAndTrash`; flow 30 |
+| Selection dock: Pin / Unpin, and Undo | Pins every chosen note; Undo puts each back as it was | Works | app: `BulkActionsThroughAppTest.aLongPressChoosesAndEachActionHasUndo`; flow 30 |
+| Selection dock: Move, and Undo | Moves every chosen note; Undo puts each back in its own folder | Works | app: same; flow 30 |
+| Selection dock: Tag (a slip above the dock: the tag, the library's tags as chips), and Undo | Adds one tag to every chosen note; Undo takes it off the notes that got it | Works (**changed**: was a dialog, which couldn't be driven under Robolectric) | app: same; flow 30 |
+| Selection dock: Trash, and Undo | Trashes every chosen note; Undo brings them back | Works | app: `BulkActionsThroughAppTest.selectAllDuplicateAndTrash` |
+| Selection bar: More → Duplicate | Copies every chosen note | Works | app: same; flow 30 |
+| Selection bar: More → Export as Markdown… | A zip of `.md` files in their folders, pictures in `attachments/` with links pointing there, through the share sheet; locked notes left out (said on the slip) | Works | app: `BulkActionsThroughAppTest.exportAsMarkdownZip`; flow 30 |
+| Selection bar: More → Lock…, and Undo | Locks every chosen note (asks for the lock password only when needed, or to choose one); Undo takes the locks off (their versions and comments, removed by locking, don't come back) | Works | app: `BulkActionsThroughAppTest.lockSeveralWithUndo`; flow 30 |
 | Backup reminder: its action, Dismiss | Goes to Settings; hides the reminder | Works | screen: `DockLooksTest.theBackupNudgeKeepsItsWordsTogether`; unit: `BackupNudgeRuleTest`; action read only |
 | Blank page: N notes in the trash | Opens the trash | Works | read only |
 | Couldn't load notes → Try again | Retries the list | Works | read only |
@@ -104,8 +106,8 @@ Status counts are at the end.
 | Operator chip (tap) | Takes that operator out of the query | Works | screen: `SearchOperatorsUiTest.eachOperatorIsAChipThatTakesItselfOut` |
 | Everywhere / In folder / Only #tag chips | Where to search | Works | screen: `SearchOperatorsUiTest`; unit: `TagFilterTest` |
 | Save search / Saved (tap to unsave) | Keeps the query under SAVED | Works | app: NL `searchingAndSavedSearches` |
-| SAVED row (tap), Remove saved search (×) | Runs it; removes it | Works | app: NL `searchingAndSavedSearches` |
-| RECENT rows (tap), Clear | Runs it again; clears the list | Works | app: NL `searchingAndSavedSearches` |
+| SAVED row (tap), Remove saved search (×, with Undo) | Runs it; removes it; Undo saves it again | Works | app: NL `searchingAndSavedSearches`, `UndoThroughAppTest.clearingSearchesCanBeUndone` |
+| RECENT rows (tap), Clear (with Undo) | Runs it again; clears the list; Undo brings it back in order | Works | app: NL `searchingAndSavedSearches`, `UndoThroughAppTest.clearingSearchesCanBeUndone` |
 | Search tips / Hide search tips, each tip (tap) | Shows the operators; a tip runs its example | Works | app: NL `searchingAndSavedSearches` (opens); screen: `SearchOperatorsUiTest.savedSearchesAndTipsShowWhenSearchIsEmpty` |
 | Saved search as a quick-switcher command | Runs it from anywhere | Works | app: `PlacesNavigationTest.aSavedSearchRunsFromTheQuickSwitcher` |
 
@@ -122,8 +124,8 @@ Status counts are at the end.
 
 | Control | What it does | Status | Evidence |
 |---|---|---|---|
-| Back to notes (and Back) | Leaves; offers Update links after a rename | Works | app: ED (every test); unit: `EditorRenameTest`; flow 04 |
-| Update links? → Update links / Keep old links | Rewrites links to the renamed note, or not | Works | unit: `RenameTest`, `PendingRenameTest`; dialog: read only, flow 04 |
+| Back to notes (and Back), or leaving any other way | Leaves; after a rename every `[[link]]` to the note (aliases, headings, embeds) names the new title, in one transaction, with nothing to answer (**changed**: the "Update links?" dialog came only on Back; leaving by a link, Show in Web or the switcher left links stale until the next launch) | Works | app: `LinksAndSplitThroughAppTest.renamingANoteRewritesItsLinksOnBack`, `renamingThenLeavingAnotherWayAndMoving`; unit: `EditorPendingRenameTest`; flows 04, 34 |
+| Links after a move | Links name notes, not folders: a moved note's links and backlinks keep working | Works | app: `LinksAndSplitThroughAppTest.renamingThenLeavingAnotherWayAndMoving` |
 | Undo / Redo (bar) | Word-by-word history, kept across restarts | Works | app: ED `undoRedoAndTheTwoViews`; screen: `UndoToolbarUiTest`, `UndoAfterKillUiTest` |
 | Write / Read switch | Live preview editor / formatted page, keeping the place | Works | app: ED `undoRedoAndTheTwoViews`; screen: `ReadKeepsPlaceUiTest` |
 | Read: empty page "Nothing written yet. Tap here or Write to start." (tap) | Goes to Write | Works (**fixed**: said "Tap the pencil", and there is no pencil) | app: ED `undoRedoAndTheTwoViews` |
@@ -181,8 +183,9 @@ Status counts are at the end.
 | Print or save as PDF | The system print dialog | Works | unit: `NotePrinterTest.printingLaysOutTheNoteOffline` |
 | Lock note… / Remove lock | Locks with the lock password (asks in a dialog) / removes it | Works | app: SE `locksAndALockedNote` (Remove lock); unit: `EditorLockTest`; Lock dialog: read only, flow 08 |
 | Save as template | Copies the note into Templates and opens it | Works | app: ED `theMenusNoteRows` |
-| Move to trash | Trashes the note and goes back | Works | app: ED `moveToTrashFromTheMenu` |
-| Share the note out (text, Markdown, PDF, image) | | Missing (section 4) | read only |
+| Move to trash | Trashes the note and goes back; the list offers Undo | Works | app: ED `moveToTrashFromTheMenu`, `UndoThroughAppTest.movingANoteAndTrashingFromItsPage`; flow 32 |
+| Share… → Text, Markdown file, PDF, Picture | The share sheet with the note as plain words, a `.md` file (attachment links named by file), A4 PDF pages (Android's PDF writer; pages as pictures where it is missing), or one picture of the note in the current theme; not offered for a closed locked note | Works | app: `NoteShareThroughAppTest` (2 tests: the chooser intent and each file read back); unit: `PlainTextTest`; flow 31 |
+| Open beside… | Picks a note (the switcher, the open note left out) to show beside this one: side by side at 600 dp and wider, stacked on an upright phone; Back closes one half, leaving the other open | Works | app: `LinksAndSplitThroughAppTest.openBesideStacksUprightAndSitsSideBySideTurned` (stacked, then side by side after turning); flow 34 |
 
 ## Editor: slips, sheets and keyboard
 
@@ -274,7 +277,7 @@ Status counts are at the end.
 | More → Add a research folder | | Works | app: PL `aManuscript` |
 | More → Stop being a manuscript | A folder again; back to it | Works | app: PL `aManuscript` |
 | Compile → sheet: PDF / EPUB / Word, Title page, Scene titles, scene break marks, locked-scene warning (Don't compile / Compile anyway), Compile | Saves the file (EPUB, Word) or prints (PDF); choices remembered | Works | app: PL `aManuscript` (EPUB asks where to save), `ManuscriptThroughAppTest`; unit: `ManuscriptExportTest`; flow 10 |
-| Rename a chapter from the manuscript | (New chapters are all "New chapter"; renaming is from the Notes list's folder chip) | Missing | read only |
+| Rename a chapter (its quill → slip: Chapter, Cancel, Rename) | A chapter folder takes the name; a one-note chapter the title, and links to it follow | Works | app: `ChapterRenameThroughAppTest`; flow 35 |
 
 ## Templates
 
@@ -290,9 +293,9 @@ Status counts are at the end.
 | Control | What it does | Status | Evidence |
 |---|---|---|---|
 | Restore, then Open (snackbar) | | Works | app: SE `theTrash` |
-| Delete → Delete for good | | Works | app: SE `theTrash` |
+| Delete → Delete for good, and Undo | Leaves the list at once; deleted when the Undo slip goes (or the screen does) | Works | app: SE `theTrash`; flow 32 |
 | Trash options → Restore all | | Works | app: SE `theTrash` |
-| Empty trash → Delete for good | | Works | app: SE `theTrash` |
+| Empty trash → Delete for good, and Undo | As above, for every note in the trash | Works | app: SE `theTrash`; flow 32 |
 
 ## Settings
 
@@ -312,9 +315,9 @@ Status counts are at the end.
 | Locks: Unlock with fingerprint (switch) | | Works | read only |
 | Locks: Lock now | | Works | app: SE `locksAndALockedNote` |
 | Locks: New password, New recovery key / Make a recovery key, Forgot password? | | Works | unit: `LockRepositoryTest`; dialogs: read only |
-| Storage: Find unused attachments, Delete them → Delete | | Works | app: SE `storage` |
+| Storage: Find unused attachments, Delete them → Delete, and Undo | The deletion waits ten seconds with Undo in the card (Settings has no slip), or until Settings closes | Works | app: SE `storage` (the deletion); Undo: read only |
 | Storage: with locked notes closed → Enter the lock password | | Works (**fixed**: told you to "enter the password" under Locks, where there is no such control) | app: SE `storage`; the password prompt is the Locks one (read only) |
-| Activity: the link, a row (opens its note), Clear → Clear list | | Works | app: SE `activity` |
+| Activity: the link, a row (opens its note), Clear → Clear list, and Undo | Clearing waits for its Undo slip | Works | app: SE `activity` |
 | About → Send feedback | Shares a report (app, phone, screen, recent log, last crash) | Works | screen: `SendFeedbackUiTest`; `CrashPrivacyTest`; flow 15 |
 | Themes (Paper, Ink, Lamplight, Sepia, Slate, Forest, Midnight, High contrast), accent per theme, app icon | Live miniatures; the icon switches launcher aliases | Works | **app:** `ThemesThroughAppTest`; unit: `ThemesTest`, `PaletteContrastTest`; flow 20 |
 
@@ -340,10 +343,9 @@ Status counts are at the end.
 Listed so nothing above looks finished when it isn't; each is a later section of the brief, not a
 dead control (none of these has a button today).
 
-- Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, cover thumbnails, smart folders, favourites, archive; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
+- Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, smart folders, favourites, archive.
 - Editor: per-note appearance, named snapshots.
 - Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability, status labels.
-- Share a note out, split view.
 
 Added on `next` after the audit, each with through-app tests (rows below): the attachments manager, statistics, Markdown/Obsidian import, reminders on any note, the crash catcher and Send feedback.
 
@@ -367,10 +369,10 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 
 | Status | Rows |
 |---|---|
-| Works | 198 at the audit (7 rows fixed in it: six faults, the task sheet's covering two rows), plus 2 rows moved from Missing and 4 added after it |
+| Works | 211 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
-| Missing | 4 rows above, plus the list just above |
+| Missing | 0 rows in the tables; the brief's remaining features are the list just above |
 
 How the 198 are evidenced: 140 driven through the real app (**app:**, often only in part, as the
 row says), 46 at the screen or unit level only, 12 read only.

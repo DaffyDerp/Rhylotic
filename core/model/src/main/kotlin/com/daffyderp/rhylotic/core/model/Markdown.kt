@@ -51,7 +51,8 @@ object Markdown {
      * heading that just repeats [title], that heading is skipped.
      */
     fun preview(md: String, max: Int = 140, title: String? = null): String {
-        val lines = md.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        // Front matter (a cover, a reminder) is the note's settings, not its words.
+        val lines = md.replaceFirst(frontMatter, "").lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
         val first = lines.firstOrNull()
         if (title != null && first != null && first.startsWith("#") &&
             first.trimStart('#').trim().equals(title.trim(), ignoreCase = true)

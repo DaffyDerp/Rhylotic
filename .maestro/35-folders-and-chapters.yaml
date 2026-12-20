@@ -1,0 +1,50 @@
+# Journey 35: move a folder into another (and Undo), and rename a chapter from the manuscript.
+appId: com.daffyderp.rhylotic
+name: "35 Move a folder into a folder; rename a chapter in the binder"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Drafts"
+- tapOn: "Create"
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Letters"
+- tapOn: "Create"
+- longPressOn: "Letters"
+- tapOn: "Move to folder…"
+- tapOn: "Drafts"
+- extendedWaitUntil:
+    visible: "Moved “Letters” to “Drafts”"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Letters"
+    timeout: 5000
+- longPressOn: "Letters"
+- tapOn: "Move to folder…"
+- tapOn: "Drafts"
+- tapOn: "Drafts"
+- extendedWaitUntil:
+    visible: "Letters"
+    timeout: 5000
+
+# A manuscript: a new chapter, renamed on its slip.
+- tapOn: "Make a manuscript"
+- extendedWaitUntil:
+    visible: "New chapter"
+    timeout: 10000
+- tapOn: "New chapter"
+- tapOn: "Rename New chapter"
+- tapOn:
+    id: "chapter-rename-field"
+- eraseText: 20
+- inputText: "Arrival"
+- takeScreenshot: 35-chapter-rename
+- tapOn: "Rename"
+- extendedWaitUntil:
+    visible: "Arrival"
+    timeout: 5000

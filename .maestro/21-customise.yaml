@@ -45,14 +45,14 @@ tags: [journey]
 - tapOn: "Move Web left"
 - takeScreenshot: 21-dock-order
 
-# The toolbar: Tag hidden, Heading first-but-one.
+# The toolbar: Tag hidden, Bold one place earlier (the note's own format bar follows it).
 - scrollUntilVisible:
     element:
       id: "tool-shown-TAG"
     direction: DOWN
 - tapOn:
     id: "tool-shown-TAG"
-- tapOn: "Move Heading up"
+- tapOn: "Move Bold up"
 - takeScreenshot: 21-toolbar
 - back
 - tapOn: "Notes"

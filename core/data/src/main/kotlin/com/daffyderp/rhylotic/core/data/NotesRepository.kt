@@ -64,12 +64,14 @@ class NotesRepository(private val db: RhyloticDatabase) {
     val widgetStamp: Flow<String> = notes.observeWidgetStamp()
 
     /** The notes list for one folder (null = top level), paged, with no bodies loaded. */
-    fun pagedNotes(folderId: String?, sort: NoteSort): Flow<PagingData<NoteSummary>> =
+    fun pagedNotes(folderId: String?, sort: NoteSort, order: List<String> = emptyList()): Flow<PagingData<NoteSummary>> =
         Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) {
             when (sort) {
                 NoteSort.UPDATED -> notes.pageByUpdated(folderId)
                 NoteSort.CREATED -> notes.pageByCreated(folderId)
                 NoteSort.TITLE -> notes.pageByTitle(folderId)
+                NoteSort.WORDS -> notes.pageByWords(folderId)
+                NoteSort.MANUAL -> notes.pageByOrder(folderId, order.joinToString(",", prefix = ",", postfix = ","))
             }
         }.flow.map { data -> data.map { it.toSummary() } }
 
@@ -80,6 +82,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
                 NoteSort.UPDATED -> notes.pageByTagUpdated(tag)
                 NoteSort.CREATED -> notes.pageByTagCreated(tag)
                 NoteSort.TITLE -> notes.pageByTagTitle(tag)
+                NoteSort.WORDS -> notes.pageByTagWords(tag)
+                // Notes from every folder have no one manuscript order.
+                NoteSort.MANUAL -> notes.pageByTagUpdated(tag)
             }
         }.flow.map { data -> data.map { it.toSummary() } }
 
@@ -145,6 +150,14 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     /** The Web: linked notes and their links, at most [maxNodes] of the most-linked notes. */
     suspend fun webGraph(maxNodes: Int = WEB_MAX_NODES, maxLonely: Int = WEB_MAX_LONELY): WebGraph = WebGraphBuilder.build(db, maxNodes, maxLonely)
+
+    /**
+     * For the cards view: each note's picture, as an attachment id (its cover, or else the first
+     * `att:` it refers to; the caller checks that it is a picture). Locked notes have none.
+     */
+    val attachmentRefs: Flow<Map<String, String>> = notes.observeAttachmentRefs().map { rows ->
+        rows.mapNotNull { r -> ATT_REF.find(r.ref)?.value?.let { r.id to it.removePrefix("att:") } }.toMap()
+    }
 
     /** Days that have a daily note, each with the note's id. */
     val dailyNotes: Flow<Map<java.time.LocalDate, String>> = notes.observeDated().map { rows ->
@@ -386,16 +399,35 @@ class NotesRepository(private val db: RhyloticDatabase) {
      * Adds an explicit tag to each note that doesn't have it yet (locked notes are skipped: their
      * tags would show). Goes through the normal save, so search and tag counts follow. Returns how many changed.
      */
-    suspend fun addTag(ids: List<String>, tag: String): Int {
-        val t = tag.trim().removePrefix("#").replace(Regex("\\s+"), "-").ifEmpty { return 0 }
-        var n = 0
+    suspend fun addTag(ids: List<String>, tag: String): Int = addTagTo(ids, tag).size
+
+    /** As [addTag], returning the notes that got the tag (so Undo takes it off just those). */
+    suspend fun addTagTo(ids: List<String>, tag: String): List<String> {
+        val t = tag.trim().removePrefix("#").replace(Regex("\\s+"), "-").ifEmpty { return emptyList() }
+        val changed = ArrayList<String>()
         for (id in ids) {
             val note = getNote(id) ?: continue
             if (note.locked || note.allTags.any { it.equals(t, true) }) continue
-            saveEdit(note.copy(tags = note.tags + t)); n++
+            saveEdit(note.copy(tags = note.tags + t)); changed += id
         }
-        return n
+        return changed
     }
+
+    /** Undo for [addTag]: takes explicit tag [tag] off each of [ids] again. */
+    suspend fun removeTag(ids: List<String>, tag: String) {
+        val t = tag.trim().removePrefix("#")
+        for (id in ids) {
+            val note = getNote(id) ?: continue
+            if (note.locked || note.tags.none { it.equals(t, true) }) continue
+            saveEdit(note.copy(tags = note.tags.filterNot { it.equals(t, true) }))
+        }
+    }
+
+    /** Which of [ids] are pinned now (Undo for pinning several puts each back as it was). */
+    suspend fun pinnedStates(ids: List<String>): Map<String, Boolean> = ids.mapNotNull { id -> notes.get(id)?.note?.let { id to it.pinned } }.toMap()
+
+    /** The live notes at a place of the list: a tag's (across folders) or a folder's (null: the top level). */
+    suspend fun liveIds(folderId: String?, tag: String?): List<String> = if (tag != null) notes.liveIdsTagged(tag) else notes.liveIdsIn(folderId)
 
     /** What a tag rename did: notes changed, and locked notes left as they were (they can't be read while locked). */
     data class TagRename(val changed: Int, val skippedLocked: Int)
@@ -467,6 +499,76 @@ class NotesRepository(private val db: RhyloticDatabase) {
         }
     }
 
+    /**
+     * What deleting a folder did, so Undo can put it back: the folder as it was (name, colour, its
+     * collection or manuscript plan) and the notes and subfolders that moved up to its parent.
+     */
+    data class FolderDeletion(val folder: FolderEntity, val noteIds: List<String>, val subfolderIds: List<String>)
+
+    /** Deletes a folder as [deleteFolder] does, and returns what Undo needs (null if there was no such folder). */
+    suspend fun deleteFolderUndoable(id: String): FolderDeletion? = db.withTransaction {
+        val folder = folders.get(id) ?: return@withTransaction null
+        val noteIds = notes.idsInFolder(id)
+        val subIds = folders.allActive().filter { it.parentId == id }.map { it.id }
+        deleteFolder(id)
+        FolderDeletion(folder, noteIds, subIds)
+    }
+
+    /** Undo for [deleteFolderUndoable]: the folder comes back with its own id, and what it held moves back in. */
+    suspend fun undoFolderDeletion(d: FolderDeletion) = db.withTransaction {
+        folders.upsert(d.folder)
+        d.noteIds.forEach { notes.setFolder(it, d.folder.id) }
+        d.subfolderIds.forEach { folders.move(it, d.folder.id) }
+    }
+
+    /**
+     * Moves folder [id] into [parentId] (null: the top level). Refused (false) when the move would
+     * put a folder inside itself or one of its own subfolders, or a manuscript inside a manuscript.
+     */
+    suspend fun moveFolder(id: String, parentId: String?): Boolean = db.withTransaction {
+        val all = folders.allActive()
+        val folder = all.firstOrNull { it.id == id } ?: return@withTransaction false
+        if (parentId != null && parentId in folderAndBelow(id, all)) return@withTransaction false
+        if (parentId != null && ManuscriptJson.parse(folder.manuscript) != null) {
+            // A book can't hold a book: not into a manuscript, nor into one of its chapters.
+            val target = all.firstOrNull { it.id == parentId } ?: return@withTransaction false
+            val above = all.firstOrNull { it.id == target.parentId }
+            if (ManuscriptJson.parse(target.manuscript) != null || ManuscriptJson.parse(above?.manuscript) != null) return@withTransaction false
+        }
+        folders.move(id, parentId)
+        true
+    }
+
+    /** Where each note is filed now (by id), so a move can be undone. Missing notes are left out. */
+    suspend fun foldersOf(ids: List<String>): Map<String, String?> = ids.mapNotNull { id -> notes.get(id)?.note?.let { id to it.folderId } }.toMap()
+
+    /** Each note back in the folder it had (Undo for a move). */
+    suspend fun moveBack(previous: Map<String, String?>) = db.withTransaction { previous.forEach { (id, f) -> notes.setFolder(id, f) } }
+
+    private fun folderAndBelow(root: String, all: List<FolderEntity>): Set<String> {
+        val children = all.groupBy { it.parentId }
+        val out = linkedSetOf(root)
+        val queue = ArrayDeque(listOf(root))
+        while (queue.isNotEmpty()) children[queue.removeFirst()]?.forEach { if (out.add(it.id)) queue.addLast(it.id) }
+        return out
+    }
+
+    /**
+     * Deletes trashed notes for good, as one entry in the activity list (Empty trash, after its Undo
+     * has passed). Notes that were restored meanwhile are left alone.
+     */
+    suspend fun deleteTrashedForever(ids: Collection<String>) {
+        var n = 0
+        db.withTransaction {
+            for (id in ids) {
+                val row = notes.get(id)?.note ?: continue
+                if (row.trashedAt == null) continue
+                notes.delete(id); n++
+            }
+        }
+        if (n > 0) activity.record(ActivityKind.EMPTIED, if (n == 1) "1 note" else "$n notes")
+    }
+
     companion object {
         /** Ten minutes: frequent enough to recover a lost paragraph, sparse enough that history stays readable. */
         const val VERSION_INTERVAL_MS = 10 * 60 * 1000L
@@ -504,6 +606,8 @@ private fun Note.toEntity(sourceId: String?, preview: String) = NoteEntity(
     id, title, if (lockPayload != null) "" else body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId,
     if (lockPayload != null) LOCKED_PREVIEW else preview, lockPayload,
 )
+
+private val ATT_REF = Regex("""att:[\w.-]+""")
 
 /** What the list shows for a locked note: never any of its text. */
 const val LOCKED_PREVIEW = "🔒 Locked"

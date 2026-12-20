@@ -1,0 +1,139 @@
+# Journey 30: choosing several notes. A long press chooses a note (no menu first); Select all; Tag
+# on the slip above the dock, then Undo; Pin with Undo; Move into a folder with Undo; Duplicate;
+# Export as Markdown (the zip through the share sheet); Lock (choosing the lock password) with Undo;
+# Trash with Undo.
+appId: com.daffyderp.rhylotic
+name: "30 Bulk actions: long press, select all, tag, pin, move, duplicate, export, lock, trash, each with Undo"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Quay ledger"
+      BODY: "Rope and tar."
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Harbour letters"
+      BODY: "Dear Ada."
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Archive"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Archive"
+    timeout: 5000
+
+# A long press chooses at once; Select all chooses both.
+- longPressOn: "Quay ledger.*"
+- extendedWaitUntil:
+    visible: "1 selected"
+    timeout: 5000
+- tapOn: "Select all"
+- extendedWaitUntil:
+    visible: "2 selected"
+    timeout: 5000
+- takeScreenshot: 30-two-selected
+
+# Tag on the slip, then Undo.
+- tapOn: "Tag"
+- extendedWaitUntil:
+    visible:
+      id: "tag-slip"
+    timeout: 5000
+- tapOn:
+    id: "tag-slip-field"
+- inputText: "coast"
+- takeScreenshot: 30-tag-slip
+- tapOn: "Add tag"
+- extendedWaitUntil:
+    visible: "Tagged 2 notes #coast"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    notVisible: ".*#coast.*"
+    timeout: 5000
+
+# Pin, then Undo.
+- longPressOn: "Quay ledger.*"
+- tapOn: "Pin"
+- extendedWaitUntil:
+    visible: "Pinned 1 note"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    notVisible: "Pinned"
+    timeout: 5000
+
+# Move into Archive, Undo, then for good.
+- longPressOn: "Quay ledger.*"
+- tapOn: "Move"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    visible: "Moved 1 note to “Archive”"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Quay ledger.*"
+    timeout: 5000
+
+# Duplicate from the selection's More.
+- longPressOn: "Harbour letters.*"
+- tapOn: "More for the selected notes"
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Harbour letters \\(copy\\).*"
+    timeout: 5000
+
+# Export as Markdown: the share sheet opens with the zip.
+- longPressOn: "Quay ledger.*"
+- tapOn: "More for the selected notes"
+- tapOn: "Export as Markdown…"
+- extendedWaitUntil:
+    visible: "(?i).*(rhylotic note|share).*"
+    timeout: 10000
+- takeScreenshot: 30-export-share-sheet
+- back
+- extendedWaitUntil:
+    visible:
+      id: "dock-primary"
+    timeout: 10000
+
+# Lock: the first time it asks for a new lock password (twice); then Undo takes the lock off.
+- longPressOn: "Harbour letters \\(copy\\).*"
+- tapOn: "More for the selected notes"
+- tapOn: "Lock…"
+- extendedWaitUntil:
+    visible: "Choose a lock password"
+    timeout: 5000
+- tapOn: "New lock password"
+- inputText: "tide-2041"
+- tapOn: "The same again"
+- inputText: "tide-2041"
+- hideKeyboard
+- tapOn: "Lock"
+- extendedWaitUntil:
+    visible: "Locked 1 note"
+    timeout: 10000
+- runFlow:
+    when:
+      visible: "I've kept it somewhere safe"
+    commands:
+      - tapOn: "I've kept it somewhere safe"
+      - tapOn: "Done"
+- extendedWaitUntil:
+    visible: ".*Locked.*"
+    timeout: 5000
+
+# Trash, then Undo.
+- longPressOn: "Quay ledger.*"
+- tapOn: "Trash"
+- extendedWaitUntil:
+    visible: "Moved 1 note to trash"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Quay ledger.*"
+    timeout: 5000

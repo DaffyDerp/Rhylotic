@@ -26,6 +26,8 @@ class DataContainer(context: Context) {
     val markdownImport = com.daffyderp.rhylotic.core.data.importer.MarkdownVaultImporter(database, notes, attachments)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
     val comments = CommentsRepository(database)
+    /** The notes list's sort and view, per folder. */
+    val folderViews = com.daffyderp.rhylotic.core.datastore.FolderViewStore(context.applicationContext)
 
     /**
      * Lives as long as the process. Final saves run here so they finish even

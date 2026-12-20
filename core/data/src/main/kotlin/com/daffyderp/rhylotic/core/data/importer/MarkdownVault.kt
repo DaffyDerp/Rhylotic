@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.core.data.importer
 
+import com.daffyderp.rhylotic.core.model.scan
 import com.daffyderp.rhylotic.core.data.backup.BackupException
 import com.daffyderp.rhylotic.core.model.PropValue
 import com.daffyderp.rhylotic.core.model.Props
