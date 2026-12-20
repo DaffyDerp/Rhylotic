@@ -2,6 +2,7 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.widthIn
@@ -55,7 +56,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -224,11 +224,11 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     if (view != null) Box {
                         IconButton(onClick = { sortMenu = true }) { Icon(RhyIcons.Sort, contentDescription = "Sort ${view.name}") }
                         RhyDropdownMenu(sortMenu, { sortMenu = false }) {
-                            DropdownMenuItem(text = { Text("By title") }, onClick = { sortMenu = false; actions.onSort(view, null) })
+                            RhyMenuItem("By title", onClick = { sortMenu = false; actions.onSort(view, null) })
                             for (f in c.fields.filter { it.type !in setOf(FieldType.PICTURE, FieldType.FILE) }) {
                                 val current = view.sort.firstOrNull()?.takeIf { it.field == f.id }
-                                DropdownMenuItem(
-                                    text = { Text(f.name + when { current == null -> ""; current.descending -> "  ↓"; else -> "  ↑" }) },
+                                RhyMenuItem(
+                                    f.name, selected = current != null, trailing = when { current == null -> null; current.descending -> "↓"; else -> "↑" },
                                     onClick = { sortMenu = false; actions.onSort(view, SortSpec(f.id, descending = current?.descending == false || (current == null && f.type.numeric))) },
                                 )
                             }
@@ -237,11 +237,11 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     if (view != null) Box {
                         IconButton(onClick = { moreMenu = true }) { Icon(RhyIcons.More, contentDescription = "Collection options") }
                         RhyDropdownMenu(moreMenu, { moreMenu = false }) {
-                            DropdownMenuItem(text = { Text("Filter…" + if (view.filters.isNotEmpty()) "  (${view.filters.size})" else "") }, onClick = { moreMenu = false; page = CollectionPage.Filters })
-                            DropdownMenuItem(text = { Text("Fields…") }, onClick = { moreMenu = false; page = CollectionPage.Fields })
-                            DropdownMenuItem(text = { Text("Views…") }, onClick = { moreMenu = false; page = CollectionPage.Views })
+                            RhyMenuItem("Filter…", trailing = view.filters.size.takeIf { it > 0 }?.toString(), onClick = { moreMenu = false; page = CollectionPage.Filters })
+                            RhyMenuItem("Fields…", onClick = { moreMenu = false; page = CollectionPage.Fields })
+                            RhyMenuItem("Views…", onClick = { moreMenu = false; page = CollectionPage.Views })
                             RhyRule()
-                            DropdownMenuItem(text = { Text("Turn back into a folder") }, onClick = { moreMenu = false; unmaking = true })
+                            RhyMenuItem("Turn back into a folder", onClick = { moreMenu = false; unmaking = true })
                         }
                     }
                 },
@@ -532,8 +532,8 @@ private fun TotalsRow(s: CollectionState, v: CollectionView, items: List<Collect
                         } else Text("–", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline) // faint-ok: a dash mark for no total
                     }
                     RhyDropdownMenu(menu, { menu = false }) {
-                        for (k in CollectionTotals.kindsFor(f)) DropdownMenuItem(
-                            text = { Text(CollectionTotals.labels.getValue(k) + if (k == kind) "  ✓" else "") },
+                        for (k in CollectionTotals.kindsFor(f)) RhyMenuItem(
+                            CollectionTotals.labels.getValue(k), selected = k == kind,
                             onClick = { menu = false; actions.onEdit { cc -> cc.views.firstOrNull { it.id == v.id }?.let { CollectionEdits.updateView(cc, it.copy(totals = it.totals + (f.id to k))) } ?: cc } },
                         )
                     }
@@ -717,8 +717,8 @@ private fun BoardCard(
                     IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Move ${item.note.title}") }
                     RhyDropdownMenu(menu, { menu = false }) {
                         Text("Move to", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                        for (o in field.options) DropdownMenuItem(text = { ChoicePill(o.name, o.color) }, onClick = { menu = false; actions.onSetValue(item.note.id, field, PropValue.One(o.name)) })
-                        DropdownMenuItem(text = { Text("No ${field.name.lowercase()}") }, onClick = { menu = false; actions.onSetValue(item.note.id, field, null) })
+                        for (o in field.options) RhyMenuItem(label = o.name, onClick = { menu = false; actions.onSetValue(item.note.id, field, PropValue.One(o.name)) }) { ChoicePill(o.name, o.color) }
+                        RhyMenuItem("No ${field.name.lowercase()}", onClick = { menu = false; actions.onSetValue(item.note.id, field, null) })
                     }
                 }
             }

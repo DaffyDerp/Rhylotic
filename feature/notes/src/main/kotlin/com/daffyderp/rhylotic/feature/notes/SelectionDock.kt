@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -87,9 +87,9 @@ internal fun NotesSelectionDock(
                     DockCell(labels[1], RhyIcons.Move, look, style, onClick = { moveMenu = true }, modifier = Modifier.fillMaxWidth(), tint = p.ink,
                         onClickLabel = "Move selected to a folder")
                     RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-                        DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
+                        RhyMenuItem("No folder", onClick = { moveMenu = false; onMove(null) })
                         for (f in folders.sortedBy { folderPath(it, folders).lowercase() }) {
-                            DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
+                            RhyMenuItem(folderPath(f, folders), onClick = { moveMenu = false; onMove(f.id) })
                         }
                     }
                 }

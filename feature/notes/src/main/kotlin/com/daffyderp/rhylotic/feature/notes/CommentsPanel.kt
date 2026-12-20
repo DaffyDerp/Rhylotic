@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -126,9 +127,9 @@ private fun CommentCard(
                         androidx.compose.material3.Icon(com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.More, contentDescription = "Comment actions", tint = pal.ink)
                     }
                     com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        androidx.compose.material3.DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; onEdit(c) })
-                        androidx.compose.material3.DropdownMenuItem(text = { Text(if (done) "Reopen" else "Resolve") }, onClick = { open = false; onResolve(c, !done) })
-                        androidx.compose.material3.DropdownMenuItem(text = { Text("Delete", color = pal.danger) }, onClick = { open = false; onDelete(c) }, modifier = Modifier.semantics { contentDescription = "Delete comment" })
+                        RhyMenuItem("Edit", onClick = { open = false; onEdit(c) })
+                        RhyMenuItem(if (done) "Reopen" else "Resolve", onClick = { open = false; onResolve(c, !done) })
+                        RhyMenuItem("Delete", danger = true, onClick = { open = false; onDelete(c) }, modifier = Modifier.semantics { contentDescription = "Delete comment" })
                     }
                 }
             },

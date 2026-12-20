@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
@@ -106,8 +107,8 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Trash options") }
                             RhyDropdownMenu(menu, { menu = false }) {
-                                androidx.compose.material3.DropdownMenuItem(text = { Text("Restore all") }, onClick = { menu = false; actions.onRestoreAll() })
-                                if (large) androidx.compose.material3.DropdownMenuItem(text = { Text("Empty trash") }, onClick = { menu = false; confirmEmpty = true })
+                                RhyMenuItem("Restore all", onClick = { menu = false; actions.onRestoreAll() })
+                                if (large) RhyMenuItem("Empty trash", onClick = { menu = false; confirmEmpty = true })
                             }
                         }
                     }

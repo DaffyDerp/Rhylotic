@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import com.daffyderp.rhylotic.core.designsystem.RhySegmented
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyChip
@@ -337,9 +338,9 @@ private fun ChoiceRow(o: ChoiceOption, canUp: Boolean, canDown: Boolean, onColor
         Box {
             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "Options for ${o.name}") }
             RhyDropdownMenu(menu, { menu = false }) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text("Move up") }, enabled = canUp, onClick = { menu = false; onMove(-1) })
-                androidx.compose.material3.DropdownMenuItem(text = { Text("Move down") }, enabled = canDown, onClick = { menu = false; onMove(1) })
-                androidx.compose.material3.DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; onRemove() })
+                RhyMenuItem("Move up", enabled = canUp, onClick = { menu = false; onMove(-1) })
+                RhyMenuItem("Move down", enabled = canDown, onClick = { menu = false; onMove(1) })
+                RhyMenuItem("Remove", onClick = { menu = false; onRemove() })
             }
         }
     }

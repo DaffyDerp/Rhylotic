@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -62,7 +63,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.text.SpanStyle
 import com.daffyderp.rhylotic.core.database.TagCount
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -576,32 +576,21 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
     Box {
         IconButton(onClick = { open = true }) { Icon(RhyIcons.More, contentDescription = "More") }
         RhyDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Go to a note…") },
-                leadingIcon = { Icon(RhyIcons.Forward, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
-                trailingIcon = { Text("Ctrl P", style = Rhy.type.meta, color = p.inkSoft) },
-                onClick = { open = false; onGoTo() },
-                modifier = Modifier.heightIn(min = 48.dp),
+            RhyMenuItem(
+                "Go to a note…", onClick = { open = false; onGoTo() }, trailing = "Ctrl P",
+                leading = { Icon(RhyIcons.Forward, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
-            DropdownMenuItem(
-                text = { Text("Today’s note") },
-                leadingIcon = { Icon(RhyIcons.Calendar, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
-                trailingIcon = { Text("Ctrl D", style = Rhy.type.meta, color = p.inkSoft) },
-                onClick = { open = false; onToday() },
-                modifier = Modifier.heightIn(min = 48.dp),
+            RhyMenuItem(
+                "Today’s note", onClick = { open = false; onToday() }, trailing = "Ctrl D",
+                leading = { Icon(RhyIcons.Calendar, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
-            if (showTags) DropdownMenuItem(
-                text = { Text("Filter by tag…") },
-                leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
-                onClick = { open = false; onTags() },
-                modifier = Modifier.heightIn(min = 48.dp),
+            if (showTags) RhyMenuItem(
+                "Filter by tag…", onClick = { open = false; onTags() },
+                leading = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
-            DropdownMenuItem(
-                text = { Text("Trash") },
-                leadingIcon = { Icon(RhyIcons.Delete, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
-                trailingIcon = trashCount?.takeIf { it > 0 }?.let { n -> { Text("$n", style = Rhy.type.meta, color = p.inkSoft) } },
-                onClick = { open = false; onTrash() },
-                modifier = Modifier.heightIn(min = 48.dp),
+            RhyMenuItem(
+                "Trash", onClick = { open = false; onTrash() }, trailing = trashCount?.takeIf { it > 0 }?.toString(),
+                leading = { Icon(RhyIcons.Delete, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
         }
     }
@@ -948,11 +937,7 @@ private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit) {
             }
             RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 NoteSort.entries.forEach { o ->
-                    DropdownMenuItem(
-                        text = { Text(o.label, color = if (o == sort) p.accent else p.ink) },
-                        trailingIcon = if (o == sort) ({ Icon(RhyIcons.CheckCircle, contentDescription = "Current", tint = p.accent, modifier = Modifier.size(18.dp)) }) else null,
-                        onClick = { onSort(o); menu = false },
-                    )
+                    RhyMenuItem(o.label, selected = o == sort, onClick = { onSort(o); menu = false })
                 }
             }
         }
@@ -1002,8 +987,8 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
             )
         }
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
-            DropdownMenuItem(text = { Text("Delete folder (keeps its notes)") }, onClick = { menu = false; onDelete() })
+            RhyMenuItem("Rename", onClick = { menu = false; onRename() })
+            RhyMenuItem("Delete folder (keeps its notes)", onClick = { menu = false; onDelete() })
         }
     }
 }
@@ -1138,16 +1123,16 @@ private fun NoteRow(
         }
         if (note.pinned) PinRibbon(Modifier.align(Alignment.TopEnd).padding(end = 16.dp))
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Select") }, onClick = { menu = false; onSelect() })
-            DropdownMenuItem(text = { Text(if (note.pinned) "Unpin" else "Pin to top") }, onClick = { menu = false; onPin() })
-            DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menu = false; onDuplicate() })
-            DropdownMenuItem(text = { Text("Move to folder…") }, onClick = { menu = false; moveMenu = true })
-            DropdownMenuItem(text = { Text("Move to trash") }, onClick = { menu = false; onTrash() })
+            RhyMenuItem("Select", onClick = { menu = false; onSelect() })
+            RhyMenuItem(if (note.pinned) "Unpin" else "Pin to top", onClick = { menu = false; onPin() })
+            RhyMenuItem("Duplicate", onClick = { menu = false; onDuplicate() })
+            RhyMenuItem("Move to folder…", onClick = { menu = false; moveMenu = true })
+            RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; onTrash() })
         }
         RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-            DropdownMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; onMove(null) })
+            RhyMenuItem("No folder", onClick = { moveMenu = false; onMove(null) })
             folders.forEach { f ->
-                DropdownMenuItem(text = { Text(folderPath(f, folders)) }, onClick = { moveMenu = false; onMove(f.id) })
+                RhyMenuItem(folderPath(f, folders), onClick = { moveMenu = false; onMove(f.id) })
             }
         }
     }
