@@ -35,6 +35,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
@@ -221,6 +226,11 @@ fun EditorScreen(
         }
     }
     val collection by remember(state.note?.folderId) { data.collections.collectionForFolder(state.note?.folderId) }.collectAsState(initial = null)
+    // A note of a manuscript with a research folder: the research notes (not this one), read on demand.
+    val researchNotes by remember(state.note?.folderId) { data.manuscripts.research(state.note?.folderId) }.collectAsState(initial = null)
+    val research = remember(researchNotes, noteId) {
+        researchNotes?.filter { it.id != noteId }?.let { list -> ResearchShelf(list) { id -> data.notes.getNote(id)?.takeIf { !it.locked }?.body } }
+    }
     // The photo picker serves the cover and picture fields; this says which asked.
     var pictureFor by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.CollectionField?>(null) }
     val pickCover = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -249,6 +259,7 @@ fun EditorScreen(
             knownTags = knownTags.map { it.tag },
             initialCursor = startCursor,
             collection = collection,
+            research = research,
             initialFind = find,
             comments = comments,
             mentions = mentions,
@@ -364,6 +375,10 @@ fun EditorContent(
     initialFullScreen: Boolean = false,
     /** For previews/screenshots: the session line's word counts, in place of this phone's. */
     writingStats: com.daffyderp.rhylotic.feature.notes.editor.WritingStats? = null,
+    /** For a note of a manuscript with research: its research notes (the Research row, Ctrl+R; a pane or a sheet). */
+    research: ResearchShelf? = null,
+    /** For previews/screenshots: open with research showing this note. */
+    initialResearch: String? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -478,6 +493,13 @@ fun EditorContent(
         r()
     }
     var outlineOpen by remember { mutableStateOf(false) }
+    // Research beside the writing (or over it on a phone). The editor stays where it is under it:
+    // same view, same caret, same scroll, same undo history.
+    var researchOpen by remember { mutableStateOf(initialResearch != null) }
+    var researchChosen by remember { mutableStateOf(initialResearch) }
+    val canResearch = research != null && research.notes.isNotEmpty() && state.note != null && !state.lockedClosed
+    val showResearch = researchOpen && canResearch
+    androidx.activity.compose.BackHandler(enabled = showResearch) { researchOpen = false }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     /** The table being edited as a grid, and where it is in the text (null range: a new one). */
     var tableEditing by remember { mutableStateOf<Pair<com.daffyderp.rhylotic.core.model.MarkdownTable, IntRange?>?>(null) }
@@ -592,6 +614,37 @@ fun EditorContent(
         }
         countedWords = words
     }
+    // The editor's own width decides where research goes: beside the column from 840 dp (a tablet,
+    // or a wide window), else a sheet over it. (Not indented further, to keep the scaffold's history readable.)
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+            // Ctrl+R from anywhere in the screen's own controls (the writing view takes it in onShortcut).
+            if (canResearch && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.isCtrlPressed && e.key == androidx.compose.ui.input.key.Key.R) { researchOpen = !showResearch; true } else false
+        },
+    ) {
+    val researchBeside = maxWidth >= RESEARCH_PANE_MIN_WIDTH
+    val paneWidth = researchPaneWidth(maxWidth)
+    val researchSheetUp = showResearch && !researchBeside
+    // A phone's sheet covers the writing: the keyboard goes while it is up, and comes back with the
+    // caret exactly where it was when the sheet goes (the view, its text and undo never left).
+    var resumeAt by remember { mutableStateOf<TextRange?>(null) }
+    LaunchedEffect(researchSheetUp) {
+        val v = liveView.value?.takeIf { it.isAttachedToWindow }
+        val ime = v?.context?.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        if (researchSheetUp) {
+            if (v != null && v.hasFocus()) {
+                resumeAt = TextRange(v.selectionStart.coerceAtLeast(0), v.selectionEnd.coerceAtLeast(0))
+                ime?.hideSoftInputFromWindow(v.windowToken, 0)
+                v.clearFocus()
+            }
+        } else resumeAt?.let { r ->
+            resumeAt = null
+            if (v == null) return@let
+            v.requestFocus()
+            if (r.max <= v.length()) v.setSelection(r.start, r.end)
+            ime?.showSoftInput(v, 0)
+        }
+    }
     RhyScaffold(
         topBar = {
           if (!inFullScreen) Column {
@@ -646,6 +699,7 @@ fun EditorContent(
                                 )
                             }
                             if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
+                            if (canResearch) RhyMenuItem(if (showResearch) "Hide research" else "Research", onClick = { menu = false; researchOpen = !showResearch })
                             if (writing && state.title.isNotBlank() && !state.isLocked) RhyMenuItem("Copy link to this paragraph",
                                 onClick = {
                                     menu = false
@@ -769,7 +823,9 @@ fun EditorContent(
                 title = state.title, error = state.lockError, fingerprint = actions.vault().third,
                 onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
             )
-            else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            else -> Row(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding()) {
+            // The writing column always sits here, so research opening beside it never makes a new editor.
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 // The real margin beside the text: the gutter, plus half of what the reading column
                 // leaves on a wide screen. An opening quote may hang into it.
                 val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
@@ -954,6 +1010,7 @@ fun EditorContent(
                                         android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
                                         android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
                                         android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
+                                        android.view.KeyEvent.KEYCODE_R -> { if (canResearch) researchOpen = !showResearch; canResearch }
                                     android.view.KeyEvent.KEYCODE_P -> { actions.onQuickSwitch(); true }
                                     android.view.KeyEvent.KEYCODE_D -> { actions.onToday(); true }
                                         android.view.KeyEvent.KEYCODE_M -> { if (canComment) requestComment(); canComment }
@@ -992,7 +1049,17 @@ fun EditorContent(
                     }
                 }
             }
+            if (showResearch && researchBeside) ResearchSidePane(
+                research!!, researchChosen, onChoose = { researchChosen = it }, onOpen = actions.onOpenNote, onClose = { researchOpen = false },
+                onWikiLink = actions.onWikiLink, modifier = Modifier.width(paneWidth),
+            )
+            }
         }
+    }
+    if (research != null && !researchBeside) ResearchSheet(
+        visible = researchSheetUp, shelf = research, chosen = researchChosen, onChoose = { researchChosen = it }, onOpen = actions.onOpenNote,
+        onClose = { researchOpen = false }, onWikiLink = actions.onWikiLink,
+    )
     }
 
     if (shortcutsOpen) RhySheet(onDismissRequest = { shortcutsOpen = false }) { ShortcutsSheet() }
@@ -1347,7 +1414,7 @@ fun ShortcutsSheet() {
     val rows = listOf(
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
         "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
-        "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
+        "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl R" to "Research notes", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
         "Ctrl N" to "New note", "Ctrl D" to "Today’s note", "Ctrl P" to "Go to a note, or a command", "Ctrl /" to "This list",
     )
     // It scrolls: at large text the card is taller than the screen, and rows must keep their 48 dp.

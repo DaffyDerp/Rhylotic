@@ -467,6 +467,56 @@ All live in `core:designsystem` and are the only versions used.
   fit a 360 dp phone. Today's note: the list's menu, Ctrl+D, or the quick switcher.
 
 
+### Manuscripts (section 3)
+- **A manuscript is a folder:** its subfolders are chapters, their notes scenes; a note placed in the
+  manuscript itself is a chapter of one scene; one subfolder may be the research folder, kept
+  beside the draft and never compiled. Making a folder a manuscript (a chip beside "Make a
+  collection") changes no folder or note; only the order is stored. "Stop being a manuscript" leaves
+  every word where it is.
+- **Binder:** the folder's name in the bar, the author in italic, then one small-caps line: words,
+  share of the target, chapters, scenes; a hairline fills with the accent toward the target. A
+  Binder | Corkboard switch. Chapters are headings in Display 22 sp with their word count; scenes are
+  rows (title, synopsis or opening words in italic, words in tabular figures), each chapter and scene
+  ending in the outline's six-dot grip in `inkFaint`. "Rearrange chapters and scenes" (More) puts
+  accent up/down buttons in the grip's place until Done; TalkBack offers Move up / Move down on each
+  row at all times, and on scenes Move to the previous / next chapter (the grip is hidden from it). Research is listed last under a
+  small-caps heading, in `inkSoft`. On wide screens the column stays 880 dp at most, centred.
+- **Corkboard:** each chapter's scenes as index cards: the title, a red rule under it (wherever it
+  ends), the synopsis (front matter `synopsis:`, else the opening words) on faint ruling, a status
+  from `status:` in accent small caps and the words. Cards are at least 150 dp (scaled with the text
+  size, so one a row at 2.0) and share the width evenly.
+- **Dragging (binder and corkboard):** a long press on a scene row, card or chapter heading lifts it
+  (dragging a grip lifts at once): it rides under the finger at 1.03× on a deeper shadow (the card's
+  `raisedSurface(lifted)`, the row's 6 dp shadow on `raised`), while the rows or cards it passes step
+  aside on the settle spring to open its gap: in the binder the outline's accent rule with a dot, on
+  the corkboard a card-sized slot with a dashed accent outline on a 6% accent wash. Scenes move within
+  and between chapter folders (the note moves into the other chapter's folder); a lifted chapter takes
+  its scenes with it. Near the top or bottom edge the list scrolls under it. Release saves the order,
+  which shows at once; a tick of haptics as the gap moves, a long-press thump on lift.
+- **New chapter / New scene:** in a bar under the content (the dock's paper), never floating.
+- **Compile:** a sheet: PDF (the system print dialog: Save as PDF or a printer; pictures included),
+  EPUB or Word (saved where you choose, pictures included: in EPUB each picture once in
+  `OEBPS/images/`, a figure with the caption as alt text and under it; in Word an inline drawing the
+  width of the text block, or the share `|60` asks for, never taller than the page, with the caption
+  in italic under it; a picture that can't be read leaves its caption in brackets); a title
+  page, scene titles (a working draft) or none (a reading copy), and the mark between scenes
+  (⁂, * * *, #, §). Books are set as books: chapters on new pages, first paragraphs flush and the
+  rest indented, front matter left out.
+- **Research beside the draft:** in the editor, a note of a manuscript (a scene, a chapter note or a
+  research note) whose research folder holds other notes has "Research" in More, and Ctrl+R. From an
+  editor 840 dp wide it is a pane beside the writing column: a sheet of page paper lying to the right
+  (lifted, 22 dp corners, as the open note lies beside the list), a third of the width (300–400 dp),
+  so on a 1024 dp window the column keeps its 620 dp measure. Narrower it is a sheet in the window
+  (not a dialog) over the editor, 88% of the height, on the shade; the keyboard steps away while it is
+  up and comes back with the caret where it was. Both read the same: "Research" in Display 24 sp with
+  Close; the notes as rows in the reading face at 16 sp (`inkSoft`, the one shown in ink with a short
+  accent mark, as the outline marks your section; a locked one carries a lock and is never read),
+  taking at most 38% of the height and scrolling on their own; a soft rule; then the chosen note's
+  title in Display 22 sp with Open (to the note itself) and its text in the reading view, scrolling
+  on its own. The writing under it is never rebuilt: caret, scroll and undo history stay; where the
+  pane narrows the text and it rewraps, the line being written keeps its place on screen. TalkBack:
+  the pane is titled "Research"; rows are buttons, the one shown selected.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

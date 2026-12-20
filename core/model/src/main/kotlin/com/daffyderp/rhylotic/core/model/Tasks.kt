@@ -26,7 +26,7 @@ object TaskLine {
         val h = head.find(line) ?: return null
         val fields = LinkedHashMap<String, String>()
         val cuts = mutableListOf<IntRange>()
-        for (m in field.findAll(line)) {
+        for (m in field.scan(line)) {
             if (m.range.first < h.value.length - 1) continue
             fields[m.groupValues[1]] = m.groupValues[2]
             cuts += m.range
@@ -80,7 +80,7 @@ data class Repeat(
             "thu" -> DayOfWeek.THURSDAY; "fri" -> DayOfWeek.FRIDAY; "sat" -> DayOfWeek.SATURDAY; else -> null
         }
         /** Days in the order Libraries 2 sorted them: Monday first. */
-        private fun days(s: String) = Regex(DAY).findAll(s).mapNotNull { day(it.value) }.distinct().sortedBy { it.value }.toList()
+        private fun days(s: String) = Regex(DAY).scan(s).mapNotNull { day(it.value) }.distinct().sortedBy { it.value }.toList()
         private fun unit(s: String) = when { s.startsWith("day") -> "day"; s.startsWith("week") -> "week"; s.startsWith("month") -> "month"; else -> "year" }
 
         fun parse(text: String?): Repeat? {

@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.scan
+
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -14,7 +16,7 @@ object Highlight {
     fun termRanges(text: String, terms: List<String>): List<IntRange> {
         if (terms.isEmpty()) return emptyList()
         val out = mutableListOf<IntRange>()
-        Regex("""[\p{L}\p{N}_]+""").findAll(text).forEach { w ->
+        Regex("""[\p{L}\p{N}_]+""").scan(text).forEach { w ->
             val lower = w.value.lowercase()
             val t = terms.filter { lower.startsWith(it) }.maxByOrNull { it.length } ?: return@forEach
             out += w.range.first until w.range.first + t.length

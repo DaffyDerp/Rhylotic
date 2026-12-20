@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.scan
+
 /**
  * A note as a printable HTML page, from the same block parser the editor uses, so a printout
  * or PDF shows what the note shows. Pictures come in through [image] as data URIs.
@@ -10,7 +12,7 @@ object NoteHtml {
     fun inline(text: String, footnotes: Map<String, Int> = emptyMap()): String {
         val sb = StringBuilder()
         var last = 0
-        for (m in inlineRe.findAll(text)) {
+        for (m in inlineRe.scan(text)) {
             sb.append(escape(text.substring(last, m.range.first)))
             val g = m.groupValues
             sb.append(when {
@@ -32,6 +34,16 @@ object NoteHtml {
         val out = StringBuilder()
         out.append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").append(escape(title.ifBlank { "Untitled" })).append("</title><style>").append(CSS).append("</style></head><body>")
         out.append("<h1 class=\"title\">").append(escape(title.ifBlank { "Untitled" })).append("</h1>")
+        out.append(bodyHtml(body, image))
+        return out.append("</body></html>").toString()
+    }
+
+    /**
+     * A note's text as HTML blocks (no page, no title), for [render] and for compiled manuscripts.
+     * [headingShift] moves headings down (a chapter's `#` becomes `<h3>` under the chapter's `<h2>`).
+     */
+    fun bodyHtml(body: String, image: (String) -> String? = { null }, headingShift: Int = 1): String {
+        val out = StringBuilder()
         var list: String? = null
         fun closeList() { list?.let { out.append("</$it>") }; list = null }
         val notes = footnoteNumbers(body)
@@ -39,7 +51,7 @@ object NoteHtml {
         for (b in parseBlocks(body)) {
             if (b !is MdBlock.ListItem) closeList()
             when (b) {
-                is MdBlock.Heading -> out.append("<h${b.level + 1}>").append(inline(b.text)).append("</h${b.level + 1}>")
+                is MdBlock.Heading -> (b.level + headingShift).coerceAtMost(6).let { h -> out.append("<h$h>").append(inline(b.text)).append("</h$h>") }
                 is MdBlock.Paragraph -> out.append("<p>").append(inline(b.text)).append("</p>")
                 is MdBlock.ListItem -> {
                     val tag = if (b.checked == null && b.marker.first().isDigit()) "ol" else "ul"
@@ -67,14 +79,18 @@ object NoteHtml {
                 is MdBlock.Embed -> out.append("<p class=\"embed\">↳ ").append(escape(b.title)).append(b.heading?.let { " › " + escape(it) } ?: "").append("</p>")
                 is MdBlock.Image -> {
                     val src = if (b.target.startsWith("att:")) image(b.target.removePrefix("att:")) else null
-                    if (src != null) out.append("<figure><img src=\"").append(src).append("\" alt=\"").append(escape(b.alt)).append("\"></figure>")
-                    else out.append("<p class=\"missing\">[").append(escape(b.alt.ifBlank { "Picture" })).append("]</p>")
+                    // `![Caption|60](att:id)`: the caption is the alt text (and set under the picture), 60 its width in percent.
+                    val (caption, width) = com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt(b.alt)
+                    if (src != null) out.append("<figure><img src=\"").append(src).append("\" alt=\"").append(escape(caption)).append("\"")
+                        .append(width?.let { " style=\"width:$it%\"" } ?: "").append(">")
+                        .append(if (caption.isNotBlank()) "<figcaption>${escape(caption)}</figcaption>" else "").append("</figure>")
+                    else out.append("<p class=\"missing\">[").append(escape(caption.ifBlank { "Picture" })).append("]</p>")
                 }
                 MdBlock.Rule -> out.append("<hr>")
             }
         }
         closeList()
-        return out.append("</body></html>").toString()
+        return out.toString()
     }
 
     /** Paper-like and plain: serif text, moss accents, nothing that wastes ink. */
@@ -92,6 +108,6 @@ object NoteHtml {
         aside.callout p { margin: 4pt 0 0; }
         pre, code { font-family: 'Noto Sans Mono', monospace; font-size: 10pt; } pre { background: #f2f0ea; padding: 8pt; white-space: pre-wrap; }
         table { border-collapse: collapse; margin: 0 0 10pt; } th, td { border: 1px solid #c9c6bd; padding: 4pt 8pt; text-align: left; } th { background: #f2f0ea; }
-        figure { margin: 0 0 10pt; } img { max-width: 100%; page-break-inside: avoid; } .missing, .embed { color: #6b6f68; } hr { border: 0; border-top: 1px solid #c9c6bd; }
+        figure { margin: 0 0 10pt; text-align: center; } figcaption { font-style: italic; font-size: 10pt; color: #4a4741; margin-top: 4pt; } img { max-width: 100%; page-break-inside: avoid; } .missing, .embed { color: #6b6f68; } hr { border: 0; border-top: 1px solid #c9c6bd; }
     """
 }

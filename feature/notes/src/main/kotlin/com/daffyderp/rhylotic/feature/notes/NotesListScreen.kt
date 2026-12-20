@@ -130,6 +130,8 @@ data class NotesListActions(
     val onNewFromTemplate: () -> Unit = {},
     val onOpenCollection: (String) -> Unit = {},
     val onMakeCollection: (String) -> Unit = {},
+    val onOpenManuscript: (String) -> Unit = {},
+    val onMakeManuscript: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onOpenTrash: () -> Unit = {},
     val onOpenWeb: () -> Unit = {},
@@ -184,6 +186,8 @@ fun NotesListScreen(
     /** A note made from a template: open it with the cursor where the template asked. */
     onOpenNewNoteAt: (id: String, cursor: Int?) -> Unit = { id, _ -> onOpenNote(id) },
     onOpenCollection: (String) -> Unit = {},
+    /** Opens a folder laid out as a manuscript. */
+    onOpenManuscript: (String) -> Unit = {},
     onOpenSearchResult: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
     banner: @Composable (notes: Int) -> Unit = {},
     /** Bumped from elsewhere (Ctrl+Shift+F in a note) to open search here. */
@@ -217,6 +221,8 @@ fun NotesListScreen(
             onCreateNote = { scope.launch { onCreateNote(vm.newNote()) } },
             onNewFromTemplate = { templates.show() },
             onOpenCollection = onOpenCollection,
+            onOpenManuscript = onOpenManuscript,
+            onMakeManuscript = { fid -> scope.launch { data.manuscripts.make(fid); onOpenManuscript(fid) } },
             onMakeCollection = { makingCollection = it },
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
@@ -272,10 +278,11 @@ fun NotesListScreen(
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
         )
     }
+    val manuscripts by data.manuscripts.manuscripts.collectAsState(initial = emptyList())
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays)
+    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays)
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -299,6 +306,8 @@ fun NotesListContent(
     initialTagSheetOpen: Boolean = false,
     /** The open folder's collection, if it is one. */
     folderCollection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
+    /** The open folder is laid out as a manuscript. */
+    folderIsManuscript: Boolean = false,
     /** A reminder line at the top of All notes (the app's backup nudge). */
     banner: @Composable (notes: Int) -> Unit = {},
     /** For previews and tests: start in selection mode with these notes chosen. */
@@ -494,6 +503,14 @@ fun NotesListContent(
                         onSort = actions.onSort,
                         folderExtra = {
                             val fid = state.folderId ?: return@NoteList
+                            Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                            // A folder of chapters is a manuscript: open it as one, or make it one.
+                            RhyActionChip(
+                                onClick = { if (folderIsManuscript) actions.onOpenManuscript(fid) else actions.onMakeManuscript(fid) },
+                                label = { Text(if (folderIsManuscript) "Open as manuscript" else "Make a manuscript") },
+                                leadingIcon = { Icon(RhyIcons.Book, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
                             if (folderCollection != null) {
                                 RhyActionChip(
                                     onClick = { actions.onOpenCollection(fid) },
@@ -508,6 +525,7 @@ fun NotesListContent(
                                     leadingIcon = { Icon(RhyIcons.Collections, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                 )
+                            }
                             }
                         },
                         folderHeader = if (state.currentFolder?.let { it.parentId == null && it.name.equals(com.daffyderp.rhylotic.core.model.DailyNotes.FOLDER, ignoreCase = true) } == true) {

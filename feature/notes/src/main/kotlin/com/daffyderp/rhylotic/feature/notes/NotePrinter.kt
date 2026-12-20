@@ -19,8 +19,15 @@ object NotePrinter {
     private var holding: WebView? = null
 
     /** Returns the WebView laying out the page (tests read what it loaded). */
-    fun print(activity: Activity, title: String, body: String, attachments: AttachmentResolver?): WebView {
-        val html = NoteHtml.render(title, body) { id -> attachments?.file(id)?.let(::dataUri) }
+    fun print(activity: Activity, title: String, body: String, attachments: AttachmentResolver?): WebView =
+        printHtml(activity, title.ifBlank { "Untitled" }, NoteHtml.render(title, body) { id -> attachments?.file(id)?.let(::dataUri) })
+
+    /** A picture attachment as a data URI for a printed page, or null when it can't be read. */
+    fun imageUri(attachments: AttachmentResolver?, id: String): String? = attachments?.file(id)?.let(::dataUri)
+
+    /** Prints a page already laid out as HTML (a compiled manuscript, for one), as [job]. */
+    fun printHtml(activity: Activity, job: String, html: String): WebView {
+        val title = job
         val view = WebView(activity)
         view.settings.apply { javaScriptEnabled = false; allowFileAccess = false; blockNetworkLoads = true }
         view.webViewClient = object : WebViewClient() {

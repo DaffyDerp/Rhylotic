@@ -10,7 +10,7 @@ object BlockRefs {
 
     data class Ref(val title: String, val id: String, val alias: String?, val range: IntRange)
 
-    fun refs(text: String): List<Ref> = REF.findAll(text).map { m ->
+    fun refs(text: String): List<Ref> = REF.scan(text).map { m ->
         Ref(m.groupValues[1].trim(), m.groupValues[2], m.groupValues[3].ifEmpty { null }, m.range)
     }.toList()
 

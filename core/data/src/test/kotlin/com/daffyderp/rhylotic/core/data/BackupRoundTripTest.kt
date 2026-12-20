@@ -32,6 +32,9 @@ class BackupRoundTripTest : RepoTestBase() {
         repo.createNote(title = "Seed list", body = "duplicate title", now = 5_000) // same name, needs a unique file
         // A collection folder: its definition must survive the round trip.
         db.folders().setCollection(beds, BEDS_COLLECTION)
+        // A manuscript folder: its plan (order, research) must survive too.
+        ManuscriptsRepository(db, repo).make(garden, author = "Jade")
+        ManuscriptsRepository(db, repo).savePlan(garden, com.daffyderp.rhylotic.core.model.ManuscriptPlan(author = "Jade", order = listOf(beds), research = null, target = 90_000))
         // Margin comments, one resolved: they live outside the text, so the backup must carry them.
         val comments = CommentsRepository(db)
         comments.add(a, "Foxgloves moved", 0, "Which variety?", now = 6_000)
@@ -54,6 +57,7 @@ class BackupRoundTripTest : RepoTestBase() {
             assertEquals(2, after.comments.size)
             assertEquals(listOf(null, 8_000L), after.comments.map { it.resolvedAt })
             assertEquals("plant", CollectionJson.parse(after.folders.first { it.collection != null }.collection)!!.item)
+            assertEquals(90_000, ManuscriptJson.parse(after.folders.first { it.manuscript != null }.manuscript)!!.target)
             // Derived data is rebuilt: inline tags, wiki links (backlinks) and the search index.
             val north = freshRepo.activeNotes.first().first { it.title == "North bed" }
             assertEquals(listOf("work"), north.tags)

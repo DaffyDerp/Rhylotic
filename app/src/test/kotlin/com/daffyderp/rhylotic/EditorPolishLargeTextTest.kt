@@ -69,7 +69,7 @@ class EditorPolishLargeTextTest {
     @Test fun shortcutRowsBreatheAndKeysSitOnTheNamesFirstLine() {
         show { com.daffyderp.rhylotic.feature.notes.ShortcutsSheet() }
         val names = tagged("shortcut-name"); val keys = tagged("shortcut-keys"); val rows = tagged("shortcut-row")
-        assertEquals(14, rows.size)
+        assertEquals(15, rows.size)
         assertTrue("at 2.0 some names wrap (else this proves nothing)", names.any { it.layout().lineCount >= 2 })
         for (i in names.indices) {
             val n = names[i].layout(); val k = keys[i].layout()

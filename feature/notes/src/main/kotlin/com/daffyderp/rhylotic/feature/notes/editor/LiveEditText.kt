@@ -862,11 +862,59 @@ class LiveEditText(context: Context) : EditText(context) {
         if (preview && typewriter) post { keepCursorCentred(animate = false) }
         if (w == oldw) return
         val e = editableText ?: return
-        if (e.getSpans(0, e.length, ImageBlockSpan::class.java).isNotEmpty()) { post { restyle(window); linesMoved() }; return }
+        if (e.getSpans(0, e.length, ImageBlockSpan::class.java).isNotEmpty()) { post { restyle(window); linesMoved(); keepReadingPlace() }; return }
         if (theme != null && !window.isEmpty()) {
             val tables = window.filter { isTableRow(it) }
             if (tables.isNotEmpty()) post { restyle(tables.first()..tables.last()) }
         }
+    }
+
+    /**
+     * Where the reading stood as the text's width began to change (a pane opening beside it, a
+     * window resized, the margins that follow): an offset, how far its line was below the top of
+     * the view, and the width the text had. The line being written if it was on screen, else the
+     * first line showing. Taken before the old lines are thrown away (a new width or new side
+     * padding drops them), put back once the new ones are laid out.
+     */
+    private var readingPlace: Triple<Int, Int, Int>? = null
+
+    private fun holdReadingPlace() {
+        val l = layout ?: return
+        if (readingPlace != null || width <= 0) return
+        val top = viewportTop
+        val caret = selectionStart
+        val caretY = if (hasFocus() && caret >= 0) l.getLineTop(l.getLineForOffset(caret)) + totalPaddingTop - top else -1
+        readingPlace = if (caretY in 0 until viewportHeight) Triple(caret, caretY, pageWidth()) else {
+            val line = l.getLineForVertical((top - totalPaddingTop).coerceAtLeast(0))
+            Triple(l.getLineStart(line), l.getLineTop(line) + totalPaddingTop - top, pageWidth())
+        }
+    }
+
+    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
+        if (left != paddingLeft || right != paddingRight) holdReadingPlace()
+        super.setPadding(left, top, right, bottom)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val spec = android.view.View.MeasureSpec.getSize(widthMeasureSpec)
+        if (android.view.View.MeasureSpec.getMode(widthMeasureSpec) == android.view.View.MeasureSpec.EXACTLY && spec != width) holdReadingPlace()
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val place = readingPlace ?: return
+        // Measured for a width it didn't take: nothing moved. Else once laid out (after any pictures are refitted).
+        if (pageWidth() == place.third) readingPlace = null else post { keepReadingPlace() }
+    }
+
+    /** After the text took its new width: scrolls so the place being read sits where it did (text that rewraps above it would push it away). */
+    private fun keepReadingPlace() {
+        val (at, dy, _) = readingPlace ?: return
+        readingPlace = null
+        val l = layout ?: return
+        scrollViewportTo(l.getLineTop(l.getLineForOffset(at.coerceIn(0, text.length))) + totalPaddingTop - dy)
+        if (scrollHost != null) onViewportScrolled()
     }
 
     /**

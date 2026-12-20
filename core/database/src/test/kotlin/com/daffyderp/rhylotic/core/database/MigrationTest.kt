@@ -141,4 +141,15 @@ class Migration7to8Test {
             db.query("SELECT COUNT(*) FROM note_comments").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         }
     }
+
+    @Test fun v9ToV10AddsManuscriptPlansAndKeepsFolders() {
+        helper.createDatabase("m910", 9).use { db ->
+            db.execSQL("INSERT INTO folders (id, name, parentId, color, createdAt, trashedAt, collection) VALUES ('f1', 'The Crossing', NULL, 0, 1, NULL, NULL)")
+        }
+        helper.runMigrationsAndValidate("m910", 10, true, *Migrations.ALL).use { db ->
+            db.query("SELECT name, manuscript FROM folders").use { c -> c.moveToFirst(); assertEquals("The Crossing", c.getString(0)); assertEquals(true, c.isNull(1)) }
+            db.execSQL("UPDATE folders SET manuscript = '{\"order\":[]}' WHERE id = 'f1'")
+            db.query("SELECT manuscript FROM folders").use { c -> c.moveToFirst(); assertEquals("{\"order\":[]}", c.getString(0)) }
+        }
+    }
 }

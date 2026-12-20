@@ -13,7 +13,7 @@ object Mentions {
         val skip = protectedRanges(body)
         val out = ArrayList<IntRange>()
         val re = Regex("(?<![\\p{L}\\p{N}_])" + Regex.escape(t) + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
-        for (m in re.findAll(body)) if (skip.none { m.range.first < it.last + 1 && it.first < m.range.last + 1 }) out += m.range
+        for (m in re.scan(body)) if (skip.none { m.range.first < it.last + 1 && it.first < m.range.last + 1 }) out += m.range
         return out
     }
 
@@ -42,5 +42,5 @@ object Mentions {
     private val INLINE = Regex("`[^`\n]*`|\\[\\[[^\\]\n]*]]|\\[[^\\]\n]*]\\([^)\n]*\\)|https?://\\S+")
 
     private fun protectedRanges(body: String): List<IntRange> =
-        (CODE_FENCE.findAll(body) + INLINE.findAll(body)).map { it.range }.toList()
+        (CODE_FENCE.scan(body) + INLINE.scan(body)).map { it.range }.toList()
 }

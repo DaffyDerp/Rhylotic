@@ -43,7 +43,7 @@ class BackupRepository(
                         trashedAt = n.trashedAt, sourceId = n.sourceId, lockPayload = n.lockPayload,
                     )
                 },
-                folders = db.folders().all().map { BackupFolder(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection) },
+                folders = db.folders().all().map { BackupFolder(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection, it.manuscript) },
                 versions = db.notes().allVersions().map { BackupVersion(it.noteId, it.title, it.body, it.savedAt) },
                 attachments = db.attachments().all().map { BackupAttachment(it.id, it.name, it.mime, it.size, it.createdAt, it.sourceId) },
                 createdAt = now,
@@ -64,7 +64,7 @@ class BackupRepository(
         db.withTransaction {
             db.notes().deleteAll()
             db.folders().deleteAll()
-            db.folders().insertAll(snapshot.folders.map { FolderEntity(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection) })
+            db.folders().insertAll(snapshot.folders.map { FolderEntity(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection, it.manuscript) })
             for (n in snapshot.notes) {
                 notes.save(
                     Note(n.id, n.title, n.body, n.folderId, n.tags, n.pinned, n.favorite, n.createdAt, n.updatedAt, n.trashedAt, lockPayload = n.lockPayload),
