@@ -262,6 +262,8 @@ fun RhyCheckbox(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** The box's side; a note's tasks size it to their text (as the editor draws it). */
+    boxSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
     val p = Rhy.palette
     val haptics = rememberHaptics()
@@ -275,10 +277,11 @@ fun RhyCheckbox(
     val seg = remember { Path() }
     val measure = remember { PathMeasure() }
     Box(modifier.minimumInteractiveComponentSize().then(toggle).alpha(if (enabled) 1f else 0.4f), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(22.dp)) {
+        Canvas(Modifier.size(boxSize)) {
             val s = size.minDimension
-            val stroke = 1.5.dp.toPx()
-            val r = CornerRadius(6.dp.toPx())
+            val u = s / 22f // drawn on a 22-unit square, so a larger box keeps its proportions
+            val stroke = 1.5f * u
+            val r = CornerRadius(6f * u)
             drawRoundRect(fill, cornerRadius = r)
             drawRoundRect(box, topLeft = Offset(stroke / 2, stroke / 2), size = Size(s - stroke, s - stroke), cornerRadius = r, style = Stroke(stroke))
             if (progress > 0.001f) {
@@ -290,10 +293,10 @@ fun RhyCheckbox(
                 seg.reset()
                 val len = measure.length * progress.coerceIn(0f, 1.08f).coerceAtMost(1f)
                 measure.getSegment(0f, len, seg, true)
-                drawPath(seg, p.ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(seg, p.ink, style = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 if (progress > 0.96f) {
                     val end = measure.getPosition(measure.length)
-                    drawCircle(p.ink, radius = 1.35.dp.toPx() * ((progress - 0.96f) / 0.04f).coerceIn(0f, 1f), center = end)
+                    drawCircle(p.ink, radius = 1.35f * u * ((progress - 0.96f) / 0.04f).coerceIn(0f, 1f), center = end)
                 }
             }
         }

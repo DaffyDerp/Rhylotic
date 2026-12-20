@@ -373,11 +373,12 @@ class LiveEditText(context: Context) : EditText(context) {
         parsed.update(text)
         val t = theme ?: return out
         cursorLines = if (parsed.lineCount == 0 || (!hasFocus() && !isFocusedForStyling)) IntRange.EMPTY else parsed.lineAt(minOf(a, b))..parsed.lineAt(maxOf(a, b))
+        cursorBlock = codeBlockAround(cursorLines)
         val centre = if (parsed.lineCount == 0) 0 else parsed.lineAt(a)
         window = windowAround(centre, centre)
         echoLine = titleEchoLine()
         for (k in window) {
-            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine)
+            LiveStyler.style(out, parsed.lineStart(k), parsed.lineText(k).length, parsed.line(k), k in cursorLines || k in cursorBlock, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine, sel = relSel(k, a, b))
         }
         if (!window.isEmpty()) gridTables(out, window, t)
         return out
@@ -463,7 +464,7 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     private fun blockKind(k: Int): Kind? = if (k !in 0 until parsed.lineCount) null
-        else parsed.line(k).spans.firstOrNull { it.kind == Kind.Fence || it.kind == Kind.FenceBody || it.kind == Kind.Callout }?.kind
+        else parsed.line(k).spans.firstOrNull { it.kind == Kind.Fence || it.kind == Kind.FenceBody || it.kind == Kind.Callout || it.kind == Kind.Quote }?.kind
 
     private fun windowAround(first: Int, last: Int): IntRange {
         if (parsed.lineCount == 0) return IntRange.EMPTY
@@ -535,7 +536,7 @@ class LiveEditText(context: Context) : EditText(context) {
             val len = parsed.lineText(k).length
             if (o + len > s.length) continue
             LiveStyler.clear(s, o, o + len)
-            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine)
+            LiveStyler.style(s, o, len, parsed.line(k), k in cursorLines || k in cursorBlock, t, blockKind(k - 1), blockKind(k + 1), imageSpan, echo = k == echoLine, sel = relSel(k))
         }
         gridTables(s, all, t)
     }
@@ -552,7 +553,7 @@ class LiveEditText(context: Context) : EditText(context) {
             while (e + 1 <= window.last && isTableRow(e + 1)) e++
             val rows = (k..e).mapNotNull { j ->
                 val o = parsed.lineStart(j); val len = parsed.lineText(j).length
-                if (o + len > s.length) null else LiveTables.Row(o, len, j in cursorLines)
+                if (o + len > s.length) null else LiveTables.Row(o, len, j in cursorLines, if (j in cursorLines) selectionStart else -1)
             }
             LiveTables.apply(s, rows, t, pageWidth())
             k = e + 1
@@ -598,16 +599,112 @@ class LiveEditText(context: Context) : EditText(context) {
         return parsed.lineAt(minOf(a, b))..parsed.lineAt(maxOf(a, b))
     }
 
+    /**
+     * The selection [a]..[b] within cursor line [k], line-relative (first <= last), or null if [k]
+     * isn't a cursor line: only the inline elements it touches show their syntax.
+     */
+    private fun relSel(k: Int, a: Int = selectionStart, b: Int = selectionEnd): IntRange? {
+        if (k !in cursorLines || k !in 0 until parsed.lineCount) return null
+        val o = parsed.lineStart(k); val len = parsed.lineText(k).length
+        val lo = minOf(a, b).coerceAtLeast(0); val hi = maxOf(a, b).coerceAtLeast(0)
+        return (lo - o).coerceIn(0, len)..(hi - o).coerceIn(0, len)
+    }
+
+    private val hangPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+    /** The cursor's heading `#`s, faint in the margin left of its words, shrunk to fit the margin (see [HangingMarkSpan]). */
+    private fun drawHangingMarks(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        val s = editableText ?: return
+        for (k in cursorLines) {
+            if (k !in 0 until parsed.lineCount) continue
+            val o = parsed.lineStart(k)
+            for (m in s.getSpans(o, o + parsed.lineText(k).length, HangingMarkSpan::class.java)) {
+                val a = s.getSpanStart(m); val b = s.getSpanEnd(m)
+                if (a < 0 || b <= a || m.size <= 0f) continue
+                val marks = s.subSequence(a, b).toString().trim()
+                hangPaint.color = m.color; hangPaint.typeface = m.face; hangPaint.textSize = m.size * 0.62f
+                val gap = m.size * 0.22f
+                val room = totalPaddingLeft - gap - 2f * resources.displayMetrics.density
+                val w = hangPaint.measureText(marks)
+                if (room <= 0f) continue
+                if (w > room) hangPaint.textSize *= room / w
+                val y = l.getLineBaseline(l.getLineForOffset(a)) + totalPaddingTop
+                canvas.drawText(marks, totalPaddingLeft - gap - hangPaint.measureText(marks), y.toFloat(), hangPaint)
+            }
+        }
+    }
+
+    /** For tests: the heading marks hung in the margin on the cursor line, as (text, right edge x). */
+    internal val hangingMarksForTest: List<String> get() = editableText?.let { e -> e.getSpans(0, e.length, HangingMarkSpan::class.java).map { e.subSequence(e.getSpanStart(it), e.getSpanEnd(it)).toString() } } ?: emptyList()
+
     /** Lets tests and previews show the cursor line's syntax without window focus. */
     var isFocusedForStyling = false
+        set(value) { if (field != value) { field = value; if (theme != null && editableText != null) refreshCursorLines(force = false) } }
 
     private fun refreshCursorLines(force: Boolean) {
         val now = cursorLineRange()
-        if (!force && now == cursorLines) return
+        val block = codeBlockAround(now)
+        if (!force && now == cursorLines && block == cursorBlock) {
+            // In a table row the edited cell's pipes move with the cursor: the table is regridden (it is small).
+            holdingCursorLine { if (now.any { isTableRow(it) }) restyle(now) else revealAtSelection() }
+            return
+        }
         val old = cursorLines
-        cursorLines = now
-        if (!old.isEmpty()) restyle(old)
-        if (!now.isEmpty()) restyle(now)
+        val oldBlock = cursorBlock
+        holdingCursorLine {
+            cursorLines = now
+            cursorBlock = block
+            if (!old.isEmpty()) restyle(old)
+            if (!now.isEmpty()) restyle(now)
+            // A code block's fences show while the cursor is anywhere in it.
+            if (oldBlock != block) { if (!oldBlock.isEmpty()) restyle(oldBlock); if (!block.isEmpty()) restyle(block) }
+        }
+    }
+
+    /** The code block (opening fence to closing fence) holding any of [lines], or empty. */
+    private var cursorBlock = IntRange.EMPTY
+
+    private fun codeBlockAround(lines: IntRange): IntRange {
+        if (lines.isEmpty() || parsed.lineCount == 0) return IntRange.EMPTY
+        fun kind(k: Int) = if (k !in 0 until parsed.lineCount) null else parsed.line(k).spans.firstOrNull { it.kind == Kind.Fence || it.kind == Kind.FenceBody }?.kind
+        val k0 = lines.first.coerceIn(0, parsed.lineCount - 1)
+        if (kind(k0) == null && lines.last == lines.first) return IntRange.EMPTY
+        val k = (lines.first..minOf(lines.last, lines.first + 50)).firstOrNull { kind(it) != null } ?: return IntRange.EMPTY
+        // Up to the opening fence (a fence that opens: one with code after it).
+        var a = k
+        while (a >= 0 && a > k - 5000 && !(kind(a) == Kind.Fence && parsed.line(a).fenceAfter)) a--
+        if (a < 0 || kind(a) != Kind.Fence) return IntRange.EMPTY
+        var b = a + 1
+        while (b < parsed.lineCount && b < a + 5000 && kind(b) == Kind.FenceBody) b++
+        return a..minOf(b, parsed.lineCount - 1)
+    }
+
+    /** Within the cursor's lines, shows the syntax of just the elements the selection touches (see [LiveStyler.reveal]). */
+    private fun revealAtSelection() {
+        val t = theme ?: return
+        val s = editableText as? Spannable ?: return
+        for (k in cursorLines) {
+            if (k !in window || k !in 0 until parsed.lineCount) continue
+            val o = parsed.lineStart(k); val len = parsed.lineText(k).length
+            if (o + len > s.length) continue
+            relSel(k)?.let { LiveStyler.reveal(s, o, len, parsed.line(k), it, t) }
+        }
+    }
+
+    /**
+     * Runs [change] (syntax folding or showing as the cursor moves) keeping the cursor's line where
+     * it is on screen: lines above it that fold or unfold scroll the page by as much, so the words
+     * under the finger stay under it.
+     */
+    private inline fun holdingCursorLine(change: () -> Unit) {
+        val l = layout
+        val at = selectionStart.coerceIn(0, length())
+        val before = if (l != null && (hasFocus() || isFocusedForStyling)) l.getLineTop(l.getLineForOffset(at)) else null
+        change()
+        val l2 = layout ?: return
+        if (before == null) return
+        val after = l2.getLineTop(l2.getLineForOffset(at.coerceAtMost(length())))
+        if (after != before) scrollViewportTo(viewportTop + after - before)
     }
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
@@ -708,6 +805,7 @@ class LiveEditText(context: Context) : EditText(context) {
         super.onDraw(canvas)
         val l = layout ?: return
         val t = theme ?: return
+        drawHangingMarks(canvas, l)
         if (comments.isEmpty()) return
         // A short gilt rule in the margin beside each commented line, like a pencil mark.
         markPaint.color = t.commentMark

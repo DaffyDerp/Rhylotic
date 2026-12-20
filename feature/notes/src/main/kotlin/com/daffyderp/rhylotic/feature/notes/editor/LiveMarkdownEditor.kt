@@ -261,6 +261,8 @@ fun rememberLiveTheme(): LiveTheme {
                 LiveTheme.Role.Mono -> RhyFonts.PlexMono
                 LiveTheme.Role.Heading -> if (family == RhyFonts.Literata) RhyFonts.LiterataTitle else family
                 LiveTheme.Role.Body -> family
+                // A quote's hanging mark, in the display cut Read draws it in.
+                LiveTheme.Role.Display -> RhyFonts.LiterataDisplay
             }
             (resolver.resolve(fam, FontWeight(weight), if (italic) FontStyle.Italic else FontStyle.Normal).value as? Typeface)
                 ?: Typeface.create(Typeface.SERIF, if (weight >= 600) (if (italic) Typeface.BOLD_ITALIC else Typeface.BOLD) else if (italic) Typeface.ITALIC else Typeface.NORMAL)

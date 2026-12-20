@@ -241,6 +241,8 @@ class ScreenshotTest {
         "app-lock" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = null, fingerprint = true, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
         "app-lock-wrong" to { com.daffyderp.rhylotic.feature.notes.AppLockGate(error = "That isn't the lock password.", fingerprint = false, onUnlock = {}, onFingerprint = {}, onForgot = {}) },
         "editor-raw" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions()) },
+        // The cursor in the bold words of a paragraph that also holds links: only the bold's ** show.
+        "editor-cursor-in-paragraph" to { EditorContent(SampleData.editorRaw, emptyList(), emptyList(), EditorActions(), initialCursor = SampleData.body.indexOf("night ferry") + 3); StyledAsFocused() },
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
         "settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
@@ -310,6 +312,16 @@ class ScreenshotTest {
     }
 }
 
+
+/** Styles the editor on screen as if it had focus (Robolectric gives it none), so its cursor's syntax shows. */
+@Composable
+private fun StyledAsFocused() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        view.post { com.daffyderp.rhylotic.feature.notes.editor.LiveEditText.attached.forEach { it.isFocusedForStyling = true } }
+        onDispose { }
+    }
+}
 
 /** A generated picture standing in for an attachment: an ink-and-wash harbour (sky, sea, a pier, a lighthouse, a boat). */
 object SampleAttachments : com.daffyderp.rhylotic.feature.notes.AttachmentResolver {

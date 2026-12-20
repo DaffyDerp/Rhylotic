@@ -20,7 +20,9 @@ import android.text.style.UnderlineSpan
 /**
  * The spans live preview puts on the text. Every one implements [LiveMark], so a restyle can
  * find and remove exactly what it added without touching spans the system owns (composing text,
- * spell-check suggestions, selection).
+ * spell-check suggestions, selection). Spans that change a line's height or indent also implement
+ * [android.text.style.UpdateLayout]: the editor's layout reflows only for those, so without it a
+ * line set or cleared on its own (the title's echo folding as the cursor leaves) kept its old height.
  */
 internal interface LiveMark
 
@@ -50,35 +52,52 @@ internal class GlyphSpan(private val glyph: String, private val color: Int, priv
     }
 }
 
-/** A task checkbox drawn in place of `- [ ] ` / `- [x] `; tapping it toggles the task. */
-internal class CheckboxSpan(val done: Boolean, private val ink: Int, private val accent: Int, private val onAccent: Int) : ReplacementSpan(), LiveMark {
+/**
+ * A task checkbox drawn in place of `- [ ] ` / `- [x] `; tapping it toggles the task. Drawn as Read's
+ * (and the design system's) checkbox: a rounded square [TASK_BOX_EM] of the text size, outlined in
+ * [inkSoft]; ticked, washed in [accentWash] with an [accent] edge and an ink tick ending in a small blot.
+ * It takes [TASK_TEXT_EM] of the text size, so the task's words start where Read's do, and the box
+ * sits halfway up the first line's capitals.
+ */
+internal class CheckboxSpan(val done: Boolean, private val ink: Int, private val inkSoft: Int, private val accent: Int, private val accentWash: Int) : ReplacementSpan(), LiveMark {
+    private val bounds = android.graphics.Rect()
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         if (fm != null) paint.getFontMetricsInt(fm)
-        return (paint.textSize * 1.55f).toInt()
+        return (paint.textSize * TASK_TEXT_EM).toInt()
     }
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-        val size = paint.textSize * 0.92f
-        val cy = y - paint.textSize * 0.36f
-        val r = RectF(x + paint.textSize * 0.04f, cy - size / 2, x + paint.textSize * 0.04f + size, cy + size / 2)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val corner = size * 0.24f
+        val s = paint.textSize * TASK_BOX_EM
+        paint.getTextBounds("H", 0, 1, bounds)
+        val cy = y + bounds.top / 2f
+        val r = RectF(x, cy - s / 2, x + s, cy + s / 2)
+        val u = s / 22f // the design system's checkbox is drawn on a 22-unit square
+        val corner = 6f * u
+        p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
+        if (done) { p.color = accentWash; canvas.drawRoundRect(r, corner, corner, p) }
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * u; p.color = if (done) accent else inkSoft
+        val edge = RectF(r); edge.inset(p.strokeWidth / 2, p.strokeWidth / 2)
+        canvas.drawRoundRect(edge, corner, corner, p)
         if (done) {
-            p.color = accent; p.style = Paint.Style.FILL
-            canvas.drawRoundRect(r, corner, corner, p)
-            p.color = onAccent; p.style = Paint.Style.STROKE; p.strokeWidth = size * 0.12f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+            p.color = ink; p.strokeWidth = 2f * u; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
             val path = android.graphics.Path().apply {
-                moveTo(r.left + size * 0.24f, r.top + size * 0.52f)
-                lineTo(r.left + size * 0.43f, r.top + size * 0.70f)
-                lineTo(r.left + size * 0.77f, r.top + size * 0.32f)
+                moveTo(r.left + s * 0.24f, r.top + s * 0.53f)
+                cubicTo(r.left + s * 0.33f, r.top + s * 0.60f, r.left + s * 0.38f, r.top + s * 0.67f, r.left + s * 0.43f, r.top + s * 0.75f)
+                cubicTo(r.left + s * 0.55f, r.top + s * 0.52f, r.left + s * 0.68f, r.top + s * 0.36f, r.left + s * 0.86f, r.top + s * 0.20f)
             }
             canvas.drawPath(path, p)
-        } else {
-            p.color = ink; p.style = Paint.Style.STROKE; p.strokeWidth = size * 0.09f; p.alpha = 150
-            r.inset(p.strokeWidth / 2, p.strokeWidth / 2)
-            canvas.drawRoundRect(r, corner, corner, p)
+            p.style = Paint.Style.FILL
+            canvas.drawCircle(r.left + s * 0.86f, r.top + s * 0.20f, 1.35f * u, p)
         }
     }
 }
+
+/** A task box's side, and the room it takes before the task's words, as fractions of the body size (Read uses the same). */
+const val TASK_BOX_EM = 22f / 17.5f
+const val TASK_TEXT_EM = 1.8f
+
+/** A list row's extra height (half above its first line, half below its last), as a fraction of the line pitch: rows step at 1.3x the leading, as in Read. */
+const val LIST_ROW_EXTRA = 0.3f
 
 /** Sets the typeface (a cut of the reading face: weight, italic, a heading's optical size, mono). */
 internal class FaceSpan(private val face: Typeface) : MetricAffectingSpan(), LiveMark {
@@ -99,7 +118,7 @@ internal class RaiseSpan : MetricAffectingSpan(), LiveMark {
 }
 
 /** A quote's rule in the margin. */
-internal class QuoteBarSpan(private val color: Int, private val width: Float, private val gap: Float) : LeadingMarginSpan, LiveMark {
+internal class QuoteBarSpan(private val color: Int, private val width: Float, private val gap: Float) : LeadingMarginSpan, android.text.style.UpdateLayout, LiveMark {
     override fun getLeadingMargin(first: Boolean) = (width + gap).toInt()
     override fun drawLeadingMargin(c: Canvas, p: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout) {
         val old = p.color; val style = p.style
@@ -110,20 +129,57 @@ internal class QuoteBarSpan(private val color: Int, private val width: Float, pr
     }
 }
 
-/** A tinted block behind whole lines: code fences and callouts. */
-internal class BlockSpan(private val color: Int, private val radius: Float, private val first: Boolean, private val last: Boolean) : LineBackgroundSpan, LiveMark {
+/**
+ * A block quote's indent, with its opening mark hung in it as Read hangs it: a large “ in the
+ * display face, [color], its ink top on the first line's capitals and its ink right [gapEm] of the
+ * text size short of the words. The mark is [markEm] of the text size, or smaller if its ink would
+ * not fit in the indent. Only the first line of a quote's first paragraph carries it ([mark]).
+ */
+internal class QuoteMarkSpan(private val color: Int, private val face: Typeface, private val textSize: Float, private val mark: Boolean) : LeadingMarginSpan, android.text.style.UpdateLayout, LiveMark {
+    private val indent = (textSize * QUOTE_INDENT_EM).toInt()
+    private val markPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; this.color = this@QuoteMarkSpan.color }
+    private val ink = android.graphics.Rect()
+    private val cap = android.graphics.Rect()
+    private val size: Float = run {
+        markPaint.textSize = 1000f
+        markPaint.getTextBounds("\u201C", 0, 1, ink)
+        val room = indent - textSize * QUOTE_GAP_EM
+        if (ink.width() > 0) minOf(textSize * QUOTE_MARK_EM, room / (ink.width() / 1000f)) else textSize * QUOTE_MARK_EM
+    }.also { markPaint.textSize = it; markPaint.getTextBounds("\u201C", 0, 1, ink) }
+    override fun getLeadingMargin(first: Boolean) = indent
+    override fun drawLeadingMargin(c: Canvas, p: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout) {
+        if (!mark || !first || (text as? android.text.Spanned)?.getSpanStart(this) != start) return
+        p.getTextBounds("H", 0, 1, cap)
+        val textLeft = x + dir * indent
+        val markBaseline = baseline + cap.top - ink.top
+        val markX = if (dir >= 0) textLeft - textSize * QUOTE_GAP_EM - ink.right else textLeft + textSize * QUOTE_GAP_EM - ink.left
+        c.drawText("\u201C", markX, markBaseline.toFloat(), markPaint)
+    }
+}
+
+/** A quote's indent, its mark's size and the space between the mark's ink and the words, in body sizes (22 dp, 58 sp and 5 dp at 17.5 sp: Read's). */
+const val QUOTE_INDENT_EM = 22f / 17.5f
+const val QUOTE_MARK_EM = 3.3f
+const val QUOTE_GAP_EM = 5f / 17.5f
+
+/**
+ * A tinted block behind whole lines: code fences and callouts. With a [rule] colour, a thin rule
+ * [ruleWidth] px wide runs down its left edge inside the rounding (the code well's ledger margin, as in Read).
+ */
+internal class BlockSpan(private val color: Int, private val radius: Float, private val first: Boolean, private val last: Boolean, private val rule: Int = 0, private val ruleWidth: Float = 0f) : LineBackgroundSpan, LiveMark {
     override fun drawBackground(c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
-        val old = p.color
-        p.color = color
+        val old = p.color; val style = p.style
+        p.color = color; p.style = Paint.Style.FILL
         val t = top.toFloat(); val b = bottom.toFloat()
         val r = RectF(left.toFloat(), t, right.toFloat(), b)
-        if (first || last) {
-            c.save(); c.clipRect(r)
-            val grown = RectF(r.left, if (first) r.top else r.top - radius * 2, r.right, if (last) r.bottom else r.bottom + radius * 2)
-            c.drawRoundRect(grown, radius, radius, p)
-            c.restore()
-        } else c.drawRect(r, p)
-        p.color = old
+        c.save(); c.clipRect(r)
+        val grown = RectF(r.left, if (first) r.top else r.top - radius * 2, r.right, if (last) r.bottom else r.bottom + radius * 2)
+        val shape = android.graphics.Path().apply { addRoundRect(grown, radius, radius, android.graphics.Path.Direction.CW) }
+        c.clipPath(shape)
+        c.drawRect(r, p)
+        if (rule != 0 && ruleWidth > 0f) { p.color = rule; c.drawRect(r.left, r.top, r.left + ruleWidth, r.bottom, p) }
+        c.restore()
+        p.color = old; p.style = style
     }
 }
 
@@ -231,7 +287,7 @@ internal class FadeSpan(private val color: Int) : CharacterStyle(), OverlayMark 
  * A blank line between paragraphs is set at a fraction of a full line, so paragraphs read as
  * separated, not double-spaced.
  */
-internal class ShortLineSpan(private val factor: Float) : android.text.style.LineHeightSpan, LiveMark {
+internal class ShortLineSpan(private val factor: Float) : android.text.style.LineHeightSpan, android.text.style.UpdateLayout, LiveMark {
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
         val h = fm.descent - fm.ascent
         val target = (h * factor).toInt()
@@ -243,7 +299,7 @@ internal class ShortLineSpan(private val factor: Float) : android.text.style.Lin
 
 
 /** Space above a heading (on its first line), so sections breathe as they do in the reading view. */
-internal class SpaceAboveSpan(private val px: Int) : android.text.style.LineHeightSpan, LiveMark {
+internal class SpaceAboveSpan(private val px: Int) : android.text.style.LineHeightSpan, android.text.style.UpdateLayout, LiveMark {
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
         if (start == 0) return
         if (text is android.text.Spanned && text.getSpanStart(this) != start) return
@@ -259,12 +315,18 @@ internal class TitleEchoSpan : LiveMark
  * space so the next cell starts at its column, with a faint hairline at [ruleAt] px in (none if
  * negative). The pipe is still the text underneath; on the cursor's row the raw Markdown shows.
  */
-internal class CellGapSpan(val width: Int, private val ruleAt: Float, private val color: Int) : ReplacementSpan(), LiveMark {
+internal class CellGapSpan(val width: Int, val ruleAt: Float, private val color: Int, val pipeAt: Float = -1f, private val pipeColor: Int = color) : ReplacementSpan(), LiveMark {
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         if (fm != null) paint.getFontMetricsInt(fm)
         return width
     }
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        if (pipeAt >= 0) {
+            // The edited cell's pipe, drawn faint where the gap is: the syntax shows, nothing moves.
+            val old = paint.color; paint.color = pipeColor
+            canvas.drawText("|", x + pipeAt - paint.measureText("|") / 2, y.toFloat(), paint)
+            paint.color = old
+        }
         if (ruleAt < 0) return
         val old = paint.color; val w = paint.strokeWidth
         paint.color = color; paint.strokeWidth = maxOf(1f, paint.textSize / 18f)
@@ -274,13 +336,87 @@ internal class CellGapSpan(val width: Int, private val ruleAt: Float, private va
     }
 }
 
-/** Table preview: the divider row under the header, drawn as one hairline [length] px long. */
-internal class TableRuleSpan(private val color: Int, private val length: Float) : LineBackgroundSpan, LiveMark {
+/** Table preview: the divider row under the header, drawn as one rule [length] px long and [thickness] px thick (Read's header rule). */
+internal class TableRuleSpan(private val color: Int, private val length: Float, private val thickness: Float = 0f) : LineBackgroundSpan, LiveMark {
     override fun drawBackground(c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
         val old = p.color; val w = p.strokeWidth
-        p.color = color; p.strokeWidth = maxOf(1f, p.textSize / 18f)
+        p.color = color; p.strokeWidth = if (thickness > 0f) thickness else maxOf(1f, p.textSize / 18f)
         val cy = (top + bottom) / 2f
         c.drawLine(left.toFloat(), cy, minOf(right.toFloat(), left + length), cy, p)
         p.color = old; p.strokeWidth = w
     }
 }
+
+/** Table preview: the hairline under a table's last row, [length] px long, at the foot of the row (as Read closes a table). */
+internal class TableEndSpan(private val color: Int, private val length: Float, private val thickness: Float) : LineBackgroundSpan, LiveMark {
+    override fun drawBackground(c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
+        val sp = text as? android.text.Spanned ?: return
+        if (end < sp.getSpanEnd(this)) return // only the row's last line
+        val old = p.color; val w = p.strokeWidth
+        p.color = color; p.strokeWidth = thickness
+        val y = bottom - thickness / 2
+        c.drawLine(left.toFloat(), y, minOf(right.toFloat(), left + length), y, p)
+        p.color = old; p.strokeWidth = w
+    }
+}
+
+/** A table header cell set as Read sets it: small capitals ([features]), medium weight, [scale] of the body, tracked [tracking] em. */
+internal class SmallCapsSpan(private val face: Typeface, private val scale: Float, private val tracking: Float, private val features: String) : MetricAffectingSpan(), LiveMark {
+    private fun apply(p: TextPaint) { p.typeface = face; p.textSize *= scale; p.letterSpacing = tracking; p.fontFeatureSettings = features }
+    override fun updateMeasureState(p: TextPaint) = apply(p)
+    override fun updateDrawState(p: TextPaint) = apply(p)
+}
+
+/**
+ * Sets a line to exactly [px] tall (or, with [collapse], to nothing at all), whatever its text. The
+ * layout multiplies every line but the text's last by its line spacing ([spacing]), so the height
+ * asked for is divided by it. Folded fences (the code well's top and bottom padding), the title's
+ * echo and table rows use it.
+ */
+internal class ExactLineSpan(private val px: Float, private val spacing: Float, private val belowPx: Float = 0f) : android.text.style.LineHeightSpan, android.text.style.UpdateLayout, LiveMark {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val lastLine = end >= text.length
+        // [belowPx] more under the span's last line (the room before a table's closing hairline).
+        val below = if (belowPx > 0f && end >= ((text as? android.text.Spanned)?.getSpanEnd(this) ?: Int.MAX_VALUE)) belowPx else 0f
+        val want = if (lastLine) px else px / spacing.coerceAtLeast(0.5f)
+        val h = (fm.descent - fm.ascent).coerceAtLeast(1)
+        // Keep the glyphs centred in the line: share the change between ascent and descent.
+        val total = Math.round(want)
+        val asc = Math.round(fm.ascent.toFloat() * total / h)
+        fm.ascent = asc; fm.descent = total + asc + Math.round(if (lastLine) below else below / spacing.coerceAtLeast(0.5f))
+        fm.top = fm.ascent; fm.bottom = fm.descent
+    }
+}
+
+/**
+ * A list row's breathing room: [extraPx] in all, half above the row's first line and half below
+ * its last, so rows step at 1.3x the leading (as Read's list rows do) while a wrapped row's own
+ * lines keep the text's leading. Divided by the layout's line spacing ([spacing]) as [ExactLineSpan] is.
+ */
+internal class ListRowSpan(private val extraPx: Float, private val spacing: Float, private val belowPx: Float = 0f) : android.text.style.LineHeightSpan, android.text.style.UpdateLayout, LiveMark {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val sp = text as? android.text.Spanned ?: return
+        val half = extraPx / 2f
+        if (start == sp.getSpanStart(this)) { val a = Math.round(half / spacing.coerceAtLeast(0.5f)); fm.ascent -= a; fm.top -= a }
+        if (end >= sp.getSpanEnd(this)) { val d = Math.round(if (end >= text.length) half + belowPx else (half + belowPx) / spacing.coerceAtLeast(0.5f)); fm.descent += d; fm.bottom += d }
+    }
+}
+
+/**
+ * A heading's `#` marks on the cursor line: they take no room (so the heading's words stay where
+ * Read and the folded line put them) and are drawn faint in the page margin to the left of the
+ * words by the editor ([LiveEditText.onDraw]: the text itself can't draw outside its padding).
+ * [size] and [face] are the heading's, recorded as the line is measured.
+ */
+internal class HangingMarkSpan(val color: Int) : ReplacementSpan(), LiveMark {
+    var size = 0f; var face: Typeface? = null
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        size = paint.textSize; face = paint.typeface
+        return 0
+    }
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) = Unit
+}
+
+/** Revealed inline syntax on the cursor's element: the `**`, `[[`, `` ` `` shown faint for editing. */
+internal class GhostSpan(color: Int) : ForegroundColorSpan(color), LiveMark
