@@ -108,7 +108,9 @@ class WebSceneTest {
             buckets.fill(layout.size, group, 9, highlighted, scene.sx, scene.sy, 1080f, 2200f, level)
             buckets.forEach { _, _, _, pts, start, count -> if (count > 0) sink += pts[start * 2] }
         }
-        frame(0) // sizes are settled on the first frame
+        // Sizes settle on the first frame; the rest warms the JIT, whose own compiling allocates on this
+        // thread (in the full suite's shared JVM, 20 cold frames counted 864 bytes that weren't the app's).
+        repeat(300) { frame(it) }
         // java.lang.management isn't in the Android stubs these tests compile against: by reflection.
         val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
         val counter = Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
