@@ -1,0 +1,12 @@
+# Sub-flow: an open note in Write (its Markdown editable), whichever view it opened in.
+appId: com.daffyderp.rhylotic
+---
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "Write"
+- extendedWaitUntil:
+    visible:
+      id: "editor"
+    timeout: 5000

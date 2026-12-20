@@ -1,0 +1,19 @@
+# Sub-flow: a new note from the dock with TITLE and BODY, then back to the list.
+appId: com.daffyderp.rhylotic
+---
+- tapOn:
+    id: "dock-primary"
+- extendedWaitUntil:
+    visible: "Title"
+    timeout: 10000
+- tapOn: "Title"
+- inputText: ${TITLE}
+- tapOn:
+    id: "editor"
+- inputText: ${BODY}
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible:
+      id: "dock-primary"
+    timeout: 10000

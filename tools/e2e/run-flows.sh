@@ -39,6 +39,11 @@ adb shell settings put secure anr_show_background 0
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell settings put system accelerometer_rotation 0
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard || true
+# Root adbd (google_apis images allow it) before Maestro connects, so a flow can move the clock
+# forward (version history keeps one version per ten minutes) without restarting adbd mid-flow.
+adb root >/dev/null 2>&1 && sleep 3 && adb wait-for-device
+adb shell settings put global auto_time 0
+adb shell settings put global auto_time_zone 0
 
 # A fresh install of the build under test.
 adb uninstall "$PKG" >/dev/null 2>&1 || true

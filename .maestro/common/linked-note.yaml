@@ -1,0 +1,31 @@
+# Sub-flow: a new note TITLE whose text is BEFORE then a [[ link picked from the suggestions:
+# PARTIAL is typed after "[[" (BEFORE ends with it) and the suggestion TARGET is tapped.
+appId: com.daffyderp.rhylotic
+---
+- tapOn:
+    id: "dock-primary"
+- extendedWaitUntil:
+    visible: "Title"
+    timeout: 10000
+- tapOn: "Title"
+- inputText: ${TITLE}
+- tapOn:
+    id: "editor"
+- inputText: ${BEFORE}
+- inputText: ${PARTIAL}
+- extendedWaitUntil:
+    visible:
+      text: ${TARGET}
+      childOf:
+        id: "link-suggestions"
+    timeout: 5000
+- tapOn:
+    text: ${TARGET}
+    childOf:
+      id: "link-suggestions"
+- hideKeyboard
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible:
+      id: "dock-primary"
+    timeout: 10000

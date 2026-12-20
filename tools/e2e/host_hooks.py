@@ -59,7 +59,30 @@ def push_download(arg):
     return name
 
 
+def advance_clock(arg):
+    """Moves the phone's clock forward by ARG minutes (adbd runs as root: see run-flows.sh)."""
+    now = int(adb("shell", "date +%s"))
+    stamp = time.strftime("%m%d%H%M%Y.%S", time.gmtime(now + int(arg) * 60))
+    out = subprocess.run(["adb", "shell", f"date -u {stamp}"], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        adb("shell", f"su 0 date -u {stamp}")
+    adb("shell", "am broadcast -a android.intent.action.TIME_SET", check=False)
+    return adb("shell", "date")
+
+
+def hold(arg):
+    """Presses and holds at "x%,y%,ms" of the screen without waiting, so the flow can look while the
+    finger is still down (the Web's long-press preview shows only until the finger lifts)."""
+    xp, yp, ms = (float(v) for v in arg.split(","))
+    w, h = (int(v) for v in adb("shell", "wm size").split()[-1].split("x"))
+    x, y = int(w * xp / 100), int(h * yp / 100)
+    subprocess.Popen(["adb", "shell", f"input swipe {x} {y} {x} {y} {int(ms)}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return f"{x},{y}"
+
+
 ACTIONS = {
+    "hold": hold,
+    "advance_clock": advance_clock,
     "font_scale": lambda a: adb("shell", f"settings put system font_scale {float(a)}") or a,
     "share_text": share_text,
     "share_image": share_image,
