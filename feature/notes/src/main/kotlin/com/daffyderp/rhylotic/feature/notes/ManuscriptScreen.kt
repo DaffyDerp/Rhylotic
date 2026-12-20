@@ -135,7 +135,11 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
             return
         }
         val (format, options) = chosen
+        // Even if the screen closes during the wait, an unwritten file is taken away again.
+        fun deleteQuietly(u: android.net.Uri) { runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, u) } }
         scope.launch {
+            var written = false
+            try {
             // From the repository, not the screen: after a recreation the screen may still be loading.
             val st = kotlinx.coroutines.withTimeoutOrNull(10_000) { data.manuscripts.state(folderId).filterNotNull().first() }
             val ok = st != null && kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -147,9 +151,12 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
                     context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
                 }.isSuccess
             }
-            // A failed compile leaves no empty file behind where the user chose to save.
-            if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            // A failed compile (below, in finally) leaves no empty file where the user chose to save.
+            written = ok
             savedMessage = if (ok) "Saved ${st!!.folder.name}.${format.extension}" else "Couldn't save the ${format.label} file"
+            } finally {
+                if (!written) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { deleteQuietly(uri) }
+            }
         }
     }
     val saveEpub = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(CompileFormat.Epub.mime)) { write(it) }

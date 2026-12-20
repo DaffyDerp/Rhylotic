@@ -10,6 +10,7 @@ package com.daffyderp.rhylotic.core.model
  */
 fun Regex.scan(input: CharSequence): Sequence<MatchResult> = sequence {
     val m = toPattern().matcher(input)
+    val names = groupNames(pattern)
     while (m.find()) {
         val n = m.groupCount()
         val values = ArrayList<String>(n + 1)
@@ -18,17 +19,42 @@ fun Regex.scan(input: CharSequence): Sequence<MatchResult> = sequence {
             val s = m.start(g)
             if (s < 0) { values += ""; ranges += null } else { values += input.subSequence(s, m.end(g)).toString(); ranges += s until m.end(g) }
         }
-        yield(ScannedMatch(values, ranges))
+        // Named groups (a Replace's ${name}): their place, if they took part in this match.
+        val named = if (names.isEmpty()) emptyMap() else names.associateWith { name ->
+            val s = m.start(name)
+            if (s < 0) null else MatchGroup(input.subSequence(s, m.end(name)).toString(), s until m.end(name))
+        }
+        yield(ScannedMatch(values, ranges, named))
     }
 }
 
-private class ScannedMatch(override val groupValues: List<String>, private val ranges: List<IntRange?>) : MatchResult {
+/** The names of a pattern's named groups, `(?<name>…)` (not the look-behinds `(?<=` and `(?<!`). */
+internal fun groupNames(pattern: String): List<String> {
+    val out = ArrayList<String>()
+    var i = 0
+    while (i < pattern.length) {
+        val c = pattern[i]
+        if (c == '\\') { i += 2; continue }
+        if (c == '(' && pattern.startsWith("(?<", i) && i + 3 < pattern.length && pattern[i + 3].isLetter()) {
+            val end = pattern.indexOf('>', i + 3)
+            if (end > 0) out += pattern.substring(i + 3, end)
+        }
+        i++
+    }
+    return out
+}
+
+private class ScannedMatch(override val groupValues: List<String>, private val ranges: List<IntRange?>, private val named: Map<String, MatchGroup?>) : MatchResult {
     override val range: IntRange get() = ranges[0]!!
     override val value: String get() = groupValues[0]
-    override val groups: MatchGroupCollection = object : AbstractCollection<MatchGroup?>(), MatchGroupCollection {
+    override val groups: MatchGroupCollection = object : AbstractCollection<MatchGroup?>(), MatchNamedGroupCollection {
         override val size: Int get() = groupValues.size
         override fun iterator(): Iterator<MatchGroup?> = groupValues.indices.asSequence().map { get(it) }.iterator()
         override fun get(index: Int): MatchGroup? = ranges[index]?.let { MatchGroup(groupValues[index], it) }
+        override fun get(name: String): MatchGroup? {
+            require(name in named) { "No group named $name" }
+            return named[name]
+        }
     }
     /** Not supported: [scan] gives the matches as a sequence; walk that instead. */
     override fun next(): MatchResult? = throw UnsupportedOperationException("walk Regex.scan's sequence instead of next()")

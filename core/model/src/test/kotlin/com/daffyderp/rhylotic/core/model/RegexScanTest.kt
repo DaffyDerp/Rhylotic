@@ -35,6 +35,19 @@ class RegexScanTest {
         same(patterns[0], "See [[Character notes]] and [[the harbour#Quay|quay]] and [[x|y]].")
     }
 
+    @Test fun namedGroupsAreThereAsInFindAll() {
+        val re = Regex("""(?<year>\d{4})-(?<month>\d{2})(?<=\d)(?:x(?<tail>z))?""")
+        assertEquals(listOf("year", "month", "tail"), groupNames(re.pattern))
+        val a = re.findAll("1962-03 and 2026-12xz").toList()
+        val b = re.scan("1962-03 and 2026-12xz").toList()
+        for ((x, y) in a.zip(b)) for (n in listOf("year", "month", "tail")) {
+            assertEquals((x.groups as MatchNamedGroupCollection)[n], (y.groups as MatchNamedGroupCollection)[n])
+        }
+        // Replace all with ${name}: the found text, not nothing.
+        val (out, n) = TextFind.replaceAll("Sailed 1962-03, back 1963-11.", """(?<year>\d{4})-(?<month>\d{2})""", "\${month}/\${year}", TextFind.Options(regex = true))
+        assertEquals("Sailed 03/1962, back 11/1963." to 2, out to n)
+    }
+
     /** Kotlin's findAll copies the whole text per match on Android (a 100k-word note froze the app). */
     @Test fun theAppsSourcesUseScanNotFindAll() {
         var root: File? = File("").absoluteFile
