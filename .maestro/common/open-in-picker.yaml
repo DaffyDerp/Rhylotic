@@ -1,0 +1,14 @@
+# Sub-flow: the system's "open a file" picker (DocumentsUI, opened by OpenDocument): go to Downloads
+# and pick FILE.
+appId: com.daffyderp.rhylotic
+---
+- extendedWaitUntil:
+    visible: "Show roots"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: ${FILE}
+    commands:
+      - tapOn: "Show roots"
+      - tapOn: "(?i)downloads?"
+- tapOn: ${FILE}

@@ -1,0 +1,96 @@
+# Journey 2: import a realistic Libraries 2 backup (tools/e2e/fixtures/libraries2-backup.zip, made by
+# tools/e2e/make_l2_fixture.py) from the welcome screen: notes, folders, tags, links and the picture
+# all arrive.
+appId: com.daffyderp.rhylotic
+name: "02 Import a Libraries 2 backup from the welcome screen"
+tags: [journey]
+---
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: push_download
+      ARG: "libraries2-backup.zip"
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Import from Libraries 2"
+    timeout: 30000
+- tapOn: "Import from Libraries 2"
+- runFlow:
+    file: common/open-in-picker.yaml
+    env:
+      FILE: "libraries2-backup.zip"
+- extendedWaitUntil:
+    visible: "Import from Libraries 2?"
+    timeout: 20000
+- takeScreenshot: 02-preview
+- tapOn: "Import"
+- extendedWaitUntil:
+    visible: "Imported"
+    timeout: 30000
+- takeScreenshot: 02-imported
+- tapOn: "Done"
+
+# Notebooks became folders, with the old tree inside.
+- extendedWaitUntil:
+    visible: "Personal"
+    timeout: 15000
+- assertVisible: "Work"
+- tapOn: "Work"
+- tapOn: "Projects"
+- extendedWaitUntil:
+    visible: "Quarter plan: Q1.*"
+    timeout: 5000
+- tapOn: "Up one folder"
+- tapOn: "Up one folder"
+- tapOn: "Personal"
+- extendedWaitUntil:
+    visible: "Seed list.*"
+    timeout: 5000
+- tapOn: "Garden"
+- extendedWaitUntil:
+    visible: "Frost dates.*"
+    timeout: 5000
+- tapOn: "Beds"
+- extendedWaitUntil:
+    visible: "North bed.*"
+    timeout: 5000
+
+# The note: its text and links, its tags, its picture.
+- tapOn: "North bed.*"
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*Moved the \\*\\*foxgloves\\*\\*\\. See \\[\\[Seed list\\]\\] and \\[\\[Frost dates\\|frost\\]\\]\\..*"
+- assertVisible: "Tag garden.*"
+- assertVisible: "Tag spring.*"
+- assertVisible: "Tag compost, from the text"
+- tapOn: "Read"
+- scrollUntilVisible:
+    element: "Ferry sign"
+    direction: DOWN
+- takeScreenshot: 02-north-bed
+- tapOn: "Back to notes"
+
+# Backlinks: Seed list is linked from North bed.
+- tapOn: "Up one folder"
+- tapOn: "Up one folder"
+- tapOn: "Seed list.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "Read"
+- scrollUntilVisible:
+    element: "(?i)linked from"
+    direction: DOWN
+- assertVisible: "North bed"
+- tapOn: "Back to notes"
+- tapOn: "Up one folder"
+
+# The trashed note arrived in the trash.
+- tapOn: "More"
+- tapOn: "Trash.*"
+- extendedWaitUntil:
+    visible: ".*Old idea.*"
+    timeout: 5000

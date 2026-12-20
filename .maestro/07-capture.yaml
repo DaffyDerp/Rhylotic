@@ -1,0 +1,122 @@
+# Journey 7: capture. Share text, a link and a picture into Rhylotic from another app (the share
+# intent another app sends, fired by the host hook); quick capture as the Capture widget opens it;
+# a voice note. (A photo with OCR is not automated: see E2E.md.)
+appId: com.daffyderp.rhylotic
+name: "07 Capture: share text, link and picture in; widget quick capture; voice note"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+
+# Text shared from another app: the first line becomes the title.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: share_text
+      ARG: "Buy oat milk\nAnd the good bread."
+- extendedWaitUntil:
+    visible: "Capture"
+    timeout: 15000
+- assertVisible: "(?s)Buy oat milk.*good bread.*"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- assertVisible: "Buy oat milk"
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Buy oat milk.*"
+    timeout: 5000
+
+# A link.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: share_text
+      ARG: "https://example.com/tides"
+- extendedWaitUntil:
+    visible: "Capture"
+    timeout: 15000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*example\\.com/tides.*"
+- tapOn: "Back to notes"
+
+# A picture: it comes in as an attachment chip and is kept in the note.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: share_image
+      ARG: "ocr-sample.png"
+- extendedWaitUntil:
+    visible: "Capture"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "ocr-sample.png"
+    timeout: 10000
+- tapOn: "First line is the title"
+- inputText: "Ferry times"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*!\\[.*\\]\\(.*"
+- takeScreenshot: 07-shared-picture
+- tapOn: "Back to notes"
+
+# The Capture widget's tap: quick capture, kept as a task for today.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: widget_tap
+      ARG: "capture"
+- extendedWaitUntil:
+    visible: "Capture"
+    timeout: 15000
+- tapOn: "Task for today"
+- tapOn: "What needs doing?"
+- inputText: "Call the vet"
+- tapOn: "Add task"
+- extendedWaitUntil:
+    notVisible: "What needs doing?"
+    timeout: 10000
+- tapOn: "Tasks"
+- extendedWaitUntil:
+    visible: "Call the vet.+"
+    timeout: 10000
+- tapOn: "Notes"
+
+# A voice note from the dock's other ways: it records straight away; Stop keeps it; Save makes the note.
+- tapOn:
+    id: "dock-more"
+- tapOn: "Voice note"
+- extendedWaitUntil:
+    visible:
+      id: "capture-stop"
+    timeout: 10000
+# Three seconds of recording.
+- extendedWaitUntil:
+    visible: "never shown: just a pause"
+    timeout: 3000
+    optional: true
+- tapOn:
+    id: "capture-stop"
+- extendedWaitUntil:
+    visible: "Voice note.*"
+    timeout: 5000
+- tapOn: "First line is the title"
+- inputText: "Idea on the walk"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- assertVisible: "(?s).*\\.m4a.*"
+- takeScreenshot: 07-voice-note

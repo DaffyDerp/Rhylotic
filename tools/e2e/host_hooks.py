@@ -80,7 +80,22 @@ def hold(arg):
     return f"{x},{y}"
 
 
+def device_time(arg):
+    """The phone's local time ARG minutes from now, as a task's due field writes it ("2026-12-20 14:03")."""
+    now = int(adb("shell", "date +%s"))
+    return adb("shell", f"date -d @{now + int(arg or 0) * 60} '+%Y-%m-%d %H:%M'")
+
+
+def widget_tap(arg):
+    """What tapping the Capture widget does: open Rhylotic with the widget's extra (capture,
+    capture-voice or capture-photo). Placing a widget on the launcher isn't part of the flow."""
+    adb("shell", f"am start -n {PKG}/.MainActivity --es rhylotic.open {sh_quote(arg or 'capture')}")
+    return "opened"
+
+
 ACTIONS = {
+    "widget_tap": widget_tap,
+    "device_time": device_time,
     "hold": hold,
     "advance_clock": advance_clock,
     "font_scale": lambda a: adb("shell", f"settings put system font_scale {float(a)}") or a,

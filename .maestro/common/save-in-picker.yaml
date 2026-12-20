@@ -1,0 +1,14 @@
+# Sub-flow: the system's "save a file" picker (DocumentsUI, opened by CreateDocument): save into
+# Download under the suggested name.
+appId: com.daffyderp.rhylotic
+---
+- extendedWaitUntil:
+    visible: "(?i)save"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: "(?i)downloads?"
+    commands:
+      - tapOn: "Show roots"
+      - tapOn: "(?i)downloads?"
+- tapOn: "(?i)save"

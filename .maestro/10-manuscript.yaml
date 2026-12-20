@@ -1,0 +1,120 @@
+# Journey 10: a manuscript. Make one, add chapters and scenes, reorder them, write a scene in focus
+# mode with a word goal, and compile to EPUB, Word and PDF. tools/e2e/checks/10-manuscript.sh pulls
+# the files and checks them with epubcheck, python-docx and pypdf.
+appId: com.daffyderp.rhylotic
+name: "10 Manuscript: chapters, scenes, reorder, focus and goal, compile EPUB/DOCX/PDF"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Loose idea"
+      BODY: "A ferry that never docks."
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "The Crossing"
+- tapOn: "Create"
+- tapOn: "The Crossing"
+# Two chapters, written as notes in the folder.
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Departure"
+      BODY: "Mara reached the quay at dawn, with one bag and no ticket."
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Arrival"
+      BODY: "The island was quiet, and the harbour lights were out."
+- tapOn: "Make a manuscript"
+- extendedWaitUntil:
+    visible:
+      id: "manuscript-board"
+    timeout: 10000
+- assertVisible: "Departure.*"
+- assertVisible: "Arrival.*"
+
+# A new chapter, then a scene in it, written in focus mode towards a word goal.
+- tapOn: "New chapter"
+- extendedWaitUntil:
+    visible: "New scene"
+    timeout: 5000
+- tapOn: "New scene"
+- extendedWaitUntil:
+    visible: "Title"
+    timeout: 10000
+- tapOn: "Title"
+- inputText: "Night boat"
+- runFlow: common/write-mode.yaml
+- tapOn: "More options"
+- tapOn: "Word goal…"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "50"
+- tapOn: "Set goal"
+- extendedWaitUntil:
+    visible: "(?i).*50 words.*"
+    timeout: 5000
+- tapOn: "More options"
+- tapOn: "Focus mode"
+- tapOn:
+    id: "editor"
+- inputText: "The night boat left without lights. Mara counted the stars until the engine coughed and the island rose out of the dark like a held breath."
+- hideKeyboard
+- takeScreenshot: 10-focus-goal
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible:
+      id: "manuscript-board"
+    timeout: 10000
+- assertVisible: "Night boat.*"
+
+# Reorder: Arrival moves above Departure.
+- tapOn: "More options"
+- tapOn: "Rearrange chapters and scenes"
+- tapOn: "Move Arrival up"
+- tapOn: "Done"
+- assertVisible:
+    text: "Arrival.*"
+    above: "Departure.*"
+- takeScreenshot: 10-board
+
+# Compile: EPUB, then Word, each saved to Downloads; then PDF through the print dialog.
+- tapOn: "Compile"
+- extendedWaitUntil:
+    visible: "Compile The Crossing"
+    timeout: 5000
+- tapOn: "EPUB"
+- tapOn: "Save EPUB file"
+- runFlow: common/save-in-picker.yaml
+- extendedWaitUntil:
+    visible: "Saved The Crossing.epub"
+    timeout: 20000
+- tapOn: "Compile"
+- tapOn: "Word"
+- tapOn: "Save Word file"
+- runFlow: common/save-in-picker.yaml
+- extendedWaitUntil:
+    visible: "Saved The Crossing.docx"
+    timeout: 20000
+- tapOn: "Compile"
+- tapOn: "PDF"
+- tapOn: "Print or save as PDF"
+# The system print dialog: the "Save as PDF" printer, then its download button, then the save picker.
+- extendedWaitUntil:
+    visible: "(?i).*save as pdf.*|(?i)select a printer"
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible: "(?i)save as pdf"
+    commands:
+      - tapOn: "(?i)select a printer"
+      - tapOn: "(?i)save as pdf"
+- tapOn: "(?i)download pdf|(?i)save to pdf|PDF"
+- runFlow: common/save-in-picker.yaml
+- extendedWaitUntil:
+    visible:
+      id: "manuscript-board"
+    timeout: 20000

@@ -1,0 +1,99 @@
+# Journey 6: tasks. Add tasks with due dates and repeats, get the reminder notification, tick the
+# task from the notification, use the calendar and Plan my day ("Move to today").
+appId: com.daffyderp.rhylotic
+name: "06 Tasks: due dates, repeat, reminder notification, tick from it, calendar, plan my day"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+
+# Quick add on the Tasks screen, due tomorrow.
+- tapOn: "Tasks"
+- extendedWaitUntil:
+    visible: "Add a task"
+    timeout: 10000
+- tapOn: "Add a task"
+- inputText: "Pay the rent"
+- tapOn: "Tomorrow"
+- tapOn: "Add task"
+- extendedWaitUntil:
+    visible: "Pay the rent.+"
+    timeout: 5000
+
+# Tasks written in a note, as the empty Tasks screen suggests: one long overdue, one due in three
+# minutes (the phone's own clock, read through the host hook).
+- tapOn: "Notes"
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: device_time
+      ARG: "3"
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Chores"
+- tapOn:
+    id: "editor"
+- inputText: "- [ ] Post the parcel [due:: 2025-01-05]"
+- pressKey: Enter
+- inputText: "Water the ferns [due:: ${output.host}]"
+- hideKeyboard
+- tapOn: "Back to notes"
+
+# Plan my day: the overdue task moves to today.
+- tapOn: "Tasks"
+- extendedWaitUntil:
+    visible: "1 task is overdue"
+    timeout: 10000
+- tapOn: "Move to today"
+- extendedWaitUntil:
+    notVisible: "1 task is overdue"
+    timeout: 5000
+- assertVisible: "Post the parcel.+"
+
+# The ferns: a reminder at the due time and a daily repeat, from the task's sheet.
+- tapOn: "Water the ferns.+"
+- extendedWaitUntil:
+    visible: "Remind me"
+    timeout: 5000
+- tapOn: "At due time"
+- tapOn: "Day"
+- scrollUntilVisible:
+    element: "Done"
+    direction: DOWN
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Repeats every day"
+    timeout: 5000
+- takeScreenshot: 06-tasks
+
+# The calendar: today's tasks under the month.
+- tapOn: "Calendar"
+- extendedWaitUntil:
+    visible: "Previous month"
+    timeout: 5000
+- assertVisible: "Post the parcel.*"
+- takeScreenshot: 06-calendar
+- tapOn: "List"
+
+# Leave the app and wait for the reminder in the notification shade; tick the task from it.
+- pressKey: Home
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: expand_notifications
+- extendedWaitUntil:
+    visible: "Water the ferns"
+    timeout: 300000
+- takeScreenshot: 06-notification
+- tapOn: "(?i)done"
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: collapse_notifications
+- launchApp
+- tapOn: "Tasks"
+# Ticked: today's copy is done, and the next one (tomorrow) is open.
+- extendedWaitUntil:
+    visible: "Water the ferns.*Tomorrow.*"
+    timeout: 10000
+- takeScreenshot: 06-ticked
