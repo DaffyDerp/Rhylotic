@@ -86,7 +86,7 @@ class ScreenshotTest {
         "editor-daily" to { EditorContent(SampleData.editorDaily, emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         // Section 2: the writing tools.
-        "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "foxglove", initialReplaceOpen = true) },
+        "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "ferry", initialReplaceOpen = true) },
         "editor-outline" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.OutlinePanel(SampleWriting.manuscript, SampleWriting.manuscript.indexOf("The ferry"), {}, { _, _ -> }, {}, {}) } },
         "editor-versions" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}) } },
         "editor-version-compare" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(SampleWriting.versions, SampleWriting.chapterNow, {}, {}, initiallyOpen = 2) } },
