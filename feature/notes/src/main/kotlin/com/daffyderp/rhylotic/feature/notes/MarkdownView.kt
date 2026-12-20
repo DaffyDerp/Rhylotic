@@ -370,48 +370,36 @@ internal fun MarkdownView(
                     if (folded) hideBelow = b.level
                 }
                 is MdBlock.Paragraph -> if (index == capIndex) DropCapParagraph(ann(b.text), reading) else Text(ann(b.text), style = reading)
-                is MdBlock.ListItem -> {
-                    Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = if (b.checked != null) Alignment.CenterVertically else Alignment.Top) {
-                        if (b.checked != null) {
-                            // Default Checkbox keeps its 48dp touch target; it is not shrunk.
-                            // TalkBack says the task itself, not just "checkbox, checked".
-                            val spoken = remember(b.text) { spokenText(b.text) }
-                            RhyCheckbox(
-                                checked = b.checked,
-                                onCheckedChange = { onToggleTask(b.line) },
-                                modifier = Modifier.semantics { contentDescription = spoken },
-)
-                        } else {
-                            Text(
-                                if (b.marker.first().isDigit()) b.marker else "–",
-                                style = reading.copy(color = pal.accent, fontFeatureSettings = "onum"),
-                                modifier = Modifier.width(24.dp),
-                            )
-                        }
-                        Text(
-                            ann(b.text),
-                            style = reading.let { if (b.checked == true) it.copy(color = pal.inkSoft, textDecoration = TextDecoration.LineThrough) else it },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                // A run of list items is one list: its rows step at 1.3x the leading (as Write's do), not
+                // at the space between blocks. The run is drawn at its first item.
+                is MdBlock.ListItem -> if (blocks.getOrNull(index - 1) !is MdBlock.ListItem) {
+                    val run = blocks.drop(index).takeWhile { it is MdBlock.ListItem }.filterIsInstance<MdBlock.ListItem>()
+                    Column(Modifier.fillMaxWidth()) { for (item in run) ListRow(item, reading, ::ann, onToggleTask) }
                 }
                 is MdBlock.Callout -> CalloutCard(b, ::ann)
-                // A block quote set in italic, its opening mark hung in the margin like a book's.
-                is MdBlock.Quote -> Box(Modifier.fillMaxWidth().padding(start = QUOTE_INDENT, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                // A block quote set in italic, its opening mark hung in its indent like a book's (Write draws the same).
+                is MdBlock.Quote -> {
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val indent = with(density) { (reading.fontSize * com.daffyderp.rhylotic.feature.notes.editor.QUOTE_INDENT_EM).toDp() }
+                    Box(Modifier.fillMaxWidth().padding(start = indent, end = 8.dp, top = 4.dp, bottom = 4.dp).testTag("read-quote")) {
                     val epigraph = index < firstParagraph && embedDepth == 0
                     val (words, attribution) = if (epigraph) Epigraphs.split(b.text) else b.text to null
                     // An epigraph is set a little smaller than the text, as books set them.
                     val quoteStyle = reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft).let { if (epigraph) it.copy(fontSize = it.fontSize * EPIGRAPH_SCALE, lineHeight = it.lineHeight * EPIGRAPH_SCALE) else it }
+                    val markSize = reading.fontSize * com.daffyderp.rhylotic.feature.notes.editor.QUOTE_MARK_EM
                     Column {
                     HangingQuoteText(
                         ann(words), quoteStyle,
-                        markStyle = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp),
+                        markStyle = rhyType.display.copy(fontSize = markSize, lineHeight = markSize),
                         markColor = pal.accent.copy(alpha = 0.55f),
-                        roomPx = with(androidx.compose.ui.platform.LocalDensity.current) { (QUOTE_INDENT + readingMargin()).toPx() },
+                        // The mark hangs within the indent, as Write's does (whose text can't draw in the page margin).
+                        roomPx = with(density) { indent.toPx() + 12.dp.toPx() },
+                        gapPx = with(density) { (reading.fontSize * com.daffyderp.rhylotic.feature.notes.editor.QUOTE_GAP_EM).toPx() },
                     )
                     // The attribution on its own line, ranged right, in small caps.
                     attribution?.let { a ->
                         Text(a, style = rhyType.meta.copy(color = pal.inkSoft), textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("epigraph-attribution"))
+                    }
                     }
                     }
                 }
@@ -442,8 +430,58 @@ internal fun MarkdownView(
     }
 }
 
-/** A block quote's indent: its opening mark hangs here, beside the first line. */
-private val QUOTE_INDENT = 22.dp
+/**
+ * One list row, as Write draws it: half of [com.daffyderp.rhylotic.feature.notes.editor.LIST_ROW_EXTRA]
+ * of the leading above and below, so rows step at 1.3x the leading; a task's box is Write's (the
+ * design system's checkbox at [com.daffyderp.rhylotic.feature.notes.editor.TASK_BOX_EM] of the body)
+ * at the margin, halfway up the first line's capitals, its words
+ * [com.daffyderp.rhylotic.feature.notes.editor.TASK_TEXT_EM] of the body in. The box's touch target
+ * is still 48 dp: Compose widens a small target's touch bounds without taking layout room.
+ */
+@Composable
+private fun ListRow(b: MdBlock.ListItem, readingStyle: TextStyle, ann: (String) -> AnnotatedString, onToggleTask: (Int) -> Unit) {
+    // Every line a full leading tall (not trimmed at the top and foot, as Compose trims by default), as Write's lines are.
+    val reading = readingStyle.copy(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None))
+    val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pad = with(density) { (reading.lineHeight * (com.daffyderp.rhylotic.feature.notes.editor.LIST_ROW_EXTRA / 2f)).toDp() }
+    var firstBaseline by remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    Row(Modifier.fillMaxWidth().padding(start = (b.depth * 18).dp, top = pad, bottom = pad).testTag("list-row-${b.line}"), verticalAlignment = Alignment.Top) {
+        if (b.checked != null) {
+            val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+            val fontPx = with(density) { reading.fontSize.toPx() }
+            val capPx = remember(reading, resolver, fontPx) { capHeightRatio(resolveTypeface(resolver, reading.fontFamily, reading.fontWeight, reading.fontStyle)) * fontPx }
+            val boxPx = fontPx * com.daffyderp.rhylotic.feature.notes.editor.TASK_BOX_EM
+            // TalkBack says the task itself, not just "checkbox, checked".
+            val spoken = remember(b.text) { spokenText(b.text) }
+            Box(Modifier.width(with(density) { (fontPx * com.daffyderp.rhylotic.feature.notes.editor.TASK_TEXT_EM).toDp() })) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
+                    RhyCheckbox(
+                        checked = b.checked,
+                        onCheckedChange = { onToggleTask(b.line) },
+                        boxSize = with(density) { boxPx.toDp() },
+                        modifier = Modifier
+                            .offset { androidx.compose.ui.unit.IntOffset(0, kotlin.math.round((firstBaseline ?: (fontPx * 1.2f)) - capPx / 2f - boxPx / 2f).toInt()) }
+                            .semantics { contentDescription = spoken }
+                            .testTag("task-box-${b.line}"),
+                    )
+                }
+            }
+        } else {
+            Text(
+                if (b.marker.first().isDigit()) b.marker else "–",
+                style = reading.copy(color = pal.accent, fontFeatureSettings = "onum"),
+                modifier = Modifier.width(24.dp),
+            )
+        }
+        Text(
+            ann(b.text),
+            style = reading.let { if (b.checked == true) it.copy(color = pal.inkSoft, textDecoration = TextDecoration.LineThrough) else it },
+            onTextLayout = { firstBaseline = it.firstBaseline },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
 
 /** Space between a block quote's mark and its first line's text, in dp. */
 internal const val QUOTE_MARK_GAP_DP = 5f
@@ -465,11 +503,10 @@ internal fun quoteMarkOrigin(markLayout: TextLayoutResult, markInk: android.grap
  * ([roomPx] is the distance from the text to that edge). TalkBack reads the text only.
  */
 @Composable
-internal fun HangingQuoteText(text: AnnotatedString, style: TextStyle, markStyle: TextStyle, markColor: Color, roomPx: Float) {
+internal fun HangingQuoteText(text: AnnotatedString, style: TextStyle, markStyle: TextStyle, markColor: Color, roomPx: Float, gapPx: Float = QUOTE_MARK_GAP_DP * androidx.compose.ui.platform.LocalDensity.current.density) {
     val measurer = rememberTextMeasurer()
     val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val gapPx = QUOTE_MARK_GAP_DP * density.density
     val markFace = remember(markStyle, resolver) { resolveTypeface(resolver, markStyle.fontFamily, markStyle.fontWeight, markStyle.fontStyle) }
     val bodyCapHeight = remember(style, resolver, density) {
         capHeightRatio(resolveTypeface(resolver, style.fontFamily, style.fontWeight, style.fontStyle)) * with(density) { style.fontSize.toPx() }

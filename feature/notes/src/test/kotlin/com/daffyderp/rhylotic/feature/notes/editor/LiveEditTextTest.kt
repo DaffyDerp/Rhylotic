@@ -35,12 +35,15 @@ class LiveEditTextTest {
     private fun hiddenRanges(): List<IntRange> = v.editableText.let { e -> e.getSpans(0, e.length, HiddenSpan::class.java).map { e.getSpanStart(it) until e.getSpanEnd(it) }.sortedBy { it.first } }
 
     @Test fun syntaxHidesOffTheCursorLineOnly() {
-        v.setMarkdown("Moved **the foxgloves** to the shade\n## Next", selStart = 0)
-        // Cursor on line 0: its ** stay visible; line 1's "## " is hidden.
+        v.setMarkdown("Moved **the foxgloves** to the shade\n## Next", selStart = 8)
+        // Cursor in the bold words on line 0: its ** stay visible; line 1's "## " is hidden.
         assertEquals(listOf(37..39), hiddenRanges())
         v.setSelection(v.text.length)
         // Cursor on line 1: now line 0's ** hide and "## " shows.
         assertEquals(listOf(6..7, 21..22), hiddenRanges())
+        // At the start of line 0, away from the bold: the cursor line, but its ** stay folded.
+        v.setSelection(0)
+        assertEquals(listOf(6..7, 21..22, 37..39), hiddenRanges())
     }
 
     @Test fun headingsAndEmphasisAreStyled() {

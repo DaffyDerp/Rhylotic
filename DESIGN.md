@@ -344,22 +344,52 @@ All live in `core:designsystem` and are the only versions used.
   deletes its comments.
 - **Session line:** while writing, "312 words today · 4-day streak" in small caps under the meta
   line, set the same way: at large text it breaks between its parts, never after a dot.
+- **Syntax in Write, per element:** Markdown's punctuation is folded (zero width) everywhere but
+  where it is being edited, as Obsidian does it: an inline element's marks (`**`, `*`, `==`, `~~`,
+  `` ` ``, `[[ ]]`, `[ ](url)`, a footnote's `[^ ]`) show, faint, only while the cursor or selection
+  is inside or touching that element; the rest of its paragraph stays folded, so tapping or arrowing
+  into a paragraph never re-wraps it or moves the lines below. A selection across two elements shows
+  both. Block markers (`> `, a list's `- `) show on the whole cursor line, since they don't re-wrap
+  the words; a heading's `#`s on the cursor line take no room and hang, faint, in the page margin
+  left of its words (shrunk to fit the margin), so the heading doesn't move. Only the marks of elements entered or left are restyled as the cursor moves, and
+  when lines above the cursor fold or unfold the page scrolls by as much, so the words under the
+  finger stay put. The text itself never changes.
 - **The title's echo in Write:** a note whose body opens (after any front matter) with a heading
   that says the same as its title (`# The crossing` under "The crossing"; compared as Read compares
-  them) shows that heading folded while the cursor is elsewhere: its `#` a faint mark, the words in
-  italic `inkSoft` at 0.82 of the body, no space above, and nothing added after them (no tag: the
-  writing surface carries no chrome). Nothing is hidden or removed; with the cursor on the line it
-  is an ordinary heading.
-  Read leaves it out altogether.
-- **Tables in Write:** off the cursor a Markdown table is drawn as a grid in the reading face: columns
-  aligned (figures to the right, as Read sets them, or as the divider row says), the header in
-  medium `inkSoft`, each pipe a faint hairline in the gap between columns, and the divider row one
-  `inkFaint` rule under the header. Only drawing: the text is the Markdown, untouched. The cursor's
-  row shows its raw Markdown in mono and is left out of the column widths, so typing in it never
-  moves the other rows. The gap between columns is 1.4× the text size when there's room and
-  closes up to 0.6× before the grid gives up (so a four-column table of short words is a grid on a
-  360 dp phone). A table too wide even then stays as text with faint pipes, but its divider row is
-  still drawn as the rule under the header, never as raw `|:--|--:|`.
+  them) is folded away entirely while the cursor is elsewhere: its characters hidden and the line no
+  height at all, as Read leaves it out, so the first paragraph sits under the tags exactly where
+  Read puts it. Nothing is removed; arrowing up into it shows it as an ordinary heading.
+- **Write's blocks are Read's:** a Write screenshot and a Read screenshot of the same note are the
+  same apart from the cursor's syntax (and Read's fold chevrons); `WriteReadParityTest` holds every
+  block's first baseline within 2 px of Read's and checks no syntax glyph is drawn off the cursor.
+  - *Headings:* Read's type: 26 and 23 sp Literata title (regular), then small capitals at 14.5 sp,
+    then italic 16 sp; each in a row at least 48 dp tall with its words centred.
+  - *Lists:* rows step at 1.3× the leading in both (half the extra above a row's first line, half
+    below its last; a wrapped row keeps the text's leading). A task's box is the design system's
+    checkbox (rounded square outlined in `inkSoft`; ticked, `accentWash` with an `accent` edge and an
+    ink tick) at 1.26× the body size (22 dp at 17.5 sp), at the margin, halfway up the first line's
+    capitals; the words start 1.8× the body size in, and a wrapped task's later lines hang under them.
+    Read's box keeps a 48 dp touch target without taking that much room.
+  - *Quotes:* the hanging quote in both: italic `inkSoft`, indented 1.26× the body size (22 dp), a
+    large “ in the display cut and the accent at 55% hung in the indent beside the quote's first
+    line (its ink top on the capitals, 5 dp from the words), shrunk to fit the indent; later lines
+    of the same quote carry no mark.
+  - *Code:* a `sunken` well with 12 dp corners and a 2 dp accent rule (50%) down its left edge, Plex
+    Mono at 14.5 sp on a 22 sp pitch, inset 18 dp, 14 dp above and below. In Write the fences fold
+    away (the fence lines become the well's equal top and bottom padding) and show, faint, only
+    while the cursor is somewhere in the block.
+- **Tables in Write:** off the cursor a Markdown table is drawn as Read's book table: columns
+  aligned (figures to the right, as Read sets them, or as the divider row says), each column at
+  least Read's 84 dp with Read's 18 dp between them when there's room, the header in small capitals
+  (medium, 12.5 sp, `inkSoft`) in a 24 dp row, body cells at 15 sp in 33 dp rows, no pipe glyphs and
+  no vertical rules (the pipes become space), the divider row Read's 1 dp rule of ink at 55% under
+  the header, and a hairline closing the last row. Only drawing: the text is the Markdown, untouched.
+  The cursor's row stays in the grid too: only the cell being edited shows syntax (its inline marks,
+  and its pipes drawn faint in the gaps beside it, so nothing moves); typing in it can widen its
+  column, as the same words would in Read. Without room for Read's widths the gap closes up to 0.6× the text
+  size before the grid gives up (so a four-column table of short words is a grid on a 360 dp phone).
+  A table too wide even then stays as text with faint pipes, but its divider row is still drawn as
+  the rule under the header, never as raw `|:--|--:|`.
 - **Footnotes, highlights and callouts:** `==highlight==` reads as a marker wash; footnote
   references are raised figures numbered by first use, their definitions gathered under a "Notes"
   rule at the end; `> [!note]` callouts are a tinted slip with a small-caps label.
