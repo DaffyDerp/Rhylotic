@@ -228,7 +228,8 @@ class NotesRepository(private val db: RhyloticDatabase) {
      * can be measured at size. Does nothing if any note exists.
      */
     suspend fun seedForBenchmark(count: Int, linked: Int) {
-        if (notes.observeActiveCount().first() > 0) return
+        // Seeded once: other benchmarks (the long manuscript) may have made notes of their own first.
+        if (notes.idByTitle("Note 0") != null) return
         val folders = (0 until 12).map { createFolder("Folder ${it + 1}", null) }
         val rnd = java.util.Random(7)
         val words = listOf("garden", "letters", "seed", "frost", "library", "margin", "compost", "lantern", "harbour", "quill", "almanac", "meadow")

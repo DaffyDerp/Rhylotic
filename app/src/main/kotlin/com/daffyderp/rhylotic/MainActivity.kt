@@ -97,6 +97,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // A benchmark that opens a screen directly (the 100k-word note) may run on a fresh install with
         // no notes, where the first-run welcome would stand in front of every route: skip it.
         if (BuildConfig.BENCHMARK && intent.getStringExtra("benchRoute") != null) kotlinx.coroutines.runBlocking { data.settings.setOnboarded(true) }
+        // The long manuscript is made here, before anything is drawn, and opened the way the Notes widget
+        // opens a note (a path the app already uses), with timings in logcat for the benchmark's report.
+        if (BuildConfig.BENCHMARK && intent.getStringExtra("benchRoute") == "longnote") {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val id = kotlinx.coroutines.runBlocking { data.notes.seedLongNoteForBenchmark(intent.getIntExtra("longNoteWords", 100_000)) }
+            android.util.Log.i("RhyBench", "long note $id ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            intent.removeExtra("benchRoute")
+            intent.putExtra(NotesWidget.EXTRA_OPEN_NOTE, id)
+        }
         setContent {
             // Null until settings are read, so the first-run screen never flashes for existing users.
             val loaded by data.settings.settings.collectAsStateWithLifecycle(initialValue = null)
@@ -286,13 +295,13 @@ private fun RhyloticNavHost() {
         // Benchmark builds only: open a screen directly for measuring.
         if (BuildConfig.BENCHMARK) when (intent.getStringExtra("benchRoute")) {
             "web" -> nav.navigate(Routes.web())
-            "longnote" -> {
-                val app = activity.application as RhyloticApplication
-                nav.navigate(Routes.editor(app.data.notes.seedLongNoteForBenchmark(intent.getIntExtra("longNoteWords", 100_000))))
-            }
         }
         // A note tapped in the Notes widget.
-        intent.getStringExtra(NotesWidget.EXTRA_OPEN_NOTE)?.let { id -> intent.removeExtra(NotesWidget.EXTRA_OPEN_NOTE); nav.navigate(Routes.editor(id)) }
+        intent.getStringExtra(NotesWidget.EXTRA_OPEN_NOTE)?.let { id ->
+            intent.removeExtra(NotesWidget.EXTRA_OPEN_NOTE)
+            if (BuildConfig.BENCHMARK) android.util.Log.i("RhyBench", "opening note $id")
+            nav.navigate(Routes.editor(id))
+        }
         sharedContent(intent)?.let { shared ->
             com.daffyderp.rhylotic.feature.notes.ShareInbox.pending = shared
             intent.action = null // handled: rotation or return doesn't share it twice
