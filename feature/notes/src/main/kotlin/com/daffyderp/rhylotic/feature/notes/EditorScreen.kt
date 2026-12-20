@@ -138,6 +138,10 @@ class EditorActions(
     val onOpenAttachments: () -> Unit = {},
     val onSaveAsTemplate: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    /** More → Share…: the note as text, a Markdown file, a PDF or a picture, through the share sheet. */
+    val onShare: ((ShareFormat) -> Unit)? = null,
+    /** More → Open beside…: another note next to this one (split view); null where there's no room for it. */
+    val onOpenBeside: (() -> Unit)? = null,
     val onUnlock: (CharArray) -> Unit = {},
     val onFingerprint: () -> Unit = {},
     val onLock: (Boolean, CharArray?, (String?) -> Unit) -> Unit = { _, _, _ -> },
@@ -172,6 +176,8 @@ fun EditorScreen(
     onQuickSwitch: () -> Unit = {},
     /** Opens a note showing [find] (a linked heading or block). */
     onOpenNoteAt: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
+    /** More → Open beside…: pick a note to read or write next to this one; null hides the row. */
+    onOpenBeside: (() -> Unit)? = null,
 ) {
     val data = dataContainer()
     val placeContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -220,6 +226,7 @@ fun EditorScreen(
     BackHandler { leave() }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val sharePalette = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
     val resolver = remember(data) {
         object : AttachmentResolver {
             override fun file(id: String) = data.attachments.file(id)
@@ -323,6 +330,11 @@ fun EditorScreen(
                     val s = vm.state.value
                     (context as? android.app.Activity)?.let { NotePrinter.print(it, s.title, s.body, resolver) }
                 },
+                onShare = { format ->
+                    val s = vm.state.value
+                    scope.launch { NoteShare.share(context, s.title, s.body, format, pictures = { data.attachments.file(it) }, attachmentName = { data.attachments.get(it)?.name }, screen = sharePalette) }
+                },
+                onOpenBeside = onOpenBeside,
                 onSaveAsTemplate = {
                     scope.launch {
                         vm.saveNow()
@@ -418,6 +430,7 @@ fun EditorContent(
     var reminderOpen by remember { mutableStateOf(initialReminderOpen) }
     var shortcutsOpen by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
+    var shareOpen by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
     /** The live editor while writing, for undo/redo and keyboard commands; null while reading. */
@@ -837,6 +850,8 @@ fun EditorContent(
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
                                 RhyMenuItem("Save as template", onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
+                            if (actions.onShare != null && !state.lockedClosed) RhyMenuItem("Share…", onClick = { menu = false; shareOpen = true })
+                            actions.onOpenBeside?.let { beside -> RhyMenuItem("Open beside…", onClick = { menu = false; beside() }) }
                             RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; actions.onTrash() })
                         }
                     }
@@ -1250,6 +1265,7 @@ fun EditorContent(
             onMoveDown = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveDown(field.text, i)) },
         )
     }
+    if (shareOpen) ShareNoteSheet(onPick = { f -> shareOpen = false; actions.onShare?.invoke(f) }, onDismiss = { shareOpen = false })
     if (lockDialog) {
         val (setUp, open, _) = actions.vault()
         LockDialog(setUp, open, actions.onLock, onDismiss = { lockDialog = false })
