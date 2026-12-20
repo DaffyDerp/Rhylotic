@@ -2,7 +2,9 @@
 
 package com.daffyderp.rhylotic.feature.notes
 
-import com.daffyderp.rhylotic.core.designsystem.RhyFab
+import com.daffyderp.rhylotic.core.designsystem.RhyButton
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.widthIn
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyChip
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
@@ -93,6 +95,7 @@ import com.daffyderp.rhylotic.core.designsystem.Rhy
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.pressScale
@@ -244,11 +247,8 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                 },
 )
         },
-        floatingActionButton = {
-            if (c != null) RhyFab(
-                onClick = actions.onNewItem, icon = RhyIcons.Add, text = "New ${c.item}",
-            )
-        },
+        // The one way to add an item sits in a bar under the content, never over it.
+        bottomBar = { if (c != null) CollectionNewItemBar("New ${c.item}", actions.onNewItem) },
 ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (ui) {
@@ -257,7 +257,8 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                 is CollectionUi.Ready -> Column(Modifier.fillMaxSize()) {
                     val s = ui.state
                     if (c!!.views.size > 1) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
+                        val chips = rememberScrollState()
+                        Row(Modifier.fadeWhenMore(chips).horizontalScroll(chips).padding(horizontal = Rhy.spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
                             for (v in c.views) RhyChip(
                                 selected = v.id == view!!.id, onClick = { actions.onChooseView(v.id) }, label = { Text(v.name.ifBlank { v.type.label }) }, modifier = Modifier.heightIn(min = 48.dp),
 )
@@ -266,7 +267,8 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     val activeFilters = remember(c, view) { CollectionFilters.active(c, view!!) }
                     if (activeFilters.isNotEmpty()) {
                         // What's filtering this view, each removable; tapping one edits it.
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        val filterChips = rememberScrollState()
+                        Row(Modifier.fadeWhenMore(filterChips).horizontalScroll(filterChips).padding(horizontal = Rhy.spacing.gutter, vertical = Rhy.spacing.xs), horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             for (fs in activeFilters) {
                                 val i = view!!.filters.indexOf(fs)
                                 RhyChip(
@@ -286,8 +288,8 @@ fun CollectionContent(ui: CollectionUi, actions: CollectionActions = CollectionA
                     if (s.items.isEmpty()) {
                         MessageState(
                             RhyIcons.Collections, "No ${c.items} yet",
+                            // No button of its own: New ${c.item} is in the bar just below.
                             "Each ${c.item} is a note in this folder, with fields you can sort and group by.",
-                            actionLabel = "New ${c.item}", onAction = actions.onNewItem,
                         )
                     } else if (filtered.isEmpty()) {
                         MessageState(
@@ -406,7 +408,46 @@ private fun Cover(item: CollectionItem, field: CollectionField?, modifier: Modif
     }
 }
 
-private val Bottom = 96.dp // room for the FAB
+/** Breathing room under the last item, above the New bar (which the content ends above, so nothing is covered). */
+private val Bottom = 24.dp
+
+/**
+ * The collection's one way to add an item ("New book"): a primary button on the dock's paper strip
+ * (hairline on top, grain, the gesture-bar inset below), under the content rather than floating
+ * over it. Its label wraps rather than truncates at the largest text.
+ */
+@Composable
+internal fun CollectionNewItemBar(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    DockSurface(modifier.testTag("collection-new-bar")) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = Rhy.spacing.gutter, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            RhyButton(onClick = onClick, modifier = Modifier.widthIn(min = 200.dp, max = DockMaxGroupWidth).testTag("collection-new-item")) {
+                Icon(RhyIcons.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+                Text(label, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** How wide the fade is where a row scrolls on past the edge. */
+internal val MoreEdgeWidth = 40.dp
+
+/** The fade itself: the canvas rising over the last stretch, so whatever follows reads as "more this way". */
+private fun moreEdgeBrush(canvas: Color, startX: Float, endX: Float) = androidx.compose.ui.graphics.Brush.horizontalGradient(
+    0f to canvas.copy(alpha = 0f), 0.55f to canvas.copy(alpha = 0.8f), 1f to canvas, startX = startX, endX = endX,
+)
+
+/** A scrolling row's end fades while more of it lies past the edge (as the folder chips do). */
+@Composable
+private fun Modifier.fadeWhenMore(scroll: ScrollState): Modifier {
+    val canvas = Rhy.palette.canvas
+    return drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) {
+            val w = MoreEdgeWidth.toPx()
+            drawRect(moreEdgeBrush(canvas, size.width - w, size.width), topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
+        }
+    }
+}
 
 // ---- Table ----
 
@@ -423,19 +464,16 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
             topLeft = androidx.compose.ui.geometry.Offset(size.width, 0f), size = androidx.compose.ui.geometry.Size(10.dp.toPx(), size.height),
         )
     }
-    // More columns off to the right: the edge fades, so the table shows it scrolls.
-    val moreEdge = Modifier.drawWithContent {
-        drawContent()
-        if (scroll.canScrollForward) drawRect(
-            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, p.canvas), startX = size.width - 36.dp.toPx(), endX = size.width),
-            topLeft = androidx.compose.ui.geometry.Offset(size.width - 36.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(36.dp.toPx(), size.height),
-        )
-    }
-    LazyColumn(Modifier.fillMaxSize().then(moreEdge), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Where the table ends on screen (the totals row's foot) once it's in view, so the edge fade
+    // covers the table and not the empty paper below it.
+    val tableEnd by remember { androidx.compose.runtime.derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.key == "totals" }?.let { it.offset + it.size } } }
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Bottom)) {
         item(key = "head") {
-            Row(Modifier.fillMaxWidth().padding(top = Rhy.spacing.sm)) {
+            Row(Modifier.fillMaxWidth().padding(top = Rhy.spacing.sm), verticalAlignment = Alignment.Bottom) {
                 Box(frozenEdge.zIndex(1f).background(p.canvas)) { HeaderCell("Title", 168) }
-                Row(Modifier.horizontalScroll(scroll)) { for (f in cols) HeaderCell(f.name, widthFor(f)) }
+                Row(Modifier.horizontalScroll(scroll), verticalAlignment = Alignment.Bottom) { for (f in cols) HeaderCell(f.name, widthFor(f)) }
             }
             Box(Modifier.padding(horizontal = Rhy.spacing.gutter).fillMaxWidth().height(1.dp).background(p.ink.copy(alpha = 0.5f)))
         }
@@ -456,6 +494,17 @@ private fun TableView(s: CollectionState, v: CollectionView, items: List<Collect
             Box(Modifier.padding(horizontal = Rhy.spacing.gutter).fillMaxWidth().height(0.6.dp).background(p.inkFaint.copy(alpha = 0.6f)))
             TotalsRow(s, v, items, cols, scroll, actions, today)
         }
+    }
+    // More columns off to the right: that edge fades, so the table reads as one that scrolls
+    // rather than a column cut off. It goes once the last column is in view.
+    if (scroll.canScrollForward) {
+        val end = tableEnd
+        val h = with(androidx.compose.ui.platform.LocalDensity.current) { (end ?: 0).toDp() }
+        Box(
+            Modifier.align(Alignment.TopEnd).width(MoreEdgeWidth).then(if (end != null) Modifier.height(h) else Modifier.fillMaxHeight())
+                .drawBehind { drawRect(moreEdgeBrush(p.canvas, 0f, size.width)) }.testTag("table-more-edge"),
+        )
+    }
     }
 }
 
@@ -507,7 +556,8 @@ private fun widthFor(f: CollectionField): Int = when (f.type) {
 @Composable
 private fun HeaderCell(text: String, width: Int) {
     Text(
-        text, style = Rhy.type.meta, color = Rhy.palette.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // Two lines before an ellipsis: a long name wraps between words instead of losing its end.
+        text, style = Rhy.type.meta, color = Rhy.palette.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.width((width * tableScale()).dp).padding(start = if (width == 168) Rhy.spacing.gutter else 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp).semantics { heading() },
     )
 }
