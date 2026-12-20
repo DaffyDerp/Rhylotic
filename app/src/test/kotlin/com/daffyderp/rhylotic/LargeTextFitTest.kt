@@ -157,13 +157,21 @@ class LargeTextFitTest {
     /** The template placeholders panel hid the note's text: the text ends above it, and it stays one row tall. */
     @Test fun theTemplateBarCoversNoText() {
         show { EditorContent(SampleData.editorTemplate, emptyList(), emptyList(), EditorActions(), initialCursor = 0) }
-        val bar = bounds("template-bar")
-        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        // Every text node on the page (title, meta line, body) ends at the bar's top.
+        // Window coordinates throughout: the header (title, meta) is its own root inside the
+        // native scroll view, and the body is the native live editor.
+        val bar = compose.onNodeWithTag("template-bar", useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
+        val screen = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().maxBy { it.boundsInWindow.height }.boundsInWindow
+        // The page that scrolls (header and body together) ends at the bar's top, so no text can sit under it.
+        val editor = compose.liveEditor()
+        val host = (editor.scrollHost ?: editor)
+        val loc = IntArray(2).also { host.getLocationInWindow(it) }
+        val hostBottom = loc[1] + host.height
+        assertTrue("the page ends at ${hostBottom}px, under the bar's top at ${bar.top}px", hostBottom <= bar.top + 0.5f)
+        // And the header's own text (title, meta line) is above the bar as drawn.
         val page = compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction() or hasTestTag("editor-meta"), useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue("found the page's text", page.isNotEmpty())
+        assertTrue("found the header's text", page.isNotEmpty())
         for (n in page) {
-            val b = n.boundsInRoot
+            val b = n.boundsInWindow
             if (b.height <= 0f) continue
             assertTrue("text at $b runs under the bar at $bar", b.bottom <= bar.top + 0.5f || b.top >= bar.bottom - 0.5f)
         }

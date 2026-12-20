@@ -51,7 +51,8 @@ class ViewSwitchUiTest {
             b(androidx.compose.ui.test.hasTestTag("view-switch")),
             b(androidx.compose.ui.test.hasContentDescription("More options")),
         )
-        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // The window's root (the editor's header is a second root inside the native scroll view).
+        val window = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().maxBy { it.boundsInRoot.height }.boundsInRoot
         row.zipWithNext().forEach { (a, c) -> org.junit.Assert.assertTrue("$a ends before $c starts", a.right <= c.left + 0.5f) }
         org.junit.Assert.assertTrue("all inside the window", row.first().left >= -0.5f && row.last().right <= window.right + 0.5f)
     }
