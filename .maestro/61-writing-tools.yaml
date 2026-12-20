@@ -1,0 +1,53 @@
+# Writing tools 2: readability, long sentences and most used words. More options → Writing tools
+# shows the Flesch score and its name, the long sentence; Highlight long sentences marks it with a
+# slip to step through; a frequent word opens find on every place it stands.
+# Weakest point: the sheet is scrolled with scrollUntilVisible, whose swipe may land on a chip.
+appId: com.daffyderp.rhylotic
+name: "61 Writing tools: readability, long sentences, most used words"
+tags: [journey, writing-tools]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Harbour"
+- tapOn:
+    id: "editor"
+- inputText: "The harbour was quiet. Boats lay still. When the harbour master finally came down the long stone steps to the water with his lamp and his ledger and his old grey dog we had already been waiting for an hour in the rain. We went to the harbour office."
+- hideKeyboard
+- tapOn: "More options"
+- tapOn: "Writing tools"
+- extendedWaitUntil:
+    visible:
+      id: "readability-score"
+    timeout: 10000
+- assertVisible: "Flesch reading ease, out of 100"
+- takeScreenshot: 61-readability
+- scrollUntilVisible:
+    element: "One sentence runs over 25 words\\."
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Highlight long sentences"
+    direction: DOWN
+- tapOn: "Highlight long sentences"
+- extendedWaitUntil:
+    visible: "1 of 1, over 25 words"
+    timeout: 10000
+- tapOn: "Next long sentence"
+- takeScreenshot: 61-long-sentence
+- tapOn: "Stop highlighting"
+- assertNotVisible:
+    id: "long-sentences-slip"
+# The most used word finds itself.
+- tapOn: "More options"
+- tapOn: "Writing tools"
+- scrollUntilVisible:
+    element:
+      id: "frequent-harbour"
+    direction: DOWN
+- assertVisible: "(?s)harbour.*3 times.*"
+- tapOn:
+    id: "frequent-harbour"
+- extendedWaitUntil:
+    visible: "1 of 3"
+    timeout: 10000

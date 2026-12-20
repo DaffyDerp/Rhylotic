@@ -855,6 +855,27 @@ All live in `core:designsystem` and are the only versions used.
   thread ("Looking up “quiet”…" meanwhile) in WordNet 3.0, shipped as a 3.7 MB block-compressed
   asset (`tools/dictionary/build_wordnet.py`), its licence in `assets/licenses`.
 
+- **Writing tools (readability and most used words):** More → Writing tools (after Word goal…), or
+  Note info's "Readability and most used words" (ink text button under Length), opens a sheet set as
+  Note info is: "Writing tools" in Title 2, the note's title in caption italics. READABILITY: the
+  Flesch reading ease (0–100, clamped) in Display figures with its plain name beside it in Title 3
+  ("Plain English", "Fairly difficult": Flesch's own bands) over "Flesch reading ease, out of 100" in
+  caption; a forest hairline scale with a dot where the note sits, HARD and EASY under its ends;
+  one caption saying higher is easier and the Flesch–Kincaid grade in words ("the level of a
+  9th-grade reader"); then facts as a colophon: Sentences, Average sentence, Average word (letters ·
+  syllables), Longest sentence. LONG SENTENCES · N: a body line ("2 sentences run over 25 words."),
+  OVER in small caps, chips for 20, 25, 30 and 40 (tabular) and WORDS after them (the line kept while the app runs), and
+  "Highlight long sentences" (ink). MOST USED WORDS: a caption, then rows (48 dp) of the word in the
+  reading face with "12 times" in small caps at the end over a 3 dp forest share line, twelve then
+  "Show more" (to 40). Only prose counts (front matter, code, maths, tables, headings, link addresses,
+  tags and marks are left out; each list item and paragraph ends a sentence). Worked out off the main
+  thread ("Reading the note…" meanwhile). A word's row closes the sheet and opens find on it (Whole
+  words). Highlight closes it, switches to Write if need be, and marks the long sentences with find's
+  wash (the current one stronger), under a slip in find's place: LONG SENTENCES in small caps over
+  "1 of 3, over 25 words" (tabular), Previous and Next (chevrons) and Stop highlighting (×); Back
+  closes it, as opening find does. The marks move with each edit and are found again when typing
+  pauses (600 ms), off the main thread.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

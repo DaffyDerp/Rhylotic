@@ -53,6 +53,9 @@ class WritingToolsScreenshotTest {
     private val screens: List<Pair<String, @Composable () -> Unit>> get() = listOf(
         "writing-lookup" to { Sheet { LookUpPanel("Happy", onReplace = {}, preset = LookUpResult.Found(dictionary.lookup("happy")!!)) } },
         "writing-lookup-run" to { Sheet { LookUpPanel("running", onReplace = {}, preset = LookUpResult.Found(dictionary.lookup("running")!!)) } },
+        "writing-tools" to { Sheet { com.daffyderp.rhylotic.feature.notes.WritingToolsPanel("The crossing", com.daffyderp.rhylotic.core.model.WritingAnalysis.analyse(SampleWritingTools.harbour), 25, {}, {}, {}) } },
+        "writing-tools-empty" to { Sheet { com.daffyderp.rhylotic.feature.notes.WritingToolsPanel("Untitled", com.daffyderp.rhylotic.core.model.WritingAnalysis.analyse(""), 25, {}, {}, {}) } },
+        "writing-long-sentences" to { com.daffyderp.rhylotic.feature.notes.EditorContent(SampleData.editorRaw.copy(title = "The harbour", body = SampleWritingTools.harbour), emptyList(), emptyList(), com.daffyderp.rhylotic.feature.notes.EditorActions(), initialLongSentences = true) },
         "writing-lookup-missing" to { Sheet { LookUpPanel("harbur", onReplace = {}, preset = LookUpResult.NotFound("harbur", dictionary.nearby("harbur"))) } },
     )
 
@@ -71,4 +74,17 @@ class WritingToolsScreenshotTest {
             } finally { RuntimeEnvironment.setFontScale(1f) }
         }
     }
+}
+
+/** Sample prose for the writing tools' screenshots: short sentences, one long one, a word or two repeated. */
+object SampleWritingTools {
+    val harbour = """
+        The harbour was quiet by six. Two boats lay against the wall, and the tide was on the turn.
+
+        When the harbour master finally came down the long stone steps to the water with his lamp and his ledger and his old grey dog, we had already been waiting for an hour in the rain.
+
+        He counted the boats. He counted them again, slowly, and wrote the number in the ledger.
+
+        Nobody spoke. The harbour lamps went out one by one along the wall.
+    """.trimIndent()
 }

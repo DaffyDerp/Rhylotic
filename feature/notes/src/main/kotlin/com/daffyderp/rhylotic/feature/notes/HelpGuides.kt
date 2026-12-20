@@ -131,6 +131,17 @@ object HelpGuides {
             HelpTry.NEW_NOTE, "define definition meaning synonym antonym opposite thesaurus wordnet word",
         ),
         HelpGuide(
+            "writing-tools", WRITING, "Readability and repeated words",
+            "See how easy a note is to read, find its long sentences and the words you lean on.",
+            listOf(
+                "In a note, open More options → Writing tools (or Note info → Readability and most used words).",
+                "The score is Flesch reading ease: higher is easier, 60 and above suits most readers.",
+                "Choose how long counts as long, then Highlight long sentences to mark them in the text; the arrows step through them.",
+                "Most used words leaves out common ones; tap a word to find every place it stands.",
+            ),
+            HelpTry.NEW_NOTE, "readability flesch kincaid grade long sentences word frequency repeated words overused style",
+        ),
+        HelpGuide(
             "note-info", WRITING, "Note info",
             "Everything about one note in one place.",
             listOf(

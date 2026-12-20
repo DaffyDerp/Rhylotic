@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,6 +101,8 @@ fun NoteInfoPanel(
     onOpenNote: (String) -> Unit,
     onOpenAttachment: (String) -> Unit,
     onVersions: () -> Unit,
+    /** Readability, long sentences and most used words, in the Writing tools sheet. */
+    onWritingTools: (() -> Unit)? = null,
 ) {
     val p = Rhy.palette
     val s = Rhy.spacing
@@ -115,6 +118,7 @@ fun NoteInfoPanel(
             "${"%,d".format(facts.words)} ${if (facts.words == 1) "word" else "words"} · ${"%,d".format(facts.characters)} characters · " +
                 if (facts.readingMinutes == 0) "nothing to read yet" else "about ${facts.readingMinutes} min to read",
         )
+        if (onWritingTools != null) RhyTextButton(onClick = onWritingTools, contentColor = p.ink, modifier = Modifier.offset(x = (-14).dp)) { Text("Readability and most used words") }
 
         Section("Links out", facts.linksOut.size)
         if (facts.linksOut.isEmpty()) None("No links to other notes.")

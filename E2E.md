@@ -78,6 +78,7 @@ Status for all: **written, never run on CI** (see above).
 | 42 | `42-selection-menu` | A long press selects a word: Format (its slip; Underline; Undo), Make it a task, Search for it (the notes list searching). | The floating toolbar hides items behind its own overflow on narrow screens; the flow opens it when an item isn't showing, and its look differs across Android versions. |
 | 43 | `43-note-info` | More → Note info: Created, Edited, folder, tags, length and reading time, links out (tapping one opens its note). | — |
 | 60 | `60-look-up` | A one-word note; a long press selects it; Look up: the definition, the example and the opposite; a synonym ("glad") takes the word's place as "Glad"; Undo brings "Happy" back; "geese" looks up as goose ("From “geese”."). Also driven through the app by `LookUpThroughAppTest`. | The floating toolbar may hide Look up behind its overflow (the flow opens it). `eraseText` clears the one word before "geese". |
+| 61 | `61-writing-tools` | A note with a 36-word sentence; More options → Writing tools: the Flesch score and its name, "One sentence runs over 25 words."; Highlight long sentences: the slip says "1 of 1, over 25 words", Next selects it, Stop highlighting; the most used word ("harbour", 3 times) opens find ("1 of 3"). Also driven through the app by `WritingToolsThroughAppTest`. | The sheet is scrolled by `scrollUntilVisible`; a merged row is matched as `harbour.*3 times`. |
 
 ## Bugs found while writing the flows
 

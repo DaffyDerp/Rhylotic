@@ -477,6 +477,8 @@ fun EditorContent(
     initialFormatSlip: Boolean = false,
     /** For previews/screenshots: the sketch sheet open on these strokes. */
     initialSketch: com.daffyderp.rhylotic.core.model.Sketch? = null,
+    /** For previews/screenshots: long sentences marked (Writing tools). */
+    initialLongSentences: Boolean = false,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -666,6 +668,10 @@ fun EditorContent(
     var highlightOpen by remember { mutableStateOf(initialHighlightOpen) }
     /** The selection menu's Look up: the words and where they are (a synonym takes their place). */
     var lookUp by remember { mutableStateOf<Pair<String, IntRange>?>(null) }
+    /** The Writing tools sheet (readability, long sentences, most used words), and long sentences marked in the text. */
+    var toolsOpen by remember { mutableStateOf(false) }
+    var longOn by remember { mutableStateOf(initialLongSentences) }
+    var longOver by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.daffyderp.rhylotic.core.model.WritingAnalysis.LONG_SENTENCE) }
     // Research beside the writing (or over it on a phone). The editor stays where it is under it:
     // same view, same caret, same scroll, same undo history.
     var researchOpen by remember { mutableStateOf(initialResearch != null) }
@@ -843,6 +849,17 @@ fun EditorContent(
     val typewriterOn = reading.typewriter || initialTypewriter
     val writing = !state.formatted && state.note != null && !state.lockedClosed
     val inFullScreen = fullScreen && writing
+    // Long sentences marked in the text (Writing tools): found off the main thread, moved with each edit.
+    val longMarks = rememberLongSentences(field.text, longOn && writing, longOver)
+    val longShown = if (longOn && writing) longMarks.marksFor(field.text) else emptyList()
+    fun showLong(i: Int) {
+        if (longShown.isEmpty()) return
+        longMarks.current = ((i % longShown.size) + longShown.size) % longShown.size
+        val r = longShown[longMarks.current]
+        field = field.copy(selection = TextRange(r.first, r.last + 1))
+    }
+    androidx.activity.compose.BackHandler(enabled = longOn) { longOn = false }
+    LaunchedEffect(findOpen) { if (findOpen) longOn = false }
     androidx.activity.compose.BackHandler(enabled = inFullScreen) { fullScreen = false }
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(inFullScreen) {
@@ -950,6 +967,7 @@ fun EditorContent(
                             if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
                             if (canResearch) RhyMenuItem(if (showResearch) "Hide research" else "Research", onClick = { menu = false; researchOpen = !showResearch })
                             if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
+                            RhyMenuItem("Writing tools", onClick = { menu = false; toolsOpen = true })
                             if (state.formatted) RhyMenuItem("Drop cap", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
                                 onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
                             ) else {
@@ -1088,6 +1106,10 @@ fun EditorContent(
                 replaced = replacedAll?.takeIf { (_, t) -> t == field.text && sameSearch }?.first,
                 error = findError,
                 initiallyExpanded = replaceOpen,
+            )
+            if (longOn && writing) LongSentencesBar(
+                count = longShown.size, over = longOver, current = longMarks.current.coerceAtMost((longShown.size - 1).coerceAtLeast(0)), settled = longMarks.settled,
+                onPrevious = { showLong(longMarks.current - 1) }, onNext = { showLong(longMarks.current + 1) }, onClose = { longOn = false },
             )
           }
         },
@@ -1351,6 +1373,7 @@ fun EditorContent(
                                         for (e in edits) marks = com.daffyderp.rhylotic.core.model.TextFind.shifted(marks, e.at, e.removed, e.inserted)
                                         carried = CarriedMarks(text, query, findOptions, marks)
                                     }
+                                    if (longOn) longMarks.edited(edits, text)
                                 },
                                 onValueChange = {
                                     pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
@@ -1361,8 +1384,8 @@ fun EditorContent(
                                 hint = "Write in Markdown. Link notes with [[double brackets]], tag with #words.",
                                 focusMode = focusOn,
                                 typewriter = typewriterOn,
-                                matches = matches,
-                                currentMatch = current,
+                                matches = if (longOn) longShown else matches,
+                                currentMatch = if (longOn) longMarks.current else current,
                                 historyKey = state.note?.takeIf { !state.isLocked }?.id,
                                 loadHistory = undoStore::load,
                                 saveHistory = undoStore::save,
@@ -1544,8 +1567,31 @@ fun EditorContent(
                 onOpenNote = { id -> infoOpen = false; actions.onOpenNote(id) },
                 onOpenAttachment = { id -> attachments?.open(id) },
                 onVersions = { infoOpen = false; historyOpen = true },
+                onWritingTools = { infoOpen = false; toolsOpen = true },
             )
         } ?: androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp))
+    }
+    if (toolsOpen && state.note != null) RhySheet(onDismissRequest = { toolsOpen = false }) {
+        // Worked out off the main thread, once per opening (and again if the line changes nothing: it is the same text).
+        val analysis by androidx.compose.runtime.produceState<com.daffyderp.rhylotic.core.model.WritingAnalysis.Result?>(null, field.text) {
+            val text = field.text
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.daffyderp.rhylotic.core.model.WritingAnalysis.analyse(text) }
+        }
+        WritingToolsPanel(
+            title = state.title, analysis = analysis, longOver = longOver, onLongOver = { longOver = it },
+            onHighlightLong = {
+                toolsOpen = false; findOpen = false; query = ""
+                if (state.formatted) actions.onFormatted(false)
+                longMarks.current = 0; longOn = true
+            },
+            onFindWord = { w ->
+                toolsOpen = false
+                if (state.formatted) actions.onFormatted(false)
+                // Every place the word stands, whole words only, from the top.
+                findOptions = com.daffyderp.rhylotic.core.model.TextFind.Options(wholeWord = true)
+                replaceOpen = false; query = w; jumpFrom = 0; findOpen = true
+            },
+        )
     }
     lookUp?.let { (word, r) ->
         RhySheet(onDismissRequest = { lookUp = null }) {
