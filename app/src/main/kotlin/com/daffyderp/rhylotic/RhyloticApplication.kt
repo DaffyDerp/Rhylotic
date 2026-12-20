@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -20,7 +21,12 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
 
     override val data: DataContainer by lazy { DataContainer(this) }
     /** Keeps reminder jobs in step with tasks while the app runs (WorkManager carries them otherwise). */
-    private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    /** Background start-up work. A failure in one job (a database that can't open yet, a widget
+     *  that can't refresh) is logged and ends that job alone; it never takes the app down. */
+    private val appScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, e -> com.daffyderp.rhylotic.core.model.RhyLog.e("App", "background job failed", e) },
+    )
 
     /** The last crash's report, its notice and Send feedback (all on this phone only). */
     val crashReports: com.daffyderp.rhylotic.crash.CrashReports by lazy {
@@ -69,6 +75,7 @@ class RhyloticApplication : Application(), DataContainerOwner, BackupManagerOwne
             kotlinx.coroutines.flow.combine(data.notes.widgetStamp, data.settings.settings.map { it.appLock }) { a, b -> a to b }
                 .debounce(2_000)
                 .distinctUntilChanged()
+                .catch { com.daffyderp.rhylotic.core.model.RhyLog.e("Widget", "following edits failed", it) }
                 .collect { runCatching { NotesWidget.refresh(this@RhyloticApplication) }.onFailure { com.daffyderp.rhylotic.core.model.RhyLog.e("Widget", "refresh failed", it) } }
         }
     }

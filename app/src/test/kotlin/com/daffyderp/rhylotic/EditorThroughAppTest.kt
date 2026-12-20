@@ -87,11 +87,10 @@ class EditorThroughAppTest {
         }
         assertEquals("**Tide**", after("Bold", "Tide"))
         assertEquals("_Tide_", after("Italic", "Tide"))
-        assertEquals("# Tide", after("Heading", "Tide", select = false))
-        app.tapDesc("Heading"); app.idle(100)
-        assertEquals("a second press goes a level down", "## Tide", compose.noteText())
+        assertEquals("# Tide", after("Heading 1", "Tide", select = false))
+        assertEquals("## Tide", after("Heading 2", "Tide", select = false))
         assertEquals("- Tide", after("Bulleted list", "Tide", select = false))
-        assertEquals("- [ ] Tide", after("Checkbox", "Tide", select = false))
+        assertEquals("- [ ] Tide", after("Checklist", "Tide", select = false))
         assertEquals("[[Tide]]", after("Link to a note", "Tide"))
         assertEquals("Tide #", after("Tag", "Tide ", select = false))
     }

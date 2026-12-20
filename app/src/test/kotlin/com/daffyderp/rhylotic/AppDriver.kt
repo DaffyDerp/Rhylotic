@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -71,7 +72,12 @@ class AppDriver(private val compose: AndroidComposeTestRule<ActivityScenarioRule
     }
 
     /** A tap on the first clickable node matching [m] (merged tree, as a finger finds it). */
-    fun tap(m: SemanticsMatcher) { compose.onAllNodes(m and hasClickAction())[0].performClick(); idle(); idle(300) }
+    fun tap(m: SemanticsMatcher) {
+        val node = compose.onAllNodes(m and hasClickAction())[0]
+        // A node inside a scrolling row (the format bar) is scrolled into view first, as a finger would.
+        runCatching { node.performScrollTo() }
+        node.performClick(); idle(); idle(300)
+    }
     fun tapText(text: String, substring: Boolean = false) = tap(hasText(text, substring = substring))
     fun tapDesc(cd: String) = tap(hasContentDescription(cd))
 
