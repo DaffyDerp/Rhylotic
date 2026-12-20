@@ -216,8 +216,13 @@ class NotesBarsUiTest {
             // A tucked card is taller by the overlap, so its face and own touch area keep 56dp.
             assertTrue("card $i keeps a 56dp face", nodes[i].size.height - overlap >= with(compose.density) { 56.dp.toPx() } - 1f)
         }
-        // Fanned: not all on one straight edge.
-        assertTrue("the cards are nudged off one line", cards.map { it.center.x.toInt() }.toSet().size > 1)
+        // Fanned by their tilts (a tilted card's bounds grow with the angle): not a straight stack.
+        assertTrue("the cards are tilted, each its own way", cards.map { it.width.toInt() }.toSet().size > 1)
+        // And their margin rules line up: each icon sits left of its card's rule at the same offset, so
+        // the icons share one left edge, give or take the tilt.
+        val icons = compose.onAllNodes(hasTestTag("dock-fan-icon"), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInWindow }
+        val lefts = icons.map { it.center.x }
+        assertTrue("the rules line up: icon centres at $lefts", lefts.max() - lefts.min() <= with(compose.density) { 4.dp.toPx() })
         // Quick capture keeps the hint that says what it adds.
         compose.onNode(hasText("Scan text or a code, or jot a task"), useUnmergedTree = true).assertIsDisplayed()
         // Where two cards overlap, a tap starts the one on top (the nearer the button).

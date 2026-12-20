@@ -65,12 +65,16 @@ font isn't available, the static cuts are used with tighter tracking at display 
   most phones) the paragraph opens with a **raised initial** instead: the letter at 2.2× the body,
   in the accent and the cap face, standing on line 1's baseline and rising above it, with no
   wrapped column. An opening quote hangs left of the letter in the margin, top-aligned with the
-  cap, never nearer the screen's edge than 12 dp, with the letter's ink on the text edge; it may
-  shrink to fit the hang room (gutter − 12 dp) but not below 0.38 of the cap. When the room can't
-  hold it at that size (every phone and tablet today, since the room is the 20 dp gutter's 8 dp)
-  the quote is set **inline** instead: 0.42 of the cap, top-aligned with it, its ink on the text
-  edge and the letter after it. A raised initial's quote follows the same rule at the initial's
-  size. Between a quote's ink and the letter's there are always at least 2 dp.
+  cap, never nearer the window's edge than 12 dp, with the letter's ink on the text edge; it may
+  shrink to fit the hang room (the real margin beside the text − 12 dp) but not below 0.38 of the
+  cap. The real margin is the gutter on a phone, and on a tablet the gutter plus the space beside
+  the 620 dp reading column, so there the quote hangs at full size. When the room can't hold it
+  at 0.38 (every phone: the 20 dp gutter leaves 8 dp) the quote is set **inline** instead: 0.42 of
+  the cap, top-aligned with it, its ink on the text edge and the letter after it. A raised
+  initial's quote follows the same rule at the initial's size. The space between a quote's ink and
+  the letter's is measured to the letter's ink in the rows the quote occupies (a T's crossbar
+  counts; an A's far-off foot doesn't, so the quote tucks over it): 0.12 em of the quote, never
+  under 2 dp.
 - **Epigraph mark:** the large opening mark beside an epigraph is placed by its measured ink, its
   top on line 1's cap top in every font, and shrinks rather than come within 12 dp of the edge.
 - **Numbers:** old-style figures in reading text (`onum`), tabular lining figures in tables and
@@ -222,10 +226,13 @@ All live in `core:designsystem` and are the only versions used.
   (tapping its right half, below the chevron's target, still starts a note). From 1.5× font
   scale the visible label is dropped; the icon, the name "New note" for TalkBack and both
   targets stay. The fan is a hand of index cards with a faint red margin rule, each slightly
-  tilted, springing up one after another (snapping into place under reduced motion): Quick
+  tilted, all on one centre line so their rules run down the hand as one line, springing up one
+  after another (snapping into place under reduced motion): Quick
   capture (with its hint), From template, Photo, Voice note; slide to choose. Each card's foot
   tucks 12 dp under the card below (nearer the button, on top), so the hand is one continuous
-  backing with no list text between cards; a tucked card is taller by that much, so its visible
+  backing with no list text between cards, yet each card reads as its own: a fine edge all round
+  (warm brown on Paper, the luminous top edge on Ink and Lamplight) and a soft shadow drawn under
+  it (`stackedCardSurface`); a tucked card is taller by that much, so its visible
   face is still at least 56 dp. Icons grow with the labels, up to 1.5×. The scrim leaves the pill
   and its label lit: a warm brown at 55% on Paper, black at 84% on Ink and Lamplight (list text
   under it falls below 1.5:1). Each way is also a TalkBack action. While open, the label reads

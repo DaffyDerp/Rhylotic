@@ -246,30 +246,47 @@ class DropCapLayoutTest {
         assertTrue("raised initials checked: $raised", raised >= FontChoice.entries.size + 1)
     }
 
-    /** The quote and the letter of an initial, from its accent pixels: x = 0 is [leftExtra] px left of the text edge. */
-    private data class Opening(val quoteLeft: Int, val quoteRight: Int, val quoteTop: Int, val letterLeft: Int, val letterTop: Int, val capHeight: Int) {
-        val gap get() = letterLeft - quoteRight - 1
-    }
+    /**
+     * The quote and the letter of an initial, from its accent pixels: x = 0 is [leftExtra] px left of
+     * the text edge. [gap] is the clear page between them row by row, in the rows they share: so a
+     * T's crossbar counts, not just its stem.
+     */
+    private data class Opening(val quoteLeft: Int, val quoteRight: Int, val quoteTop: Int, val letterLeft: Int, val letterTop: Int, val capHeight: Int, val gap: Int)
 
     private fun opening(px: Array<IntArray>): Opening? {
-        val rows = px.indices.filter { y -> px[y].any(::accentLike) }
+        val h = px.size; val w = px[0].size
+        val accent = Array(h) { y -> BooleanArray(w) { x -> accentLike(px[y][x]) } }
+        val rows = (0 until h).filter { y -> accent[y].any { it } }
         if (rows.isEmpty()) return null
-        val top = rows.first(); val bottom = rows.last()
-        // The letter is the accent in the initial's lower half (the quote sits at the top only).
-        val lower = (top + bottom) / 2..bottom
-        val letterLeft = px[0].indices.first { x -> lower.any { y -> accentLike(px[y][x]) } }
-        val quoteCols = (0 until letterLeft).filter { x -> rows.any { y -> accentLike(px[y][x]) } }
-        if (quoteCols.isEmpty()) return null
-        val quoteTop = rows.first { y -> quoteCols.any { x -> accentLike(px[y][x]) } }
-        val letterTop = rows.first { y -> (letterLeft until px[y].size).any { x -> accentLike(px[y][x]) } }
-        return Opening(quoteCols.first(), quoteCols.last(), quoteTop, letterLeft, letterTop, bottom - letterTop + 1)
+        // The letter: the accent shape that holds the initial's bottom row (the quote sits at the top only).
+        val bottom = rows.last()
+        val letter = Array(h) { BooleanArray(w) }
+        val stack = ArrayDeque(listOf(bottom to accent[bottom].indexOfFirst { it }))
+        while (stack.isNotEmpty()) {
+            val (y, x) = stack.removeLast()
+            if (y !in 0 until h || x !in 0 until w || letter[y][x] || !accent[y][x]) continue
+            letter[y][x] = true
+            for (dy in -1..1) for (dx in -1..1) if (dy != 0 || dx != 0) stack.addLast(y + dy to x + dx)
+        }
+        // The quote: every other accent pixel left of the letter's right edge, above its baseline.
+        val letterRight = (0 until w).last { x -> (0 until h).any { y -> letter[y][x] } }
+        val quote = (0..bottom).flatMap { y -> (0..letterRight).filter { x -> accent[y][x] && !letter[y][x] }.map { x -> y to x } }
+        if (quote.isEmpty()) return null
+        val letterLeft = (0 until w).first { x -> (0 until h).any { y -> letter[y][x] } }
+        val letterTop = (0 until h).first { y -> letter[y].any { it } }
+        val quoteRight = quote.maxOf { it.second }
+        val gaps = quote.groupBy { it.first }.mapNotNull { (y, q) ->
+            val right = q.maxOf { it.second }
+            (right + 1 until w).firstOrNull { x -> letter[y][x] }?.let { it - right - 1 }
+        }
+        return Opening(quote.minOf { it.second }, quoteRight, quote.minOf { it.first }, letterLeft, letterTop, bottom - letterTop + 1, gaps.minOrNull() ?: (letterLeft - quoteRight - 1))
     }
 
     /**
      * The review's case: the quote hanging at body size was a speck off a 100px cap's corner, and in
-     * Plex Mono it touched the M's stem. On a phone (8dp of hang room) the quote now stands inline at
-     * the text edge, sized to the cap, top-aligned with it, with 2dp or more of clear page between its
-     * ink and the letter's, in every font.
+     * Plex Mono it touched the M's stem, then nearly the T's crossbar. On a phone (8dp of hang room) the
+     * quote now stands inline at the text edge, sized to the cap, top-aligned with it, with 3dp or more
+     * of clear page between its ink and the letter's, row by row (a T's crossbar included), in every font.
      */
     @Test fun anOpeningQuoteIsSizedToTheCapAndClearOfTheLetterInEveryFont() {
         var font by mutableStateOf(FontChoice.SERIF)
@@ -285,8 +302,9 @@ class DropCapLayoutTest {
         }
         val margin = with(compose.density) { 20.dp.toPx() }.toInt()
         val twoDp = with(compose.density) { 2.dp.toPx() }
+        val threeDp = with(compose.density) { 3.dp.toPx() }
         val problems = mutableListOf<String>()
-        for (choice in FontChoice.entries) for (letter in listOf("H", "M")) {
+        for (choice in FontChoice.entries) for (letter in listOf("H", "M", "T")) {
             font = choice
             text = "\u201C" + letter + capitals.drop(1)
             compose.waitForIdle()
@@ -298,8 +316,10 @@ class DropCapLayoutTest {
             if (o == null) { problems += "$label: no quote"; continue }
             // Inline: the quote's ink on the text edge, the letter after it.
             if (abs(o.quoteLeft - margin) > 1) problems += "$label: quote ink starts at ${o.quoteLeft}"
-            // 2dp of clear page between the inks (pixels at least half covered; a pixel for antialiasing).
+            // Clear page between the inks in every row they share (pixels with the accent's red, a pixel
+            // for antialiasing): never under the 2dp floor, and in practice the 0.12em gap, over 3dp.
             if (o.gap < twoDp - 1) problems += "$label: ink gap ${o.gap}px < 2dp"
+            if (o.gap < threeDp - 1) problems += "$label: ink gap ${o.gap}px < 3dp: reads as touching"
             // Top-aligned with the cap, and a real size beside it, not a speck.
             if (abs(o.quoteTop - o.letterTop) > 1) problems += "$label: quote top ${o.quoteTop} vs cap top ${o.letterTop}"
             if (o.quoteRight - o.quoteLeft + 1 < 0.12f * o.capHeight) problems += "$label: quote ${o.quoteRight - o.quoteLeft + 1}px wide beside a ${o.capHeight}px cap"
@@ -341,18 +361,96 @@ class DropCapLayoutTest {
     }
 
     /**
+     * The tablet case from the last round: beside the 620dp reading column the margin is wide, but the
+     * hang room came from the 20dp gutter alone, so the quote never hung. Now the real margin (gutter
+     * plus the space beside the column) is the room: the quote hangs at its full size, the letter's ink
+     * on the text edge, the quote's ink left of it with the gap kept, far from the window's edge.
+     */
+    @Test @Config(qualifiers = "w1024dp-h1400dp-mdpi")
+    fun onATabletTheQuoteHangsInTheRealMargin() {
+        var font by mutableStateOf(FontChoice.SERIF)
+        val text = "\u201C" + capitals
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme(font = font) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        EditorContent(note(text), emptyList(), emptyList(), EditorActions())
+                    }
+                }
+            }
+        }
+        val px1 = compose.density.density
+        val problems = mutableListOf<String>()
+        for (choice in FontChoice.entries) {
+            font = choice
+            compose.waitForIdle()
+            // The text edge, from the paragraph's own bounds; the crop runs from the window's edge to it.
+            val edge = compose.onNode(hasText(text)).fetchSemanticsNode().boundsInWindow.left.toInt()
+            val o = opening(paragraphPixels(text, leftExtra = edge))
+            val label = "$choice on a 1024dp tablet: $o, text edge $edge"
+            println(label)
+            if (o == null) { problems += "$label: no quote"; continue }
+            if (edge < 200 * px1) problems += "$label: the reading column isn't centred with a wide margin"
+            // Hanging: the letter keeps the text edge, the quote is wholly left of it.
+            if (abs(o.letterLeft - edge) > 1) problems += "$label: letter ink at ${o.letterLeft}, not on the text edge"
+            if (o.quoteRight >= edge) problems += "$label: quote ink reaches ${o.quoteRight}, inside the text"
+            if (o.gap < 2 * px1 - 1) problems += "$label: ink gap ${o.gap}px"
+            if (o.quoteLeft < 12 * px1) problems += "$label: quote within 12dp of the window's edge"
+            if (abs(o.quoteTop - o.letterTop) > 1) problems += "$label: quote top ${o.quoteTop} vs cap top ${o.letterTop}"
+            // At its full size (0.42 of the cap), not shrunk to a speck.
+            if (o.quoteRight - o.quoteLeft + 1 < 0.12f * o.capHeight) problems += "$label: quote ${o.quoteRight - o.quoteLeft + 1}px wide beside a ${o.capHeight}px cap"
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    /**
+     * The DropCap screenshots' epigraph is really drawn: the shots once inserted it after a heading the
+     * sample no longer had, so the "epigraph" images were the plain chapter. Here the very body those
+     * shots use shows the epigraph's text, and its large mark in the margin beside it.
+     */
+    @Test fun theScreenshotsEpigraphIsDrawn() {
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        EditorContent(SampleData.editorFormatted.copy(title = "The crossing", body = DropCapSamples.epigraph), emptyList(), emptyList(), EditorActions())
+                    }
+                }
+            }
+        }
+        val quote = hasText("The sea has never been friendly to man", substring = true)
+        val node = compose.onNode(quote).fetchSemanticsNode()
+        assertTrue("the epigraph's text is set", node.config[SemanticsProperties.Text].any { it.text.startsWith("The sea has never been friendly") })
+        // Its mark: ink in the margin left of the text, beside its first line.
+        val view = compose.activity.window.decorView
+        val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        val b = node.boundsInWindow
+        val bg = bmp.getPixel(2, b.top.toInt()) and 0xFFFFFF
+        fun lum(c: Int) = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+        val markPixels = (b.top.toInt() until (b.top + 60 * compose.density.density).toInt()).sumOf { y ->
+            (0 until b.left.toInt()).count { x -> lum(bg) - lum(bmp.getPixel(x, y) and 0xFFFFFF) > 30 }
+        }
+        assertTrue("the epigraph's mark is drawn ($markPixels px of ink in the margin)", markPixels > 40)
+        // And the heading it follows is the chapter's: shown once, as the title.
+        assertEquals(0, compose.onAllNodes(hasText("The crossing")).fetchSemanticsNodes().count { n -> n.boundsInWindow.top > b.top })
+    }
+
+    /**
      * An epigraph's large opening mark read as a low „ because it hung from x-height to below the
      * baseline. Its ink top now sits on the first line's cap height (capitals only, so line 1's ink top
-     * is its cap height), so it reads as “ beside the first line.
+     * is its cap height), so it reads as “ beside the first line. Set as a chapter sets it: under the
+     * chapter's heading (the title, so shown once) and before its first paragraph.
      */
     @Test fun anEpigraphsQuoteMarkIsTopAlignedWithTheFirstLinesCapitals() {
         var font by mutableStateOf(FontChoice.SERIF)
         var density by mutableStateOf<Density?>(null)
+        val chapter = "# Chapter one\n\n> $capitals\n\nMara took the night ferry to the island alone, her father's coat over her arm, and stood at the rail while the harbour lights went out one by one behind her."
         compose.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides (density ?: LocalDensity.current)) {
                 RhyloticTheme(font = font) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        EditorContent(note("> $capitals"), emptyList(), emptyList(), EditorActions())
+                        EditorContent(note(chapter), emptyList(), emptyList(), EditorActions())
                     }
                 }
             }

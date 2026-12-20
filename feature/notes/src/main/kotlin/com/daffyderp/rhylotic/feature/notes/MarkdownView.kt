@@ -329,7 +329,7 @@ internal fun MarkdownView(
                         ann(b.text), reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft),
                         markStyle = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp),
                         markColor = pal.accent.copy(alpha = 0.55f),
-                        roomPx = with(androidx.compose.ui.platform.LocalDensity.current) { (QUOTE_INDENT + com.daffyderp.rhylotic.core.designsystem.Rhy.spacing.gutter).toPx() },
+                        roomPx = with(androidx.compose.ui.platform.LocalDensity.current) { (QUOTE_INDENT + readingMargin()).toPx() },
                     )
                 }
                 // Code in a recessed well, Plex Mono, with a thin accent margin rule like a ledger.

@@ -180,8 +180,11 @@ fun ActivityLink(onOpen: () -> Unit) {
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Open the activity list", onClick = onOpen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // As the card actions elsewhere in Settings: the icon leading, a chevron saying it opens a page.
+            Icon(RhyIcons.History, contentDescription = null, tint = Rhy.palette.ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
             Text("What happened to your notes and when. Stays on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Icon(RhyIcons.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(RhyIcons.ChevronRight, contentDescription = null, tint = Rhy.palette.inkFaint, modifier = Modifier.size(18.dp))
         }
     }
 }
