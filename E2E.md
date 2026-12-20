@@ -75,6 +75,7 @@ Status for all: **written, never run on CI** (see above).
 | 42 | `42-selection-menu` | A long press selects a word: Format (its slip; Underline; Undo), Make it a task, Search for it (the notes list searching). | The floating toolbar hides items behind its own overflow on narrow screens; the flow opens it when an item isn't showing, and its look differs across Android versions. |
 | 43 | `43-note-info` | More → Note info: Created, Edited, folder, tags, length and reading time, links out (tapping one opens its note). | — |
 | 50 | `50-icons-colours` | A note's More → Icon and colour…: Lightbulb and Sage, the preview says so, Done; its card in the list wears the mark (`look:lightbulb:sage`). A folder made with New folder, its chip's long press → Icon and colour… (Quill, Plum) → its chip wears it. Also driven through the app by `IconsAndColoursThroughAppTest`. | The colour swatches sit below the icon grid: reached with `scrollUntilVisible`. |
+| 51 | `51-status-snapshots` | More → Status…: Draft, then a label of one's own ("Waiting on Sam"); More → Keep a snapshot… named "before the big rewrite", shown by name in Version history ("kept for good"); the card says WAITING ON SAM; the list's More → Filter by status… shows only that note. Also driven through the app by `StatusAndSnapshotsThroughAppTest` (which names an automatic version from its compare view too). | The status sheet's row is matched by its spoken label ("Status: Waiting on Sam"). |
 
 ## Bugs found while writing the flows
 

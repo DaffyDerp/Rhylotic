@@ -371,6 +371,12 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Note More → Icon and colour… | A slip under the bar: 30 icons, 9 curated colours (each shaded per theme to 3:1), a preview; Done writes `icon:`/`color:` into the front matter (one Undo step) | Works | **app:** `IconsAndColoursThroughAppTest.aNoteGetsAnIconAndColourShownOnItsCard`; unit: `DepthRepositoryTest.looksAndStatusComeFromTheFrontMatterAndReachTheList`, `NoteTintContrastTest`; flow 50 |
 | Note card: icon and colour mark, star, status pill | The mark before the title; a gilt star and the status in the colophon | Works | **app:** as above (`look:lightbulb:sage` on the card); screen: `DepthScreenshotTest` `depth-cards` |
 | Folder chip (long press) → Icon and colour… | A sheet with the same chooser; the chip wears the folder's icon in its colour | Works | **app:** `IconsAndColoursThroughAppTest.aFolderGetsAnIconAndColourShownOnItsChip`; flow 50 |
+| Note More → Status… | A slip: Idea, Draft, Revising, Done and labels already in use as chips (each with its colour's dot), a field for one's own, Clear status; kept as `status:` | Works | **app:** `StatusAndSnapshotsThroughAppTest.aStatusShowsOnTheCardAndFiltersTheList`; flow 51 |
+| Notes More → Filter by status… | A sheet of the statuses in use with counts; picking one searches `status:` everywhere | Works | **app:** as above; unit: `DepthRepositoryTest.favouritesAndStatusAreSearchOperators`; flow 51 |
+| Search `status:draft` | Notes with that status label | Works | unit: `DepthRepositoryTest`; app: as above |
+| Manuscript index card: the scene's status | A status pill in its colour (was accent small caps) | Works | read only (the same `StatusPill` as cards) |
+| Note More → Keep a snapshot… | A slip with a name field; keeps the note as it is now under that name, never pruned | Works | **app:** `StatusAndSnapshotsThroughAppTest.aNamedSnapshotIsKeptAndAVersionCanBeNamed`; unit: `DepthRepositoryTest.namedSnapshotsAreNeverPruned`; flow 51 |
+| Version history: named versions; Keep a snapshot of now…; Name / Rename this version… (compare view) | Named ones lead with their name and say "kept for good"; naming an automatic version keeps it | Works | **app:** as above |
 
 ## Counts
 

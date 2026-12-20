@@ -165,7 +165,7 @@ internal fun StatusSlip(current: String?, known: List<String>, onCancel: () -> U
                 selected = c.equals(current, ignoreCase = true), onClick = { onSet(c) },
                 label = { Text(c, maxLines = 1) },
                 leadingIcon = { Box(Modifier.size(8.dp).background(NoteStatus.tint(c).shade(pal), RhyShapes.pill)) },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Status $c" },
+                modifier = Modifier.heightIn(min = 48.dp),
             )
         }
         RhyTextField(
@@ -202,7 +202,7 @@ internal fun AppearanceSlip(current: NoteAppearance, onChange: (NoteAppearance) 
             for (f in FontChoice.entries) RhyChip(
                 selected = current.font == f, onClick = { onChange(current.copy(font = f)) },
                 label = { Text(f.label, maxLines = 1, fontFamily = f.family()) },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Font ${f.label}" },
+                modifier = Modifier.heightIn(min = 48.dp),
             )
         }
         Text("Size", style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.padding(top = s.xs))
@@ -221,7 +221,7 @@ internal fun AppearanceSlip(current: NoteAppearance, onChange: (NoteAppearance) 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.padding(end = s.sm)) {
             for (w in PageWidth.entries) RhyChip(
                 selected = (current.width ?: PageWidth.NORMAL) == w, onClick = { onChange(current.copy(width = w)) },
-                label = { Text(w.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Page width ${w.label}" },
+                label = { Text(w.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp),
             )
         }
         Text("Only this note. Wide shows on wider screens.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm))
@@ -370,3 +370,31 @@ internal fun FolderLooksSheet(folder: com.daffyderp.rhylotic.core.model.Folder, 
         }
     }
 }
+
+/** Every status label in use with how many notes wear it; picking one searches `status:` across all folders. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun StatusSheet(statuses: List<com.daffyderp.rhylotic.core.database.TagCount>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    com.daffyderp.rhylotic.core.designsystem.RhySheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl).testTag("status-sheet")) {
+            Text("Statuses", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.sm))
+            if (statuses.isEmpty()) Text(
+                "No statuses yet. Give a note one from its More → Status…: Idea, Draft, Revising, Done, or your own.",
+                style = Rhy.type.caption, color = p.inkSoft,
+            )
+            for (t in statuses) Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show notes with status ${t.tag}") { onPick(t.tag) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.daffyderp.rhylotic.core.designsystem.StatusPill(t.tag)
+                Box(Modifier.weight(1f))
+                Text(if (t.count == 1) "1 note" else "${t.count} notes", style = Rhy.type.meta, color = p.inkSoft)
+            }
+        }
+    }
+}
+
+/** The search a status filter runs: `status:Draft`, quoted when the label has spaces. */
+internal fun statusQuery(status: String) = "status:" + if (' ' in status) "\"$status\"" else status

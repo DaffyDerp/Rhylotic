@@ -1,0 +1,83 @@
+# Depth 2: status labels and named snapshots. More → Status… (Draft, then a label of one's own),
+# the card shows it and More → Filter by status… finds only that note; More → Keep a snapshot…
+# names the note as it is, and Version history shows it by name, kept for good.
+appId: com.daffyderp.rhylotic
+name: "51 Status labels and named snapshots"
+tags: [journey, depth]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Shopping"
+      BODY: "Rope and tar."
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Chapter one"
+      BODY: "The quay at dawn."
+- tapOn: "Chapter one.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Status…"
+    direction: DOWN
+- tapOn: "Status…"
+- extendedWaitUntil:
+    visible:
+      id: "status-slip"
+    timeout: 5000
+- tapOn: "Draft"
+- assertNotVisible:
+    id: "status-slip"
+# A label of the writer's own.
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Status…"
+    direction: DOWN
+- tapOn: "Status…"
+- tapOn:
+    id: "status-custom"
+- inputText: "Waiting on Sam"
+- takeScreenshot: 51-status-slip
+- tapOn:
+    id: "status-use"
+# A named snapshot of the note as it is.
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Keep a snapshot…"
+    direction: DOWN
+- tapOn: "Keep a snapshot…"
+- tapOn:
+    id: "snapshot-name"
+- inputText: "before the big rewrite"
+- tapOn:
+    id: "snapshot-save"
+- tapOn: "More options"
+- tapOn: "Version history"
+- extendedWaitUntil:
+    visible: "before the big rewrite"
+    timeout: 5000
+- assertVisible: ".*kept for good.*"
+- takeScreenshot: 51-versions
+- pressKey: Back
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: ".*WAITING ON SAM.*"
+    timeout: 10000
+# Filter by status: only that note.
+- tapOn: "More"
+- tapOn: "Filter by status…"
+- extendedWaitUntil:
+    visible:
+      id: "status-sheet"
+    timeout: 5000
+- tapOn: "Status: Waiting on Sam.*"
+- extendedWaitUntil:
+    visible: "Chapter one.*"
+    timeout: 10000
+- assertNotVisible: "Shopping.*"
+- takeScreenshot: 51-filtered

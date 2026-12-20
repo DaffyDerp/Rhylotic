@@ -208,6 +208,8 @@ fun NotesListScreen(
     /** Whether notes are being chosen: on wide screens the window's dock gives way while they are. */
     onSelectingChanged: (Boolean) -> Unit = {},
     onOpenStatistics: () -> Unit = {},
+    /** The home at the library's top, given the list's actions (the app passes HomeDashboard). */
+    home: @Composable (NotesListActions) -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -295,7 +297,8 @@ fun NotesListScreen(
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
-    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
+    val statuses by data.notes.statusCounts.collectAsState(initial = emptyList())
+    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, statuses = statuses, home = { home(actions) }, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -344,7 +347,12 @@ fun NotesListContent(
     showDock: Boolean = true,
     /** Called with true when choosing notes starts and false when it ends (or the list goes away). */
     onSelectingChanged: (Boolean) -> Unit = {},
+    /** Status labels in use, for More → Filter by status… */
+    statuses: List<TagCount> = emptyList(),
+    /** The home at the library's top (pinned, recent, today, tasks, writing, places); nothing in a folder. */
+    home: @Composable () -> Unit = {},
 ) {
+    var statusSheet by rememberSaveable { mutableStateOf(false) }
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var taggingMany by remember { mutableStateOf(false) }
@@ -475,6 +483,7 @@ fun NotesListContent(
                         onGoTo = actions.onQuickSwitch,
                         onToday = actions.onToday,
                         onStatistics = actions.onOpenStatistics,
+                        onStatuses = { statusSheet = true },
                     )
                 },
                 scrollBehavior = scroll,
@@ -559,6 +568,7 @@ fun NotesListContent(
                         depth = actions,
                         selection = selection,
                         onToggleSelect = toggle,
+                        home = home,
                     )
                     // Cards scrolled up under the title soften into the canvas instead of being sliced.
                     val p = Rhy.palette
@@ -571,6 +581,7 @@ fun NotesListContent(
         }
     }
 
+    if (statusSheet) StatusSheet(statuses, onPick = { st -> statusSheet = false; searchOpen = true; actions.onQuery(statusQuery(st)) }, onDismiss = { statusSheet = false })
     if (taggingMany && selecting) TagManyDialog(selection.size, onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() }, onDismiss = { taggingMany = false })
     if (tagSheet) {
         TagSheet(
@@ -606,7 +617,7 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}, onStatuses: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
@@ -623,6 +634,10 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
             if (showTags) RhyMenuItem(
                 "Filter by tag…", onClick = { open = false; onTags() },
                 leading = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+            )
+            RhyMenuItem(
+                "Filter by status…", onClick = { open = false; onStatuses() },
+                leading = { Icon(RhyIcons.Flag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
             RhyMenuItem(
                 "Statistics", onClick = { open = false; onStatistics() },
@@ -841,6 +856,8 @@ private fun NoteList(
     onToggleSelect: (String) -> Unit = {},
     /** Depth's actions (favourite, archive, a folder's looks). */
     depth: NotesListActions = NotesListActions(),
+    /** The home, above the notes at the library's top. */
+    home: @Composable () -> Unit = {},
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
@@ -917,6 +934,7 @@ private fun NoteList(
                     item(key = "new-folder") { newFolderChip() }
                 }
             }
+            if (state.folderId == null) item(key = "home") { home() }
             if (!state.searching && state.tagFilter == null && folderHeader != null) item(key = "folder-header") {
                 Box(Modifier.padding(horizontal = s.gutter)) { folderHeader() }
             }

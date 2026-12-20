@@ -641,7 +641,8 @@ private fun IndexCard(
             }.padding(horizontal = s.sm),
         )
         Row(Modifier.padding(top = s.xs).padding(horizontal = s.sm), verticalAlignment = Alignment.CenterVertically) {
-            if (status != null) Text(status.uppercase(), style = Rhy.type.overline.copy(fontSize = 9.sp), color = p.accent, modifier = Modifier.weight(1f))
+            // The scene's status in its colour, as on a note's card (Idea, Draft, Revising, Done or the writer's own).
+            if (status != null) Box(Modifier.weight(1f)) { com.daffyderp.rhylotic.core.designsystem.StatusPill(status) }
             else Box(Modifier.weight(1f))
             Text("%,d".format(scene.words), style = Rhy.type.figures.copy(fontSize = 12.sp), color = p.inkSoft)
         }

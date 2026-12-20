@@ -40,6 +40,16 @@ class DepthScreenshotTest {
 
     val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "depth-cards" to { NotesListContent(SampleDepth.list, SampleData.paged(SampleDepth.summaries), NotesListActions()) },
+        "depth-status-slip" to { EditorContent(raw.copy(body = SampleDepth.withLooks(raw.body)), SampleData.backlinks, emptyList(), EditorActions(), initialDepthSlip = DepthSlip.STATUS) },
+        "depth-snapshot-slip" to { EditorContent(raw, SampleData.backlinks, emptyList(), EditorActions(), initialDepthSlip = DepthSlip.SNAPSHOT) },
+        "depth-versions-named" to {
+            val named = SampleWriting.versions.mapIndexed { i, v -> if (i == 1) v.copy(name = "Before the big rewrite") else v }
+            com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(named, SampleWriting.chapterNow, {}, {}, onName = {}, onSnapshot = {})
+        },
+        "depth-version-compare-named" to {
+            val named = SampleWriting.versions.mapIndexed { i, v -> if (i == 1) v.copy(name = "Before the big rewrite") else v }
+            com.daffyderp.rhylotic.feature.notes.VersionHistoryPanel(named, SampleWriting.chapterNow, {}, {}, initiallyOpen = named[1].id, onName = {}, onSnapshot = {})
+        },
         "depth-looks-slip" to { EditorContent(raw.copy(body = SampleDepth.withLooks(raw.body)), SampleData.backlinks, emptyList(), EditorActions(), initialDepthSlip = DepthSlip.LOOKS) },
     )
 
