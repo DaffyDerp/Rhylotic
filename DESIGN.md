@@ -263,6 +263,60 @@ All live in `core:designsystem` and are the only versions used.
 
 ---
 
+### Writing tools (section 2) and finding things (section 4)
+- **View switch:** "Write | Read" in words in the editor's top bar, a two-segment control as wide
+  as its words; its labels hold at 1.3× text so the bar keeps one row on a 360 dp phone at 2.0.
+- **Outline panel:** a sheet titled in Display type; one row per heading, indented 16 dp a level,
+  chapters in Display 18 sp and scenes in reading type, the section's word count in small-caps
+  figures, a short accent mark on the section under the cursor, and a three-rule grip. Dragging
+  lifts the row with a shadow (its subsections follow, dimmed) and an accent rule with a dot
+  shows where it will land.
+- **Find and replace:** the find slip opens further (More) into a replacement field with Replace
+  and All as quiet buttons, and Match case, Whole words and Regex as ink-dot chips; a bad pattern
+  says so in danger under them.
+- **Version history:** a sheet listing saved versions newest first with their time and a one-line
+  summary in small caps of how they differ from now by paragraph ("2 changed · 1 cut since", or
+  "Same as now"). Compare shows the version against now paragraph by paragraph: words that are
+  new since then underlined in the accent on an accent wash, words cut since struck through in
+  `danger` on a danger wash; each changed paragraph has its own Restore, and Restore this version
+  takes the whole text back; either is one undo step.
+- **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
+  margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
+  is written in an in-window slip (not a dialog) under the selection; resolved comments fold away
+  under "Resolved". Locking a note deletes its comments.
+- **Footnotes, highlights and callouts:** `==highlight==` reads as a marker wash; footnote
+  references are raised figures numbered by first use, their definitions gathered under a "Notes"
+  rule at the end; `> [!note]` callouts are a tinted slip with a small-caps label.
+- **Table editor:** drawn over the editor (the text stays underneath so its undo history
+  survives): cells as sunken wells in a scrolling grid, aligned as their column is; chips under it
+  add a row below or a column right, delete the row or column (never the header or the last
+  column) and set the column's alignment; it writes the Markdown table back as one edit.
+- **Images:** an image line reads as the picture once the cursor leaves it, at Small, Medium,
+  Large or Full width (33/50/75/100%) chosen from a slip on the line, with its alt text as an
+  italic caption below; the same in Read.
+- **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field, then notes
+  matched by fuzzy title (matched letters in the accent), newest first; "Create “…”" when nothing
+  matches; `>` turns it into commands, each with its shortcut in small caps. Saved searches and
+  Today's note are commands too.
+- **Unlinked mentions:** under a note in Read, other notes that name it in plain words, each
+  sentence quoted with the name in bold and a quiet Link that turns just that mention into a link.
+- **Block references:** "Copy link to this paragraph" gives the paragraph a `^id` and copies
+  `[[Note#^id]]`; such a link reads "Note › words…" and opens the note at that paragraph.
+- **Search operators:** `#tag`, `in:folder`, `title:`, `-word`, `has:task|done|image|link|comment`,
+  `is:pinned|locked`, `before:/after:/on:` (with today, yesterday). Under the field each operator is
+  a chip in plain words ("open tasks", "edited since 2026-12-01") with × to take it out. Search
+  tips open in place: examples in Plex Mono in one column, meanings in italic beside them
+  (stacked at large text), each tappable.
+- **Saved searches:** "Save search" beside the chips (a star; "Saved" when it is); with the field
+  empty they are listed first under SAVED, each with ×, above RECENT.
+- **Daily notes:** titled by ISO date (sorts, links, imports from Obsidian/Logseq) in a Daily
+  folder, but read as words: cards and the header say "Saturday 19 December 2026". The calendar
+  strip shows one week, Monday first: weekday in small caps, the date in tabular figures in a 36 dp
+  circle (ringed for today, filled with the accent for the day open), a gilt dot under days with a
+  note, arrows for weeks and "This week" to come back. Numbers hold at 1.35× text so seven circles
+  fit a 360 dp phone. Today's note: the list's menu, Ctrl+D, or the quick switcher.
+
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.
