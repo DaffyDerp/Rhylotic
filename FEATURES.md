@@ -342,7 +342,7 @@ dead control (none of these has a button today).
 
 - Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, cover thumbnails, smart folders, favourites, archive; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
 - Editor: per-note appearance, named snapshots.
-- Writing: sessions with a timer, status labels.
+- Writing: status labels.
 - Share a note out, split view.
 
 Added on `next` after the audit, each with through-app tests (rows below): the attachments manager, statistics, Markdown/Obsidian import, reminders on any note, the crash catcher and Send feedback.
@@ -353,7 +353,7 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 |---|---|---|---|
 | Settings → Markdown and Obsidian → Import a vault or folder… | A .zip becomes a folder; links, tags, pictures kept; a report of Added / Updated / Skipped / Read with care | Works | **app:** `MarkdownImportThroughAppTest`; unit: `MarkdownVaultImportTest`; flow 16 |
 | Settings → Storage → Attachments; a note's More → Attachments | Filters, Open, Rename, Delete with Undo, Used in | Works | **app:** `AttachmentsThroughAppTest`; flow 17 |
-| Notes → More → Statistics | This week, today, streaks, 30 days, totals per folder and manuscript | Works | **app:** `StatisticsThroughAppTest`; flow 18 |
+| Notes → More → Statistics | This week, today, streaks, 30 days, writing sessions, totals per folder and manuscript | Works | **app:** `StatisticsThroughAppTest`; flow 18 |
 | Insert menu: + on the bar or `/` at a line's start (image, camera, file, audio, table, callout, divider, date, toggle, maths, link card, embed, template, sketch) | Filters as you type; one edit | Works | **app:** `InsertMenuThroughAppTest`; unit: `InsertPartsTest`, `SketchTest`; flow 41 |
 | Sketch sheet: pen, pencil, highlighter, eraser, five inks, pressure, undo/redo; Edit sketch | Saved as a picture plus strokes | Works | **app:** `InsertMenuThroughAppTest`; unit: `SketchTest`; flow 41 (no stylus pressure in Maestro) |
 | Selection menu: Format, Link to a note, Make it a task, Comment, Copy as Markdown, Search for it | Keeps the selection | Works | **app:** `SelectionMenuThroughAppTest`; flow 42 |
@@ -363,6 +363,7 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | Empty states with a tip (blank page with Try a sample note, empty folder, search, Tasks, Trash, Activity, Attachments, Statistics, collection, manuscript, research, Web) | Teach the next step | Works | **app:** `FeelThroughAppTest` (blank page, folder, Trash); the rest screen-level: `MakeItYoursScreenshotTest`; flow 22 |
 | Selection menu → Look up: the word's senses by part of speech (definition, example, synonyms, opposites), offline from WordNet 3.0; See also and Nearby words; a synonym tapped takes the word's place (its capital and punctuation kept) | One Undo step | Works | **app:** `LookUpThroughAppTest` (2 tests: look up, replace, Undo; a form finds its base, nothing found offers nearby words); unit: `DictionaryTest` (the shipped asset, its size, look-ups), `LookUpRangeTest`; flow 60 |
 | More → Writing tools (and Note info → Readability and most used words): Flesch reading ease with its name and the Flesch–Kincaid grade, sentences, average sentence and word, longest sentence; long sentences over 20/25/30/40 words; most used words (common words left out) | Highlight long sentences marks them in the text (a slip steps through them, the marks move with edits); a word's row opens find on it | Works | **app:** `WritingToolsThroughAppTest` (2 tests); unit: `WritingAnalysisTest` (9 tests: prose only, offsets, lists, quotes, syllables, scores); flow 61 |
+| More → Writing session… (timer and/or word target, chips or Other), the session line (time left, words added, Pause/Resume, End), the summary (words, time, pace; Another session, Done), End writing session; Statistics → Writing sessions | Kept on the phone as it changes: survives leaving the app and the process being killed; a timer run out while away ends with its summary | Works | **app:** `WritingSessionThroughAppTest` (3 tests: start, count, pause, end, Statistics; process death; timer run out while away), `WritingSessionKeystrokeTest` (no extra allocation per keystroke on an 8,000-word note); unit: `WritingSessionTest` (7 tests); flow 62 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
 ## Counts

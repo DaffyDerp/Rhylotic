@@ -204,6 +204,17 @@ object HelpGuides {
             null, "distraction free typewriter word count target",
         ),
         HelpGuide(
+            "sessions", WRITING, "Writing sessions",
+            "Write against a timer, a word target or both, Pomodoro-style.",
+            listOf(
+                "In a note, open More options → Writing session…, choose a timer (25 min, say), a word target, or both, then Start session.",
+                "A quiet line under the title shows the time left and the words added; Pause and Resume as you need.",
+                "It keeps time if you leave the app. When the time is up (or, with no timer, the words are written), a summary shows the words, time and pace.",
+                "End finishes early. Every session is kept: see More → Statistics on the notes list.",
+            ),
+            HelpTry.STATISTICS, "pomodoro timer sprint word target session focus pace",
+        ),
+        HelpGuide(
             "versions", WRITING, "Version history",
             "Earlier versions are kept as you write, one every ten minutes of writing.",
             listOf(

@@ -1,0 +1,73 @@
+# Writing tools 3: a writing session. More options → Writing session…: 25 minutes and a 500-word
+# target, Start session; the quiet line under the title counts the words added once typing pauses;
+# Pause and Resume; the app is killed and opened again: the session is still running; End shows the
+# summary; Statistics lists the session.
+# Weakest point: the words are counted 1.5 s after typing stops, so the flow waits for the line.
+appId: com.daffyderp.rhylotic
+name: "62 Writing session: timer and target, pause, survive a kill, summary, Statistics"
+tags: [journey, writing-tools]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Morning pages"
+- tapOn:
+    id: "editor"
+- inputText: "One two three."
+- hideKeyboard
+- tapOn: "More options"
+- tapOn: "Writing session…"
+- extendedWaitUntil:
+    visible:
+      id: "session-slip"
+    timeout: 5000
+- tapOn: "500 words"
+- takeScreenshot: 62-session-slip
+- tapOn: "Start session"
+- extendedWaitUntil:
+    visible:
+      id: "session-line"
+    timeout: 5000
+- tapOn:
+    id: "editor"
+- inputText: " Four five six seven."
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "(?s).*4 of 500 words.*"
+    timeout: 10000
+- takeScreenshot: 62-session-line
+- tapOn: "Pause"
+- assertVisible: "(?s).*Session paused.*"
+- tapOn: "Resume"
+# Killed in the background: the session is kept on the phone and goes on.
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Morning pages.*"
+    timeout: 10000
+- tapOn: "Morning pages.*"
+- extendedWaitUntil:
+    visible:
+      id: "session-line"
+    timeout: 10000
+- assertVisible: "(?s).*4 of 500 words.*"
+- tapOn: "End session"
+- extendedWaitUntil:
+    visible:
+      id: "session-summary"
+    timeout: 5000
+- assertVisible: "4 words in.*"
+- takeScreenshot: 62-session-summary
+- tapOn: "Done"
+- tapOn: "Back to notes"
+- tapOn: "More"
+- tapOn: "Statistics"
+- scrollUntilVisible:
+    element:
+      id: "stats-sessions"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Morning pages"
+    direction: DOWN
+- assertVisible: "(?s).*1 this week.*"

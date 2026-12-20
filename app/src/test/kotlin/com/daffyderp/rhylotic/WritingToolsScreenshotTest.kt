@@ -56,6 +56,25 @@ class WritingToolsScreenshotTest {
         "writing-tools" to { Sheet { com.daffyderp.rhylotic.feature.notes.WritingToolsPanel("The crossing", com.daffyderp.rhylotic.core.model.WritingAnalysis.analyse(SampleWritingTools.harbour), 25, {}, {}, {}) } },
         "writing-tools-empty" to { Sheet { com.daffyderp.rhylotic.feature.notes.WritingToolsPanel("Untitled", com.daffyderp.rhylotic.core.model.WritingAnalysis.analyse(""), 25, {}, {}, {}) } },
         "writing-long-sentences" to { com.daffyderp.rhylotic.feature.notes.EditorContent(SampleData.editorRaw.copy(title = "The harbour", body = SampleWritingTools.harbour), emptyList(), emptyList(), com.daffyderp.rhylotic.feature.notes.EditorActions(), initialLongSentences = true) },
+        "writing-session-slip" to {
+            androidx.compose.foundation.layout.Column(Modifier.padding(top = 56.dp)) { com.daffyderp.rhylotic.feature.notes.SessionSlip(onCancel = {}, onStart = { _, _ -> }) }
+        },
+        "writing-session-line" to {
+            com.daffyderp.rhylotic.feature.notes.EditorContent(
+                SampleData.editorRaw.copy(title = "The harbour", body = SampleWritingTools.harbour), emptyList(), emptyList(), com.daffyderp.rhylotic.feature.notes.EditorActions(),
+                initialSession = SampleWritingTools.session(SampleData.editorRaw.note!!.id),
+            )
+        },
+        "writing-session-summary" to {
+            com.daffyderp.rhylotic.feature.notes.EditorContent(
+                SampleData.editorRaw.copy(title = "The harbour", body = SampleWritingTools.harbour), emptyList(), emptyList(), com.daffyderp.rhylotic.feature.notes.EditorActions(),
+                initialSessionDone = SampleWritingTools.records.first(),
+            )
+        },
+        "writing-stats-sessions" to {
+            com.daffyderp.rhylotic.feature.notes.StatisticsContent(SampleGaps.statistics.copy(sessions = SampleWritingTools.records))
+        },
+        "writing-stats-sessions-empty" to { com.daffyderp.rhylotic.feature.notes.StatisticsContent(SampleGaps.statistics) },
         "writing-lookup-missing" to { Sheet { LookUpPanel("harbur", onReplace = {}, preset = LookUpResult.NotFound("harbur", dictionary.nearby("harbur"))) } },
     )
 
@@ -87,4 +106,15 @@ object SampleWritingTools {
 
         Nobody spoke. The harbour lamps went out one by one along the wall.
     """.trimIndent()
+
+    /** A session twelve minutes into 25, with a 500-word target and 180 words written. */
+    fun session(noteId: String) = com.daffyderp.rhylotic.core.model.WritingSession(noteId, "The harbour", 25, 500, startWords = 30, startedAt = System.currentTimeMillis() - 12 * 60_000L - 20_000L, lastWords = 84)
+
+    private fun at(day: Int, hour: Int) = java.time.LocalDate.of(2026, 12, day).atTime(hour, 10).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val records = listOf(
+        com.daffyderp.rhylotic.core.model.WritingSession.Record("n1", "The harbour", at(19, 9), 25 * 60_000L, 312, 25, 300, true),
+        com.daffyderp.rhylotic.core.model.WritingSession.Record("n2", "Chapter 3: The crossing", at(18, 21), 45 * 60_000L, 640, 45, null, true),
+        com.daffyderp.rhylotic.core.model.WritingSession.Record("n3", "Ideas for the ending", at(17, 7), 11 * 60_000L, 96, 25, 500, false),
+        com.daffyderp.rhylotic.core.model.WritingSession.Record("n1", "The harbour", at(12, 8), 25 * 60_000L, 410, 25, null, true),
+    )
 }

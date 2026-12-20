@@ -361,7 +361,7 @@ All live in `core:designsystem` and are the only versions used.
   writing opens in Write again with the cursor where it was left (kept on the phone, never for a
   locked note); one left in Read, or opened from a search or a template, opens as before.
 - **The More menu while writing:** the writing tools first, in the order a draft needs them (Find and
-  replace, Outline, Research, Word goal…, Focus mode, Typewriter scrolling, Full screen, Version
+  replace, Outline, Research, Word goal…, Writing tools, Writing session…, Focus mode, Typewriter scrolling, Full screen, Version
   history, comments, table, Copy link to this paragraph), then the note's housekeeping (pin, cover,
   Show in Web, print, lock, template, Move to trash).
 - **Undo and Redo:** beside the view switch while writing; they walk the writing view's own
@@ -875,6 +875,28 @@ All live in `core:designsystem` and are the only versions used.
   "1 of 3, over 25 words" (tabular), Previous and Next (chevrons) and Stop highlighting (×); Back
   closes it, as opening find does. The marks move with each edit and are found again when typing
   pauses (600 ms), off the main thread.
+
+- **Writing sessions:** More → Writing session… (after Writing tools; "End writing session" while one
+  runs in this note) opens a slip under the bar, as the word goal's: WRITING SESSION in small caps, a
+  caption ("A timer, a word target, or both. It keeps time if you leave the app."), TIMER and WORD
+  TARGET in small caps over rows of chips (None, 15/25/45/60 min, Other; None, 250, 500, 1,000,
+  2,000, Other), Other opening a `RhyTextField` for the number; Cancel in ink and Start session in the
+  accent, wrapping at large text; the slip scrolls within 72% of the window. 25 minutes and no target
+  to begin with. While it runs, under the goal line, a quiet line: a 3 dp `forest` hairline of how
+  far along it is (by time, or by words without a timer) on a faint track, then a `DotLine` in
+  small-caps tabular figures ("Session · 13 min left · 180 of 500 words"; "Session paused" when
+  paused), Pause (or Resume) and End as ink text buttons at its end (under it at large text). The
+  clock moves every 5 s (each second in the last minute); the words are the count taken when typing
+  pauses, so typing never waits on it. When the timer runs out (or, with no timer, the target is met)
+  a slip in the same place: SESSION DONE, "312 words in 25 min" in Title 2, a `DotLine` of the pace
+  ("12 words a minute"), the target and the timer, one gentle caption sentence, then Another session
+  (ink) and Done (accent); a goal met gives a confirm haptic, nothing louder. The session is kept on
+  the phone as it changes (its time the wall clock's), so it outlives leaving the app and the app
+  being killed; one whose timer ran out while away ends, capped at its timer, when its note opens.
+  Statistics gains WRITING SESSIONS after the chart: this week's count, time and words as an ink
+  `DotLine`, the best pace in caption, then the last five, each its note's title in body over a
+  small-caps `DotLine` (Today 09:30 · 25 min · 312 words · 12 a minute · Goal met); before any, a
+  caption saying where sessions start.
 
 ## 7. Motion
 

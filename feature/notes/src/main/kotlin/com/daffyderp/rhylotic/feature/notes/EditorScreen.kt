@@ -479,6 +479,9 @@ fun EditorContent(
     initialSketch: com.daffyderp.rhylotic.core.model.Sketch? = null,
     /** For previews/screenshots: long sentences marked (Writing tools). */
     initialLongSentences: Boolean = false,
+    /** For previews/screenshots: a writing session under way (in place of this phone's), or its summary. */
+    initialSession: com.daffyderp.rhylotic.core.model.WritingSession? = null,
+    initialSessionDone: com.daffyderp.rhylotic.core.model.WritingSession.Record? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -894,6 +897,27 @@ fun EditorContent(
         }
         countedWords = words
     }
+    // ---- A writing session (More → Writing session…): kept on the phone, so it outlives leaving the app.
+    val sessionNow by remember { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.current(appContext) }.collectAsState()
+    val session = initialSession ?: sessionNow
+    val sessionHere = session?.takeIf { it.noteId == state.note?.id && !state.isLocked }
+    var sessionSlip by remember { mutableStateOf(false) }
+    /** The summary of the session just ended (encoded, so it survives a rotation). */
+    var sessionDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialSessionDone?.encode()) }
+    val sessionScope = rememberCoroutineScope()
+    SessionEffects(session.takeIf { initialSession == null }, state.note?.id?.takeIf { !state.isLocked }, metaWords) { r -> sessionDone = r.encode() }
+    /** Starts or ends the session with the note's words counted now (off the main thread), not at the last pause. */
+    fun withWordsNow(then: (Int) -> Unit) {
+        val text = field.text
+        sessionScope.launch { then(kotlinx.coroutines.withContext(Dispatchers.Default) { Markdown.wordCount(text) }) }
+    }
+    fun startSession(minutes: Int?, target: Int?) {
+        val note = state.note ?: return
+        withWordsNow { w ->
+            com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.start(appContext, com.daffyderp.rhylotic.core.model.WritingSession(note.id, state.title, minutes, target, w, System.currentTimeMillis()))
+        }
+    }
+    fun endSession() = withWordsNow { w -> com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.end(appContext, w)?.let { sessionDone = it.encode() } }
     // The editor's own width decides where research goes: beside the column from 840 dp (a tablet,
     // or a wide window), else a sheet over it. (Not indented further, to keep the scaffold's history readable.)
     androidx.compose.foundation.layout.BoxWithConstraints(
@@ -968,6 +992,8 @@ fun EditorContent(
                             if (canResearch) RhyMenuItem(if (showResearch) "Hide research" else "Research", onClick = { menu = false; researchOpen = !showResearch })
                             if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
                             RhyMenuItem("Writing tools", onClick = { menu = false; toolsOpen = true })
+                            if (sessionHere != null) RhyMenuItem("End writing session", onClick = { menu = false; endSession() })
+                            else if (!state.isLocked) RhyMenuItem("Writing session…", onClick = { menu = false; sessionDone = null; sessionSlip = true })
                             if (state.formatted) RhyMenuItem("Drop cap", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
                                 onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
                             ) else {
@@ -1060,6 +1086,13 @@ fun EditorContent(
                         if (r != null) askToNotify()
                     },
                 )
+            }
+            if (sessionSlip && state.note != null && !state.lockedClosed) SessionSlip(
+                onCancel = { sessionSlip = false; liveView.value?.requestFocus() },
+                onStart = { m, w -> sessionSlip = false; startSession(m, w); liveView.value?.requestFocus() },
+            )
+            sessionDone?.let { com.daffyderp.rhylotic.core.model.WritingSession.Record.decode(it) }?.let { r ->
+                SessionSummary(r, onDone = { sessionDone = null }, onAnother = { sessionDone = null; sessionSlip = true })
             }
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
                 query = query, matches = shownCount, current = current.coerceAtMost((shownCount - 1).coerceAtLeast(0)), searching = !sameSearch || result.text != field.text,
@@ -1268,6 +1301,14 @@ fun EditorContent(
                     // The goal is read from the front matter as you type; the words are the count taken when typing pauses.
                     remember(field.text) { com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text) }
                         ?.let { GoalLine(com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords), onEdit = { goalDialog = true }) }
+                    sessionHere?.let { s ->
+                        SessionLine(
+                            s, metaWords,
+                            onPause = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.pause(appContext) },
+                            onResume = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.resume(appContext) },
+                            onEnd = ::endSession,
+                        )
+                    }
                     // The reminder, read from the front matter alone (never the whole note per keystroke).
                     val frontMatter = com.daffyderp.rhylotic.core.model.Markdown.frontMatterBlock(field.text)
                     remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.NoteReminders.read(frontMatter + "\n") }

@@ -37,13 +37,14 @@ class WritingMenuUiTest {
 
     /** The menu's rows, top to bottom. */
     private fun rows(): List<String> = compose.onAllNodes(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup()))
-        .fetchSemanticsNodes().sortedBy { it.boundsInWindow.top }
+        // By where each row sits in the menu (not its clipped bounds: a long menu scrolls).
+        .fetchSemanticsNodes().sortedBy { it.positionInWindow.y }
         .map { it.config[SemanticsProperties.Text].joinToString() }
 
     @Test fun theWritingToolsComeFirst() {
         open()
         val r = rows()
-        assertEquals(listOf("Find and replace", "Outline", "Word goal…", "Focus mode", "Typewriter scrolling", "Full screen", "Version history"), r.take(7))
+        assertEquals(listOf("Find and replace", "Outline", "Word goal…", "Writing tools", "Writing session…", "Focus mode", "Typewriter scrolling", "Full screen", "Version history"), r.take(9))
         assertTrue("housekeeping after the tools: $r", maxOf(r.indexOf("Pin to top"), r.indexOf("Unpin")) > r.indexOf("Copy link to this paragraph") && r.last() == "Move to trash")
     }
 
