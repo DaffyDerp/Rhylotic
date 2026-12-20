@@ -73,6 +73,10 @@ object SampleData {
     )
     val recent = list.copy(recentSearches = listOf("foxglove", "frost dates", "letters", "#garden moss"))
     val scoped = list.copy(query = "foxglove", folderId = "f1", recentSearches = emptyList())
+    /** Search opened with saved searches above the recent ones. */
+    val searchSaved = list.copy(savedSearches = listOf("#chapter-3 has:task", "in:\"Novel drafts\" -draft", "has:comment"), recentSearches = listOf("ferry", "tide tables"))
+    /** A search with operators: each shows as a removable chip; this one is saved. */
+    val searchOperators = list.copy(query = "ferry #chapter-3 has:task after:2026-12-01", savedSearches = listOf("ferry #chapter-3 has:task after:2026-12-01"))
     val listLoading = NotesListState(loading = true)
     val listEmpty = NotesListState(loading = false)
     val searchNoResults = NotesListState(loading = false, query = "lavender", totalNotes = notes.size)

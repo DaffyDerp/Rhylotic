@@ -38,12 +38,19 @@ data class NotesListState(
     /** When set, the list shows notes with this tag from every folder. */
     val tagFilter: String? = null,
     val recentSearches: List<String> = emptyList(),
+    /** Searches kept on purpose, shown above the recent ones. */
+    val savedSearches: List<String> = emptyList(),
     /** True when the search is narrowed to the current folder or tag. */
     val searchHere: Boolean = false,
 ) {
     /** What "here" means for search, or null at the top level. */
     val scopeLabel: String? get() = tagFilter?.let { "#$it" } ?: currentFolder?.name
-    val searchTerms: List<String> get() = com.daffyderp.rhylotic.core.data.SearchQuery.terms(query)
+    /** The search with its operators read (tag:, folder:, has:…). */
+    val parsedSearch: com.daffyderp.rhylotic.core.data.ParsedSearch get() = com.daffyderp.rhylotic.core.data.SearchOperators.parse(query)
+    /** The words to highlight: the free text and title words, not the operators. */
+    val searchTerms: List<String> get() = parsedSearch.let { p -> com.daffyderp.rhylotic.core.data.SearchQuery.terms((listOf(p.text) + p.titleWords).joinToString(" ")) }
+    /** True when this exact search (any case) is already saved. */
+    val searchSaved: Boolean get() = savedSearches.any { it.equals(query.trim(), ignoreCase = true) }
     val currentFolder: Folder? get() = folders.firstOrNull { it.id == folderId }
     val childFolders: List<Folder> get() = folders.filter { it.parentId == folderId }
     val searching: Boolean get() = query.isNotBlank()
@@ -83,11 +90,12 @@ class NotesListViewModel(
     val state: StateFlow<NotesListState> = combine(
         combine(notes.folderList, sort, notes.activeCount) { folders, s, count -> Triple(folders, s, count) },
         combine(query, folderId, tagFilter) { q, f, t -> Triple(q, f, t) },
-        combine(notes.tagCounts, settings.recentSearches, searchHere) { tags, recent, here -> Triple(tags, recent, here) },
-    ) { (folders, s, count), (q, f, t), (tags, recent, here) ->
+        combine(notes.tagCounts, combine(settings.recentSearches, settings.savedSearches) { r, sv -> r to sv }, searchHere) { tags, recent, here -> Triple(tags, recent, here) },
+    ) { (folders, s, count), (q, f, t), (tags, searches, here) ->
+        val (recent, saved) = searches
         NotesListState(
             loading = false, folders = folders, folderId = f, query = q, sort = s, totalNotes = count,
-            tags = tags, tagFilter = t, recentSearches = recent, searchHere = here && (f != null || t != null),
+            tags = tags, tagFilter = t, recentSearches = recent, savedSearches = saved, searchHere = here && (f != null || t != null),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesListState())
 
@@ -97,6 +105,10 @@ class NotesListViewModel(
     fun setSearchHere(here: Boolean) { searchHere.value = here }
     fun rememberSearch() = viewModelScope.launch { settings.addRecentSearch(query.value) }
     fun clearRecentSearches() = viewModelScope.launch { settings.clearRecentSearches() }
+    fun saveSearch() = viewModelScope.launch { settings.addSavedSearch(query.value) }
+    fun removeSavedSearch(q: String) = viewModelScope.launch { settings.removeSavedSearch(q) }
+    /** Takes the operator at [index] out of the search, leaving the rest as typed. */
+    fun removeOperator(index: Int) { query.value = com.daffyderp.rhylotic.core.data.SearchOperators.parse(query.value).without(query.value, index) }
 
     private fun scopeFor(here: Boolean, folder: String?, tag: String?, folders: List<Folder>): SearchScope = when {
         !here -> SearchScope.Everywhere

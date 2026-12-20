@@ -87,6 +87,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -157,6 +158,9 @@ data class NotesListActions(
     /** Called when a search was useful (a result opened, or Search pressed): it joins the recent list. */
     val onRememberSearch: () -> Unit = {},
     val onClearRecentSearches: () -> Unit = {},
+    val onSaveSearch: () -> Unit = {},
+    val onRemoveSavedSearch: (String) -> Unit = {},
+    val onRemoveOperator: (Int) -> Unit = {},
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -247,6 +251,9 @@ fun NotesListScreen(
             onSearchHere = vm::setSearchHere,
             onRememberSearch = { vm.rememberSearch() },
             onClearRecentSearches = { vm.clearRecentSearches() },
+            onSaveSearch = { vm.saveSearch() },
+            onRemoveSavedSearch = { vm.removeSavedSearch(it) },
+            onRemoveOperator = { vm.removeOperator(it) },
         )
     }
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
@@ -270,6 +277,8 @@ fun NotesListContent(
     actions: NotesListActions,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     initialSearchOpen: Boolean = false,
+    /** Opens the search tips at first (screenshots). */
+    initialTipsOpen: Boolean = false,
     initialTagSheetOpen: Boolean = false,
     /** The open folder's collection, if it is one. */
     folderCollection: com.daffyderp.rhylotic.core.model.NoteCollection? = null,
@@ -423,7 +432,7 @@ fun NotesListContent(
             AnimatedVisibility(searchOpen) {
                 Column {
                     SearchField(state.query, actions.onQuery, onSubmit = actions.onRememberSearch)
-                    SearchExtras(state, actions)
+                    SearchExtras(state, actions, initialTipsOpen)
                 }
             }
             if (!searchOpen && state.folderId == null && state.tagFilter == null && !state.loading) banner(state.totalNotes)
@@ -600,13 +609,34 @@ private fun BlankPage(trashCount: Int?, onOpenTrash: () -> Unit) {
     }
 }
 
-/** Under the search field: recent searches when it's empty, and where to look once typing. */
+/**
+ * Under the search field. Empty: saved searches, then recent ones, then a way to learn the
+ * operators. Typing: what the operators narrow it to (each removable), Save, and where to look.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
+private fun SearchExtras(state: NotesListState, actions: NotesListActions, initialTipsOpen: Boolean = false) {
     val s = Rhy.spacing
-    when {
-        state.query.isBlank() && state.recentSearches.isNotEmpty() -> Column(Modifier.padding(horizontal = s.gutter)) {
+    var tipsOpen by rememberSaveable { mutableStateOf(initialTipsOpen) }
+    if (state.query.isBlank()) Column(Modifier.padding(horizontal = s.gutter)) {
+        if (state.savedSearches.isNotEmpty()) {
+            Text("SAVED", style = Rhy.type.overline, color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.sm, bottom = s.xs))
+            state.savedSearches.forEach { q ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Search for $q") { actions.onQuery(q) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(RhyIcons.Star, contentDescription = null, tint = Rhy.palette.gilt, modifier = Modifier.size(18.dp))
+                        Text(q, style = Rhy.type.reading.copy(fontSize = 16.sp, lineHeight = 22.sp), color = Rhy.palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.md))
+                    }
+                    IconButton(onClick = { actions.onRemoveSavedSearch(q) }) {
+                        Icon(RhyIcons.Close, contentDescription = "Remove saved search $q", tint = Rhy.palette.inkSoft, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        if (state.recentSearches.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("RECENT", style = Rhy.type.overline, color = Rhy.palette.inkSoft, modifier = Modifier.weight(1f))
                 RhyTextButton(onClick = actions.onClearRecentSearches, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
@@ -618,25 +648,80 @@ private fun SearchExtras(state: NotesListState, actions: NotesListActions) {
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Search again for $q") { actions.onQuery(q) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(RhyIcons.History, contentDescription = null, tint = Rhy.palette.inkFaint, modifier = Modifier.size(18.dp))
+                        Icon(RhyIcons.History, contentDescription = null, tint = Rhy.palette.inkFaint, modifier = Modifier.size(18.dp)) // faint-ok: decorative glyph beside readable text
                         Text(q, style = Rhy.type.caption.copy(fontSize = 16.sp, lineHeight = 22.sp), color = Rhy.palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.md))
                     }
                 }
             }
         }
-        state.query.isNotBlank() && state.scopeLabel != null -> Row(
-            horizontalArrangement = Arrangement.spacedBy(s.sm),
-            modifier = Modifier.padding(horizontal = s.gutter),
-        ) {
-            RhyChip(selected = !state.searchHere, onClick = { actions.onSearchHere(false) }, label = { Text("Everywhere") }, modifier = Modifier.heightIn(min = 48.dp))
-            RhyChip(
-                selected = state.searchHere, onClick = { actions.onSearchHere(true) },
-                label = { Text(if (state.tagFilter != null) "Only ${state.scopeLabel}" else "In ${state.scopeLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp),
-)
+        SearchTips(open = tipsOpen, onToggle = { tipsOpen = !tipsOpen }, onUse = { actions.onQuery(it) })
+    } else Column(Modifier.padding(horizontal = s.gutter), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+        val parsed = state.parsedSearch
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            parsed.operators.forEachIndexed { i, op ->
+                RhyChip(
+                    selected = true, onClick = { actions.onRemoveOperator(i) },
+                    label = { Text(op.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = { Icon(RhyIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 240.dp).semantics { onClick(label = "Remove ${op.label}") { actions.onRemoveOperator(i); true } },
+                )
+            }
+            if (state.scopeLabel != null) {
+                RhyChip(selected = !state.searchHere, onClick = { actions.onSearchHere(false) }, label = { Text("Everywhere") }, modifier = Modifier.heightIn(min = 48.dp))
+                RhyChip(
+                    selected = state.searchHere, onClick = { actions.onSearchHere(true) },
+                    label = { Text(if (state.tagFilter != null) "Only ${state.scopeLabel}" else "In ${state.scopeLabel}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp),
+                )
+            }
+            RhyTextButton(
+                onClick = { if (state.searchSaved) actions.onRemoveSavedSearch(state.query.trim()) else actions.onSaveSearch() },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(if (state.searchSaved) RhyIcons.StarFilled else RhyIcons.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(if (state.searchSaved) "Saved" else "Save search", modifier = Modifier.padding(start = s.xs))
+            }
         }
     }
 }
+
+/** What can be typed in search, each line tappable to start with it. Opens in place, no dialog. */
+@Composable
+private fun SearchTips(open: Boolean, onToggle: () -> Unit, onUse: (String) -> Unit) {
+    val s = Rhy.spacing
+    RhyTextButton(onClick = onToggle, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(if (open) "Hide search tips" else "Search tips")
+    }
+    if (open) Column(Modifier.padding(bottom = s.md)) {
+        // Examples in one fixed column so the meanings line up; at large text sizes the two stack.
+        val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+        SEARCH_TIPS.forEach { (example, meaning) ->
+            val row = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Search with $example") { onUse(example) }.padding(vertical = if (stacked) s.sm else s.xs)
+            val exampleText = @Composable { m: Modifier -> Text(example, style = Rhy.type.mono.copy(fontSize = 14.sp), color = Rhy.palette.ink, maxLines = 1, modifier = m) }
+            val meaningText = @Composable { m: Modifier -> Text(meaning, style = Rhy.type.caption.copy(fontSize = 14.sp, lineHeight = 19.sp), color = Rhy.palette.inkSoft, modifier = m) }
+            if (stacked) Column(row, verticalArrangement = Arrangement.Center) { exampleText(Modifier); meaningText(Modifier) }
+            else Row(row, verticalAlignment = Alignment.CenterVertically) {
+                exampleText(Modifier.width(TIP_EXAMPLE_WIDTH).padding(end = s.md))
+                meaningText(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Fits the longest example (16 characters of 14 sp Plex Mono) plus the gap before the meaning. */
+private val TIP_EXAMPLE_WIDTH = 156.dp
+
+/** Example and meaning; the examples are real searches (tapping one runs it), at most 16 characters. */
+internal val SEARCH_TIPS = listOf(
+    "#novel" to "Notes with the tag, or one under it",
+    "in:Letters" to "In that folder or one inside it (quote names with spaces)",
+    "title:chapter" to "The word is in the title",
+    "ferry -storm" to "Ferry, but not storm",
+    "\"night ferry\"" to "The words together, in that order",
+    "has:task" to "Notes with open tasks (also done, image, link, comment)",
+    "is:pinned" to "Pinned notes (also locked)",
+    "after:2026-12-01" to "Edited since a day (also before:, on:, today, yesterday)",
+)
 
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () -> Unit = {}) {
