@@ -28,3 +28,13 @@ fun ComposeTestRule.clearNote() {
 }
 
 fun ComposeTestRule.noteText(): String = liveEditor().text.toString()
+
+/** Find works off the main thread a moment after typing pauses: waits until [text] is on screen. */
+fun ComposeTestRule.waitForText(text: String, substring: Boolean = false, timeoutMs: Long = 5_000) {
+    waitUntil(timeoutMs) { onAllNodes(androidx.compose.ui.test.hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** Waits until the note's text is [expected] (Replace all works off the main thread). */
+fun ComposeTestRule.waitForNoteText(expected: String, timeoutMs: Long = 5_000) {
+    waitUntil(timeoutMs) { liveEditor().text.toString() == expected }
+}

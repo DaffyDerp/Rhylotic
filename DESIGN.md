@@ -290,11 +290,15 @@ All live in `core:designsystem` and are the only versions used.
   and All as quiet buttons, and Match case, Whole words and Regex as ink-dot chips; a bad pattern
   says so in danger under them.
 - **Version history:** a sheet listing saved versions newest first with their time and a one-line
-  summary in small caps of how they differ from now by paragraph ("2 changed · 1 cut since", or
-  "Same as now"). Compare shows the version against now paragraph by paragraph: words that are
-  new since then underlined in the accent on an accent wash, words cut since struck through in
-  `danger` on a danger wash; each changed paragraph has its own Restore, and Restore this version
-  takes the whole text back; either is one undo step.
+  summary in small caps of how they differ from now by paragraph ("2 paragraphs changed · 1 cut",
+  "1 paragraph added", or "Same as now"). Compare shows the version against now paragraph by
+  paragraph, pairing a paragraph with the one it became only when their words are still at least
+  40% alike (otherwise it is cut and the other written): words that are new since then underlined
+  in `forest` on a forest wash, words cut since struck through in `danger` on a danger wash (both
+  4.5:1 on their wash). Its header is a short date ("Dec 18, 5:20 PM"; from another year the time
+  moves under it) with the back arrow by its first line; the list's foot fades while more lies
+  below. Each changed paragraph has its own Restore, and Restore this version takes the whole text
+  back; either is one undo step.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
   margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
   is written in an in-window slip (not a dialog) under the selection; resolved comments fold away

@@ -387,8 +387,39 @@ fun EditorContent(
     }
     var findOptions by remember { mutableStateOf(com.daffyderp.rhylotic.core.model.TextFind.Options()) }
     var replacement by remember { mutableStateOf("") }
-    val findError = if (findOptions.regex) com.daffyderp.rhylotic.core.model.TextFind.regexError(query) else null
-    val matches = remember(field.text, query, findOpen, findOptions) { if (findOpen) com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, query, findOptions) else emptyList() }
+    // Matches are worked out off the main thread, a moment after typing pauses, within a time
+    // budget: a long note or a runaway pattern like (a+)+b never holds up the keyboard.
+    // (Previews and screenshots work them out at once, so they show the matches.)
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    var found by remember { mutableStateOf(FindResult()) }
+    /** Once the next result is in, jump to the match nearest this position (a new query, a replace). */
+    var jumpFrom by remember { mutableStateOf<Int?>(null) }
+    val result = if (!inspecting) found else remember(field.text, query, findOpen, findOptions) {
+        FindResult(field.text, query, findOptions, if (findOpen && query.isNotEmpty()) com.daffyderp.rhylotic.core.model.TextFind.find(field.text, query, findOptions) else com.daffyderp.rhylotic.core.model.TextFind.Found(emptyList()))
+    }
+    LaunchedEffect(field.text, query, findOpen, findOptions) {
+        if (inspecting) return@LaunchedEffect
+        val text = field.text; val q = query; val o = findOptions
+        if (!findOpen || q.isEmpty()) { found = FindResult(text, q, o); return@LaunchedEffect }
+        kotlinx.coroutines.delay(FIND_DEBOUNCE_MS)
+        val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.daffyderp.rhylotic.core.model.TextFind.find(text, q, o) }
+        found = FindResult(text, q, o, f)
+        jumpFrom?.let { from ->
+            jumpFrom = null
+            current = com.daffyderp.rhylotic.core.model.TextFind.nearest(f.matches, from)
+            scrollTo = f.matches.getOrNull(current)
+        }
+    }
+    // Only matches found in this very text are marked; until the next result is in, the count
+    // stays as it was (rather than flashing "No matches" at every keystroke).
+    val sameSearch = findOpen && result.query == query && result.options == findOptions
+    val matches = if (sameSearch && result.text == field.text) result.found.matches else emptyList()
+    val shownCount = if (findOpen) result.found.matches.size else 0
+    var replaceError by remember { mutableStateOf<String?>(null) }
+    val findScope = rememberCoroutineScope()
+    LaunchedEffect(query, findOptions) { replaceError = null }
+    val findError = (if (findOptions.regex) com.daffyderp.rhylotic.core.model.TextFind.regexError(query) else null)
+        ?: result.found.error?.takeIf { sameSearch } ?: replaceError
     fun showMatch(i: Int) {
         if (matches.isEmpty()) return
         current = ((i % matches.size) + matches.size) % matches.size
@@ -472,11 +503,15 @@ fun EditorContent(
     // Words written today and the streak, counted when typing pauses (a long note isn't recounted per keystroke).
     val stats = remember { com.daffyderp.rhylotic.feature.notes.editor.WritingStats.load(appContext) }
     var countedWords by remember(state.note?.id) { mutableStateOf<Int?>(null) }
+    /** The meta line's word count: counted once as the note opens, then when typing pauses (off the main thread). */
+    var metaWords by remember(state.note?.id) { mutableStateOf(Markdown.wordCount(state.body)) }
     var statsLine by remember { mutableStateOf(stats.line(java.time.LocalDate.now())) }
     LaunchedEffect(field.text, state.note?.id) {
-        if (state.note == null || state.isLocked) return@LaunchedEffect
+        if (state.note == null) return@LaunchedEffect
         kotlinx.coroutines.delay(if (countedWords == null) 0 else 1_500)
         val words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Markdown.wordCount(field.text) }
+        metaWords = words
+        if (state.isLocked) return@LaunchedEffect
         countedWords?.let { before ->
             val today = java.time.LocalDate.now()
             if (words != before) { stats.record(before, words, today); com.daffyderp.rhylotic.feature.notes.editor.WritingStats.save(appContext, stats) }
@@ -591,8 +626,8 @@ fun EditorContent(
                 CommentSlip(c.quote, initial = c.body, onCancel = { commentEditing = null }, onSave = { body -> actions.onEditComment(c.id, body); commentEditing = null })
             }
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
-                query = query, matches = matches.size, current = current,
-                onQuery = { q -> query = q; val m = com.daffyderp.rhylotic.core.model.TextFind.matches(field.text, q, findOptions); current = com.daffyderp.rhylotic.core.model.TextFind.nearest(m, field.selection.start); scrollTo = m.getOrNull(current) },
+                query = query, matches = shownCount, current = current.coerceAtMost((shownCount - 1).coerceAtLeast(0)), searching = !sameSearch || result.text != field.text,
+                onQuery = { q -> query = q; jumpFrom = field.selection.start },
                 onPrevious = { showMatch(current - 1) }, onNext = { showMatch(current + 1) },
                 onClose = { findOpen = false; query = "" },
                 options = findOptions,
@@ -600,15 +635,26 @@ fun EditorContent(
                 replacement = replacement,
                 onReplacement = { replacement = it },
                 onReplace = {
-                    com.daffyderp.rhylotic.core.model.TextFind.replaceOne(field.text, query, replacement, findOptions, current.coerceAtMost(matches.size - 1))?.let { (t, at) ->
-                        applyEdit(Edit(t, at, at))
-                        val next = com.daffyderp.rhylotic.core.model.TextFind.matches(t, query, findOptions)
-                        current = com.daffyderp.rhylotic.core.model.TextFind.nearest(next, at)
+                    // The match is already known: replace it, and find again (off the main thread) from there.
+                    matches.getOrNull(current.coerceAtMost(matches.size - 1))?.let { m ->
+                        com.daffyderp.rhylotic.core.model.TextFind.replaceAt(field.text, m, query, replacement, findOptions)?.let { (t, at) ->
+                            applyEdit(Edit(t, at, at))
+                            jumpFrom = at
+                        }
                     }
                 },
                 onReplaceAll = {
-                    val (t, n) = com.daffyderp.rhylotic.core.model.TextFind.replaceAll(field.text, query, replacement, findOptions)
-                    if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
+                    val text = field.text; val q = query; val o = findOptions; val with = replacement
+                    findScope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            try { com.daffyderp.rhylotic.core.model.TextFind.replaceAll(text, q, with, o, deadline = System.nanoTime() + REPLACE_BUDGET_MS * 1_000_000) }
+                            catch (e: com.daffyderp.rhylotic.core.model.TextFind.TooSlow) { replaceError = e.message; null }
+                        } ?: return@launch
+                        // Typing went on meanwhile: this replacement no longer fits the text.
+                        if (field.text != text) return@launch
+                        val (t, n) = r
+                        if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
+                    }
                 },
                 error = findError,
                 initiallyExpanded = initialReplaceOpen,
@@ -663,7 +709,7 @@ fun EditorContent(
                         Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
                     }
                     MetaLine(
-                        metaParts(state.note?.updatedAt, state.body, state.saved),
+                        metaParts(state.note?.updatedAt, metaWords, state.saved),
                         style = Rhy.type.meta,
                         color = Rhy.palette.inkSoft,
                         modifier = Modifier.padding(top = s.sm, bottom = s.md),
@@ -950,8 +996,11 @@ private fun MetaLine(parts: List<String>, style: androidx.compose.ui.text.TextSt
     }
 }
 
-internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
-    val words = Markdown.wordCount(body)
+internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> =
+    metaParts(updatedAt, Markdown.wordCount(body), saved, now)
+
+/** The meta line's parts for a note of [words] words (counted elsewhere, so not on every keystroke). */
+internal fun metaParts(updatedAt: Long?, words: Int, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
         val r = relativeTime(updatedAt, now)
@@ -967,6 +1016,17 @@ internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long
     return parts.map { it.replace(' ', NBSP) }
 }
 
+/** Matches of [query] under [options] in [text] (the text they were found in, to tell when they are stale). */
+private data class FindResult(
+    val text: String = "", val query: String = "", val options: com.daffyderp.rhylotic.core.model.TextFind.Options = com.daffyderp.rhylotic.core.model.TextFind.Options(),
+    val found: com.daffyderp.rhylotic.core.model.TextFind.Found = com.daffyderp.rhylotic.core.model.TextFind.Found(emptyList()),
+)
+
+/** Find waits this long after the last keystroke before searching again. */
+private const val FIND_DEBOUNCE_MS = 120L
+/** Replace all may work this long on a pattern before giving up ("Pattern too slow"). */
+private const val REPLACE_BUDGET_MS = 2_000L
+
 /** Find in note: the query, where you are among the matches, previous, next and close. */
 @Composable
 internal fun FindBar(
@@ -979,6 +1039,8 @@ internal fun FindBar(
     onReplaceAll: () -> Unit = {},
     error: String? = null,
     initiallyExpanded: Boolean = false,
+    /** A search is under way: the count shown is the last one, and "No matches" waits for the answer. */
+    searching: Boolean = false,
 ) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -1004,8 +1066,8 @@ internal fun FindBar(
                 decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
             )
             Text(
-                when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> "No matches"; else -> "${current + 1} of $matches" },
-                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0) pal.danger else pal.inkSoft,
+                when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> if (searching) "" else "No matches"; else -> "${current + 1} of $matches" },
+                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0 && !searching) pal.danger else pal.inkSoft,
                 modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
             )
             IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }

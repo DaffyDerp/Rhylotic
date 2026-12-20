@@ -31,7 +31,7 @@ class VersionHistoryUiTest {
 
     @Test fun listShowsHowFarEachVersionIsFromNow() {
         compose.setContent { RhyloticTheme { VersionHistoryPanel(listOf(version), "The first paragraph, edited.\n\nThe third stays.", {}, {}) } }
-        compose.onNodeWithText("1 changed · 1 cut since").assertExists()
+        compose.onNodeWithText("1\u00A0paragraph changed\u00A0· 1\u00A0cut").assertExists()
     }
 
     @Test fun putOneParagraphBackThenTheRest() {
@@ -48,7 +48,7 @@ class VersionHistoryUiTest {
         compose.onNodeWithText("Put this paragraph back").performClick()
         compose.waitForIdle()
         assertEquals(then, now)
-        compose.onNodeWithText("Same as now").assertExists()
+        compose.onNodeWithText("Same as now", substring = true).assertExists() // after the time, for a version from another year
         assertEquals(0, compose.onAllNodesWithText("Restore the whole version").fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("All versions").performClick()
         compose.onNodeWithText("Same as now").assertExists()
@@ -60,5 +60,17 @@ class VersionHistoryUiTest {
         compose.setContent { RhyloticTheme { VersionHistoryPanel(listOf(version), "Something else entirely.", onRestoreWhole = { whole = it }, onRestoreParagraph = {}, initiallyOpen = 7) } }
         compose.onNodeWithText("Restore the whole version").performClick()
         assertEquals(version, whole)
+    }
+
+    /** The screenshot's sample: the storm is a cut paragraph (not "changed" into the ferry), and goes back where it was. */
+    @Test fun theSamplePairsParagraphsByLikeness() {
+        var now by mutableStateOf(SampleWriting.chapterNow)
+        compose.setContent { RhyloticTheme { VersionHistoryPanel(SampleWriting.versions, now, {}, onRestoreParagraph = { now = it.text }, initiallyOpen = 2) } }
+        compose.onNodeWithText("2\u00A0paragraphs changed\u00A0· 1\u00A0added\u00A0· 1\u00A0cut", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Only in this version: The storm reached the island before dark.").assertExists()
+        compose.onNodeWithText("Put it back").performClick()
+        compose.waitForIdle()
+        val paras = SampleWriting.chapterNow.split("\n\n")
+        assertEquals(listOf(paras[0], "The storm reached the island before dark.", paras[1], paras[2]).joinToString("\n\n"), now)
     }
 }

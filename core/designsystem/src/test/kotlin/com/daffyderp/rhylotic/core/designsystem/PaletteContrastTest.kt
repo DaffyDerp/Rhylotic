@@ -53,6 +53,26 @@ class PaletteContrastTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** Version compare: cut words are danger on a danger wash, words written since forest on a forest wash. */
+    @Test fun versionCompareMarksReadOnTheirWashes() {
+        val failures = mutableListOf<String>()
+        for (p in AllPalettes) {
+            check(p, "danger", p.danger, "dangerWash", p.dangerWash, Contrast.TEXT, failures)
+            check(p, "forest", p.forest, "forestWash", p.forestWash, Contrast.TEXT, failures)
+            // And the two must not read as one colour: hues well apart (Paper's accent and danger, both reds, are 9° apart).
+            val apart = kotlin.math.abs(hue(p.danger) - hue(p.forest)).let { minOf(it, 360f - it) }
+            if (apart < 45f) failures += "${p.name}: danger and forest hues only ${apart.toInt()}° apart"
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun hue(c: Color): Float {
+        val mx = maxOf(c.red, c.green, c.blue); val mn = minOf(c.red, c.green, c.blue); val d = mx - mn
+        if (d == 0f) return 0f
+        val h = when (mx) { c.red -> ((c.green - c.blue) / d) % 6f; c.green -> (c.blue - c.red) / d + 2f; else -> (c.red - c.green) / d + 4f } * 60f
+        return if (h < 0) h + 360f else h
+    }
+
     @Test fun contrastMathsMatchesWcag() {
         assertEquals(21.0, Contrast.ratio(Color.Black, Color.White), 0.01)
         assertEquals(1.0, Contrast.ratio(Color(0xFF777777), Color(0xFF777777)), 0.0001)

@@ -16,6 +16,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyFeatures
 import com.daffyderp.rhylotic.core.designsystem.RhyFonts
@@ -26,7 +32,8 @@ import com.daffyderp.rhylotic.core.designsystem.RhyFonts
  * font the person chose.
  *
  * [historyKey] names the note: its undo history is loaded from [loadHistory] when it changes and
- * handed to [saveHistory] when the editor leaves, so undo survives closing the app.
+ * handed to [saveHistory] (on a background thread) when the app is stopped and when the editor
+ * leaves, so undo survives closing the app, even by swiping it away.
  */
 @Composable
 fun LiveMarkdownEditor(
@@ -120,7 +127,7 @@ fun LiveMarkdownEditor(
             if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
             v.focusMode = focusMode
             v.typewriter = typewriter
-            val cur = v.text.toString()
+            val cur = v.textString()
             // Changes made outside the view (toolbar commands, templates, find and replace) arrive
             // as a new value: apply them as a minimal replacement so they are one undo step.
             if (cur != value.text) v.replaceWith(value.text, value.selection.start, value.selection.end)
@@ -134,14 +141,33 @@ fun LiveMarkdownEditor(
     )
     LaunchedEffect(historyKey) {
         val k = historyKey ?: return@LaunchedEffect
-        holder[0]?.let { v -> v.history = loadHistory(k, v.text.toString()) }
+        holder[0]?.let { v -> v.history = loadHistory(k, v.textString()) }
     }
+    val latestKey = rememberUpdatedState(historyKey)
+    /**
+     * Hands a copy of the history, with the text it belongs to, to [saveHistory] off the main
+     * thread. Only when that text is the value the screen has (and so the body it saves): history
+     * saved against any other text would be thrown away on load.
+     */
+    fun persistHistory(k: String) {
+        val v = holder[0] ?: return
+        val text = v.textString()
+        if (text != latestValue.value.text) return
+        val history = v.history.copy()
+        val save = latestSave.value
+        HistoryWrites.scope.launch { save(k, history, text) }
+    }
+    // Swiping the app away from recents kills it without disposing anything: ON_STOP is the last
+    // sure moment, and the screen saves the body then too, so the two always match.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { latestKey.value?.let(::persistHistory) }
     DisposableEffect(historyKey) {
-        onDispose {
-            val k = historyKey ?: return@onDispose
-            holder[0]?.let { v -> latestSave.value(k, v.history, v.text.toString()) }
-        }
+        onDispose { historyKey?.let(::persistHistory) }
     }
+}
+
+/** Undo histories are written one at a time, in order, off the main thread, and outlive the screen that asked. */
+internal object HistoryWrites {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 }
 
 /** Builds the editor's theme from the current Rhylotic palette, reading style and font choice. */

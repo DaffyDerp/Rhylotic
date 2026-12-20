@@ -83,6 +83,9 @@ class UndoHistory(
 
     fun clear() { undo.clear(); redo.clear() }
 
+    /** An independent copy (steps are immutable), to save on another thread while typing goes on. */
+    fun copy(): UndoHistory = UndoHistory(limit, mergeWindowMs, maxStoredChars).also { it.undo.addAll(undo); it.redo.addAll(redo) }
+
     /** Stops the next edit from merging into the last step (e.g. after the cursor moved). */
     fun seal() { undo.lastOrNull()?.let { undo.removeLast(); undo.addLast(it.copy(at = Long.MIN_VALUE / 2)) } }
 
