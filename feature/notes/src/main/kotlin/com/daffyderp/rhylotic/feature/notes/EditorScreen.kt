@@ -403,6 +403,8 @@ fun EditorContent(
     // (Previews and screenshots work them out at once, so they show the matches.)
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     var found by remember { mutableStateOf(FindResult()) }
+    /** The highlights carried through edits since the last result, and the text and search they are for. */
+    var carried by remember { mutableStateOf<CarriedMarks?>(null) }
     /** Once the next result is in, jump to the match nearest this position (a new query, a replace). */
     var jumpFrom by remember { mutableStateOf<Int?>(null) }
     val result = if (!inspecting) found else remember(field.text, query, findOpen, findOptions) {
@@ -422,9 +424,18 @@ fun EditorContent(
         }
     }
     // Only matches found in this very text are marked; until the next result is in, the count
-    // stays as it was (rather than flashing "No matches" at every keystroke).
+    // stays as it was (rather than flashing "No matches" at every keystroke), and the last result's
+    // highlights are carried through the edits made since (moved by them, those an edit touched
+    // dropped), so they don't blink off at every keystroke.
     val sameSearch = findOpen && result.query == query && result.options == findOptions
-    val matches = if (sameSearch && result.text == field.text) result.found.matches else emptyList()
+    /** The highlights for [text] under the current search: the result's own, or those carried to it. Reads state, so edit callbacks see the latest. */
+    fun marksFor(text: String): List<IntRange> {
+        val r = if (inspecting) result else found
+        if (!findOpen || r.query != query || r.options != findOptions) return emptyList()
+        if (r.text == text) return r.found.matches
+        return carried?.takeIf { it.text == text && it.query == query && it.options == findOptions }?.ranges ?: emptyList()
+    }
+    val matches = if (sameSearch) marksFor(field.text) else emptyList()
     val shownCount = if (findOpen) result.found.matches.size else 0
     var replaceError by remember { mutableStateOf<String?>(null) }
     val findScope = rememberCoroutineScope()
@@ -455,7 +466,11 @@ fun EditorContent(
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     /** The table being edited as a grid, and where it is in the text (null range: a new one). */
     var tableEditing by remember { mutableStateOf<Pair<com.daffyderp.rhylotic.core.model.MarkdownTable, IntRange?>?>(null) }
+    // Read outward from the cursor's line only, so a keystroke or cursor move costs the table, not the note.
     val tableHere = remember(field.text, field.selection.start) { com.daffyderp.rhylotic.core.model.MarkdownTable.at(field.text, field.selection.start) }
+    // The cover is remembered by the front matter it is read from (a cheap prefix), not the whole text.
+    val frontMatter = remember(state.body) { Markdown.frontMatterBlock(state.body) }
+    val cover = remember(frontMatter) { Markdown.coverOf(frontMatter) }
     val attachments = LocalAttachments.current
     /** The image line under the cursor, if any: (line start, line end, the image). */
     val imageHere = remember(field.text, field.selection.start) {
@@ -574,7 +589,7 @@ fun EditorContent(
                             RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
-                            val hasCover = Markdown.coverOf(state.body) != null
+                            val hasCover = cover != null
                             RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
                             RhyMenuItem("Find in note", onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
@@ -638,9 +653,16 @@ fun EditorContent(
                 onReplacement = { replacement = it },
                 onReplace = {
                     // The match is already known: replace it, and find again (off the main thread) from there.
+                    // Within the same budget as find, so a runaway pattern says so rather than freeze the note.
                     matches.getOrNull(current.coerceAtMost(matches.size - 1))?.let { m ->
-                        com.daffyderp.rhylotic.core.model.TextFind.replaceAt(field.text, m, query, replacement, findOptions)?.let { (t, at) ->
+                        val done = try {
+                            com.daffyderp.rhylotic.core.model.TextFind.replaceAt(field.text, m, query, replacement, findOptions, deadline = System.nanoTime() + REPLACE_ONE_BUDGET_MS * 1_000_000)
+                        } catch (e: com.daffyderp.rhylotic.core.model.TextFind.TooSlow) { replaceError = e.message; null }
+                        done?.let { (t, at) ->
+                            // The other highlights stay where they are (moved by the change) until the next result.
+                            val base = matches
                             applyEdit(Edit(t, at, at))
+                            carried = CarriedMarks(t, query, findOptions, com.daffyderp.rhylotic.core.model.TextFind.shifted(base, m.first, m.last + 1 - m.first, at - m.first))
                             jumpFrom = at
                         }
                     }
@@ -711,7 +733,7 @@ fun EditorContent(
                 val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
                 // Cover, title, meta, goal, tags and fields: above the text in both modes.
                 val header: @Composable () -> Unit = {
-                    Markdown.coverOf(state.body)?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
+                    cover?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
                     // A daily note keeps its ISO title (it sorts and links: it is the note's identity), but
                     // reads as words: in Read the date in words is the title with the ISO date small under
                     // it; in Write the ISO title stays editable with the words under it.
@@ -802,12 +824,7 @@ fun EditorContent(
                         if (backlinks.isNotEmpty()) {
                             Spacer(Modifier.height(s.xxl))
                             RhyRule()
-                            Text(
-                                "Linked from",
-                                style = Rhy.type.overline,
-                                color = Rhy.palette.inkSoft,
-                                modifier = Modifier.padding(top = s.lg, bottom = s.sm),
-                            )
+                            com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Linked from", Modifier.padding(top = s.lg, bottom = s.sm))
                             backlinks.forEach { n ->
                                 Text(
                                     n.displayTitle,
@@ -827,6 +844,14 @@ fun EditorContent(
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                             com.daffyderp.rhylotic.feature.notes.editor.LiveMarkdownEditor(
                                 value = field,
+                                onEdits = { edits, text ->
+                                    // While find is open, its highlights move with the edit until the next result lands.
+                                    var marks = marksFor(field.text)
+                                    if (marks.isNotEmpty()) {
+                                        for (e in edits) marks = com.daffyderp.rhylotic.core.model.TextFind.shifted(marks, e.at, e.removed, e.inserted)
+                                        carried = CarriedMarks(text, query, findOptions, marks)
+                                    }
+                                },
                                 onValueChange = {
                                     pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
                                     field = it; if (it.text != state.body) actions.onBody(it.text)
@@ -1062,6 +1087,9 @@ internal fun metaParts(updatedAt: Long?, words: Int, saved: Boolean, now: Long =
 }
 
 /** Matches of [query] under [options] in [text] (the text they were found in, to tell when they are stale). */
+/** Find highlights moved through edits made since the last result: the [text] and search they belong to. */
+private data class CarriedMarks(val text: String, val query: String, val options: com.daffyderp.rhylotic.core.model.TextFind.Options, val ranges: List<IntRange>)
+
 private data class FindResult(
     val text: String = "", val query: String = "", val options: com.daffyderp.rhylotic.core.model.TextFind.Options = com.daffyderp.rhylotic.core.model.TextFind.Options(),
     val found: com.daffyderp.rhylotic.core.model.TextFind.Found = com.daffyderp.rhylotic.core.model.TextFind.Found(emptyList()),
@@ -1071,6 +1099,8 @@ private data class FindResult(
 private const val FIND_DEBOUNCE_MS = 120L
 /** Replace all may work this long on a pattern before giving up ("Pattern too slow"). */
 private const val REPLACE_BUDGET_MS = 2_000L
+/** Replace (one match) runs on the main thread, so it gets find's budget: past it, "Pattern too slow". */
+internal const val REPLACE_ONE_BUDGET_MS = 300L
 
 /**
  * Find in note: the query on a row of its own (the field takes the width, Close at its end), then
@@ -1169,15 +1199,34 @@ internal fun FindBar(
                 }
                 val buttons: @Composable () -> Unit = {
                     com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace", maxLines = 1, softWrap = false) }
-                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All", maxLines = 1, softWrap = false) }
+                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("Replace all", maxLines = 1, softWrap = false) }
                 }
-                Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.sm), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
-                    replaceField(Modifier.weight(1f).widthIn(min = FIND_FIELD_MIN_WIDTH))
-                    if (replaceInline) buttons()
+                // Replace and Replace all sit beside the replacement when it keeps its 120 dp there;
+                // otherwise (large text, a narrow phone) the replacement keeps the row and they come under it.
+                val fieldStart = s.lg; val fieldEnd = s.sm
+                androidx.compose.ui.layout.Layout(
+                    contents = listOf(
+                        {
+                            Row(Modifier.padding(start = fieldStart, end = fieldEnd), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+                                replaceField(Modifier.weight(1f).widthIn(min = FIND_FIELD_MIN_WIDTH))
+                            }
+                        },
+                        { Row(Modifier.padding(end = s.sm), verticalAlignment = Alignment.CenterVertically) { buttons() } },
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("find-replace-row"),
+                ) { (fieldM, buttonsM), c ->
+                    val w = c.maxWidth
+                    val loose = c.copy(minWidth = 0, minHeight = 0)
+                    val b = buttonsM.single().measure(loose)
+                    val fieldNeeds = (fieldStart + 20.dp + FIND_FIELD_MIN_WIDTH + fieldEnd).roundToPx()
+                    val inline = replaceInline && w - b.width >= fieldNeeds
+                    val f = fieldM.single().measure(androidx.compose.ui.unit.Constraints.fixedWidth(if (inline) w - b.width else w).copy(minHeight = 0, maxHeight = c.maxHeight))
+                    if (inline) {
+                        val h = maxOf(f.height, b.height)
+                        layout(w, h) { f.place(0, (h - f.height) / 2); b.place(w - b.width, (h - b.height) / 2) }
+                    } else layout(w, f.height + b.height) { f.place(0, 0); b.place(w - b.width, f.height) }
                 }
-                // At large text the replacement keeps the row, and Replace and All come under it.
-                if (!replaceInline) Row(Modifier.fillMaxWidth().padding(end = s.sm), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { buttons() }
                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.fillMaxWidth().padding(start = s.lg, end = s.lg, bottom = s.sm),
@@ -1225,6 +1274,9 @@ internal fun GoalLine(p: com.daffyderp.rhylotic.core.model.WordGoal.Progress, on
 
 
 
+/** Space between the shortcut card's rows. */
+private val SHORTCUT_ROW_GAP = 8.dp
+
 /** Ctrl+/ : the keyboard shortcuts, set like a reference card. */
 @Composable
 fun ShortcutsSheet() {
@@ -1235,12 +1287,17 @@ fun ShortcutsSheet() {
         "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
         "Ctrl N" to "New note", "Ctrl D" to "Today’s note", "Ctrl P" to "Go to a note, or a command", "Ctrl /" to "This list",
     )
-    Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
-        Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md).semantics { heading() })
+    // It scrolls: at large text the card is taller than the screen, and rows must keep their 48 dp.
+    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = s.gutter).padding(bottom = s.xl), verticalArrangement = Arrangement.spacedBy(SHORTCUT_ROW_GAP)) {
+        Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md - SHORTCUT_ROW_GAP).semantics { heading() })
         rows.forEach { (keys, what) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(what, style = Rhy.type.reading.copy(fontSize = 16.sp), color = Rhy.palette.ink, modifier = Modifier.weight(1f))
-                Text(keys, style = Rhy.type.meta, color = Rhy.palette.inkSoft)
+            // Each row at least 48 dp, centred in it; the name takes the width and may wrap, and the
+            // keys sit on its first line's baseline (not floating between two lines).
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shortcut-row"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(what, style = Rhy.type.reading.copy(fontSize = 16.sp), color = Rhy.palette.ink, modifier = Modifier.weight(1f).alignByBaseline().testTag("shortcut-name"))
+                    Text(keys, style = Rhy.type.meta, color = Rhy.palette.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = s.md).alignByBaseline().testTag("shortcut-keys"))
+                }
             }
         }
     }
@@ -1309,7 +1366,7 @@ internal fun UnlinkedMentions(
     val s = Rhy.spacing
     Column(Modifier.fillMaxWidth().padding(top = s.xl)) {
         RhyRule()
-        Text("Mentioned in · ${mentions.sumOf { it.ranges.size }}", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.padding(top = s.lg))
+        com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Mentioned in · ${mentions.sumOf { it.ranges.size }}", Modifier.padding(top = s.lg))
         Text("These notes name this one without linking it.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(bottom = s.sm))
         mentions.forEach { m ->
             Text(

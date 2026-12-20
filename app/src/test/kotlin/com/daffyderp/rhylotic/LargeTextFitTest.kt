@@ -211,7 +211,7 @@ class LargeTextFitTest {
         val count = bounds("find-count")
         assertTrue("the count ($count) is under the field ($field)", count.top >= field.bottom - 0.5f)
         assertWhole("the count", compose.onNodeWithTag("find-count", useUnmergedTree = true))
-        for (label in listOf("Replace", "All", "Match case", "Whole words", "Regex", "Replace with")) {
+        for (label in listOf("Replace", "Replace all", "Match case", "Whole words", "Regex", "Replace with")) {
             val node = compose.onNode(hasText(label), useUnmergedTree = true)
             val l = node.layout()
             assertEquals("$label is one line", 1, l.lineCount)

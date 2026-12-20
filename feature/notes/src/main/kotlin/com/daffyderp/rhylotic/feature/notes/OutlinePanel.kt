@@ -127,6 +127,7 @@ fun OutlinePanel(
         // it will land in, so the drop place shows beside the card rather than under it.
         val liftH = dragging?.let { d -> (d until subEnd!!).sumOf { (tops[it]?.second ?: 0f).toDouble() }.toFloat() } ?: 0f
         val still = androidx.compose.ui.platform.LocalInspectionMode.current
+        val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= OUTLINE_STACK_FONT_SCALE
         Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             headings.forEachIndexed { i, h ->
                 val lifted = dragging != null && i >= dragging!! && i < subEnd!!
@@ -168,17 +169,27 @@ fun OutlinePanel(
                 ) {
                     // The section the cursor is in carries a short gilt mark, like a bookmark ribbon.
                     Box(Modifier.width(3.dp).size(width = 3.dp, height = 18.dp).background(if (i == current) pal.accent else androidx.compose.ui.graphics.Color.Transparent, RhyShapes.pill))
-                    Text(
-                        h.title.ifBlank { "Untitled section" },
-                        style = if (h.level == 1) Rhy.type.display.copy(fontSize = 18.sp) else Rhy.type.reading.copy(fontSize = 16.sp),
-                        color = if (h.level <= 2) pal.ink else pal.inkSoft,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = s.sm, top = s.xs, bottom = s.xs),
-                    )
-                    Text(
-                        "${words[i]} w", style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, onum, tnum"), color = pal.inkSoft,
-                        modifier = Modifier.padding(horizontal = s.sm).semantics { contentDescription = "${words[i]} words" },
-                    )
+                    val (style, ink) = outlineHeadingStyle(h.level)
+                    val title = @Composable { m: Modifier ->
+                        Text(
+                            h.title.ifBlank { "Untitled section" }, style = style, color = ink,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m.testTag("outline-title-$i"),
+                        )
+                    }
+                    val count = @Composable { m: Modifier ->
+                        Text(
+                            outlineWords(words[i]), style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, onum, tnum"), color = pal.inkSoft,
+                            maxLines = 1, softWrap = false, modifier = m.testTag("outline-words-$i"),
+                        )
+                    }
+                    // At large text the count would squeeze the heading, so it goes under it.
+                    if (stacked) Column(Modifier.weight(1f).padding(start = s.sm, top = s.xs, bottom = s.xs)) {
+                        title(Modifier)
+                        count(Modifier.padding(top = s.xxs))
+                    } else {
+                        title(Modifier.weight(1f).padding(start = s.sm, top = s.xs, bottom = s.xs))
+                        count(Modifier.padding(horizontal = s.sm))
+                    }
                     Grip(
                         Modifier.semantics { contentDescription = "Drag to move ${h.title}" }
                             .pointerInput(text, i) {
@@ -195,6 +206,28 @@ fun OutlinePanel(
         }
     }
 }
+
+/** From this text scale a section's word count goes under its heading instead of beside it. */
+private const val OUTLINE_STACK_FONT_SCALE = 1.3f
+
+/**
+ * How a heading reads in the outline, by level: the higher the level, the stronger. Parts and
+ * chapters (#) in the title cut at 18 sp semibold, scenes (##) at 16 sp medium, deeper levels at
+ * 15.5 sp regular in `inkSoft`.
+ */
+@Composable
+internal fun outlineHeadingStyle(level: Int): Pair<androidx.compose.ui.text.TextStyle, androidx.compose.ui.graphics.Color> {
+    val pal = Rhy.palette
+    val reading = Rhy.type.reading
+    return when (level) {
+        1 -> reading.copy(fontFamily = com.daffyderp.rhylotic.core.designsystem.RhyFonts.LiterataTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 25.sp) to pal.ink
+        2 -> reading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 16.sp, lineHeight = 23.sp) to pal.ink
+        else -> reading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, fontSize = 15.5.sp, lineHeight = 22.sp) to pal.inkSoft
+    }
+}
+
+/** A section's word count as the outline shows it: "33 words" (no break inside), set in small caps. */
+fun outlineWords(n: Int): String = if (n == 1) "1\u00A0word" else "%,d\u00A0words".format(java.util.Locale.getDefault(), n)
 
 /** Where a dragged section will land: an accent rule with a dot at its head. */
 @Composable

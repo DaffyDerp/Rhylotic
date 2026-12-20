@@ -255,28 +255,6 @@ internal class SpaceAboveSpan(private val px: Int) : android.text.style.LineHeig
 internal class TitleEchoSpan : LiveMark
 
 /**
- * The last visible character of the folded title heading, drawn as itself followed by [label] in
- * small capitals, so the line says why it is quiet. Only drawing: the text is unchanged.
- */
-internal class EchoTailSpan(private val label: String, private val color: Int) : ReplacementSpan(), LiveMark {
-    private fun labelPaint(p: Paint) = TextPaint(p).apply {
-        textSize = p.textSize * 0.8f; fontFeatureSettings = "smcp, c2sc"; letterSpacing = 0.05f; color = this@EchoTailSpan.color
-    }
-    private fun gap(p: Paint) = p.textSize * 0.6f
-    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
-        if (fm != null) paint.getFontMetricsInt(fm)
-        return (paint.measureText(text, start, end) + gap(paint) + labelPaint(paint).measureText(label)).toInt()
-    }
-    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-        val old = paint.color
-        paint.color = color
-        canvas.drawText(text, start, end, x, y.toFloat(), paint)
-        paint.color = old
-        canvas.drawText(label, x + paint.measureText(text, start, end) + gap(paint), y.toFloat(), labelPaint(paint))
-    }
-}
-
-/**
  * Table preview: the pipe (with the spaces around it) between two cells, drawn as [width] px of
  * space so the next cell starts at its column, with a faint hairline at [ruleAt] px in (none if
  * negative). The pipe is still the text underneath; on the cursor's row the raw Markdown shows.
