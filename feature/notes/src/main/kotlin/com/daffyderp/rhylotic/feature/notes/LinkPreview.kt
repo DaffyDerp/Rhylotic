@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.scan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -49,8 +50,8 @@ object LinkPreview {
 
     /** The title and description in a page's HTML, or null when it has no title. */
     fun parse(html: String): Preview? {
-        val metas = metaRe.findAll(html).map { m ->
-            attrRe.findAll(m.value).associate { a -> a.groupValues[1].lowercase() to (a.groupValues[3].ifEmpty { a.groupValues[4] }) }
+        val metas = metaRe.scan(html).map { m ->
+            attrRe.scan(m.value).associate { a -> a.groupValues[1].lowercase() to (a.groupValues[3].ifEmpty { a.groupValues[4] }) }
         }.toList()
         fun meta(vararg keys: String): String? = keys.firstNotNullOfOrNull { k ->
             metas.firstOrNull { (it["property"] ?: it["name"])?.lowercase() == k }?.get("content")?.let(::clean)?.takeIf { it.isNotBlank() }
