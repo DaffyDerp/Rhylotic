@@ -496,6 +496,7 @@ private fun RhyloticNavHost() {
                     extraSections = {
                         BackupSection((context.applicationContext as RhyloticApplication).backupManager)
                         ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
+                        com.daffyderp.rhylotic.feature.backup.MarkdownImportSection((context.applicationContext as RhyloticApplication).data.markdownImport)
                         UpdateSection(updater)
                         com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
                         com.daffyderp.rhylotic.feature.notes.StorageSection()

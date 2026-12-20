@@ -1,0 +1,94 @@
+# Journey 14: import a zipped Obsidian vault (tools/e2e/fixtures/obsidian-vault.zip, made by
+# tools/e2e/make_obsidian_fixture.py) from Settings → Markdown and Obsidian, through the system file
+# picker: the preview, the report (added / updated / skipped, the malformed files listed), the vault
+# as a folder with its own folders, front matter, tags, links and the picture; then the same vault
+# again adds nothing.
+appId: com.daffyderp.rhylotic
+name: "14 Import an Obsidian vault (zip) from Settings"
+tags: [journey]
+---
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: push_download
+      ARG: "obsidian-vault.zip"
+- runFlow: common/start-fresh.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "import-markdown"
+    direction: DOWN
+- tapOn:
+    id: "import-markdown"
+- runFlow:
+    file: common/open-in-picker.yaml
+    env:
+      FILE: "obsidian-vault.zip"
+- extendedWaitUntil:
+    visible: "Import “Garden vault”\\?"
+    timeout: 20000
+- assertVisible: "7 notes · 4 folders · 4 attachments"
+- takeScreenshot: 14-preview
+- tapOn:
+    id: "markdown-import-confirm"
+- extendedWaitUntil:
+    visible: "Imported “Garden vault”"
+    timeout: 30000
+- assertVisible: "Added.*7.*"
+- assertVisible: "Broken/Binary.md"
+- takeScreenshot: 14-report
+- tapOn: "Done"
+
+# The vault is a folder in Notes, its folders inside; Obsidian's own folders stayed behind.
+- tapOn: "Notes"
+- extendedWaitUntil:
+    visible: "Garden vault"
+    timeout: 10000
+- tapOn: "Garden vault"
+- extendedWaitUntil:
+    visible: "Beds"
+    timeout: 5000
+- assertNotVisible: ".obsidian"
+- assertNotVisible: "attachments"
+- assertVisible: "Welcome.*"
+- tapOn: "Beds"
+- extendedWaitUntil:
+    visible: "North bed.*"
+    timeout: 5000
+- tapOn: "North bed.*"
+- runFlow: common/write-mode.yaml
+# Front matter kept, links by title, the note embed kept; tags became the note's tags.
+- assertVisible: "(?s).*status: planted.*"
+- assertVisible: "(?s).*!\\[\\[Seed list#To sow\\]\\].*"
+- assertVisible: "(?s).*See \\[\\[Spring plan\\|the plan\\]\\] and the map.*"
+- assertVisible: "Tag beds.*"
+- assertVisible: "Tag spring.*"
+- tapOn: "Read"
+- scrollUntilVisible:
+    element: "Garden map"
+    direction: DOWN
+- takeScreenshot: 14-north-bed
+- tapOn: "Back to notes"
+
+# The same vault again: nothing doubles.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "import-markdown"
+    direction: DOWN
+- tapOn:
+    id: "import-markdown"
+- runFlow:
+    file: common/open-in-picker.yaml
+    env:
+      FILE: "obsidian-vault.zip"
+- extendedWaitUntil:
+    visible: "7 notes came in before.*"
+    timeout: 20000
+- tapOn:
+    id: "markdown-import-confirm"
+- extendedWaitUntil:
+    visible: "Skipped.*7.*"
+    timeout: 30000
+- takeScreenshot: 14-again
+- tapOn: "Done"

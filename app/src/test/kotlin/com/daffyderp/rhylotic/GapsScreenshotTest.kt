@@ -1,0 +1,142 @@
+package com.daffyderp.rhylotic
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.daffyderp.rhylotic.core.data.importer.MarkdownVault
+import com.daffyderp.rhylotic.core.data.importer.MdProblem
+import com.daffyderp.rhylotic.core.data.importer.VaultPreview
+import com.daffyderp.rhylotic.core.data.importer.VaultReport
+import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
+import com.daffyderp.rhylotic.core.model.ThemeChoice
+import com.daffyderp.rhylotic.core.model.UserSettings
+import com.daffyderp.rhylotic.feature.backup.MarkdownImportDialogs
+import com.daffyderp.rhylotic.feature.backup.VaultStep
+import com.daffyderp.rhylotic.feature.notes.Place
+import com.daffyderp.rhylotic.feature.settings.SettingsContent
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The screens added for section 4's gaps (Markdown and Obsidian import, attachments, statistics,
+ * note reminders), shot on their own so this file, not the shared ScreenshotTest, carries them.
+ * Paper on a phone by default; GAPS_THEMES=all adds Ink and Lamplight, GAPS_LARGE=1 the 2.0× text
+ * size on a 360 dp phone. SHOTS=prefix,… narrows to some screens, as for ScreenshotTest.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class GapsScreenshotTest {
+    private val phone = "w411dp-h891dp-normal-long-notround-port-hdpi"
+    private val small = "w360dp-h640dp-normal-notlong-notround-port-hdpi"
+    private val themes get() = if (System.getenv("GAPS_THEMES") == "all") listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT) else listOf(ThemeChoice.LIGHT)
+    private fun wanted(name: String) = System.getenv("SHOTS")?.split(",")?.any { name.startsWith(it) } ?: true
+
+    private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
+        "gaps-settings-import" to {
+            // Settings scrolled to its import cards: Libraries 2, and Markdown and Obsidian beside it.
+            asPlace(Place.Settings) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize().gutter(),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.daffyderp.rhylotic.core.designsystem.Rhy.spacing.xl),
+                ) {
+                    com.daffyderp.rhylotic.feature.backup.ImportSectionContent(onImport = {})
+                    com.daffyderp.rhylotic.feature.backup.MarkdownImportSectionContent(onImport = {})
+                    com.daffyderp.rhylotic.feature.notes.StorageSectionContent(SampleGaps.storage, checked = false, message = null)
+                }
+            }
+        },
+    )
+
+    @Test fun screens() {
+        for (large in listOfNotNull(false, if (System.getenv("GAPS_LARGE") == "1") true else null)) {
+            RuntimeEnvironment.setQualifiers(if (large) small else phone)
+            RuntimeEnvironment.setFontScale(if (large) 2f else 1f)
+            try {
+                for (t in themes) for ((name, content) in screens.filter { wanted(it.first) }) {
+                    captureRoboImage("build/outputs/roborazzi/${if (large) "LargeText" else "Phone"}/${t.name.lowercase()}/$name.png") {
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            RhyloticTheme(theme = t) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() } }
+                        }
+                    }
+                }
+            } finally { RuntimeEnvironment.setFontScale(1f) }
+        }
+    }
+}
+
+/** Dialogs live in their own window, so they are captured as whole screens. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class GapsDialogScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+    private val phone = "w411dp-h891dp-normal-long-notround-port-hdpi"
+    private val themes get() = if (System.getenv("GAPS_THEMES") == "all") listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT) else listOf(ThemeChoice.LIGHT)
+    private fun wanted(name: String) = System.getenv("SHOTS")?.split(",")?.any { name.startsWith(it) } ?: true
+
+    private val vault = MarkdownVault("Garden vault", true, emptyList(), emptyList(), emptyList(), emptyList())
+    private val problems = listOf(
+        MdProblem("Broken/Café notes.md", "Not UTF-8; read as Western (Windows-1252) text."),
+        MdProblem("Broken/Unclosed.md", "Its front matter never closes; kept as text."),
+        MdProblem("Broken/Binary.md", "Not readable as text; kept as an attachment."),
+    )
+    private val dialogs: List<Pair<String, VaultStep>> = listOf(
+        "gaps-md-preview" to VaultStep.Preview(vault, VaultPreview("Garden vault", true, 214, 12, 57, 0, problems)),
+        "gaps-md-report" to VaultStep.Done(VaultReport("Garden vault", 207, 3, 4, 13, 57, problems, "f")),
+    )
+
+    @Test fun importDialogs() {
+        RuntimeEnvironment.setQualifiers(phone)
+        compose.mainClock.autoAdvance = false
+        var theme by mutableStateOf(ThemeChoice.LIGHT)
+        var step by mutableStateOf<VaultStep>(VaultStep.Idle)
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RhyloticTheme(theme = theme) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MarkdownImportDialogs(step) } }
+            }
+        }
+        for (t in themes) for ((name, s) in dialogs.filter { wanted(it.first) }) {
+            theme = t; step = s
+            repeat(3) { compose.mainClock.advanceTimeBy(400); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+            captureScreenRoboImage("build/outputs/roborazzi/Phone/${t.name.lowercase()}/$name.png")
+        }
+    }
+}
+
+/** The page's gutter, as Settings sets its cards. */
+@Composable
+private fun Modifier.gutter(): Modifier {
+    val s = com.daffyderp.rhylotic.core.designsystem.Rhy.spacing
+    return this.then(Modifier.padding(horizontal = s.gutter, vertical = s.xl))
+}
+
+/** Sample data for the gaps screens. */
+object SampleGaps {
+    val storage = com.daffyderp.rhylotic.core.data.StorageReport(notes = 214, trashed = 3, attachments = 57, attachmentBytes = 38_400_000, databaseBytes = 2_100_000, unused = emptyList(), lockedUnchecked = 0)
+}
+
+/** A place with its dock, as the app draws it. */
+@Composable
+private fun asPlace(place: Place, content: @Composable () -> Unit) =
+    com.daffyderp.rhylotic.feature.notes.PlaceLayout(
+        place, onPlace = {},
+        primary = com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(onNew = {}, onVoice = {}, onPhoto = {}, onTemplate = {}, onCapture = {}),
+        content = content,
+    )

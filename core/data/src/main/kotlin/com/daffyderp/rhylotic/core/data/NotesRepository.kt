@@ -40,6 +40,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
     fun note(id: String): Flow<Note?> = notes.observe(id).map { it?.toModel() }
     suspend fun getNote(id: String): Note? = notes.get(id)?.toModel()
 
+    /** The bodies of notes (out of the trash) titled [title], whatever the case: to tell a note that is already here. */
+    suspend fun bodiesTitled(title: String): List<String> = notes.withTitle(title).map { it.body }
+
     val activeCount: Flow<Int> = notes.observeActiveCount()
 
     /** The home-screen widget's rows, and a cheap signal that they may have changed. */

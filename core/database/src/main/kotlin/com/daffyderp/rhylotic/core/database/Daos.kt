@@ -19,6 +19,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND folderId = :folderId ORDER BY updatedAt DESC")
     fun observeInFolder(folderId: String): Flow<List<NoteWithTags>>
 
+    @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND lower(trim(title)) = lower(trim(:title))")
+    suspend fun withTitle(title: String): List<NoteEntity>
+
     @Transaction
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND folderId IN (:folderIds) ORDER BY updatedAt DESC")
     fun observeInFolders(folderIds: List<String>): Flow<List<NoteWithTags>>
@@ -298,6 +301,7 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments ORDER BY createdAt, id") suspend fun all(): List<AttachmentEntity>
     @Query("DELETE FROM attachments") suspend fun deleteAll()
     @Query("DELETE FROM attachments WHERE id = :id") suspend fun delete(id: String)
+    @Query("UPDATE attachments SET name = :name WHERE id = :id") suspend fun rename(id: String, name: String)
 }
 
 @Dao

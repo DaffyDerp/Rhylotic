@@ -577,6 +577,24 @@ All live in `core:designsystem` and are the only versions used.
   pane narrows the text and it rewraps, the line being written keeps its place on screen. TalkBack:
   the pane is titled "Research"; rows are buttons, the one shown selected.
 
+### Filling the gaps (section 4)
+- **Import from Markdown and Obsidian:** Settings has a "Markdown and Obsidian" card under the
+  Libraries 2 one, the same `SettingsCard` with one full-width secondary button ("Import a vault or
+  folder…", the system file picker for a .zip). Settings is not the editor, so its steps are the
+  import's dialogs, as Libraries 2's are: working (ink dots and a line), a preview titled
+  "Import “Garden vault”?" (counts in Title 3, one line on what it is and where it goes, a note on
+  notes brought in before), then the report titled "Imported “Garden vault”": Added, Updated and
+  Skipped as rows (the word in the reading face, its figure in tabular lining figures at the end),
+  a caption saying what skipped means, the attachments copied. Anything read differently from how
+  it was written is listed under READ WITH CARE (small-caps label): the file's path in ink and what
+  was done in caption italic `inkSoft`, at most 12 and then "and 4 more, all kept". The vault comes in
+  as one folder named after it with its own folders inside (never a folder of only pictures, and
+  never `.obsidian`, `.trash` or other hidden folders); front matter stays as written except `tags:`,
+  which become the note's tags; `[[links]]` by path become links by title (headings, block ids and
+  aliases kept), `![[note embeds]]` stay, and pictures and files point at their copies in the app
+  (`![](att:…)`, `[📎 name](att:…)`); code is never rewritten. Importing again updates what changed
+  there unless it was edited here; a note already here word for word is skipped.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.
