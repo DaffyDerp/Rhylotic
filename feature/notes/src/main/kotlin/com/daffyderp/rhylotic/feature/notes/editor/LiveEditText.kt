@@ -261,6 +261,8 @@ class LiveEditText(context: Context) : EditText(context) {
         includeFontPadding = false
         setHorizontallyScrolling(false)
         if (android.os.Build.VERSION.SDK_INT >= 26) importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
+        // The text the view edits spares the layout redundant work (see LiveEditable).
+        setEditableFactory(LiveEditable.Factory)
         // "Comment" joins Cut, Copy and Paste when words are selected.
         customSelectionActionModeCallback = object : android.view.ActionMode.Callback {
             override fun onCreateActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
@@ -662,13 +664,15 @@ class LiveEditText(context: Context) : EditText(context) {
         // Keep the first visible character where it is while lines above it change height.
         val s = editableText as? Spannable ?: return
         keepingViewport {
-            val old = window
-            window = next
-            if (!old.isEmpty()) for (k in old) if (k !in next && k < parsed.lineCount) {
-                val o = parsed.lineStart(k); LiveStyler.clear(s, o, o + parsed.lineText(k).length)
+            quietly {
+                val old = window
+                window = next
+                if (!old.isEmpty()) for (k in old) if (k !in next && k < parsed.lineCount) {
+                    val o = parsed.lineStart(k); LiveStyler.clear(s, o, o + parsed.lineText(k).length)
+                }
+                val entering = next.filter { it !in old }
+                if (entering.isNotEmpty()) restyleNow(entering.first()..entering.last())
             }
-            val entering = next.filter { it !in old }
-            if (entering.isNotEmpty()) restyle(entering.first()..entering.last())
         }
     }
 
@@ -783,7 +787,7 @@ class LiveEditText(context: Context) : EditText(context) {
         val firstLine = if (parsed.lineCount > 0) parsed.lineText(0).length else 0
         shiftWindow {
             // The old first line is restyled below, as it now has a line before it.
-            LiveStyler.clear(e, 0, firstLine)
+            quietly { LiveStyler.clear(e, 0, firstLine) }
             keepingViewport(shift = chunk.length) {
                 traced("live.prepend.insert") { e.insert(0, chunk) }
                 head = head.substring(0, cut)
@@ -874,9 +878,27 @@ class LiveEditText(context: Context) : EditText(context) {
     private var followingViewport = false
 
     private fun restyle(lines: IntRange) {
+        theme ?: return
+        if (lines.isEmpty()) return
+        quietly { restyleNow(lines) }
+    }
+
+    /**
+     * Runs [change] (span changes only) telling the layout once, for the stretch it touched,
+     * rather than once per span (see [LiveEditable]); the view is re-measured if that changed its height.
+     */
+    private inline fun <T> quietly(change: () -> T): T {
+        val e = editableText as? LiveEditable ?: return change()
+        val h = layout?.height
+        val r = e.quietly(change)
+        if (layout?.height != h) requestLayout()
+        invalidate()
+        return r
+    }
+
+    private fun restyleNow(lines: IntRange) {
         val t = theme ?: return
         val s = editableText as? Spannable ?: return
-        if (lines.isEmpty()) return
         // A table is laid out as a whole (its columns depend on every row), so a row restyles its table.
         var first = lines.first; var last = lines.last
         if (isTableRow(first)) while (isTableRow(first - 1)) first--
@@ -1037,12 +1059,12 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun revealAtSelection() {
         val t = theme ?: return
         val s = editableText as? Spannable ?: return
-        for (k in cursorLines) {
+        quietly { for (k in cursorLines) {
             if (k !in window || k !in 0 until parsed.lineCount) continue
             val o = parsed.lineStart(k); val len = parsed.lineText(k).length
             if (o + len > s.length) continue
             relSel(k)?.let { LiveStyler.reveal(s, o, len, parsed.line(k), it, t) }
-        }
+        } }
     }
 
     /**

@@ -159,8 +159,10 @@ class LongNoteTypingBenchmark {
             FrameTimingMetric(),
             TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Average, label = "keystroke"),
             TraceSectionMetric("live.afterTextChanged", TraceSectionMetric.Mode.Max, label = "keystroke"),
-            TraceSectionMetric("live.setMarkdown", TraceSectionMetric.Mode.Max, label = "open"),
-            TraceSectionMetric("live.onMeasure", TraceSectionMetric.Mode.Max, label = "open"),
+            // Opening the manuscript in Write: putting the text in, and laying it out.
+            TraceSectionMetric("live.setMarkdown", TraceSectionMetric.Mode.Max, label = "openText"),
+            TraceSectionMetric("live.onMeasure", TraceSectionMetric.Mode.Max, label = "openLayout"),
+            // The window onto the manuscript growing and sliding as it scrolls.
             TraceSectionMetric("live.followWindow", TraceSectionMetric.Mode.Max, label = "windowMove"),
             TraceSectionMetric("live.followWindow", TraceSectionMetric.Mode.Count, label = "windowMove"),
             TraceSectionMetric("Choreographer#doFrame%", TraceSectionMetric.Mode.Max, label = "longestFrame"),

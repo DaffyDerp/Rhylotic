@@ -434,6 +434,10 @@ All live in `core:designsystem` and are the only versions used.
   written, the picture size control and the format bar's tools stand over or under that column
   (`Modifier.readingColumn()`); strips and the dock run the full width. Beside the notes list the
   pane is narrower than the column, so the text simply takes the pane with the gutter.
+- **Long notes in Write:** a note over about 5,000 words opens in Write at the cursor (not at its
+  title), and the paragraphs around what is on screen are loaded as you scroll or type, a few
+  screens ahead, so nothing visibly loads. Find, the outline, comments, undo, word counts, Select
+  all and Copy still act on the whole note.
 - **Keyboard shortcuts (Ctrl+/):** a sheet set like a reference card: each row at least 48 dp with
   8 dp between, the name in reading type taking the width (it may wrap), the keys in small caps
   on its first line's baseline; the card scrolls at large text rather than crush its rows.
