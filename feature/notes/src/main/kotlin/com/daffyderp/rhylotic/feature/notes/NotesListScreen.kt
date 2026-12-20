@@ -1447,7 +1447,7 @@ internal fun swipeHint(sw: SwipeActions): String {
         sw.left != n -> "Swipe a note left to ${does(sw.left)}. "
         else -> ""
     }
-    return swipes + "Hold one for more. Settings → Customise changes swipes."
+    return swipes + "Hold one to start choosing notes. Settings → Customise changes swipes."
 }
 
 /**
