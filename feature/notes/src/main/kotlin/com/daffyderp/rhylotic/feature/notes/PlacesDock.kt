@@ -91,6 +91,34 @@ class DockPrimary(
     val waysLabel: String = "More ways",
 )
 
+/** What New note's chevron (and its long-press, for TalkBack) is called. */
+const val NewNoteWaysLabel = "More ways to start a note"
+
+/**
+ * The dock's New note: the same button on every place and every screen size, so nobody writes it
+ * out by hand. Tap runs [onNew]; the chevron or a hold fans out Voice note, Photo, From template and
+ * Quick capture, always in that order and with those words.
+ */
+fun newNoteDockPrimary(
+    onNew: () -> Unit,
+    onVoice: () -> Unit,
+    onPhoto: () -> Unit,
+    onTemplate: () -> Unit,
+    onCapture: () -> Unit,
+): DockPrimary = DockPrimary(
+    label = "New note",
+    icon = RhyIcons.Quill,
+    onClick = onNew,
+    ways = listOf(
+        DockWay("Voice note", RhyIcons.Mic, start = onVoice),
+        DockWay("Photo", RhyIcons.Camera, start = onPhoto),
+        DockWay("From template", RhyIcons.Copy, start = onTemplate),
+        // Not a duplicate of Voice and Photo: Capture also reads text or a code from the camera and jots tasks for today.
+        DockWay("Quick capture", RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = onCapture),
+    ),
+    waysLabel = NewNoteWaysLabel,
+)
+
 /**
  * The bottom of every top-level screen: a strip of grained paper under a hairline rule, holding
  * the four [Place]s and, optionally, the screen's [primary] action in the middle. The primary is
@@ -111,6 +139,8 @@ class DockPrimary(
  *
  * Labels grow with the font scale up to 1.3x, then stop (like display type), so at the largest
  * text the dock stays one compact row; from 1.5x the primary drops its visible label to make room.
+ * Enlarged labels keep at least 16 dp between neighbours and 12 dp from the screen's edges,
+ * stepping down to 1.1x before they give that up.
  * Only if even normal-size labels can't share one row does it stack: the primary across the
  * width, then the places two to a row. Nothing clips.
  */
@@ -211,6 +241,22 @@ internal const val DockTabletLabelScale = 1.2f
  */
 internal const val DockCompactCentreFontScale = 1.5f
 
+/**
+ * Room each enlarged label keeps on either side in one row: neighbours stay at least 16 dp apart,
+ * and with the dock's 4 dp side padding the outer labels sit at least 12 dp from the screen's edge.
+ * At 2.0x on a 360 dp phone the labels at 1.3x left WEB and SETTINGS 9 dp apart and SETTINGS 7 dp
+ * from the edge: they read as a clump, and the edge one as cut off.
+ */
+internal val DockLabelClearance = 8.dp
+
+/**
+ * Enlarged labels step down to this before their [DockLabelClearance] is given up. Why 1.1x and
+ * not 1.15x: on a 360 dp phone at 2.0x, New note's split button (two 48 dp targets, 96 dp) sits on
+ * the axis, leaving each half 128 dp; WEB and SETTINGS, centred under their icons, need their
+ * widths plus 32 dp (8 dp beside each label). At 1.15x that is about 133 dp, at 1.1x about 127.
+ */
+internal const val DockRoomyFloorScale = 1.1f
+
 /** How a dock's cells are drawn. */
 internal enum class DockLook {
     /** One row: icon over label; the current place's bookmark hangs from the dock's rule. */
@@ -237,7 +283,8 @@ internal enum class DockLook {
  * otherwise take their labels' widths plus an equal share of the rest.
  *
  * Labels follow the font scale but stop growing at [DockLabelMaxScale]; if even that doesn't fit
- * one row, they step down (never below the normal size) until it does. From
+ * one row, they step down (never below the normal size) until it does. Enlarged labels first try
+ * to keep [DockLabelClearance] around them, stepping down to [DockRoomyFloorScale] for it. From
  * [DockCompactCentreFontScale] the centre drops its label, so its width goes to the places. On a
  * tablet labels start at [DockTabletLabelScale]. The chosen scale is provided as the dock's font
  * scale, so text styles stay in sp and measure the same way everywhere inside it.
@@ -262,13 +309,14 @@ internal fun DockLayout(
         val half = labels.size / 2
         val centreMin = with(density) { centreMinWidth.roundToPx() }
         val pad = with(density) { (CellPad * 2).roundToPx() }
+        val roomy = with(density) { (DockLabelClearance * 2).roundToPx() }
         val total = with(density) { groupWidth.roundToPx() }
         val gridCell = (groupWidth - DockCellGap) / 2
         val besideAvail = with(density) { (gridCell - BesideStart - CellPad - 22.dp - BesideGap).roundToPx() }
         val overAvail = with(density) { (gridCell - CellPad * 2).roundToPx() }
         val shownCentreLabel = if (hasCentre && !compactCentre) centreLabel else null
         val plan = remember(labels, shownCentreLabel, hasCentre, base, total, besideAvail, overAvail, density, tablet, centreMin) {
-            planDock(measurer, density, tablet, base, labels, hasCentre, shownCentreLabel, centreMin, pad, total, besideAvail, overAvail)
+            planDock(measurer, density, tablet, base, labels, hasCentre, shownCentreLabel, centreMin, pad, roomy, total, besideAvail, overAvail)
         }
         val style = plan.style
         CompositionLocalProvider(LocalDensity provides Density(density.density, plan.scale)) {
@@ -311,6 +359,7 @@ private fun planDock(
     centreLabel: String?,
     centreMin: Int,
     pad: Int,
+    roomy: Int,
     total: Int,
     besideAvail: Int,
     overAvail: Int,
@@ -326,18 +375,28 @@ private fun planDock(
     }
     fun width(l: String, st: TextStyle, s: Float) =
         measurer.measure(l, st, maxLines = 1, softWrap = false, density = Density(density.density, s)).size.width
-    // Largest labels first; at each scale mirrored pairs, then balanced halves, before stepping down.
-    for (s in scales) {
+    // At one scale: mirrored pairs, then balanced halves, each label given [p] px of room around it.
+    fun row(s: Float, p: Int): DockPlan? {
         for (balanced in listOf(false, true)) for (st in listOf(base, tight)) {
             if (balanced && !hasCentre) continue
-            val need = labels.map { width(it, st, s) + pad }
+            val need = labels.map { width(it, st, s) + p }
             val widths = if (!hasCentre) plainRow(need, total) else {
-                val c = maxOf(centreMin, centreLabel?.let { width(it, st, s) + pad } ?: 0)
+                val c = maxOf(centreMin, centreLabel?.let { width(it, st, s) + p } ?: 0)
                 if (balanced) balancedRow(need, c, total) else mirroredRow(need, c, total)
             }
             if (widths != null) return DockPlan(DockLook.Row, st, s, widths)
         }
+        return null
     }
+    // Enlarged labels (large text, a tablet's) keep [DockLabelClearance] on each side, so
+    // neighbours stay at least twice that apart and the outer ones clear the screen's edge; they
+    // step down as far as [DockRoomyFloorScale] to keep it before the room is allowed to shrink.
+    if (want > 1f + 0.001f) for (s in scales) {
+        if (s < minOf(want, DockRoomyFloorScale) - 0.001f) break
+        row(s, roomy)?.let { return it }
+    }
+    // Then, largest labels first, the cells' own padding only.
+    for (s in scales) row(s, pad)?.let { return it }
     fun grid(st: TextStyle, avail: Int) = labels.all { width(it, st, want) <= avail }
     listOf(base, tight).firstOrNull { grid(it, besideAvail) }?.let { return DockPlan(DockLook.Beside, it, want) }
     return DockPlan(DockLook.Over, listOf(base, tight).firstOrNull { grid(it, overAvail) } ?: tight, want)

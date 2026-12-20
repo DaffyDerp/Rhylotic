@@ -511,7 +511,7 @@ class NotesBarsUiTest {
     }
 
     /**
-     * At double text size the places' labels grow to at least 1.25x (stopping at 1.3x, like display
+     * At double text size the places' labels grow to at least 1.1x (stopping at 1.3x, like display
      * type) and stay whole. To make that room, New note drops its visible label: it keeps its icon,
      * its name for TalkBack and its 48dp targets. The dock stays one compact row: at most 14% of a
      * 640dp-tall phone, so the list keeps the screen; and New note stays on the centre line.
@@ -527,7 +527,8 @@ class NotesBarsUiTest {
             val layout = node.layout()
             assertEquals("$label keeps the meta size in sp", 12.5.sp, layout.layoutInput.style.fontSize)
             val scale = layout.layoutInput.density.fontScale
-            assertTrue("$label grows to at least 1.25x and stops at 1.3x (is ${scale}x)", scale >= 1.25f - 1e-3f && scale <= 1.3f + 1e-3f)
+            // At least 1.1x: past that, on a 360dp phone, the labels would crowd each other and the edges (DockLooksTest).
+            assertTrue("$label grows to at least 1.1x and stops at 1.3x (is ${scale}x)", scale >= 1.1f - 1e-3f && scale <= 1.3f + 1e-3f)
             assertEquals("$label on one line", 1, layout.lineCount)
             assertWhole(label, layout)
             tops += node.fetchSemanticsNode().boundsInRoot.top

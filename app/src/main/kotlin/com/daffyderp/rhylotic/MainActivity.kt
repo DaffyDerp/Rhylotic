@@ -223,25 +223,21 @@ private fun PlaceFrame(place: Place, nav: androidx.navigation.NavController, onT
 }
 
 /**
- * The dock's New note, the same on every place and screen size: tap for a new note, or hold (or the
- * chevron) for Voice note, Photo, From template and Quick capture, in that order.
+ * The dock's New note ([com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary]), the same on every
+ * place and screen size, wired to this app's navigation. Remembered per NavController; the latest
+ * [onNew] and [onTemplate] are always the ones called.
  */
 @androidx.compose.runtime.Composable
 private fun rememberNewNotePrimary(nav: androidx.navigation.NavController, onNew: () -> Unit, onTemplate: () -> Unit): com.daffyderp.rhylotic.feature.notes.DockPrimary {
     val latestNew = androidx.compose.runtime.rememberUpdatedState(onNew)
     val latestTemplate = androidx.compose.runtime.rememberUpdatedState(onTemplate)
     return androidx.compose.runtime.remember(nav) {
-        com.daffyderp.rhylotic.feature.notes.DockPrimary(
-            label = "New note",
-            icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill,
-            onClick = { latestNew.value() },
-            ways = listOf(
-                com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = { nav.navigate(Routes.capture("VOICE")) }),
-                com.daffyderp.rhylotic.feature.notes.DockWay("Photo", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Camera, start = { nav.navigate(Routes.capture("PHOTO")) }),
-                com.daffyderp.rhylotic.feature.notes.DockWay("From template", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Copy, start = { latestTemplate.value() }),
-                com.daffyderp.rhylotic.feature.notes.DockWay("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan, hint = "Scan text or a code, or jot a task", start = { nav.navigate(Routes.capture("TYPE")) }),
-            ),
-            waysLabel = "More ways to start a note",
+        com.daffyderp.rhylotic.feature.notes.newNoteDockPrimary(
+            onNew = { latestNew.value() },
+            onVoice = { nav.navigate(Routes.capture("VOICE")) },
+            onPhoto = { nav.navigate(Routes.capture("PHOTO")) },
+            onTemplate = { latestTemplate.value() },
+            onCapture = { nav.navigate(Routes.capture("TYPE")) },
         )
     }
 }
@@ -329,7 +325,7 @@ private fun RhyloticNavHost() {
                 val id = open
                 if (!wide && id != null) { open = null; nav.navigate(Routes.editor(id, find = openFind)) }
             }
-            val list: @Composable () -> Unit = {
+            val list: @Composable (onSelectingChanged: (Boolean) -> Unit) -> Unit = { onSelectingChanged ->
                 NotesListScreen(
                     onOpenNote = { show(it) },
                     onCreateNote = { show(it, isNew = true) },
@@ -344,6 +340,7 @@ private fun RhyloticNavHost() {
                     onPhotoNote = { nav.navigate(Routes.capture("PHOTO")) },
                     onOpenSearchResult = { id, word -> show(id, find = word) },
                     showDock = !wide,
+                    onSelectingChanged = onSelectingChanged,
                     templateRequest = templateRequest,
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
@@ -359,8 +356,8 @@ private fun RhyloticNavHost() {
                 onNew = { newScope.launch { val id = app.data.notes.createNote(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { show(id, isNew = true) } } },
                 onTemplate = { templateRequest++ },
             )
-            if (!wide) list()
-            else com.daffyderp.rhylotic.feature.notes.PlaceLayout(Place.Notes, onPlace = { nav.goPlace(it) }, primary = widePrimary) { NotesTwoPane(list = list, detail = open?.let { id ->
+            if (!wide) list {}
+            else NotesWideLayout(onPlace = { nav.goPlace(it) }, primary = widePrimary, list = list, detail = open?.let { id ->
                 {
                     // Keyed by note, so each note gets its own editor state.
                     androidx.compose.runtime.key(id) {
@@ -374,7 +371,7 @@ private fun RhyloticNavHost() {
                       }
                     }
                 }
-            }) }
+            })
         }
         rhyComposable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }) }
         rhyComposable(Routes.CAPTURE, arguments = listOf(navArgument("start") { type = NavType.StringType; defaultValue = "TYPE" })) { entry ->
