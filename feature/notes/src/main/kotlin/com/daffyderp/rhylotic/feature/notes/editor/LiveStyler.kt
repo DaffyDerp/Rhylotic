@@ -26,6 +26,8 @@ data class LiveTheme(
     val commentMark: Int = 0,
     /** Pictures are drawn at this brightness (0.85 under Lamplight, so they don't glare). */
     val imageBrightness: Float = 1f,
+    /** The named highlight colours (`<mark class="green">`) by name; `==marks==` use [highlight]. */
+    val highlights: Map<String, Int> = emptyMap(),
 ) {
     /** Display is the large cut for ornaments (a quote's hanging mark), as Read draws them. */
     enum class Role { Body, Heading, Mono, Display }
@@ -64,7 +66,7 @@ internal object LiveStyler {
         fun opens(r: IntRange): Boolean = r.first + r.last + 1 < start + end
     }
 
-    private val inlineKinds = setOf(Kind.Bold, Kind.Italic, Kind.Strike, Kind.Highlight, Kind.Code, Kind.WikiLink, Kind.Link, Kind.FootnoteRef)
+    private val inlineKinds = setOf(Kind.Bold, Kind.Italic, Kind.Strike, Kind.Highlight, Kind.Underline, Kind.Code, Kind.WikiLink, Kind.Link, Kind.FootnoteRef)
 
     /**
      * The inline elements of [line] and the syntax that belongs to each: a span's marks are the
@@ -142,7 +144,8 @@ internal object LiveStyler {
                 Kind.Bold -> for (i in a until b) bold[i] = true
                 Kind.Italic -> for (i in a until b) italic[i] = true
                 Kind.Strike -> put(StrikeSpan(), a, b)
-                Kind.Highlight -> put(WashSpan(t.highlight), a, b)
+                Kind.Highlight -> put(WashSpan(t.highlights[sp.extra] ?: t.highlight), a, b)
+                Kind.Underline -> put(UnderSpan(), a, b)
                 Kind.Code -> { put(FaceSpan(t.face(400, false, LiveTheme.Role.Mono)), a, b); put(WashSpan(t.codeWell), a, b) }
                 Kind.WikiLink, Kind.Link -> { put(InkSpan(t.accent), a, b); put(LinkLineSpan(), a, b) }
                 Kind.Image -> put(InkSpan(t.accent), a, b)

@@ -344,6 +344,84 @@ def _(): return [ring(8, 16, 4.2), dot(8, 16, 1.2), s("M11 13L19.6 4.4", D), s("
 def _(): return [s(rrect(3, 6.2, 18, 11.6, 2.6)), dot(7.4, 12, 1.25), dot(11, 12, 1.25), dot(14.6, 12, 1.25), s("M18 9.4v5.2", V - .15)]
 
 
+# ---------------------------------------------------------------- writing tools (format bar, insert menu, sketch)
+
+@icon("Underline")
+def _(): return [s("M7.5 4.5v6.2a4.5 4.5 0 0 0 9 0V4.5", D), s("M6 19.5h12", H)]
+
+@icon("Strike")
+def _(): return [s("M16.6 7.4c-.7-1.6-2.4-2.6-4.6-2.6-2.6 0-4.4 1.4-4.4 3.3 0 1.4 1 2.4 3 3", D),
+                 s("M8 16.4c.6 1.8 2.3 2.9 4.5 2.9 2.8 0 4.6-1.5 4.6-3.5 0-.9-.3-1.6-.9-2.2", D), s("M4.5 12.3h15", H)]
+
+@icon("Highlight")
+def _(): return [s("M14.6 4.2l5.2 5.2-7.6 7.6-5.2-5.2z", D), s("M7 11.8l-1.6 4.8 2 2 4.8-1.6", D), s("M4 20.2h7", H)]
+
+@icon("Code")
+def _(): return [s("M8.4 7.2L3.8 12l4.6 4.8"), s("M15.6 7.2l4.6 4.8-4.6 4.8"), s("M13.4 5.2l-2.8 13.6", F)]
+
+@icon("NumberedList", mirror=True)
+def _(): return [s("M4.4 5.6l1.2-.8v4.4", F), s("M3.9 12.2c.3-.6.9-.9 1.5-.9.8 0 1.3.5 1.3 1.1 0 1-2.8 2-2.8 3.1h2.9", F),
+                 s("M9.6 7h10.4", H), s("M9.6 12.6h10.4", H), s("M9.6 18h10.4", H)]
+
+@icon("Indent", mirror=True)
+def _(): return [s("M4 5.5h16", H), s("M11 10.2h9", H), s("M11 14.4h9", H), s("M4 19h16", H), s("M4.4 9.6l2.8 2.7-2.8 2.7")]
+
+@icon("Outdent", mirror=True)
+def _(): return [s("M4 5.5h16", H), s("M11 10.2h9", H), s("M11 14.4h9", H), s("M4 19h16", H), s("M7.2 9.6L4.4 12.3l2.8 2.7")]
+
+@icon("Divider")
+def _(): return [s("M3.8 12h4.6", H), s("M15.6 12h4.6", H), dot(12, 12, 1.15), s("M6 6.5h12", F), s("M6 17.5h12", F)]
+
+@icon("Callout")
+def _(): return [s(rrect(3.8, 4.8, 16.4, 14.4, 2.4)), s("M7.6 8.6v6.8", V), s("M10.6 9.4h6", H), s("M10.6 12h6", F), s("M10.6 14.6h3.6", F)]
+
+@icon("CodeBlock")
+def _(): return [s(rrect(3.8, 4.8, 16.4, 14.4, 2.4)), s("M9.4 9.4L6.9 12l2.5 2.6", D), s("M14.6 9.4l2.5 2.6-2.5 2.6", D)]
+
+@icon("Footnote")
+def _(): return [s("M4 9h9", H), s("M4 13h9", H), s("M4 17h6", H), s("M16.6 4.8l1.4-.9v5.2", D), s("M15.8 9.1h3.6", F)]
+
+@icon("Clock")
+def _(): return [ring(12, 12, 8.4), s("M12 7.2v5.1l3.3 2.1", D)]
+
+@icon("Math")
+def _(): return [s("M17.4 5.5H6.6l5.6 6.5-5.6 6.5h10.8", D)]
+
+@icon("Toggle")
+def _(): return [f("M4.6 6.6l4.4 2.6-4.4 2.6z"), s("M11.4 9.2h8.4", H), s("M8 15h11.8", F), s("M8 18.6h8", F)]
+
+@icon("Sketch")
+def _(): return [s("M3.8 16.8c2.4-4.2 4.2-6 5.4-5.4 1.6.8-1.8 5.2-.2 6 1.4.7 3.2-3.2 5.2-3.6 1.6-.3 1.6 2.4 3.4 2.4 1 0 1.8-.6 2.6-1.4", D),
+                 s("M14.2 9.4l4.8-4.8 1.6 1.6-4.8 4.8-2.2.6z", F)]
+
+@icon("Pen")
+def _(): return [s("M14.8 4.6l4.6 4.6-9.6 9.6-5.4 1 1-5.4z", D), s("M12.6 6.8l4.6 4.6", F), dot(8.6, 15.4, 0.9)]
+
+@icon("Pencil")
+def _(): return [s("M15.2 4.4l4.4 4.4L9 19.4l-5 .6.6-5z", D), s("M13 6.6l4.4 4.4", F), s("M4.6 15l4.4 4.4", F)]
+
+@icon("Highlighter")
+def _(): return [s("M13.6 4.2l6.2 6.2-6.6 6.6-6.2-6.2z", D), s("M7 10.8l-1.8 1.8v3.2l3 3 3.2-.1 1.8-1.7", D), f("M3.6 20.4h5.2l-1.6-1.6h-2z")]
+
+@icon("Eraser")
+def _(): return [s("M14.4 4.6l5.2 5.2-8.4 8.4H7.6l-3.4-3.4z", D), s("M9.2 9.8l5.2 5.2", F), s("M11.2 18.2h8.6", H)]
+
+@icon("Embed")
+def _(): return [s(rrect(4.2, 3.8, 15.6, 16.4, 2.2)), s(rrect(7.4, 9.4, 9.2, 6.8, 1.4), F), s("M7.4 6.8h6", H)]
+
+@icon("Template")
+def _(): return [s(rrect(4.4, 3.8, 15.2, 16.4, 2)), s("M8 8.2h8", H), s("M8 12h3.4", F), s("M13.4 12h2.6", F), s("M8 15.8h8", F)]
+
+@icon("File")
+def _(): return [s("M6.6 3.5H14l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H6.6A1.5 1.5 0 0 1 5.1 19V5a1.5 1.5 0 0 1 1.5-1.5z"), s("M14 3.6V8h4.4", 1.25)]
+
+@icon("Globe")
+def _(): return [ring(12, 12, 8.4), s("M3.8 12h16.4", F), s("M12 3.6c-2.6 2.4-3.6 5.2-3.6 8.4s1 6 3.6 8.4", F), s("M12 3.6c2.6 2.4 3.6 5.2 3.6 8.4s-1 6-3.6 8.4", F)]
+
+@icon("LinkCard")
+def _(): return [s(rrect(3.6, 5, 16.8, 14, 2.4)), s("M3.8 9.4h16.4", F), s("M7.2 13h9.6", H), s("M7.2 16h5.6", F)]
+
+
 ALIASES = {
     # Material name -> Rhylotic name, used by the migration script.
     "Close": "Close", "ArrowBack": "Back", "Add": "Add", "ErrorOutline": "Error", "MoreVert": "More",

@@ -23,7 +23,9 @@ object NoteHtml {
                 g[9].isNotEmpty() -> "<code>${escape(g[9])}</code>"
                 g[10].isNotEmpty() -> "<s>${escape(g[10])}</s>"
                 g[11].isNotEmpty() -> "<mark>${escape(g[11])}</mark>"
-                else -> "<sup class=\"fn\">${footnotes[g[12]] ?: escape(g[12])}</sup>"
+                g[12].isNotEmpty() -> "<sup class=\"fn\">${footnotes[g[12]] ?: escape(g[12])}</sup>"
+                g[13].isNotEmpty() -> "<u>${escape(g[13])}</u>"
+                else -> "<mark${if (g[14].isNotEmpty()) " class=\"${escape(g[14].lowercase())}\"" else ""}>${escape(g[15])}</mark>"
             })
             last = m.range.last + 1
         }
@@ -96,7 +98,7 @@ object NoteHtml {
     /** Paper-like and plain: serif text, moss accents, nothing that wastes ink. */
     private const val CSS = """
         @page { margin: 18mm 16mm; }
-        mark { background: #f2e6c9; } sup.fn { font-size: 0.7em; color: #7b2c30; }
+        mark { background: #f6e8a6; } mark.green { background: #d9eacb; } mark.blue { background: #d5e4f4; } mark.pink { background: #f5d7e0; } mark.purple { background: #e4d9f2; } sup.fn { font-size: 0.7em; color: #7b2c30; }
         hr.fn { width: 28%; margin: 18pt 0 6pt; border: 0; border-top: 0.6pt solid #b9b2a6; } ol.notes { font-size: 10pt; color: #4a4741; padding-left: 18pt; }
         body { font-family: 'Noto Serif', Georgia, serif; font-size: 11.5pt; line-height: 1.5; color: #1d1f1c; }
         h1.title { font-size: 22pt; margin: 0 0 12pt; } h2 { font-size: 16pt; } h3 { font-size: 13.5pt; } h4, h5, h6, h7 { font-size: 12pt; }

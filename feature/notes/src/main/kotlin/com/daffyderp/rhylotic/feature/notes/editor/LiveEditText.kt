@@ -543,6 +543,13 @@ class LiveEditText(context: Context) : EditText(context) {
         edits.clear()
         val cur = textString()
         if (cur == target) { setDocSelection(selStart.coerceIn(0, cur.length), selEnd.coerceIn(0, cur.length)); return }
+        // A command is a step of its own: it never joins the word being typed before it (a `#` or a
+        // date put in after "word" would otherwise go with it), nor the typing after it.
+        if (!applyingHistory) history.seal()
+        try { replaceText(cur, target, selStart, selEnd) } finally { if (!applyingHistory) history.seal() }
+    }
+
+    private fun replaceText(cur: String, target: String, selStart: Int, selEnd: Int) {
         var p = 0
         while (p < cur.length && p < target.length && cur[p] == target[p]) p++
         var q = 0

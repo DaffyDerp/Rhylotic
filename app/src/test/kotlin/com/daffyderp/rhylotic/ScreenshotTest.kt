@@ -121,6 +121,8 @@ class ScreenshotTest {
         "editor-table" to { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { com.daffyderp.rhylotic.feature.notes.TableEditor(com.daffyderp.rhylotic.core.model.MarkdownTable.at(SampleWriting.table, 1)!!.table, isNew = false, onDone = {}, onCancel = {}) } },
         "editor-image-size" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.withImage.indexOf("![") + 3) } },
         "editor-image-reading" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions()) } },
+        "editor-format-bar" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.formatted.indexOf("Lamps"), initialHighlightOpen = true) },
+        "editor-format-read" to { EditorContent(SampleData.editorFormatted.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions()) },
         "editor-footnotes" to { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.footnoted), emptyList(), emptyList(), EditorActions()) },
         // Section 2 evidence: the switcher, the shortcuts card, focus, full screen, the session line,
         // mentions and block references in Read, the outline mid-drag, a table and a daily note in Read.
@@ -544,6 +546,21 @@ object SampleWriting {
     }
 
     val withImage = "Morning on the north shore, before the ferry.\n\n![The harbour in March|75](att:harbour)\n\nThe lamps along the wall were still lit when the boat came in."
+
+    /** Underline and the highlight colours, for the format bar's screenshots. */
+    val formatted = """
+        # Harbour notes
+
+        The boats went out at <u>low tide</u>, which nobody had done since the storm.
+
+        - ==Nets== mended on the quay
+        - <mark class="green">Lamps</mark> trimmed and filled
+        - <mark class="blue">Charts</mark> checked against the new buoys
+        - <mark class="pink">Bread</mark> for three days, <mark class="purple">tea</mark> for a week
+
+        1. Leave on the ebb
+        2. Round the point by noon
+    """.trimIndent()
 
     val footnoted = """
         The island had no doctor, only a ferry timetable and ==a cupboard of remedies== that Ada kept locked.[^1] Nobody asked where the key was.[^2]

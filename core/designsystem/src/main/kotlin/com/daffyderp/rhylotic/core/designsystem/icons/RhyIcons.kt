@@ -86,6 +86,30 @@ object RhyIcons {
     val Table: ImageVector by lazy { build("Table", false, Table_PARTS) }
     val Key: ImageVector by lazy { build("Key", false, Key_PARTS) }
     val Password: ImageVector by lazy { build("Password", false, Password_PARTS) }
+    val Underline: ImageVector by lazy { build("Underline", false, Underline_PARTS) }
+    val Strike: ImageVector by lazy { build("Strike", false, Strike_PARTS) }
+    val Highlight: ImageVector by lazy { build("Highlight", false, Highlight_PARTS) }
+    val Code: ImageVector by lazy { build("Code", false, Code_PARTS) }
+    val NumberedList: ImageVector by lazy { build("NumberedList", true, NumberedList_PARTS) }
+    val Indent: ImageVector by lazy { build("Indent", true, Indent_PARTS) }
+    val Outdent: ImageVector by lazy { build("Outdent", true, Outdent_PARTS) }
+    val Divider: ImageVector by lazy { build("Divider", false, Divider_PARTS) }
+    val Callout: ImageVector by lazy { build("Callout", false, Callout_PARTS) }
+    val CodeBlock: ImageVector by lazy { build("CodeBlock", false, CodeBlock_PARTS) }
+    val Footnote: ImageVector by lazy { build("Footnote", false, Footnote_PARTS) }
+    val Clock: ImageVector by lazy { build("Clock", false, Clock_PARTS) }
+    val Math: ImageVector by lazy { build("Math", false, Math_PARTS) }
+    val Toggle: ImageVector by lazy { build("Toggle", false, Toggle_PARTS) }
+    val Sketch: ImageVector by lazy { build("Sketch", false, Sketch_PARTS) }
+    val Pen: ImageVector by lazy { build("Pen", false, Pen_PARTS) }
+    val Pencil: ImageVector by lazy { build("Pencil", false, Pencil_PARTS) }
+    val Highlighter: ImageVector by lazy { build("Highlighter", false, Highlighter_PARTS) }
+    val Eraser: ImageVector by lazy { build("Eraser", false, Eraser_PARTS) }
+    val Embed: ImageVector by lazy { build("Embed", false, Embed_PARTS) }
+    val Template: ImageVector by lazy { build("Template", false, Template_PARTS) }
+    val File: ImageVector by lazy { build("File", false, File_PARTS) }
+    val Globe: ImageVector by lazy { build("Globe", false, Globe_PARTS) }
+    val LinkCard: ImageVector by lazy { build("LinkCard", false, LinkCard_PARTS) }
 
     private val Close_PARTS = listOf(P(false, "M6.5 6.5Q11.8 11.7 17.5 17.5", 1.5f), P(false, "M17.5 6.5Q12.2 11.9 6.5 17.5", 1.5f))
     private val Add_PARTS = listOf(P(false, "M12 5v14", 1.75f), P(false, "M5 12h14", 1.35f))
@@ -159,6 +183,30 @@ object RhyIcons {
     private val Table_PARTS = listOf(P(false, "M4 6.5h16", 1.35f), P(false, "M4 11.5h16", 1.15f), P(false, "M4 15.5h16", 1.15f), P(false, "M4 19.5h16", 1.15f), P(false, "M9.4 6.5v13", 1.15f))
     private val Key_PARTS = listOf(P(false, "M3.8 16a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z", 1.5f), P(true, "M6.8 16a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0z", 0f), P(false, "M11 13L19.6 4.4", 1.5f), P(false, "M17.2 6.8l2.4 2.4", 1.5f), P(false, "M14.6 9.4l1.8 1.8", 1.5f))
     private val Password_PARTS = listOf(P(false, "M5.6 6.2h12.8a2.6 2.6 0 0 1 2.6 2.6v6.4a2.6 2.6 0 0 1 -2.6 2.6h-12.8a2.6 2.6 0 0 1 -2.6 -2.6v-6.4a2.6 2.6 0 0 1 2.6 -2.6z", 1.5f), P(true, "M6.15 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(true, "M9.75 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(true, "M13.35 12a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z", 0f), P(false, "M18 9.4v5.2", 1.6f))
+    private val Underline_PARTS = listOf(P(false, "M7.5 4.5v6.2a4.5 4.5 0 0 0 9 0V4.5", 1.5f), P(false, "M6 19.5h12", 1.35f))
+    private val Strike_PARTS = listOf(P(false, "M16.6 7.4c-.7-1.6-2.4-2.6-4.6-2.6-2.6 0-4.4 1.4-4.4 3.3 0 1.4 1 2.4 3 3", 1.5f), P(false, "M8 16.4c.6 1.8 2.3 2.9 4.5 2.9 2.8 0 4.6-1.5 4.6-3.5 0-.9-.3-1.6-.9-2.2", 1.5f), P(false, "M4.5 12.3h15", 1.35f))
+    private val Highlight_PARTS = listOf(P(false, "M14.6 4.2l5.2 5.2-7.6 7.6-5.2-5.2z", 1.5f), P(false, "M7 11.8l-1.6 4.8 2 2 4.8-1.6", 1.5f), P(false, "M4 20.2h7", 1.35f))
+    private val Code_PARTS = listOf(P(false, "M8.4 7.2L3.8 12l4.6 4.8", 1.5f), P(false, "M15.6 7.2l4.6 4.8-4.6 4.8", 1.5f), P(false, "M13.4 5.2l-2.8 13.6", 1.15f))
+    private val NumberedList_PARTS = listOf(P(false, "M4.4 5.6l1.2-.8v4.4", 1.15f), P(false, "M3.9 12.2c.3-.6.9-.9 1.5-.9.8 0 1.3.5 1.3 1.1 0 1-2.8 2-2.8 3.1h2.9", 1.15f), P(false, "M9.6 7h10.4", 1.35f), P(false, "M9.6 12.6h10.4", 1.35f), P(false, "M9.6 18h10.4", 1.35f))
+    private val Indent_PARTS = listOf(P(false, "M4 5.5h16", 1.35f), P(false, "M11 10.2h9", 1.35f), P(false, "M11 14.4h9", 1.35f), P(false, "M4 19h16", 1.35f), P(false, "M4.4 9.6l2.8 2.7-2.8 2.7", 1.5f))
+    private val Outdent_PARTS = listOf(P(false, "M4 5.5h16", 1.35f), P(false, "M11 10.2h9", 1.35f), P(false, "M11 14.4h9", 1.35f), P(false, "M4 19h16", 1.35f), P(false, "M7.2 9.6L4.4 12.3l2.8 2.7", 1.5f))
+    private val Divider_PARTS = listOf(P(false, "M3.8 12h4.6", 1.35f), P(false, "M15.6 12h4.6", 1.35f), P(true, "M10.85 12a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(false, "M6 6.5h12", 1.15f), P(false, "M6 17.5h12", 1.15f))
+    private val Callout_PARTS = listOf(P(false, "M6.2 4.8h11.6a2.4 2.4 0 0 1 2.4 2.4v9.6a2.4 2.4 0 0 1 -2.4 2.4h-11.6a2.4 2.4 0 0 1 -2.4 -2.4v-9.6a2.4 2.4 0 0 1 2.4 -2.4z", 1.5f), P(false, "M7.6 8.6v6.8", 1.75f), P(false, "M10.6 9.4h6", 1.35f), P(false, "M10.6 12h6", 1.15f), P(false, "M10.6 14.6h3.6", 1.15f))
+    private val CodeBlock_PARTS = listOf(P(false, "M6.2 4.8h11.6a2.4 2.4 0 0 1 2.4 2.4v9.6a2.4 2.4 0 0 1 -2.4 2.4h-11.6a2.4 2.4 0 0 1 -2.4 -2.4v-9.6a2.4 2.4 0 0 1 2.4 -2.4z", 1.5f), P(false, "M9.4 9.4L6.9 12l2.5 2.6", 1.5f), P(false, "M14.6 9.4l2.5 2.6-2.5 2.6", 1.5f))
+    private val Footnote_PARTS = listOf(P(false, "M4 9h9", 1.35f), P(false, "M4 13h9", 1.35f), P(false, "M4 17h6", 1.35f), P(false, "M16.6 4.8l1.4-.9v5.2", 1.5f), P(false, "M15.8 9.1h3.6", 1.15f))
+    private val Clock_PARTS = listOf(P(false, "M3.6 12a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0 -16.8 0z", 1.5f), P(false, "M12 7.2v5.1l3.3 2.1", 1.5f))
+    private val Math_PARTS = listOf(P(false, "M17.4 5.5H6.6l5.6 6.5-5.6 6.5h10.8", 1.5f))
+    private val Toggle_PARTS = listOf(P(true, "M4.6 6.6l4.4 2.6-4.4 2.6z", 0f), P(false, "M11.4 9.2h8.4", 1.35f), P(false, "M8 15h11.8", 1.15f), P(false, "M8 18.6h8", 1.15f))
+    private val Sketch_PARTS = listOf(P(false, "M3.8 16.8c2.4-4.2 4.2-6 5.4-5.4 1.6.8-1.8 5.2-.2 6 1.4.7 3.2-3.2 5.2-3.6 1.6-.3 1.6 2.4 3.4 2.4 1 0 1.8-.6 2.6-1.4", 1.5f), P(false, "M14.2 9.4l4.8-4.8 1.6 1.6-4.8 4.8-2.2.6z", 1.15f))
+    private val Pen_PARTS = listOf(P(false, "M14.8 4.6l4.6 4.6-9.6 9.6-5.4 1 1-5.4z", 1.5f), P(false, "M12.6 6.8l4.6 4.6", 1.15f), P(true, "M7.7 15.4a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z", 0f))
+    private val Pencil_PARTS = listOf(P(false, "M15.2 4.4l4.4 4.4L9 19.4l-5 .6.6-5z", 1.5f), P(false, "M13 6.6l4.4 4.4", 1.15f), P(false, "M4.6 15l4.4 4.4", 1.15f))
+    private val Highlighter_PARTS = listOf(P(false, "M13.6 4.2l6.2 6.2-6.6 6.6-6.2-6.2z", 1.5f), P(false, "M7 10.8l-1.8 1.8v3.2l3 3 3.2-.1 1.8-1.7", 1.5f), P(true, "M3.6 20.4h5.2l-1.6-1.6h-2z", 0f))
+    private val Eraser_PARTS = listOf(P(false, "M14.4 4.6l5.2 5.2-8.4 8.4H7.6l-3.4-3.4z", 1.5f), P(false, "M9.2 9.8l5.2 5.2", 1.15f), P(false, "M11.2 18.2h8.6", 1.35f))
+    private val Embed_PARTS = listOf(P(false, "M6.4 3.8h11.2a2.2 2.2 0 0 1 2.2 2.2v12a2.2 2.2 0 0 1 -2.2 2.2h-11.2a2.2 2.2 0 0 1 -2.2 -2.2v-12a2.2 2.2 0 0 1 2.2 -2.2z", 1.5f), P(false, "M8.8 9.4h6.4a1.4 1.4 0 0 1 1.4 1.4v4a1.4 1.4 0 0 1 -1.4 1.4h-6.4a1.4 1.4 0 0 1 -1.4 -1.4v-4a1.4 1.4 0 0 1 1.4 -1.4z", 1.15f), P(false, "M7.4 6.8h6", 1.35f))
+    private val Template_PARTS = listOf(P(false, "M6.4 3.8h11.2a2 2 0 0 1 2 2v12.4a2 2 0 0 1 -2 2h-11.2a2 2 0 0 1 -2 -2v-12.4a2 2 0 0 1 2 -2z", 1.5f), P(false, "M8 8.2h8", 1.35f), P(false, "M8 12h3.4", 1.15f), P(false, "M13.4 12h2.6", 1.15f), P(false, "M8 15.8h8", 1.15f))
+    private val File_PARTS = listOf(P(false, "M6.6 3.5H14l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H6.6A1.5 1.5 0 0 1 5.1 19V5a1.5 1.5 0 0 1 1.5-1.5z", 1.5f), P(false, "M14 3.6V8h4.4", 1.25f))
+    private val Globe_PARTS = listOf(P(false, "M3.6 12a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0 -16.8 0z", 1.5f), P(false, "M3.8 12h16.4", 1.15f), P(false, "M12 3.6c-2.6 2.4-3.6 5.2-3.6 8.4s1 6 3.6 8.4", 1.15f), P(false, "M12 3.6c2.6 2.4 3.6 5.2 3.6 8.4s-1 6-3.6 8.4", 1.15f))
+    private val LinkCard_PARTS = listOf(P(false, "M6 5h12a2.4 2.4 0 0 1 2.4 2.4v9.2a2.4 2.4 0 0 1 -2.4 2.4h-12a2.4 2.4 0 0 1 -2.4 -2.4v-9.2a2.4 2.4 0 0 1 2.4 -2.4z", 1.5f), P(false, "M3.8 9.4h16.4", 1.15f), P(false, "M7.2 13h9.6", 1.35f), P(false, "M7.2 16h5.6", 1.15f))
 
     private class P(val fill: Boolean, val d: String, val w: Float)
 

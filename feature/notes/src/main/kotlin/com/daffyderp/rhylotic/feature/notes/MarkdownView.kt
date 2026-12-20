@@ -3,6 +3,7 @@ package com.daffyderp.rhylotic.feature.notes
 import com.daffyderp.rhylotic.core.model.scan
 
 import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
+import com.daffyderp.rhylotic.core.designsystem.highlightWash
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.contentDescription
@@ -237,7 +238,7 @@ internal fun blockSnippet(paragraph: String, words: Int = 5): String {
 }
 
 internal val inlineRe = Regex(
-    """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~|==([^=\n]+)==|\[\^([^\]\s]+)](?!:)""",
+    """\[\[([^\]|\n]+)(?:\|([^\]\n]+))?]]|!?\[([^\]\n]*)]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|`([^`\n]+)`|~~([^~\n]+)~~|==([^=\n]+)==|\[\^([^\]\s]+)](?!:)|<u>([^<\n]+)</u>|<mark(?:\s+class\s*=\s*"([A-Za-z]+)")?\s*>([^<\n]+)</mark>""",
 )
 
 /** Inline Markdown to an AnnotatedString with tappable wiki links and URLs. */
@@ -249,6 +250,8 @@ internal fun inline(
     openUrl: (String) -> Unit,
     /** Highlighter wash for `==marked==` words. */
     markBg: Color = Color.Unspecified,
+    /** The wash for a named colour (`<mark class="green">`); the default wash when null. */
+    markColor: ((String) -> Color)? = null,
     /** Footnote label → its number, from [footnoteNumbers]. */
     footnotes: Map<String, Int> = emptyMap(),
     /** `Note#^id` → "Note › words…", from [blockRefLabels]. */
@@ -280,6 +283,8 @@ internal fun inline(
             g[12].isNotEmpty() -> withStyle(SpanStyle(color = linkColor, fontSize = 0.68.em, baselineShift = androidx.compose.ui.text.style.BaselineShift(0.42f), fontFeatureSettings = "lnum")) {
                 append((footnotes[g[12]] ?: g[12]).toString())
             }
+            g[13].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(g[13]) }
+            g[15].isNotEmpty() -> withStyle(SpanStyle(background = markColor?.invoke(g[14].lowercase()) ?: markBg)) { append(g[15]) }
         }
         last = m.range.last + 1
     }
@@ -330,7 +335,7 @@ internal fun rememberMarkdownBlocks(
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val firstLabels = remember(md, lookup) { if (inspecting && lookup != null) kotlinx.coroutines.runBlocking { blockRefLabels(md, lookup) } else emptyMap() }
     val blockLabels by androidx.compose.runtime.produceState(firstLabels, md, lookup) { value = blockRefLabels(md, lookup) }
-    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers, blockLabels = blockLabels)
+    fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.highlightWash("yellow"), markColor = { pal.highlightWash(it) }, footnotes = noteNumbers, blockLabels = blockLabels)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
     val visible = remember(blocks, collapsed) { visibleBlocks(blocks, collapsed) }

@@ -396,6 +396,8 @@ fun EditorContent(
     focusTitle: Boolean = false,
     /** For previews/screenshots: open setting the word goal. */
     initialGoalOpen: Boolean = false,
+    /** For previews/screenshots: the format bar's highlight colours showing. */
+    initialHighlightOpen: Boolean = false,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -535,6 +537,8 @@ fun EditorContent(
         r()
     }
     var outlineOpen by remember { mutableStateOf(false) }
+    /** The format bar's highlight colours are showing. */
+    var highlightOpen by remember { mutableStateOf(initialHighlightOpen) }
     // Research beside the writing (or over it on a phone). The editor stays where it is under it:
     // same view, same caret, same scroll, same undo history.
     var researchOpen by remember { mutableStateOf(initialResearch != null) }
@@ -923,7 +927,16 @@ fun EditorContent(
                         linkQuery = linkQuery,
                         suggestions = suggestions,
                         onPickSuggestion = { title -> applyEdit(MarkdownEditing.completeLink(currentEdit, title)) },
-                        onAction = { a -> applyEdit(a.apply(currentEdit)) },
+                        onAction = { a ->
+                            when (a) {
+                                // The table editor over the page: the table under the cursor, or a new one.
+                                ToolbarAction.TABLE -> tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null)
+                                ToolbarAction.HIGHLIGHT -> highlightOpen = !highlightOpen
+                                else -> a.apply(currentEdit)?.let { applyEdit(it) }
+                            }
+                        },
+                        highlightOpen = highlightOpen,
+                        onHighlight = { name -> applyEdit(MarkdownEditing.highlight(currentEdit, name)); highlightOpen = false },
                     )
                 }
             }

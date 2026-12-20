@@ -217,4 +217,26 @@ class LiveMarkdownTest {
         assertTrue("full parse took $full ms", full < 3_000)
         assertTrue("an edit took $edit ms", edit < 150)
     }
+
+    @Test fun underlineAndColouredHighlightsAreHtmlPairs() {
+        val s = "a <u>line</u> and <mark class=\"green\">green</mark> and ==gold== b"
+        val l = line(s)
+        assertEquals(listOf("line"), l.text(s, Kind.Underline))
+        assertEquals(listOf("green", "gold"), l.text(s, Kind.Highlight))
+        assertEquals(listOf("green", ""), l.spans.filter { it.kind == Kind.Highlight }.map { it.extra })
+        assertEquals("the tags are syntax, folded off the cursor", "a line and green and gold b", shown(s))
+        // Emphasis inside a pair still works; an unclosed tag is just text.
+        val nested = "<u>**bold**</u>"
+        assertEquals(listOf("bold"), line(nested).text(nested, Kind.Bold))
+        assertEquals(emptyList<String>(), line("<u>open").text("<u>open", Kind.Underline))
+        assertEquals(emptyList<String>(), line("`<u>x</u>`").text("`<u>x</u>`", Kind.Underline))
+    }
+
+    @Test fun aLineOfTwoDollarsIsAMathFence() {
+        val doc = LiveMarkdown.parse("before\n\$\$\nx^2 + y\n\$\$\nafter")
+        val kinds = doc.spans.map { it.kind }
+        assertEquals(2, kinds.count { it == Kind.Fence })
+        assertEquals(1, kinds.count { it == Kind.FenceBody })
+        assertTrue("an inline \$\$x\$\$ is not a fence", line("costs \$\$5\$\$ more").spans.none { it.kind == Kind.Fence })
+    }
 }

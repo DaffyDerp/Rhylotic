@@ -1,0 +1,68 @@
+# Editor tools 1: the full format bar. Headings, underline, a coloured highlight, a numbered list
+# and a divider from the bar (it scrolls sideways), each taken back by Undo in one step; underline
+# and the highlight show as words (no tags) in Read.
+appId: com.daffyderp.rhylotic
+name: "16 Format bar: every group, one Undo each, underline and highlight in Read"
+tags: [journey, editor-tools]
+---
+- runFlow: common/start-fresh.yaml
+- tapOn:
+    id: "dock-primary"
+- tapOn: "Title"
+- inputText: "Format bar"
+- tapOn:
+    id: "editor"
+- inputText: "Harbour notes"
+# Heading 2 acts on the line the cursor is in.
+- tapOn: "Heading 2"
+- assertVisible: "(?s)## Harbour notes.*"
+# Undo takes it back in one step.
+- tapOn: "Undo"
+- assertVisible: "(?s)Harbour notes.*"
+- assertNotVisible: "(?s).*## Harbour.*"
+- tapOn: "Heading 2"
+- pressKey: Enter
+# Underline with nothing selected: an empty pair, the cursor between.
+- tapOn: "Underline"
+- inputText: "low tide"
+- assertVisible: "(?s).*<u>low tide</u>.*"
+# Highlight opens its colours; green wraps what is typed next.
+- pressKey: Enter
+- tapOn: "Highlight"
+- extendedWaitUntil:
+    visible:
+      id: "highlight-colours"
+    timeout: 5000
+- tapOn: "Highlight green"
+- inputText: "boats out"
+- assertVisible: "(?s).*<mark class=\"green\">boats out</mark>.*"
+- pressKey: Enter
+# The rest of the bar lies past the edge: scroll it to the lists and the divider.
+- scrollUntilVisible:
+    element: "Numbered list"
+    direction: RIGHT
+    centerElement: true
+- tapOn: "Numbered list"
+- inputText: "nets"
+- assertVisible: "(?s).*1\\. nets.*"
+- scrollUntilVisible:
+    element: "Divider"
+    direction: RIGHT
+    centerElement: true
+- tapOn: "Divider"
+- assertVisible: "(?s).*\n---\n.*"
+- tapOn: "Undo"
+- assertNotVisible: "(?s).*\n---\n.*"
+- takeScreenshot: 16-write
+# Read: the words, underlined and washed, with no tag in sight.
+- hideKeyboard
+- tapOn: "Read"
+- extendedWaitUntil:
+    visible:
+      id: "read-page"
+    timeout: 5000
+- assertVisible: ".*low tide.*"
+- assertVisible: ".*boats out.*"
+- assertNotVisible: ".*<u>.*"
+- assertNotVisible: ".*<mark.*"
+- takeScreenshot: 16-read

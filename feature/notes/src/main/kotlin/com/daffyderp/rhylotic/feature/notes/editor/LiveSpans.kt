@@ -110,6 +110,8 @@ internal class InkSpan(color: Int) : ForegroundColorSpan(color), LiveMark
 internal class WashSpan(color: Int) : BackgroundColorSpan(color), LiveMark
 internal class StrikeSpan : StrikethroughSpan(), LiveMark
 internal class LinkLineSpan : UnderlineSpan(), LiveMark
+/** `<u>underlined</u>` words: the platform's underline, as Read draws them. */
+internal class UnderSpan : UnderlineSpan(), LiveMark
 
 /** Footnote references sit raised and small. */
 internal class RaiseSpan : MetricAffectingSpan(), LiveMark {

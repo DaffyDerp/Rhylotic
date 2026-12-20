@@ -1,5 +1,8 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.Highlights
+import com.daffyderp.rhylotic.core.model.scan
+
 /** Text plus selection (start..end, end exclusive; start == end is a cursor). */
 data class Edit(val text: String, val start: Int, val end: Int = start)
 
@@ -69,14 +72,17 @@ object MarkdownEditing {
     }
 
     /** Applies [change] to each touched line, keeping the selection on the same text. */
-    private fun perLine(e: Edit, change: (String) -> String): Edit {
+    private fun perLine(e: Edit, change: (String) -> String): Edit = perLineAt(e) { _, line -> change(line) }
+
+    /** [perLine], telling [change] where each line started in the text before. */
+    private fun perLineAt(e: Edit, change: (lineStart: Int, line: String) -> String): Edit {
         val starts = lineStarts(e.text, e.start, maxOf(e.end, e.start))
         val sb = StringBuilder(e.text)
         var shiftStart = 0; var shiftEnd = 0
         for (ls in starts.reversed()) {
             val le = sb.indexOf("\n", ls).let { if (it == -1) sb.length else it }
             val line = sb.substring(ls, le)
-            val changed = change(line)
+            val changed = change(ls, line)
             sb.replace(ls, le, changed)
             val d = changed.length - line.length
             if (ls <= e.start) shiftStart += d
@@ -104,6 +110,191 @@ object MarkdownEditing {
         val rest = if (m != null) line.substring(m.range.last + 1) else line
         when (m?.groupValues?.get(1)?.length ?: 0) {
             0 -> "# $rest"; 1 -> "## $rest"; 2 -> "### $rest"; else -> rest
+        }
+    }
+
+    /**
+     * Wraps the selection in [open]…[close] (`<u>`…`</u>`), or unwraps it if it is already wrapped
+     * (the tags just outside it or at its ends); with no selection, inserts the pair with the cursor between.
+     */
+    fun wrapPair(e: Edit, open: String, close: String): Edit {
+        val (t, s, en) = e
+        val before = t.substring(0, s); val sel = t.substring(s, en); val after = t.substring(en)
+        return when {
+            before.endsWith(open) && after.startsWith(close) ->
+                Edit(before.dropLast(open.length) + sel + after.drop(close.length), s - open.length, en - open.length)
+            sel.length >= open.length + close.length && sel.startsWith(open) && sel.endsWith(close) ->
+                Edit(before + sel.substring(open.length, sel.length - close.length) + after, s, en - open.length - close.length)
+            else -> Edit(before + open + sel + close + after, s + open.length, en + open.length)
+        }
+    }
+
+    private val markOpen = Regex("""<mark(?:\s+class\s*=\s*"([A-Za-z]+)")?\s*>$""")
+
+    /**
+     * Highlights the selection in the colour [name] (see [Highlights]); null takes a highlight off.
+     * A selection already highlighted (its marks just outside it) changes colour, or loses the
+     * highlight when it is that colour already. One edit either way.
+     */
+    fun highlight(e: Edit, name: String?): Edit {
+        val (t, s, en) = e
+        val before = t.substring(0, s); val sel = t.substring(s, en); val after = t.substring(en)
+        // The highlight the selection sits in, if any: (its colour, the open mark's length, the close mark's length).
+        val current: Triple<String, Int, Int>? = when {
+            before.endsWith("==") && after.startsWith("==") -> Triple(Highlights.NAMES.first(), 2, 2)
+            after.startsWith("</mark>") -> markOpen.find(before)?.let { m -> Triple(m.groupValues[1].lowercase().ifEmpty { Highlights.NAMES.first() }, m.value.length, 7) }
+            else -> null
+        }
+        if (current != null) {
+            val (colour, o, c) = current
+            val bare = Edit(before.dropLast(o) + sel + after.drop(c), s - o, en - o)
+            return if (name == null || name == colour) bare else highlight(bare, name)
+        }
+        if (name == null) return e
+        val md = Highlights.markup(sel, name)
+        val open = md.indexOf(sel).takeIf { sel.isNotEmpty() } ?: (if (name == Highlights.NAMES.first()) 2 else md.length - 7)
+        return Edit(before + md + after, s + open, s + open + sel.length)
+    }
+
+    /** Heading [level] (1–3) on the touched line(s); lines already at that level go back to plain text. */
+    fun heading(e: Edit, level: Int): Edit {
+        val lines = lineStarts(e.text, e.start, e.end)
+        val all = lines.all { ls -> headingPrefix.find(e.text.substring(ls))?.groupValues?.get(1)?.length == level }
+        return perLine(e) { line ->
+            val m = headingPrefix.find(line)
+            val rest = if (m != null) line.substring(m.range.last + 1) else line
+            if (all) rest else "#".repeat(level) + " " + rest
+        }
+    }
+
+    private val quotePrefix = Regex("""^>[ \t]?""")
+
+    /** Quote: `> ` before each touched line, or taken off if they all have it. */
+    fun toggleQuote(e: Edit): Edit {
+        val lines = lineStarts(e.text, e.start, e.end)
+        val all = lines.all { ls -> quotePrefix.containsMatchIn(e.text.substring(ls, e.text.indexOf('\n', ls).let { if (it < 0) e.text.length else it })) }
+        return perLine(e) { line -> if (all) line.replaceFirst(quotePrefix, "") else "> $line" }
+    }
+
+    /** Numbered list: the touched lines become 1., 2., 3. … (replacing another list marker), or plain if they all are numbered. */
+    fun toggleNumbered(e: Edit): Edit {
+        val lines = lineStarts(e.text, e.start, e.end)
+        val all = lines.all { ls -> listPrefix.find(e.text.substring(ls))?.groupValues?.get(2)?.first()?.isDigit() == true }
+        val numberOf = HashMap<Int, Int>()
+        var n = 0
+        for (ls in lines) if (e.text.substring(ls, e.text.indexOf('\n', ls).let { if (it < 0) e.text.length else it }).isNotBlank()) numberOf[ls] = ++n
+        return perLineAt(e) { ls, line ->
+            val m = listPrefix.find(line)
+            val indent = m?.groupValues?.get(1) ?: line.takeWhile { it == ' ' }
+            val rest = if (m != null) line.substring(m.range.last + 1) else line.trimStart(' ')
+            val num = numberOf[ls]
+            if (all || num == null) indent + rest else "$indent$num. $rest"
+        }
+    }
+
+    /** Indent: two spaces before each touched line (a list item becomes a sub-item). */
+    fun indent(e: Edit): Edit = perLine(e) { line -> "  $line" }
+
+    /** Outdent: up to two leading spaces (or a tab) off each touched line. */
+    fun outdent(e: Edit): Edit = perLine(e) { line ->
+        when {
+            line.startsWith("\t") -> line.drop(1)
+            line.startsWith("  ") -> line.drop(2)
+            line.startsWith(" ") -> line.drop(1)
+            else -> line
+        }
+    }
+
+    /**
+     * Puts [block] on lines of its own at the selection (replacing it), with a blank line between it
+     * and the text either side; the cursor goes [caret] characters into the block (its end by default).
+     */
+    fun insertBlock(e: Edit, block: String, caret: Int = block.length, caretEnd: Int = caret): Edit {
+        val text = e.text
+        val head = text.substring(0, e.start); val tail = text.substring(e.end)
+        val before = when { head.isEmpty() || head.endsWith("\n\n") -> ""; head.endsWith("\n") -> "\n"; else -> "\n\n" }
+        val after = when { tail.isEmpty() || tail.startsWith("\n\n") -> ""; tail.startsWith("\n") -> "\n"; else -> "\n\n" }
+        val at = head.length + before.length
+        return Edit(head + before + block + after + tail, at + caret, at + caretEnd)
+    }
+
+    /** A divider (`---`) on its own line, the cursor on the line after it (a blank line between). */
+    fun divider(e: Edit): Edit {
+        val r = insertBlock(e, "---")
+        var at = r.start
+        if (at >= r.text.length) return Edit(r.text + "\n\n", r.text.length + 2)
+        while (at < r.text.length && r.text[at] == '\n') at++
+        return Edit(r.text, at)
+    }
+
+    /** A web link: the selection becomes `[words](https://)` with the cursor at the address (an address selected becomes the link's target). */
+    fun webLink(e: Edit): Edit {
+        val sel = e.text.substring(e.start, e.end)
+        return if (bareUrl.matches(sel)) {
+            val md = "[${linkLabel(sel)}]($sel)"
+            Edit(e.text.replaceRange(e.start, e.end, md), e.start + 1, e.start + 1 + linkLabel(sel).length)
+        } else {
+            val words = sel.ifEmpty { "link" }
+            val md = "[$words](https://)"
+            val caret = e.start + md.length - 1
+            if (sel.isEmpty()) Edit(e.text.replaceRange(e.start, e.end, md), e.start + 1, e.start + 1 + words.length)
+            else Edit(e.text.replaceRange(e.start, e.end, md), caret)
+        }
+    }
+
+    /** A callout (`> [!note] Note`): the selected lines go inside it; the cursor on the title, selected to type over. */
+    fun callout(e: Edit, kind: String = "note", title: String = "Note", fold: String = ""): Edit {
+        val sel = e.text.substring(e.start, e.end)
+        val head = "> [!$kind]$fold $title"
+        val body = if (sel.isEmpty()) "\n> " else "\n" + sel.lines().joinToString("\n") { "> $it" }
+        val block = head + body
+        return insertBlock(e, block, head.length - title.length, head.length)
+    }
+
+    /** A code block round the selection, the cursor inside it. */
+    fun codeBlock(e: Edit): Edit {
+        val sel = e.text.substring(e.start, e.end)
+        val block = "```\n$sel\n```"
+        return insertBlock(e, block, 4 + sel.length)
+    }
+
+    /** A maths block (`$$ … $$`), the cursor on its empty middle line. */
+    fun mathBlock(e: Edit): Edit {
+        val sel = e.text.substring(e.start, e.end)
+        return insertBlock(e, "$$\n$sel\n$$", 3 + sel.length)
+    }
+
+    private val footLabel = Regex("""\[\^(\d+)]""")
+
+    /**
+     * A footnote: `[^n]` at the cursor (n the next free number) and its definition `[^n]: ` at the
+     * end of the note, where the cursor goes to write it.
+     */
+    fun footnote(e: Edit): Edit {
+        val n = (footLabel.scan(e.text).mapNotNull { it.groupValues[1].toIntOrNull() }.maxOrNull() ?: 0) + 1
+        val ref = "[^$n]"
+        val withRef = e.text.substring(0, e.start) + ref + e.text.substring(e.end)
+        val sep = when { withRef.endsWith("\n\n") -> ""; withRef.endsWith("\n") -> "\n"; withRef.isEmpty() -> ""; else -> "\n\n" }
+        val out = withRef + sep + "[^$n]: "
+        return Edit(out, out.length)
+    }
+
+    /** The date and time at the cursor ("2026-12-20 14:05"), replacing the selection. */
+    fun timestamp(e: Edit, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Edit =
+        insert(e, now.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
+
+    /** Today's date in words ("Sunday 20 December 2026"), as the daily notes read. */
+    fun todaysDate(e: Edit, today: java.time.LocalDate = java.time.LocalDate.now()): Edit =
+        insert(e, com.daffyderp.rhylotic.core.model.DailyNotes.heading(today))
+
+    /** Each touched line becomes an open task (`- [ ] `), keeping any indent; a bullet becomes a task. */
+    fun makeTasks(e: Edit): Edit = perLine(e) { line ->
+        if (line.isBlank()) return@perLine line
+        val m = listPrefix.find(line)
+        when {
+            m != null && m.groupValues[2].startsWith("- [") -> line
+            m != null -> m.groupValues[1] + "- [ ] " + line.substring(m.range.last + 1)
+            else -> line.takeWhile { it == ' ' } + "- [ ] " + line.trimStart(' ')
         }
     }
 

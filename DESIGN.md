@@ -488,6 +488,25 @@ All live in `core:designsystem` and are the only versions used.
 - **Format bar:** docked, not floating: the tools on one opaque paper strip under a hairline,
   the full width, flush with the gesture bar or the keyboard; the page ends at its top. The tools
   themselves keep to the reading column, centred under the text.
+  Its start is the **Insert** button, a + in a small sunken disc (the accent wash while the Insert
+  menu is open), which stays put while the tools scroll sideways beside it. The tools are one
+  row in three groups, a short faint hairline between them: the words (H1, H2, H3 set as small
+  capitals, Bold, Italic, Underline, Strikethrough, Highlight, Inline code), the blocks (Quote,
+  Bulleted list, Numbered list, Checklist, Indent, Outdent) and things put in (Link to a note, Web
+  link, Divider, Table, Callout, Code block, Footnote, Date and time, Tag). Every tool is a 48 dp
+  Rhylotic Line icon in ink with its name as its content description; the row's end fades
+  (`MoreEdge`) while more tools lie past it. A tool acts on the selection (emphasis, links) or on
+  every line the selection touches (headings, lists, quote, indent), and is one step Undo takes
+  back: an outside change never joins the word typed before or after it. Highlight opens its
+  colours in a row above the tools (HIGHLIGHT in small caps, a 28 dp swatch of each wash in a
+  48 dp target, then None), and goes once one is chosen.
+- **Underline and highlight colours:** underline is `<u>words</u>` and a coloured highlight
+  `<mark class="green">words</mark>` (`==words==` stays the default yellow): the HTML any Markdown
+  app shows, so they round-trip. The tags fold away like any mark; Write and Read draw the words
+  underlined (the platform underline, not the accent-tinted link rule) or on the colour's wash.
+  Five washes (yellow, green, blue, pink, purple), pale on Paper and deep on Ink and Lamplight,
+  each keeping the ink at 7:1 or more (`HighlightContrastTest`); the default `==` wash is the
+  yellow (it was the gilt wash, which read as steel-blue on Ink).
 - **The writing column on wide windows:** Write sets its text in the same 620 dp reading column as
   Read, centred (equal margins), while the whole width still scrolls. The find slip, a comment being
   written, the picture size control and the format bar's tools stand over or under that column
