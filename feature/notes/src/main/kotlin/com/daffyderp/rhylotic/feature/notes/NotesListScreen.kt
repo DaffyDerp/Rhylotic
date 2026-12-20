@@ -156,6 +156,17 @@ data class NotesListActions(
     val onCreateFolder: (String) -> Unit = {},
     val onRenameFolder: (String, String) -> Unit = { _, _ -> },
     val onDeleteFolder: (String) -> Unit = {},
+    /** Moves a folder into another (null: the top level). */
+    val onMoveFolder: (id: String, parent: String?) -> Unit = { _, _ -> },
+    /** Sets how this place lays out its notes (remembered per folder). */
+    val onView: (com.daffyderp.rhylotic.core.model.NoteView) -> Unit = {},
+    /** Every note at this place of the list (Select all), handed to the callback. */
+    val onSelectAll: ((List<String>) -> Unit) -> Unit = {},
+    val onDuplicateMany: (List<String>) -> Unit = {},
+    /** The chosen notes as Markdown files in a zip, through the share sheet. */
+    val onExportMany: (List<String>) -> Unit = {},
+    /** Locks the chosen notes (asking for the lock password if it is needed). */
+    val onLockMany: (List<String>) -> Unit = {},
     val onFilterTag: (String?) -> Unit = {},
     val onSearchHere: (Boolean) -> Unit = {},
     /** Called when a search was useful (a result opened, or Search pressed): it joins the recent list. */
@@ -206,14 +217,24 @@ fun NotesListScreen(
     onOpenStatistics: () -> Unit = {},
 ) {
     val data = dataContainer()
-    val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
+    val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings, data.folderViews, data.manuscripts) }
     val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     val state by vm.state.collectAsStateWithLifecycle()
     val notes = vm.pagedNotes.collectAsLazyPagingItems()
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val snackbar = remember { SnackbarHostState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var lockingMany by remember { mutableStateOf<List<String>?>(null) }
     var makingCollection by rememberSaveable { mutableStateOf<String?>(null) }
+    // A note trashed from its own page: the list offers it back.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        ListUndo.offers.collect { offer ->
+            if (offer == null) return@collect
+            ListUndo.offers.value = null
+            launch { snackbar.offerUndo("Moved “${offer.title}” to trash") { scope.launch { offer.ids.forEach { data.notes.restore(it) } } } }
+        }
+    }
     val templates = rememberTemplateFlow(folderId = { vm.state.value.folderId }, onOpenNote = onOpenNewNoteAt, onEditTemplate = onOpenNote)
     val actions = remember(vm) {
         NotesListActions(
@@ -240,13 +261,20 @@ fun NotesListScreen(
             onDuplicate = { vm.duplicate(it) },
             onTrash = { note ->
                 vm.trash(note)
+                scope.launch { snackbar.offerUndo("Moved “${note.displayTitle}” to trash") { vm.restore(note) } }
+            },
+            onMove = { n, f ->
                 scope.launch {
-                    val r = snackbar.showSnackbar("Moved “${note.displayTitle}” to trash", actionLabel = "Undo", withDismissAction = true)
-                    if (r == SnackbarResult.ActionPerformed) vm.restore(note)
+                    val before = vm.moveUndoable(listOf(n.id), f)
+                    snackbar.offerUndo("Moved “${n.displayTitle}” to ${folderLabel(f, vm.state.value.folders)}") { vm.moveBack(before) }
                 }
             },
-            onMove = { n, f -> vm.move(n, f) },
-            onPinMany = { ids, pin -> vm.pinMany(ids, pin) },
+            onPinMany = { ids, pin ->
+                scope.launch {
+                    val before = vm.pinUndoable(ids, pin)
+                    snackbar.offerUndo((if (pin) "Pinned " else "Unpinned ") + notesCount(ids.size)) { vm.pinBack(before) }
+                }
+            },
             onRenameTag = { old, new ->
                 scope.launch {
                     val r = vm.renameTag(old, new)
@@ -258,24 +286,58 @@ fun NotesListScreen(
                     )
                 }
             },
-            onMoveMany = { ids, f -> vm.moveMany(ids, f) },
-            onTagMany = { ids, t -> vm.tagMany(ids, t) },
+            onMoveMany = { ids, f ->
+                scope.launch {
+                    val before = vm.moveUndoable(ids, f)
+                    snackbar.offerUndo("Moved ${notesCount(ids.size)} to ${folderLabel(f, vm.state.value.folders)}") { vm.moveBack(before) }
+                }
+            },
+            onTagMany = { ids, t ->
+                scope.launch {
+                    val tag = t.trim().removePrefix("#")
+                    val changed = vm.tagUndoable(ids, tag)
+                    if (changed.isEmpty()) snackbar.tell(if (ids.size == 1) "That note already has #$tag" else "Those notes already have #$tag")
+                    else snackbar.offerUndo("Tagged ${notesCount(changed.size)} #$tag") { vm.untag(changed, tag) }
+                }
+            },
             onTrashMany = { ids ->
                 vm.trashMany(ids)
-                scope.launch {
-                    val r = snackbar.showSnackbar(if (ids.size == 1) "Moved 1 note to trash" else "Moved ${ids.size} notes to trash", actionLabel = "Undo", withDismissAction = true)
-                    if (r == SnackbarResult.ActionPerformed) vm.restoreMany(ids)
-                }
+                scope.launch { snackbar.offerUndo("Moved ${notesCount(ids.size)} to trash") { vm.restoreMany(ids) } }
             },
             onCreateFolder = { vm.createFolder(it) },
             onRenameFolder = { id, name -> vm.renameFolder(id, name) },
-            onDeleteFolder = { vm.deleteFolder(it) },
+            onDeleteFolder = { id ->
+                scope.launch {
+                    val d = vm.deleteFolderUndoable(id) ?: return@launch
+                    snackbar.offerUndo("Deleted folder “${d.folder.name}”; what it held moved up") { vm.undoFolderDeletion(d) }
+                }
+            },
+            onMoveFolder = { id, parent ->
+                scope.launch {
+                    val name = vm.state.value.folders.firstOrNull { it.id == id }?.name ?: return@launch
+                    val (moved, old) = vm.moveFolder(id, parent)
+                    if (!moved) snackbar.tell("A manuscript can't go inside a manuscript")
+                    else snackbar.offerUndo("Moved “$name” to ${folderLabel(parent, vm.state.value.folders)}") { vm.moveFolderBack(id, old) }
+                }
+            },
+            onView = { vm.setView(it) },
+            onSelectAll = { take -> scope.launch { take(vm.allIds()) } },
+            onDuplicateMany = { ids -> scope.launch { val n = vm.duplicateMany(ids); snackbar.tell("Made a copy of ${notesCount(n)}") } },
+            onExportMany = { ids -> scope.launch { exportNotes(context, data, ids, snackbar) } },
+            onLockMany = { ids -> lockingMany = ids },
             onFilterTag = vm::filterByTag,
             onSearchHere = vm::setSearchHere,
             onRememberSearch = { vm.rememberSearch() },
-            onClearRecentSearches = { vm.clearRecentSearches() },
+            onClearRecentSearches = {
+                val before = vm.state.value.recentSearches
+                vm.clearRecentSearches()
+                scope.launch { snackbar.offerUndo("Cleared recent searches") { scope.launch { before.asReversed().forEach { data.settings.addRecentSearch(it) } } } }
+            },
             onSaveSearch = { vm.saveSearch() },
-            onRemoveSavedSearch = { vm.removeSavedSearch(it) },
+            onRemoveSavedSearch = { q ->
+                vm.removeSavedSearch(q)
+                scope.launch { snackbar.offerUndo("Removed saved search “$q”") { vm.saveSearch(q) } }
+            },
             onRemoveOperator = { vm.removeOperator(it) },
             onOpenDay = { d -> scope.launch { onOpenNote(data.notes.dailyNote(d)) } },
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
@@ -287,6 +349,9 @@ fun NotesListScreen(
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
     NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
+    lockingMany?.let { ids ->
+        LockManyDialog(ids, snackbar, scope, onDone = { lockingMany = null })
+    }
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -339,6 +404,7 @@ fun NotesListContent(
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var taggingMany by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(selection.isEmpty()) { if (selection.isEmpty()) taggingMany = false }
     var renamingTag by rememberSaveable { mutableStateOf<String?>(null) }
     val selecting = selection.isNotEmpty()
     val toggle: (String) -> Unit = { id -> selection = if (id in selection) selection - id else selection + id }
@@ -408,14 +474,22 @@ fun NotesListContent(
             },
         snackbarHost = { RhySnackbarHost(snackbar) },
         bottomBar = {
-            if (selecting) NotesSelectionDock(
-                allPinned = notes.itemSnapshotList.items.filter { it.id in selection }.let { s -> s.isNotEmpty() && s.all { it.pinned } },
-                folders = state.folders,
-                onPin = { pin -> actions.onPinMany(selection, pin); selection = emptyList() },
-                onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
-                onTag = { taggingMany = true },
-                onTrash = { actions.onTrashMany(selection); selection = emptyList() },
-            ) else if (showDock) PlacesDock(
+            if (selecting) Column {
+                // Tagging asks in a slip above the dock, in this window (no dialog over the list).
+                if (taggingMany) TagSlip(
+                    count = selection.size, known = state.tags.map { it.tag },
+                    onCancel = { taggingMany = false },
+                    onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() },
+                )
+                NotesSelectionDock(
+                    allPinned = notes.itemSnapshotList.items.filter { it.id in selection }.let { s -> s.isNotEmpty() && s.all { it.pinned } },
+                    folders = state.folders,
+                    onPin = { pin -> actions.onPinMany(selection, pin); selection = emptyList() },
+                    onMove = { f -> actions.onMoveMany(selection, f); selection = emptyList() },
+                    onTag = { taggingMany = !taggingMany },
+                    onTrash = { actions.onTrashMany(selection); selection = emptyList() },
+                )
+            } else if (showDock) PlacesDock(
                 current = Place.Notes,
                 onPlace = { place ->
                     when (place) {
@@ -435,7 +509,13 @@ fun NotesListContent(
             )
         },
         topBar = {
-            if (selecting) SelectionTopBar(count = selection.size, onClose = { selection = emptyList() })
+            if (selecting) SelectionTopBar(
+                count = selection.size, onClose = { selection = emptyList() },
+                onSelectAll = { actions.onSelectAll { all -> selection = (selection + all).distinct() } },
+                onDuplicate = { actions.onDuplicateMany(selection); selection = emptyList() },
+                onExport = { actions.onExportMany(selection); selection = emptyList() },
+                onLock = { actions.onLockMany(selection); selection = emptyList() },
+            )
             else RhyLargeTopBar(
                 title = {
                     val heading = state.tagFilter?.let { "#$it" } ?: state.currentFolder?.name
@@ -546,6 +626,7 @@ fun NotesListContent(
                         onMove = actions.onMove,
                         onRenameFolder = actions.onRenameFolder,
                         onDeleteFolder = actions.onDeleteFolder,
+                        onMoveFolder = actions.onMoveFolder,
                         onRememberSearch = actions.onRememberSearch,
                         selection = selection,
                         onToggleSelect = toggle,
@@ -561,7 +642,6 @@ fun NotesListContent(
         }
     }
 
-    if (taggingMany && selecting) TagManyDialog(selection.size, onTag = { t -> actions.onTagMany(selection, t); taggingMany = false; selection = emptyList() }, onDismiss = { taggingMany = false })
     if (tagSheet) {
         TagSheet(
             tags = state.tags,
@@ -825,6 +905,7 @@ private fun NoteList(
     onMove: (NoteSummary, String?) -> Unit,
     onRenameFolder: (String, String) -> Unit,
     onDeleteFolder: (String) -> Unit,
+    onMoveFolder: (String, String?) -> Unit = { _, _ -> },
     onRememberSearch: () -> Unit = {},
     onOpenSearchResult: ((String, String) -> Unit)? = null,
     selection: List<String> = emptyList(),
@@ -871,6 +952,8 @@ private fun NoteList(
                         onOpen = { onOpenFolder(folder.id) },
                         onRename = { renaming = folder },
                         onDelete = { onDeleteFolder(folder.id) },
+                        moveTargets = folderMoveTargets(folder, state.folders),
+                        onMove = { onMoveFolder(folder.id, it) },
                     )
                 }
                 // One scrolling row at every text size (wrapping them at large text pushed the notes
@@ -987,8 +1070,9 @@ private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, moveTargets: List<Pair<String?, String>> = emptyList(), onMove: (String?) -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
+    var moveMenu by remember { mutableStateOf(false) }
     val s = Rhy.spacing
     Box {
         val p = Rhy.palette
@@ -1008,6 +1092,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                 .semantics {
                     customActions = listOf(
                         CustomAccessibilityAction("Rename folder") { onRename(); true },
+                        CustomAccessibilityAction("Move folder") { moveMenu = true; true },
                         CustomAccessibilityAction("Delete folder") { onDelete(); true },
                     )
                 }
@@ -1025,7 +1110,12 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
         }
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             RhyMenuItem("Rename", onClick = { menu = false; onRename() })
+            if (moveTargets.isNotEmpty()) RhyMenuItem("Move to folder…", onClick = { menu = false; moveMenu = true })
             RhyMenuItem("Delete folder (keeps its notes)", onClick = { menu = false; onDelete() })
+        }
+        // Where it can go: the top level and every folder that isn't itself or inside it.
+        RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+            moveTargets.forEach { (id, label) -> RhyMenuItem(label, onClick = { moveMenu = false; onMove(id) }) }
         }
     }
 }
@@ -1047,8 +1137,6 @@ private fun NoteRow(
     modifier: Modifier = Modifier,
 ) {
     val s = Rhy.spacing
-    var menu by remember { mutableStateOf(false) }
-    var moveMenu by remember { mutableStateOf(false) }
     // Search results: snippet markers (from FTS) or the typed words are highlighted, like a pencil underline.
     val mark = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer, color = MaterialTheme.colorScheme.onTertiaryContainer)
     // A daily note's card names its day in words ("Saturday 19 December 2026"), not its ISO title.
@@ -1097,9 +1185,10 @@ private fun NoteRow(
                     interactionSource = press,
                     indication = null,
                     onClick = if (selecting) onSelect else onOpen,
-                    onLongClick = if (selecting) onSelect else ({ menu = true }),
+                    // A long press starts choosing notes, this one chosen; the chosen notes' actions are in the bars.
+                    onLongClick = onSelect,
                     onClickLabel = if (selecting) (if (selected) "Unselect" else "Select") else null,
-                    onLongClickLabel = if (selecting) null else "Note options",
+                    onLongClickLabel = if (selecting) null else "Select",
                 )
                 .semantics {
                     if (selecting) stateDescription = if (selected) "Selected" else "Not selected"
@@ -1160,19 +1249,6 @@ private fun NoteRow(
             }
         }
         if (note.pinned) PinRibbon(Modifier.align(Alignment.TopEnd).padding(end = 16.dp))
-        RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            RhyMenuItem("Select", onClick = { menu = false; onSelect() })
-            RhyMenuItem(if (note.pinned) "Unpin" else "Pin to top", onClick = { menu = false; onPin() })
-            RhyMenuItem("Duplicate", onClick = { menu = false; onDuplicate() })
-            RhyMenuItem("Move to folder…", onClick = { menu = false; moveMenu = true })
-            RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; onTrash() })
-        }
-        RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-            RhyMenuItem("No folder", onClick = { moveMenu = false; onMove(null) })
-            folders.forEach { f ->
-                RhyMenuItem(folderPath(f, folders), onClick = { moveMenu = false; onMove(f.id) })
-            }
-        }
     }
     }
 }
@@ -1293,19 +1369,6 @@ internal fun PinRibbon(modifier: Modifier = Modifier) {
         drawPath(path, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(p.gilt, Color.Black, 0.15f), p.gilt, androidx.compose.ui.graphics.lerp(p.gilt, Color.White, 0.2f), p.gilt)))
         drawLine(Color.Black.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(0f, 1f), androidx.compose.ui.geometry.Offset(w, 1f), strokeWidth = 2f)
     }
-}
-
-/** Adding one tag to every selected note. Shown at screen level: a dialog inside the top-bar slot loops its layout. */
-@Composable
-private fun TagManyDialog(count: Int, onTag: (String) -> Unit, onDismiss: () -> Unit) {
-    var tag by remember { mutableStateOf("") }
-    RhyAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (count == 1) "Tag 1 note" else "Tag $count notes") },
-        text = { RhyTextField(tag, { tag = it.replace(" ", "-") }, singleLine = true, label = { Text("Tag") }, prefix = { Text("#") }, modifier = Modifier.fillMaxWidth()) },
-        confirmButton = { RhyTextButton(enabled = tag.isNotBlank(), onClick = { onTag(tag) }) { Text("Add tag") } },
-        dismissButton = { RhyTextButton(onClick = onDismiss) { Text("Cancel") } },
-)
 }
 
 /** The manuscript folder [folderId] is a chapter or the research folder of (its parent, when that is a manuscript), or null. */

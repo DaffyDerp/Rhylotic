@@ -44,19 +44,26 @@ fun StorageSection(onOpenAttachments: () -> Unit = {}) {
     var message by remember { mutableStateOf<String?>(null) }
     var askPassword by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { report = data.storage.report() }
+    // Deleting waits ten seconds for its Undo (in the card: Settings has no slip), or until Settings closes.
+    var waiting by remember { mutableStateOf<List<String>?>(null) }
+    val deleting = rememberPendingDeletes { ids ->
+        val n = data.storage.deleteUnused(ids)
+        report = data.storage.report(); checked = false
+        message = if (n == 1) "Deleted 1 unused attachment." else "Deleted $n unused attachments."
+    }
+    LaunchedEffect(waiting) { val ids = waiting ?: return@LaunchedEffect; kotlinx.coroutines.delay(UNDO_MS); deleting.flush(ids); waiting = null }
     StorageSectionContent(
         report = report, checked = checked, message = message,
+        undoable = waiting?.let { if (it.size == 1) "Deleting 1 unused attachment." else "Deleting ${it.size} unused attachments." },
+        onUndo = { waiting?.let { deleting.hidden.removeAll(it.toSet()) }; waiting = null },
         onOpenAttachments = onOpenAttachments,
         onCheck = { scope.launch { report = data.storage.report(); checked = true; message = null } },
         // Locked notes closed: their pictures can't be told from unused ones until the password opens them.
         onUnlock = { askPassword = true },
         onDelete = {
-            scope.launch {
-                val ids = report?.unused?.map { it.id }.orEmpty()
-                val n = data.storage.deleteUnused(ids)
-                report = data.storage.report(); checked = false
-                message = if (n == 1) "Deleted 1 unused attachment." else "Deleted $n unused attachments."
-            }
+            val ids = report?.unused?.map { it.id }.orEmpty()
+            deleting.hidden += ids
+            waiting = ids
         },
     )
     if (askPassword) PasswordPrompt(
@@ -73,7 +80,7 @@ fun StorageSection(onOpenAttachments: () -> Unit = {}) {
 }
 
 @Composable
-fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}, onOpenAttachments: () -> Unit = {}, onUnlock: () -> Unit = {}) {
+fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: String?, onCheck: () -> Unit = {}, onDelete: () -> Unit = {}, onOpenAttachments: () -> Unit = {}, onUnlock: () -> Unit = {}, undoable: String? = null, onUndo: () -> Unit = {}) {
     val s = Rhy.spacing
     var confirm by remember { mutableStateOf(false) }
     com.daffyderp.rhylotic.core.designsystem.SettingsCard("Storage") {
@@ -92,6 +99,7 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
         if (report != null && report.attachments > 0) {
             com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Find unused attachments", onCheck, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, supporting = "Pictures and files no note uses any more.")
             val result = when {
+                undoable != null -> undoable
                 message != null -> message
                 !checked -> null
                 report.lockedUnchecked > 0 -> "Locked notes are closed, so the pictures in them can't be told from unused ones. Enter the lock password to check them too."
@@ -99,10 +107,12 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
                 else -> "${plural(report.unused.size, "attachment")} no note uses, ${sizeText(report.unusedBytes)}."
             }
             result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = s.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
-            if (checked && message == null && report.lockedUnchecked > 0) {
+            if (undoable != null) {
+                com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Undo", onUndo, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Undo, modifier = Modifier.testTag("storage-undo"))
+            } else if (checked && message == null && report.lockedUnchecked > 0) {
                 com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Enter the lock password", onUnlock, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Unlock)
             }
-            if (checked && message == null && report.lockedUnchecked == 0 && report.unused.isNotEmpty()) {
+            if (undoable == null && checked && message == null && report.lockedUnchecked == 0 && report.unused.isNotEmpty()) {
                 com.daffyderp.rhylotic.core.designsystem.RhyCardAction("Delete them", { confirm = true }, icon = com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Delete, danger = true)
             }
         }
@@ -115,5 +125,8 @@ fun StorageSectionContent(report: StorageReport?, checked: Boolean, message: Str
         dismissButton = { RhyTextButton(onClick = { confirm = false }) { Text("Keep them") } },
 )
 }
+
+/** How long a deletion in Settings waits for its Undo. */
+private const val UNDO_MS = 10_000L
 
 private fun plural(n: Int, word: String) = "%,d %s".format(n, if (n == 1) word else word + "s")

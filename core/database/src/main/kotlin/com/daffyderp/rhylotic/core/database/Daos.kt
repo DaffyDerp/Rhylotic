@@ -122,6 +122,20 @@ interface NoteDao {
     @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
     fun pageByTitle(folderId: String?): PagingSource<Int, NoteListRow>
 
+    /** Longest first: words are counted roughly, as the gaps between them (enough to order by). */
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, $WORDS DESC, id")
+    fun pageByWords(folderId: String?): PagingSource<Int, NoteListRow>
+
+    /**
+     * In the order [order] lists them (`,id,id,…,`: a manuscript's scene order), then the rest,
+     * oldest first, as the manuscript's binder shows them.
+     */
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY CASE WHEN instr(:order, ',' || id || ',') = 0 THEN 1 ELSE 0 END, instr(:order, ',' || id || ','), createdAt, id")
+    fun pageByOrder(folderId: String?, order: String): PagingSource<Int, NoteListRow>
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, $WORDS DESC, id")
+    fun pageByTagWords(tag: String): PagingSource<Int, NoteListRow>
+
     // Notes with a tag (explicit or inline), across all folders.
     @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, updatedAt DESC, id")
     fun pageByTagUpdated(tag: String): PagingSource<Int, NoteListRow>
@@ -216,6 +230,24 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: String)
 
+    /** The live notes at one place of the list (null: the top level), for Select all. */
+    @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND folderId IS :folderId")
+    suspend fun liveIdsIn(folderId: String?): List<String>
+
+    @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND id IN ($TAGGED)")
+    suspend fun liveIdsTagged(tag: String): List<String>
+
+    /** Every note filed in the folder, trashed ones too (deleting the folder moves them all). */
+    @Query("SELECT id FROM notes WHERE folderId = :folderId")
+    suspend fun idsInFolder(folderId: String): List<String>
+
+    /**
+     * Where the notes list can find a picture for each card: from the first `att:` in a note's text
+     * (a cover in its front matter comes first, then the first picture), for live, unlocked notes.
+     */
+    @Query("SELECT id, substr(body, instr(body, 'att:'), 72) AS ref FROM notes WHERE trashedAt IS NULL AND lockPayload IS NULL AND instr(body, 'att:') > 0")
+    fun observeAttachmentRefs(): Flow<List<NoteRefRow>>
+
     @Query("DELETE FROM notes WHERE trashedAt IS NOT NULL")
     suspend fun emptyTrash()
 
@@ -284,6 +316,9 @@ data class NoteTagRow(val noteId: String, val tag: String)
 data class WidgetRow(val id: String, val title: String, val preview: String, val pinned: Boolean, val updatedAt: Long)
 
 private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)"
+
+/** A rough word count in SQL: the spaces once line breaks and tabs are spaces too, plus one for any text. */
+private const val WORDS = "(CASE WHEN trim(body) = '' THEN 0 ELSE length(trim(replace(replace(body, char(10), ' '), char(9), ' '))) - length(replace(replace(replace(trim(body), char(10), ''), char(9), ''), ' ', '')) + 1 END)"
 
 private const val ROW_SELECT =
     "SELECT id, title, preview, folderId, pinned, createdAt, updatedAt, " +

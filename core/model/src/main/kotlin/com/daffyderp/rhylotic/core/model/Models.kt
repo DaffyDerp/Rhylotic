@@ -70,6 +70,17 @@ enum class NoteSort(val label: String) {
     UPDATED("Last edited"),
     CREATED("Date created"),
     TITLE("Title"),
+    /** Longest first. */
+    WORDS("Word count"),
+    /** A manuscript's own order (its binder's), offered only in a manuscript's folders. */
+    MANUAL("Manuscript order"),
+}
+
+/** How the notes list lays out its notes: full cards, one line each, or a grid of cards with pictures. */
+enum class NoteView(val label: String) {
+    LIST("List"),
+    COMPACT("Compact"),
+    CARDS("Cards"),
 }
 
 enum class ThemeChoice(val label: String) {

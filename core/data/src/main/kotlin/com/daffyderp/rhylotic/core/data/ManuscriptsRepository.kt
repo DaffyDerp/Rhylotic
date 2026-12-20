@@ -161,6 +161,33 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
         return id
     }
 
+    /**
+     * Renames a chapter from the binder: a chapter folder gets the new name; a chapter that is one
+     * note gets the new title, and links to it follow (as any rename does). False if it's gone.
+     */
+    suspend fun renameChapter(folderId: String, chapterId: String, name: String): Boolean {
+        val n = name.trim().ifEmpty { return false }
+        val s = state(folderId).first() ?: return false
+        val chapter = s.planned.chapters.firstOrNull { it.id == chapterId } ?: return false
+        if (chapter.isFolder) { notes.renameFolder(chapterId, n); return true }
+        val note = notes.getNote(chapterId)?.takeIf { !it.locked } ?: return false
+        if (note.title != n) notes.renameNote(note.copy(title = n), note.title)
+        return true
+    }
+
+    /**
+     * The notes of [folderId] in their manuscript order, when it has one: a chapter folder's scenes,
+     * or a manuscript's own single-note chapters. Null for a folder outside any manuscript.
+     */
+    suspend fun noteOrder(folderId: String): List<String>? {
+        val folder = db.folders().get(folderId) ?: return null
+        if (ManuscriptJson.parse(folder.manuscript) != null) return state(folderId).first()?.planned?.chapters?.filter { !it.isFolder }?.map { it.id }
+        val book = folder.parentId?.let { db.folders().get(it) }?.takeIf { ManuscriptJson.parse(it.manuscript) != null } ?: return null
+        val s = state(book.id).first() ?: return null
+        return s.planned.chapters.firstOrNull { it.id == folderId && it.isFolder }?.scenes?.map { it.id }
+            ?: s.planned.researchNotes.takeIf { s.planned.research?.id == folderId }?.map { it.id }
+    }
+
     /** A new scene at the end of chapter folder [chapterId] (any chapter: a scene the plan doesn't list yet follows the listed ones). */
     suspend fun newScene(chapterId: String, title: String): String = notes.createNote(folderId = chapterId, title = title)
 

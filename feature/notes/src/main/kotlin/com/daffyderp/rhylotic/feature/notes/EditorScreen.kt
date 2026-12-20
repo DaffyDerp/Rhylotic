@@ -297,7 +297,7 @@ fun EditorScreen(
                 onBodyKeepingVersion = vm::setBodyKeepingVersion,
                 onFormatted = vm::setFormatted,
                 onTogglePin = { scope.launch { vm.togglePin() } },
-                onTrash = { scope.launch { vm.trash(); onBack() } },
+                onTrash = { scope.launch { vm.trash(); ListUndo.trashed(noteId, vm.state.value.title.ifBlank { "Untitled" }); onBack() } },
                 onWikiLink = { target -> scope.launch { openLink(target) } },
                 onOpenNote = onOpenNote,
                 onRestoreVersion = vm::restoreVersion,

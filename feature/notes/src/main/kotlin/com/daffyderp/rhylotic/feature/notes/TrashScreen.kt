@@ -66,8 +66,12 @@ fun TrashScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit = {}) {
     // Main.immediate: work that suspends on the database must resume on the main thread before it navigates or touches UI state.
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    // Deleting for good waits for its Undo: the notes leave the list at once, the database after.
+    val deleting = rememberPendingDeletes { ids -> ids.forEach { data.notes.deleteForever(it) } }
+    val emptying = rememberPendingDeletes { ids -> data.notes.deleteTrashedForever(ids) }
+    val shown = trashed?.filter { it.id !in deleting.hidden && it.id !in emptying.hidden }
     TrashContent(
-        trashed, folders, snackbar,
+        shown, folders, snackbar,
         TrashActions(
             onBack = onBack,
             onRestore = { note ->
@@ -78,8 +82,11 @@ fun TrashScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit = {}) {
                 }
             },
             onRestoreAll = { scope.launch { val n = data.notes.restoreAll(); snackbar.showSnackbar(if (n == 1) "Restored 1 note" else "Restored $n notes", withDismissAction = true) } },
-            onDelete = { note -> scope.launch { data.notes.deleteForever(note.id) } },
-            onEmpty = { scope.launch { data.notes.emptyTrash() } },
+            onDelete = { note -> scope.launch { deleting.offer(snackbar, listOf(note.id), "Deleted “${note.displayTitle}” for good") } },
+            onEmpty = {
+                val ids = shown.orEmpty().map { it.id }
+                scope.launch { emptying.offer(snackbar, ids, "Emptied the trash: ${notesCount(ids.size)} deleted for good") }
+            },
         ),
     )
 }
@@ -169,7 +176,7 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
         RhyAlertDialog(
             onDismissRequest = { confirmEmpty = false },
             title = { Text("Empty the trash?") },
-            text = { Text((if (n == 1) "1 note" else "$n notes") + " will be deleted for good, with ${if (n == 1) "its" else "their"} version history. This can't be undone.") },
+            text = { Text((if (n == 1) "1 note" else "$n notes") + " will be deleted for good, with ${if (n == 1) "its" else "their"} version history, once the Undo on the slip has gone.") },
             confirmButton = {
                 RhyTextButton(onClick = { actions.onEmpty(); confirmEmpty = false }, contentColor = Rhy.palette.danger) {
                     Text("Delete for good")
@@ -182,7 +189,7 @@ fun TrashContent(trashed: List<Note>?, folders: List<com.daffyderp.rhylotic.core
         RhyAlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("Delete “${note.displayTitle}”?") },
-            text = { Text("It will be deleted for good, with its version history. This can't be undone.") },
+            text = { Text("It will be deleted for good, with its version history, once the Undo on the slip has gone.") },
             confirmButton = {
                 RhyTextButton(onClick = { actions.onDelete(note); confirmDelete = null }, contentColor = Rhy.palette.danger) {
                     Text("Delete for good")

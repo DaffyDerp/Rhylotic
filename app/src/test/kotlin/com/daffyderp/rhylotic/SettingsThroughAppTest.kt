@@ -173,7 +173,14 @@ class SettingsThroughAppTest {
         app.settle("back on the activity list") { app.shows("Clear") }
         app.tapText("Clear")
         app.choose("Clear list")
-        app.settle("cleared") { !app.shows("Moss", substring = true) }
+        app.settle("cleared on screen, with Undo") { !app.shows("Moss", substring = true) && app.shows("Undo") }
+        app.tapText("Undo")
+        app.settle("Undo brings the list back") { app.shows("Moss", substring = true) }
+        app.tapText("Clear")
+        app.choose("Clear list")
+        app.settle("cleared on screen") { !app.shows("Moss", substring = true) }
+        app.idle(11_000)
+        app.settle("cleared for good") { app.db { app.data.notes.activity.recent.first() }.isEmpty() }
     }
 
     /** The Trash: Restore (and Open from its snackbar), Delete after asking, Restore all, Empty trash after asking. */
@@ -195,6 +202,10 @@ class SettingsThroughAppTest {
 
         app.tap(hasText("Delete"))
         app.choose("Delete for good")
+        // Gone from the list at once; deleted for good when its Undo has passed.
+        app.settle("off the list, with Undo") { app.shows("Undo") && compose.onAllNodes(hasText("Restore") and SemanticsMatcherOnLabel.any()).fetchSemanticsNodes().size == 2 }
+        assertEquals("still kept while Undo shows", 3, inTrash().size)
+        app.idle(11_000)
         app.settle("one deleted") { inTrash().size == 2 }
         app.tapDesc("Trash options")
         app.choose("Restore all")
@@ -204,6 +215,13 @@ class SettingsThroughAppTest {
         app.settle("trashed again") { app.shows("Empty trash") }
         app.tapText("Empty trash")
         app.choose("Delete for good")
+        app.settle("emptied on screen, with Undo") { app.shows("Trash is empty") && app.shows("Undo") }
+        app.tapText("Undo")
+        app.settle("Undo brings them back") { app.shows("Empty trash") && inTrash().size == 3 }
+        app.tapText("Empty trash")
+        app.choose("Delete for good")
+        app.settle("emptied on screen") { app.shows("Trash is empty") }
+        app.idle(11_000)
         app.settle("empty") { inTrash().isEmpty() && app.db { app.data.notes.activeNotes.first() }.isEmpty() }
     }
 }
