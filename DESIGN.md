@@ -729,7 +729,7 @@ All live in `core:designsystem` and are the only versions used.
   (the move glyph and "Move"), Trash in danger's wash; Nothing turns that direction off. Move opens
   the card's own folder menu and springs back; Trash keeps its Undo snackbar.
 - **Help** (Settings → Help): a top bar "Help", a search field ("Search the guides"), a small-caps
-  count ("41 guides") with Show tips again in ink beside it (stacked at large text; "Tips will show
+  count ("40 guides") with Show tips again in ink beside it (stacked at large text; "Tips will show
   again" once pressed). Unsearched, guides are grouped under small-caps area labels (Writing,
   Organising, Finding, Tasks and days, Capturing, Collections and manuscripts, Keeping notes safe,
   Making it yours); searched, best match first with the area over each title. A guide is a raised
