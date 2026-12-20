@@ -84,6 +84,10 @@ class ScreenshotTest {
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
         "daily-folder" to { NotesListContent(SampleData.dailyFolderList, SampleData.paged(SampleData.dailySummaries), NotesListActions(), dailyNotes = SampleData.dailyDays, today = SampleData.dailyToday) },
         "editor-daily" to { EditorContent(SampleData.editorDaily, emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },
+        "manuscript-binder" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state)) },
+        "manuscript-rearranging" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialRearranging = true) },
+        "manuscript-corkboard" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialMode = com.daffyderp.rhylotic.feature.notes.ManuscriptMode.Corkboard) },
+        "tablet-manuscript-corkboard" to { com.daffyderp.rhylotic.feature.notes.ManuscriptContent(com.daffyderp.rhylotic.feature.notes.ManuscriptUi.Ready(SampleManuscript.state), initialMode = com.daffyderp.rhylotic.feature.notes.ManuscriptMode.Corkboard) },
         "editor-formatted" to { EditorContent(SampleData.editorFormatted, SampleData.backlinks, emptyList(), EditorActions()) },
         // Section 2: the writing tools.
         "editor-find-replace" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "foxglove", initialReplaceOpen = true) },

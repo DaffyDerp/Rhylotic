@@ -255,6 +255,8 @@ private object Routes {
     fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
     fun collection(folder: String) = "collection/$folder"
+    const val MANUSCRIPT = "manuscript/{folder}"
+    fun manuscript(folder: String) = "manuscript/$folder"
     const val WEB = "web?focus={focus}"
     fun web(focus: String? = null) = if (focus == null) "web" else "web?focus=$focus"
     fun editor(id: String, isNew: Boolean = false, cursor: Int? = null, find: String? = null) = "note/$id?new=$isNew" + (cursor?.let { "&cursor=$it" } ?: "") +
@@ -358,6 +360,7 @@ private fun RhyloticNavHost() {
                     onOpenWeb = { nav.goPlace(Place.Web) },
                     onOpenNewNoteAt = { id, cursor -> show(id, isNew = true, cursor = cursor) },
                     onOpenCollection = { nav.navigate(Routes.collection(it)) },
+                    onOpenManuscript = { nav.navigate(Routes.manuscript(it)) },
                     onOpenTasks = { nav.goPlace(Place.Tasks) },
                     onQuickCapture = { nav.navigate(Routes.capture("TYPE")) },
                     onVoiceNote = { nav.navigate(Routes.capture("VOICE")) },
@@ -425,6 +428,14 @@ private fun RhyloticNavHost() {
         }
         rhyComposable(Routes.COLLECTION, arguments = listOf(navArgument("folder") { type = NavType.StringType })) { entry ->
             com.daffyderp.rhylotic.feature.notes.CollectionScreen(
+                folderId = entry.arguments?.getString("folder").orEmpty(),
+                onBack = { nav.popBackStack() },
+                onOpenNote = { nav.navigate(Routes.editor(it)) },
+                onOpenNewNote = { nav.navigate(Routes.editor(it, isNew = true)) },
+            )
+        }
+        rhyComposable(Routes.MANUSCRIPT, arguments = listOf(navArgument("folder") { type = NavType.StringType })) { entry ->
+            com.daffyderp.rhylotic.feature.notes.ManuscriptScreen(
                 folderId = entry.arguments?.getString("folder").orEmpty(),
                 onBack = { nav.popBackStack() },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
