@@ -114,10 +114,21 @@ object HelpGuides {
             "Select words and a menu offers more than copy and paste.",
             listOf(
                 "Hold a word to select it, then drag the handles.",
-                "Format opens the format tools for the selection; Link to a note makes it a [[link]]; Make it a task turns the line into a task.",
+                "Format opens the format tools for the selection; Look up opens the dictionary; Link to a note makes it a [[link]]; Make it a task turns the line into a task.",
                 "Comment adds a comment on the words; Copy as Markdown keeps their marks; Search for it looks for them in every note.",
             ),
             HelpTry.NEW_NOTE, "selection menu copy markdown comment search task link",
+        ),
+        HelpGuide(
+            "look-up", WRITING, "Dictionary and thesaurus",
+            "Definitions, examples, synonyms and opposites for a word, without the internet.",
+            listOf(
+                "Hold a word to select it, then choose Look up in the menu that appears (it may be behind the menu's ⋮).",
+                "Each sense is numbered under its part of speech, with an example and its synonyms beneath.",
+                "Tap a synonym to put it in place of the word you selected. Undo puts the word back.",
+                "A word not in the dictionary offers nearby words to look up instead.",
+            ),
+            HelpTry.NEW_NOTE, "define definition meaning synonym antonym opposite thesaurus wordnet word",
         ),
         HelpGuide(
             "note-info", WRITING, "Note info",

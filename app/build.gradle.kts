@@ -81,6 +81,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // The dictionary is deflated block by block already: stored as it is, it is mapped, not unpacked.
+    androidResources { noCompress += "rhd" }
     packaging {
         resources.excludes += setOf(
             "/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin",

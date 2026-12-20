@@ -267,12 +267,14 @@ class LiveEditText(context: Context) : EditText(context) {
         if (android.os.Build.VERSION.SDK_INT >= 26) importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
         // The text the view edits spares the layout redundant work (see LiveEditable).
         setEditableFactory(LiveEditable.Factory)
-        // The writing tools join Cut, Copy and Paste when words are selected: Format, Link to a note,
-        // Make it a task, Comment, Copy as Markdown, Search for it.
+        // The writing tools join Cut, Copy and Paste when words are selected: Format, Look up, Link to a
+        // note, Make it a task, Comment, Copy as Markdown, Search for it.
         customSelectionActionModeCallback = object : android.view.ActionMode.Callback {
             override fun onCreateActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
                 if (onSelectionAction != null) {
                     menu.add(android.view.Menu.NONE, SelectionAction.FORMAT.id, 201, SelectionAction.FORMAT.label)
+                    // The dictionary and thesaurus for the word chosen (same order: it follows Format).
+                    menu.add(android.view.Menu.NONE, SelectionAction.LOOK_UP.id, 201, SelectionAction.LOOK_UP.label)
                     menu.add(android.view.Menu.NONE, SelectionAction.LINK.id, 202, SelectionAction.LINK.label)
                     menu.add(android.view.Menu.NONE, SelectionAction.TASK.id, 203, SelectionAction.TASK.label)
                 }
@@ -1792,4 +1794,5 @@ enum class SelectionAction(val id: Int, val label: String) {
     TASK(0x53_03, "Make it a task"),
     COPY_MARKDOWN(0x53_04, "Copy as Markdown"),
     SEARCH(0x53_05, "Search for it"),
+    LOOK_UP(0x53_06, "Look up"),
 }

@@ -342,7 +342,7 @@ dead control (none of these has a button today).
 
 - Notes list: a real home (pinned, recent, today, tasks due, streak), folder and note icons and colours, cover thumbnails, smart folders, favourites, archive; sort and view options per folder (list, compact, cards); moving a folder into another; bulk export; Undo after moving notes or deleting a folder.
 - Editor: per-note appearance, named snapshots.
-- Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability, status labels.
+- Writing: sessions with a timer, word frequency, readability, status labels.
 - Share a note out, split view.
 
 Added on `next` after the audit, each with through-app tests (rows below): the attachments manager, statistics, Markdown/Obsidian import, reminders on any note, the crash catcher and Send feedback.
@@ -361,6 +361,7 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | Settings → Help and customising → Customise: swipes, dock order, format bar order and hidden tools | Each with a live preview and a reset | Works | **app:** `CustomiseThroughAppTest`, `FormatBarThroughAppTest`; flow 21 |
 | Settings → Help: searchable guides with Try it; first-time hints; Show tips again | 44 guides written from the app | Works | **app:** `FeelThroughAppTest`; unit: `HelpGuidesTest` (every place a guide names exists); flow 22 |
 | Empty states with a tip (blank page with Try a sample note, empty folder, search, Tasks, Trash, Activity, Attachments, Statistics, collection, manuscript, research, Web) | Teach the next step | Works | **app:** `FeelThroughAppTest` (blank page, folder, Trash); the rest screen-level: `MakeItYoursScreenshotTest`; flow 22 |
+| Selection menu → Look up: the word's senses by part of speech (definition, example, synonyms, opposites), offline from WordNet 3.0; See also and Nearby words; a synonym tapped takes the word's place (its capital and punctuation kept) | One Undo step | Works | **app:** `LookUpThroughAppTest` (2 tests: look up, replace, Undo; a form finds its base, nothing found offers nearby words); unit: `DictionaryTest` (the shipped asset, its size, look-ups), `LookUpRangeTest`; flow 60 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
 ## Counts

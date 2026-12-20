@@ -1,0 +1,74 @@
+package com.daffyderp.rhylotic
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.dp
+import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
+import com.daffyderp.rhylotic.core.model.ThemeChoice
+import com.daffyderp.rhylotic.feature.notes.LookUpPanel
+import com.daffyderp.rhylotic.feature.notes.LookUpResult
+import com.daffyderp.rhylotic.feature.notes.dictionary.Dictionary
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * The writing tools of section 4b: the look-up sheet, writing sessions (the start slip, the
+ * progress line, the summary, Statistics' sessions) and the Writing tools sheet. Paper on a phone;
+ * WRITING_THEMES=all adds Ink and Lamplight, WRITING_LARGE=1 the 2.0× text on a 360 dp phone.
+ * A sheet's content is shot on the sheet's paper (the sheet itself is its own window).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class WritingToolsScreenshotTest {
+    private val phone = "w411dp-h891dp-normal-long-notround-port-hdpi"
+    private val small = "w360dp-h640dp-normal-notlong-notround-port-hdpi"
+    private val themes get() = if (System.getenv("WRITING_THEMES") == "all") listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.NIGHT) else listOf(ThemeChoice.LIGHT)
+    private fun wanted(name: String) = System.getenv("SHOTS")?.split(",")?.any { name.startsWith(it) } ?: true
+
+    private val dictionary by lazy { Dictionary.from(File("../feature/notes/src/main/assets/" + Dictionary.ASSET).readBytes()) }
+
+    /** A sheet's paper under its content, with the sheet's top padding. */
+    @Composable
+    private fun Sheet(content: @Composable () -> Unit) {
+        val p = Rhy.palette
+        Surface(Modifier.fillMaxSize().padding(top = 24.dp), color = if (p.dark) p.raised else p.page, shape = com.daffyderp.rhylotic.core.designsystem.RhyShapes.sheet) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(top = 26.dp)) { content() }
+        }
+    }
+
+    private val screens: List<Pair<String, @Composable () -> Unit>> get() = listOf(
+        "writing-lookup" to { Sheet { LookUpPanel("Happy", onReplace = {}, preset = LookUpResult.Found(dictionary.lookup("happy")!!)) } },
+        "writing-lookup-run" to { Sheet { LookUpPanel("running", onReplace = {}, preset = LookUpResult.Found(dictionary.lookup("running")!!)) } },
+        "writing-lookup-missing" to { Sheet { LookUpPanel("harbur", onReplace = {}, preset = LookUpResult.NotFound("harbur", dictionary.nearby("harbur"))) } },
+    )
+
+    @Test fun screens() {
+        for (large in listOfNotNull(false, if (System.getenv("WRITING_LARGE") == "1") true else null)) {
+            RuntimeEnvironment.setQualifiers(if (large) small else phone)
+            RuntimeEnvironment.setFontScale(if (large) 2f else 1f)
+            try {
+                for (t in themes) for ((name, content) in screens.filter { wanted(it.first) }) {
+                    captureRoboImage("build/outputs/roborazzi/${if (large) "LargeText" else "Phone"}/${t.name.lowercase()}/$name.png") {
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            RhyloticTheme(theme = t) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() } }
+                        }
+                    }
+                }
+            } finally { RuntimeEnvironment.setFontScale(1f) }
+        }
+    }
+}

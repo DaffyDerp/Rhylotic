@@ -590,7 +590,7 @@ All live in `core:designsystem` and are the only versions used.
   a globe in `inkSoft`, the title in the accent (two lines at most), the description in body
   `inkSoft` (three lines), the site in small caps; the whole card opens the page.
 - **Selection menu:** with words selected, the platform's floating menu (Cut, Copy, Paste,
-  Select all) gains the writing tools, in this order: Format, Link to a note, Make it a task,
+  Select all) gains the writing tools, in this order: Format, Look up, Link to a note, Make it a task,
   Comment, Copy as Markdown, Search for it (what doesn't fit goes behind the menu's own overflow).
   The selection is kept through each: Format opens a slip over the format bar (FORMAT in small
   caps, then Bold, Italic, Underline, Strikethrough, Highlight and Code as named action chips that
@@ -837,6 +837,23 @@ All live in `core:designsystem` and are the only versions used.
   results, Tasks, Trash (in words that follow the swipes), Activity, Attachments, Statistics before
   any words, a collection without items, a manuscript without chapters, the research pane, the Web
   without links, and the wide screen with no note open.
+
+### Writing depth (section 4b)
+- **Look up (dictionary and thesaurus):** the selection menu's Look up opens a sheet (the note, its
+  caret and Undo stay under it): LOOK UP in small caps, the word as the dictionary has it in the
+  display cut ("goose" for "geese", with "From “geese”." in caption italics under it), and while it
+  can replace the selection "Tap a synonym to put it in place of “Happy”." Then each part of speech
+  under an overline with its count (ADJECTIVE · 4 SENSES), most used part first; each sense numbered
+  in small tabular figures, its definition in the reading face at 16 sp (capitalised, a full stop),
+  its example in caption italics in curly quotes, its synonyms as raised action chips that wrap, and
+  OPPOSITE in small caps before its antonyms' chips. Five senses show, then "Show all 41" (ink text
+  button). A chip puts its word in place of the selected one, capitalised as that word was ("Glad"
+  for "Happy"), the punctuation and a possessive's 's left as they were: one Undo step; TalkBack
+  says "Use “glad”" and offers Look up glad. "See also" chips (a form that is a word too: "running"
+  and "run") and Nearby chips (a word not found) look that word up in the sheet, a back arrow beside
+  LOOK UP walking back. WordNet's credit closes it in 13 sp caption `inkSoft`. Looked up off the main
+  thread ("Looking up “quiet”…" meanwhile) in WordNet 3.0, shipped as a 3.7 MB block-compressed
+  asset (`tools/dictionary/build_wordnet.py`), its licence in `assets/licenses`.
 
 ## 7. Motion
 

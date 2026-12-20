@@ -664,6 +664,8 @@ fun EditorContent(
     var formatSlip by remember { mutableStateOf(initialFormatSlip) }
     /** The format bar's highlight colours are showing. */
     var highlightOpen by remember { mutableStateOf(initialHighlightOpen) }
+    /** The selection menu's Look up: the words and where they are (a synonym takes their place). */
+    var lookUp by remember { mutableStateOf<Pair<String, IntRange>?>(null) }
     // Research beside the writing (or over it on a phone). The editor stays where it is under it:
     // same view, same caret, same scroll, same undo history.
     var researchOpen by remember { mutableStateOf(initialResearch != null) }
@@ -1383,6 +1385,8 @@ fun EditorContent(
                                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(MarkdownEditing.markdownOf(e.text, e.start, e.end)))
                                         com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.SEARCH ->
                                             e.text.substring(e.start, e.end).replace(Regex("\\s+"), " ").trim().take(100).takeIf { it.isNotEmpty() }?.let(actions.onSearchFor)
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.LOOK_UP ->
+                                            lookUpRange(e.text, e.start, e.end)?.let { r -> lookUp = e.text.substring(r) to r }
                                     }
                                 },
                                 // Room after the last line: with typewriter scrolling, enough (58% of what is visible,
@@ -1542,6 +1546,15 @@ fun EditorContent(
                 onVersions = { infoOpen = false; historyOpen = true },
             )
         } ?: androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp))
+    }
+    lookUp?.let { (word, r) ->
+        RhySheet(onDismissRequest = { lookUp = null }) {
+            LookUpPanel(word, onReplace = { syn ->
+                lookUp = null
+                // The words are still where they were (nothing can be typed under the sheet): one edit, one Undo step.
+                if (r.last < field.text.length && field.text.substring(r) == word) applyEdit(Edit(field.text.replaceRange(r, syn), r.first + syn.length, r.first + syn.length))
+            })
+        }
     }
     if (lockDialog) {
         val (setUp, open, _) = actions.vault()
