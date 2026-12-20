@@ -842,44 +842,50 @@ fun EditorContent(
                     label = "morph",
                 ) { formatted ->
                     if (formatted) {
-                        val pageScroll = rememberScrollState()
-                        Column(
-                            Modifier.widthIn(max = s.readingWidth).fillMaxSize().verticalScroll(pageScroll).padding(horizontal = s.gutter),
+                        // A lazy list: a 100,000-word manuscript composes and lays out only the paragraphs on
+                        // screen (as a plain column it drew every one at once and froze on opening).
+                        val blocks = rememberMarkdownBlocks(
+                            md = state.body,
+                            onWikiLink = actions.onWikiLink,
+                            onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
+                            dropCap = reading.dropCap,
+                            title = state.title,
+                        )
+                        androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin) {
+                        LazyColumn(
+                            Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("read-page"),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
                         ) {
-                            header()
-                        if (state.body.isBlank()) {
-                            Text(
-                                "Nothing written yet. Tap the pencil to start.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.heightIn(min = 48.dp).clickable { actions.onFormatted(false) },
-                            )
-                        } else {
-                            androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin) {
-                                MarkdownView(
-                                    md = state.body,
-                                    onWikiLink = actions.onWikiLink,
-                                    onToggleTask = { line -> actions.onBody(toggleTaskAtLine(state.body, line)) },
-                                    dropCap = reading.dropCap,
-                                    title = state.title,
-                                )
-                            }
-                        }
-                        if (backlinks.isNotEmpty()) {
-                            Spacer(Modifier.height(s.xxl))
-                            RhyRule()
-                            com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Linked from", Modifier.padding(top = s.lg, bottom = s.sm))
-                            backlinks.forEach { n ->
+                            item(key = "header") { header() }
+                            if (state.body.isBlank()) item(key = "empty") {
                                 Text(
-                                    n.displayTitle,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-                                    color = Rhy.palette.accent,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { actions.onOpenNote(n.id) }.padding(vertical = s.md),
+                                    "Nothing written yet. Tap the pencil to start.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.heightIn(min = 48.dp).clickable { actions.onFormatted(false) },
                                 )
+                            } else blocks.visible.forEachIndexed { n, i ->
+                                item(key = "block-$i") {
+                                    Box(Modifier.fillMaxWidth().padding(top = if (n == 0) 0.dp else MARKDOWN_BLOCK_GAP)) { blocks.render(i) }
+                                }
                             }
+                            if (backlinks.isNotEmpty()) item(key = "backlinks") {
+                                Column {
+                                    Spacer(Modifier.height(s.xxl))
+                                    RhyRule()
+                                    com.daffyderp.rhylotic.core.designsystem.RhySectionLabel("Linked from", Modifier.padding(top = s.lg, bottom = s.sm))
+                                    backlinks.forEach { n ->
+                                        Text(
+                                            n.displayTitle,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                                            color = Rhy.palette.accent,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { actions.onOpenNote(n.id) }.padding(vertical = s.md),
+                                        )
+                                    }
+                                }
+                            }
+                            if (mentions.isNotEmpty()) item(key = "mentions") { UnlinkedMentions(mentions, onOpen = actions.onOpenNote, onLink = actions.onLinkMention) }
                         }
-                        if (mentions.isNotEmpty()) UnlinkedMentions(mentions, onOpen = actions.onOpenNote, onLink = actions.onLinkMention)
-                            Spacer(Modifier.height(s.xxxl * 2))
                         }
                     } else {
                         // Writing: the native live-preview editor; the header scrolls with the text in the

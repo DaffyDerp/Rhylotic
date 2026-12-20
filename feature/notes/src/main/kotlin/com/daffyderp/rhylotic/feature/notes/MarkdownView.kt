@@ -288,19 +288,18 @@ internal fun inline(
 internal fun sourceLines(md: String): List<String> = md.replace("\r\n", "\n").split("\n")
 
 @Composable
-internal fun MarkdownView(
+internal fun rememberMarkdownBlocks(
     md: String,
     onWikiLink: (String) -> Unit,
     /** Called with the source line of the tapped checkbox. */
     onToggleTask: (Int) -> Unit,
-    modifier: Modifier = Modifier,
     /** How many embeds deep this view is; embeds stop at [MAX_EMBED_DEPTH] so A→B→A can't loop. */
     embedDepth: Int = 0,
     /** Open the first paragraph with a drop cap, as a book chapter does. */
     dropCap: Boolean = false,
     /** The note's title, shown above: an opening heading that repeats it is not drawn again. */
     title: String? = null,
-) {
+): MarkdownBlocks {
     val blocks = remember(md, title) { withoutRepeatedTitle(parseBlocks(md), title) }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -332,12 +331,9 @@ internal fun MarkdownView(
     fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers, blockLabels = blockLabels)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
-    var hideBelow: Int? = null
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((index, b) in blocks.withIndex()) {
-            if (b is MdBlock.Heading && hideBelow != null && b.level <= hideBelow!!) hideBelow = null
-            if (hideBelow != null) continue
-            when (b) {
+    val visible = remember(blocks, collapsed) { visibleBlocks(blocks, collapsed) }
+    val render: @Composable (Int) -> Unit = { index ->
+            when (val b = blocks[index]) {
                 is MdBlock.Heading -> {
                     val folded = index in collapsed
                     // An editorial scale: two Literata sizes, then small capitals, then italic.
@@ -367,7 +363,6 @@ internal fun MarkdownView(
                             )
                         }
                     }
-                    if (folded) hideBelow = b.level
                 }
                 is MdBlock.Paragraph -> if (index == capIndex) DropCapParagraph(ann(b.text), reading) else Text(ann(b.text), style = reading)
                 // A run of list items is one list: its rows step at 1.3x the leading (as Write's do), not
@@ -426,9 +421,51 @@ internal fun MarkdownView(
                 is MdBlock.Embed -> EmbeddedNote(b, embedDepth, onWikiLink)
                 is MdBlock.Footnotes -> FootnotesBlock(b, ::ann)
             }
-        }
+    }
+    return MarkdownBlocks(visible, render)
+}
+
+/**
+ * A note's blocks ready to draw: which are shown (a folded section's are not, nor the rows of a list
+ * after its first, which draws the whole run) and how to draw one. [MarkdownView] stacks them in a
+ * column; the editor's Read view hands them to a lazy list, so a 100,000-word manuscript composes
+ * only the paragraphs on screen.
+ */
+internal class MarkdownBlocks(val visible: List<Int>, val render: @Composable (Int) -> Unit)
+
+/** The blocks drawn: those outside folded sections, and only the first row of each run of list items. */
+internal fun visibleBlocks(blocks: List<MdBlock>, collapsed: List<Int>): List<Int> {
+    val out = ArrayList<Int>(blocks.size)
+    var hideBelow: Int? = null
+    for ((index, b) in blocks.withIndex()) {
+        if (b is MdBlock.Heading && hideBelow != null && b.level <= hideBelow) hideBelow = null
+        if (hideBelow != null) continue
+        if (b is MdBlock.ListItem && blocks.getOrNull(index - 1) is MdBlock.ListItem) continue
+        out += index
+        if (b is MdBlock.Heading && index in collapsed) hideBelow = b.level
+    }
+    return out
+}
+
+/** A note set as a book page, all its blocks in one column (embeds, the research pane, previews). */
+@Composable
+internal fun MarkdownView(
+    md: String,
+    onWikiLink: (String) -> Unit,
+    onToggleTask: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    embedDepth: Int = 0,
+    dropCap: Boolean = false,
+    title: String? = null,
+) {
+    val blocks = rememberMarkdownBlocks(md, onWikiLink, onToggleTask, embedDepth, dropCap, title)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MARKDOWN_BLOCK_GAP)) {
+        for (i in blocks.visible) blocks.render(i)
     }
 }
+
+/** The space between a note's blocks in Read. */
+internal val MARKDOWN_BLOCK_GAP = 12.dp
 
 /**
  * One list row, as Write draws it: half of [com.daffyderp.rhylotic.feature.notes.editor.LIST_ROW_EXTRA]
