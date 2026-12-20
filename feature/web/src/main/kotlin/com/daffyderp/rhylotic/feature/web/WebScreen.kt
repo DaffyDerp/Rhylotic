@@ -62,6 +62,7 @@ import com.daffyderp.rhylotic.core.designsystem.EngravingArt
 import com.daffyderp.rhylotic.core.designsystem.Engraving
 import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
+import com.daffyderp.rhylotic.core.designsystem.RhyChip
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import com.daffyderp.rhylotic.core.designsystem.RhyCard
 import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
