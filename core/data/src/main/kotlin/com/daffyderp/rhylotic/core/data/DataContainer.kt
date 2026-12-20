@@ -26,6 +26,8 @@ class DataContainer(context: Context) {
     val markdownImport = com.daffyderp.rhylotic.core.data.importer.MarkdownVaultImporter(database, notes, attachments)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
     val comments = CommentsRepository(database)
+    /** Searches kept as places (the home's Smart folders). */
+    val smartFolders = SmartFolderStore(java.io.File(context.applicationContext.filesDir, "smart-folders.json"))
 
     /**
      * Lives as long as the process. Final saves run here so they finish even

@@ -91,7 +91,7 @@ class MarkdownVaultImporter(
                     existing.trashedAt == null && existing.title == note.title && existing.body == body && existing.tags.toSet() == note.tags.toSet() -> skipped++
                     // Newer in the vault than when it came in, and not edited here since: updated in place.
                     note.updatedAt > existing.updatedAt && existing.trashedAt == null -> {
-                        notes.save(note.copy(pinned = existing.pinned, folderId = existing.folderId, createdAt = existing.createdAt), sourceId = sourceId(v, n.path)); updated++
+                        notes.save(note.copy(pinned = existing.pinned, favorite = existing.favorite, archivedAt = existing.archivedAt, folderId = existing.folderId, createdAt = existing.createdAt), sourceId = sourceId(v, n.path)); updated++
                     }
                     else -> skipped++
                 }

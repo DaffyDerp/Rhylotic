@@ -99,5 +99,28 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+    /**
+     * v11: depth. Notes can be archived and carry an icon, a colour and a status label (read from
+     * their front matter, so they are filled in here for notes that already have them); folders get
+     * an icon (their colour already had a column); a version can be named, and named ones are kept.
+     */
+    val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `archivedAt` INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `icon` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `color` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `status` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `folders` ADD COLUMN `icon` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `note_versions` ADD COLUMN `name` TEXT DEFAULT NULL")
+            db.query("SELECT id, body FROM notes WHERE lockPayload IS NULL AND body LIKE '---%'").use { c ->
+                while (c.moveToNext()) {
+                    val looks = com.daffyderp.rhylotic.core.model.NoteLooks.read(c.getString(1) ?: "")
+                    if (looks.icon == null && looks.color == null && looks.status == null) continue
+                    db.execSQL("UPDATE notes SET icon = ?, color = ?, status = ? WHERE id = ?", arrayOf(looks.icon, looks.color, looks.status, c.getString(0)))
+                }
+            }
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
 }

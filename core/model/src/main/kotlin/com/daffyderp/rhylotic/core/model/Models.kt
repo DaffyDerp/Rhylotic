@@ -19,9 +19,12 @@ data class Note(
     val inlineTags: List<String> = emptyList(),
     /** Set when the note is locked: its sealed contents. The body is then empty. */
     val lockPayload: String? = null,
+    /** Set when the note is archived: out of lists and search by default, still in Archive. */
+    val archivedAt: Long? = null,
 ) {
     val displayTitle: String get() = title.ifBlank { "Untitled" }
     val locked: Boolean get() = lockPayload != null
+    val archived: Boolean get() = archivedAt != null
 
     /** Explicit tags first, then inline ones, case-insensitively de-duplicated. */
     val allTags: List<String> get() = (tags + inlineTags).distinctBy { it.lowercase() }
@@ -40,6 +43,13 @@ data class NoteSummary(
     val createdAt: Long,
     val updatedAt: Long,
     val tags: List<String>,
+    /** Starred: shown in Favourites. */
+    val favorite: Boolean = false,
+    /** From the note's front matter ([NoteLooks]): its icon and colour keys and status label. */
+    val icon: String? = null,
+    val color: String? = null,
+    val status: String? = null,
+    val archived: Boolean = false,
 ) {
     val displayTitle: String get() = title.ifBlank { "Untitled" }
 
@@ -53,8 +63,11 @@ data class Folder(
     val id: String,
     val name: String,
     val parentId: String?,
+    /** 0 for none, else a curated colour ([NoteTint.index]). */
     val color: Int,
     val createdAt: Long,
+    /** One of [NoteIcons.KEYS], or null for the plain folder. */
+    val icon: String? = null,
 )
 
 /** A saved snapshot of a note, used for version history. */
@@ -64,6 +77,8 @@ data class NoteVersion(
     val title: String,
     val body: String,
     val savedAt: Long,
+    /** A snapshot named by the writer ("before the big rewrite"): never pruned. */
+    val name: String? = null,
 )
 
 enum class NoteSort(val label: String) {

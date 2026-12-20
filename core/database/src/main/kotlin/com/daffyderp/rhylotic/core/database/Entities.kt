@@ -26,6 +26,12 @@ data class NoteEntity(
     @androidx.room.ColumnInfo(defaultValue = "") val preview: String = "",
     /** A locked note's sealed contents (NoteVault); its body is then stored empty. */
     @androidx.room.ColumnInfo(defaultValue = "NULL") val lockPayload: String? = null,
+    /** Archived: out of lists and search by default (Archive shows them). */
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val archivedAt: Long? = null,
+    /** Read from the front matter on every save (NoteLooks), so the list never reads bodies. */
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val icon: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val color: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val status: String? = null,
 )
 
 /**
@@ -75,6 +81,11 @@ data class NoteListRow(
     val updatedAt: Long,
     /** Tags joined by spaces (explicit first), or null. */
     val tagLine: String?,
+    val favorite: Boolean = false,
+    val icon: String? = null,
+    val color: String? = null,
+    val status: String? = null,
+    val archivedAt: Long? = null,
 )
 
 /** One full-text match with its FTS4 matchinfo('pcnalx') blob, used for ranking. */
@@ -85,6 +96,9 @@ data class NoteFacet(
     val pinned: Boolean,
     val updatedAt: Long,
     val locked: Boolean,
+    val favorite: Boolean = false,
+    val archived: Boolean = false,
+    val status: String? = null,
 )
 
 data class SearchMatch(
@@ -114,6 +128,8 @@ data class FolderEntity(
     val collection: String? = null,
     /** Manuscript plan (chapter and scene order, research folder) when the folder is a manuscript. */
     val manuscript: String? = null,
+    /** The folder's icon (NoteIcons key); its colour is [color] (0 none, else NoteTint.index). */
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val icon: String? = null,
 )
 
 @Entity(
@@ -149,6 +165,8 @@ data class NoteVersionEntity(
     val title: String,
     val body: String,
     val savedAt: Long,
+    /** A snapshot the writer named: never pruned. */
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val name: String? = null,
 )
 
 /**

@@ -153,3 +153,28 @@ class Migration7to8Test {
         }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class Migration10to11Test {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RhyloticDatabase::class.java)
+
+    @Test fun v10ToV11ReadsLooksFromFrontMatterAndKeepsEverything() {
+        helper.createDatabase("m1011", 10).use { db ->
+            db.execSQL("INSERT INTO notes (id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview, lockPayload) VALUES ('n1', 'Harbour', '---\nicon: sprout\ncolor: sage\nstatus: draft\n---\nThe tide.', NULL, 0, 1, 1, 1, NULL, NULL, 'The tide.', NULL)")
+            db.execSQL("INSERT INTO notes (id, title, body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId, preview, lockPayload) VALUES ('n2', 'Plain', 'no front matter', NULL, 0, 0, 1, 1, NULL, NULL, 'no front matter', NULL)")
+            db.execSQL("INSERT INTO folders (id, name, parentId, color, createdAt, trashedAt, collection, manuscript) VALUES ('f1', 'Letters', NULL, 0, 1, NULL, NULL, NULL)")
+            db.execSQL("INSERT INTO note_versions (noteId, title, body, savedAt) VALUES ('n1', 'Harbour', 'old', 1)")
+        }
+        helper.runMigrationsAndValidate("m1011", 11, true, *Migrations.ALL).use { db ->
+            db.query("SELECT icon, color, status, archivedAt, favorite FROM notes WHERE id = 'n1'").use { c ->
+                c.moveToFirst()
+                assertEquals("sprout", c.getString(0)); assertEquals("sage", c.getString(1)); assertEquals("Draft", c.getString(2))
+                assertEquals(true, c.isNull(3)); assertEquals(1, c.getInt(4))
+            }
+            db.query("SELECT icon, color, status FROM notes WHERE id = 'n2'").use { c -> c.moveToFirst(); assertEquals(true, c.isNull(0) && c.isNull(1) && c.isNull(2)) }
+            db.query("SELECT name, icon FROM folders").use { c -> c.moveToFirst(); assertEquals("Letters", c.getString(0)); assertEquals(true, c.isNull(1)) }
+            db.query("SELECT body, name FROM note_versions").use { c -> c.moveToFirst(); assertEquals("old", c.getString(0)); assertEquals(true, c.isNull(1)) }
+        }
+    }
+}
