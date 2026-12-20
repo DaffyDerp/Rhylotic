@@ -943,14 +943,18 @@ All live in `core:designsystem` and are the only versions used.
   nothing written, how a streak starts) that opens Statistics, and a card of tasks due today and
   overdue (overdue in danger), at most four, each led by a real tick: a 48 dp checkbox target (the
   checkbox glyph, 22 dp) that ticks the task off through Tasks (Undo on the ink slip), the rest of the
-  row opening its note; then All tasks. Nothing due is one row that teaches and opens Tasks. PINNED
+  row opening its note (All tasks only when more are due than the four shown: Tasks is in the dock).
+  Nothing due is one row that teaches and opens Tasks. PINNED
   (four, from folders: an unfiled pinned note leads the list just below, so it is never shown twice)
   and RECENTLY EDITED (three): compact cards (no preview). PLACES: one raised card of 52 dp rows
   (Favourites and Archive with counts, each smart folder with its mark, New smart folder in ink-soft)
   and, with no smart folders, a caption saying what one is. RECENTLY EDITED and PLACES start folded,
   so on a phone the first note is on the first screen; once the person folds or opens any section,
-  their choice is kept. After the home, a NOTES head in the same small capitals ("Not in a folder",
-  a chevron down) marks where the list starts; tapping it brings the notes to the top.
+  their choice is kept. Folded sections next to each other share one shelf row, each its name in
+  small capitals and a chevron down (a 48 dp target; hold for Move up / Move down), wrapping at large
+  text. After the home, NOTES in the same small capitals leads the Sort and View row (on its own line
+  from 1.3× text; alone, with "Not in a folder", when the top holds no notes) and marks where the
+  list starts; tapping it brings the notes to the top.
 - **The library's top, empty:** with every note in a folder, one line in ink-soft: "Notes not in a
   folder appear here. Your 12 notes are in the folders above." Inside a folder, "No notes in this
   folder yet" and how notes get in. With no notes at all, nothing (the blank page, or the folders).

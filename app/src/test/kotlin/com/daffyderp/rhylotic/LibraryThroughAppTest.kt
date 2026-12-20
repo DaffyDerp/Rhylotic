@@ -73,6 +73,12 @@ class LibraryThroughAppTest {
         nodes[i].performTouchInput { longClick() }
         app.idle(300)
     }
+    /** Where the tagged parts of the screen sit, in dp, for a failure's message. */
+    private fun layout(): String {
+        val d = compose.activity.resources.displayMetrics.density
+        return compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.TestTag), useUnmergedTree = true).fetchSemanticsNodes()
+            .joinToString("; ") { n -> "${n.config[SemanticsProperties.TestTag]} ${(n.boundsInRoot.top / d).toInt()}–${(n.boundsInRoot.bottom / d).toInt()}" }
+    }
     private fun pastRecoveryKey() {
         if (app.hasMerged(hasText("I've kept it somewhere safe") and hasClickAction())) click(hasText("I've kept it somewhere safe"))
     }
@@ -132,11 +138,15 @@ class LibraryThroughAppTest {
             app.data.notes.setPinned(app.data.notes.createNote(title = "Shopping for the boat", body = "Rope, tar"), true)
             app.data.notes.createNote(title = "Harbour log", body = "calm")
         }
-        app.settle("the home and the list") { app.hasMerged(inHome(hasText("Seed list", substring = true))) && app.hasMerged(card("Harbour log")) }
-        app.settle("the unfiled pinned note") { app.hasMerged(card("Shopping for the boat")) }
+        // The home's Pinned has the folder's pinned note, not the unfiled one...
+        app.settle("the home's pinned") { app.hasMerged(inHome(hasText("Seed list", substring = true))) }
+        app.idle(500)
+        assertFalse("not in the home's Pinned", app.hasMerged(inHome(hasText("Shopping for the boat", substring = true))))
+        // ...which leads the list just below, once.
+        runCatching { compose.onAllNodes(hasTestTag("notes"))[0].performScrollToNode(card("Shopping for the boat")) }
+        app.settle("the unfiled pinned note in the list") { app.hasMerged(card("Shopping for the boat")) }
         val copies = compose.onAllNodes(hasText("Shopping for the boat", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size
         assertEquals("once on the screen", 1, copies)
-        assertFalse(app.hasMerged(inHome(hasText("Shopping for the boat", substring = true))))
     }
 
     /** Finding 6: on a phone with a few notes the home leaves the first note on the first screen; the writing is one line. */
@@ -152,7 +162,7 @@ class LibraryThroughAppTest {
             app.data.notes.createNote(title = "Ferry times", body = "noon")
         }
         app.settle("the home") { app.has(hasTestTag("home")) && app.shows("Call the boatyard") }
-        app.settle("the first note") { app.hasMerged(card("Ferry times")) }
+        runCatching { app.settle("the first note", timeoutMs = 3_000) { app.hasMerged(card("Ferry times")) } }.onFailure { throw AssertionError("The first note isn't on the first screen. ${layout()}", it) }
         // Recently edited and Places start folded; the writing so far is one line.
         assertFalse(app.has(inHome(hasTestTag("home-places-card"))))
         assertTrue(app.shows(" this week", sub = true))
