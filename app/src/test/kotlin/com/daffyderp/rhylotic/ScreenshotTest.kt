@@ -271,6 +271,10 @@ class ScreenshotTest {
         "editor-loading" to { EditorContent(EditorState(loading = true), emptyList(), emptyList(), EditorActions()) },
         "editor-error-missing" to { EditorContent(SampleData.editorMissing, emptyList(), emptyList(), EditorActions()) },
         "settings" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { allSections() }) } },
+        // Storage with locked notes closed: it says so and offers the lock password (FEATURES.md audit).
+        "settings-storage-locked" to { asPlace(Place.Settings) { SettingsContent(UserSettings(theme = shooting), versionName = BuildConfig.VERSION_NAME, onBack = null, extraSections = { com.daffyderp.rhylotic.feature.notes.StorageSectionContent(com.daffyderp.rhylotic.core.data.StorageReport(412, 9, 57, 38_400_000, 6_200_000, emptyList(), 2), checked = true, message = null) }) } },
+        // An empty note in Read: the line names Write, the control beside it.
+        "editor-read-empty" to { EditorContent(SampleData.editorFormatted.copy(body = ""), emptyList(), emptyList(), EditorActions()) },
         // Whole pages (shot on a 3000dp-tall canvas by settingsWhole): Settings as it ships, every
         // section in the app's order, and each state seen in place among the others.
         // Settings → About as the row a person finds above the colophon (the other sections left out so it shows on a phone).
