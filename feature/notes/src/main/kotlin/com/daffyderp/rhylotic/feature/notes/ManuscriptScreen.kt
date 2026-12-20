@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -106,6 +108,8 @@ class ManuscriptActions(
     val onCompile: (CompileFormat, CompileOptions) -> Unit = { _, _ -> },
     val onMakeResearch: () -> Unit = {},
     val onUnmake: () -> Unit = {},
+    /** The author and word target from the binder's slip (target 0: none). */
+    val onSetAuthorAndTarget: (author: String, target: Int) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -116,6 +120,8 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
         data.manuscripts.state(folderId).collect { value = if (it == null) ManuscriptUi.NotAManuscript else ManuscriptUi.Ready(it) }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
+    // The book's language: the app's (the device's, unless set for this app alone).
+    val language = ManuscriptExport.languageTag(context.resources.configuration.locales.get(0))
     // The compile waiting on the system's file picker: saved, because the activity may be recreated
     // behind the picker (a rotation, or the system reclaiming it), and then the file must still be written.
     var pendingSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -146,8 +152,8 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
                 runCatching {
                     val m = st.toManuscript()
                     val pictures = { id: String -> exportImage(data.attachments.file(id)) }
-                    val bytes = if (format == CompileFormat.Epub) ManuscriptExport.epub(m, options, id = java.util.UUID.randomUUID().toString(), modified = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString(), images = pictures)
-                    else ManuscriptExport.docx(m, options, images = pictures)
+                    val bytes = if (format == CompileFormat.Epub) ManuscriptExport.epub(m, options, id = java.util.UUID.randomUUID().toString(), modified = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString(), language = language, images = pictures)
+                    else ManuscriptExport.docx(m, options, language = language, images = pictures)
                     context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
                 }.isSuccess
             }
@@ -174,14 +180,17 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
             onNewScene = { c -> scope.launch { onOpenNewNote(data.manuscripts.newScene(c, "")) } },
             onMakeResearch = { scope.launch { data.manuscripts.setResearch(folderId, null, make = true) } },
             onUnmake = { scope.launch { data.manuscripts.unmake(folderId); onBack() } },
+            onSetAuthorAndTarget = { author, target -> scope.launch { data.manuscripts.setAuthorAndTarget(folderId, author, target) } },
             onCompile = { format, options ->
                 val st = (ui as? ManuscriptUi.Ready)?.state ?: return@ManuscriptActions
+                // The sheet opens with these choices next time.
+                scope.launch { data.manuscripts.saveCompileChoices(folderId, format.extension, options.titlePage, options.sceneTitles, options.sceneBreak) }
                 if (format == CompileFormat.Pdf) {
-                    // The pictures come from the attachment store (this screen has no editor around it to lend one).
+                    // The pictures come from the attachment store (this screen has no editor around it
+                    // to lend one), scaled as EPUB and Word scale them.
                     val activity = context as? android.app.Activity
-                    val store = object : AttachmentResolver { override fun file(id: String) = data.attachments.file(id); override fun open(id: String) = Unit }
                     if (activity != null) scope.launch {
-                        val html = kotlinx.coroutines.withContext(Dispatchers.IO) { ManuscriptExport.html(st.toManuscript(), options) { id -> NotePrinter.imageUri(store, id) } }
+                        val html = kotlinx.coroutines.withContext(Dispatchers.IO) { printableBook(st.toManuscript(), options, language) { id -> data.attachments.file(id) } }
                         NotePrinter.printHtml(activity, st.folder.name, html)
                     }
                 } else {
@@ -202,6 +211,10 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptActions(), initialMode: ManuscriptMode = ManuscriptMode.Binder, initialRearranging: Boolean = false, initialCompileOpen: Boolean = false,
+    /** Opens the author and target slip at first (screenshots, tests). */
+    initialDetailsOpen: Boolean = false,
+    /** With [initialCompileOpen]: the sheet already asking about locked scenes (screenshots). */
+    initialLockedWarning: Boolean = false,
     /** A short message to show once in the snackbar slip ("Saved The Crossing.epub"). */
     notice: String? = null, onNoticeShown: () -> Unit = {},
     /** For previews/screenshots: a piece shown lifted mid-drag, over the gap it would land in. */
@@ -217,8 +230,10 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
     // (TalkBack offers the moves on each row all the time).
     var rearranging by rememberSaveable { mutableStateOf(initialRearranging) }
     var compiling by rememberSaveable { mutableStateOf(initialCompileOpen) }
+    // The author and target slip, at the top of the binder (in the window, not a dialog).
+    var details by rememberSaveable { mutableStateOf(initialDetailsOpen) }
     val ready = ui as? ManuscriptUi.Ready
-    if (compiling && ready != null) CompileSheet(ready.state, onDismiss = { compiling = false }) { f, o -> compiling = false; actions.onCompile(f, o) }
+    if (compiling && ready != null) CompileSheet(ready.state, initialConfirming = initialLockedWarning, onDismiss = { compiling = false }) { f, o -> compiling = false; actions.onCompile(f, o) }
     RhyScaffold(
         snackbarHost = { com.daffyderp.rhylotic.core.designsystem.RhySnackbarHost(snackbar) },
         topBar = {
@@ -232,6 +247,7 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                             RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                MenuRow("Author and target…") { menu = false; details = true }
                                 MenuRow("Rearrange chapters and scenes") { menu = false; rearranging = true }
                                 if (ready.state.planned.research == null) MenuRow("Add a research folder") { menu = false; actions.onMakeResearch() }
                                 MenuRow("Stop being a manuscript") { menu = false; actions.onUnmake() }
@@ -247,9 +263,8 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                     Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(s.sm, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(s.xs),
                 ) {
+                    // A new scene is added in its own chapter (under its scenes, or after its cards).
                     RhyButton(onClick = actions.onNewChapter) { Icon(RhyIcons.Add, null, Modifier.size(20.dp)); Text("New chapter") }
-                    val last = ready.state.planned.chapters.lastOrNull { it.isFolder }
-                    if (last != null) RhySecondaryButton(onClick = { actions.onNewScene(last.id) }) { Icon(RhyIcons.Note, null, Modifier.size(20.dp)); Text("New scene") }
                 }
             }
         },
@@ -273,6 +288,8 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                 val drop = board.drop
                 val shown = if (lift != null) Rearranging.without(base, lift) else base
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                // The slip opens at the top of the binder: bring it into view.
+                androidx.compose.runtime.LaunchedEffect(details) { if (details && listState.firstVisibleItemIndex > 0) listState.animateScrollToItem(0) }
                 val still = androidx.compose.ui.platform.LocalInspectionMode.current
                 val reduced = com.daffyderp.rhylotic.core.designsystem.reducedMotion()
                 // Near the top or bottom edge the list scrolls under the lifted piece, faster the closer it is.
@@ -311,14 +328,22 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                     contentAlignment = Alignment.TopCenter,
                 ) {
                 LazyColumn(Modifier.widthIn(max = MANUSCRIPT_MAX_WIDTH), state = listState, contentPadding = PaddingValues(start = s.gutter, end = s.gutter, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + s.lg)) {
+                    if (details) item(key = "details") {
+                        DetailsSlip(st.plan.author, st.plan.target, planned.words, onCancel = { details = false }) { author, target ->
+                            details = false
+                            actions.onSetAuthorAndTarget(author, target)
+                        }
+                    }
                     item(key = "head") {
                         Column(Modifier.padding(bottom = s.md)) {
-                            if (st.plan.author.isNotBlank()) Text(st.plan.author, style = Rhy.type.caption.copy(fontSize = 16.sp), color = p.inkSoft)
+                            if (st.plan.author.isNotBlank()) Text(st.plan.author, style = Rhy.type.caption.copy(fontSize = 16.sp), color = p.inkSoft, modifier = Modifier.testTag("manuscript-author"))
                             Text(
                                 Manuscripts.progress(planned.words, st.plan.target) + " · " + chapters(planned.chapters.size) + " · " + scenes(planned.sceneCount),
                                 style = Rhy.type.meta, color = p.inkSoft, modifier = Modifier.padding(top = s.xs).testTag("manuscript-progress"),
                             )
                             if (st.plan.target > 0) ProgressRule(planned.words, st.plan.target, Modifier.padding(top = s.sm))
+                            // No target yet: a quiet way to set one (also in More).
+                            else if (!details) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = { details = true }, modifier = Modifier.offset(x = (-12).dp).testTag("manuscript-set-target")) { Text("Set a word target") }
                             RhySegmented(
                                 options = ManuscriptMode.entries.toList(), selected = mode, onSelect = { mode = it },
                                 label = { if (it == ManuscriptMode.Binder) "Binder" else "Corkboard" },
@@ -327,7 +352,8 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                         }
                     }
                     if (planned.chapters.isEmpty()) item(key = "empty") {
-                        MessageState(RhyIcons.Book, "No chapters yet", "Start with New chapter below. Folders inside this one are chapters; their notes are scenes.")
+                        // A bounded height: in a list the message can't fill the (unbounded) height itself.
+                        MessageState(RhyIcons.Book, "No chapters yet", "Start with New chapter below. Folders inside this one are chapters; their notes are scenes.", Modifier.fillParentMaxHeight(0.6f).testTag("manuscript-empty"))
                     }
                     val folders = shown.filter { it.isFolder }.map { it.id }
                     val liftH = with(density) { board.liftSize.height.toDp() }
@@ -347,6 +373,8 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                                     item(key = "s-${scene.id}") { SceneRow(scene, st.bodies[scene.id].orEmpty(), chapter.id, si, chapter.scenes.size, actions, rearranging = rearranging, near = near, board = board, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement)) }
                                 }
                                 if (gapAt != null && gapAt >= chapter.scenes.size) item(key = "gap") { RowGap(liftH, board, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement)) }
+                                // Every chapter folder can take a new scene, at its end.
+                                item(key = "add-${chapter.id}") { NewSceneRow(chapter, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement)) }
                             } // A one-note chapter is its heading alone (tapping it opens the note).
                         } else item(key = "cards-${chapter.id}") {
                             // As many columns of cards as fit at about 150dp each, filling the width.
@@ -364,6 +392,7 @@ fun ManuscriptContent(ui: ManuscriptUi, actions: ManuscriptActions = ManuscriptA
                                         }
                                     }
                                     if (gapAt != null && gapAt >= chapter.scenes.size) androidx.compose.runtime.key("gap") { CardGap(board, Modifier.width(w).settlePlacement(placement)) }
+                                    if (chapter.isFolder) androidx.compose.runtime.key("add") { NewSceneCard(chapter, actions, Modifier.width(w).settlePlacement(placement)) }
                                 }
                             }
                         }
@@ -405,6 +434,89 @@ private fun ProgressRule(words: Int, target: Int, modifier: Modifier = Modifier)
     Box(modifier.fillMaxWidth().height(3.dp).background(p.sunken, RoundedCornerShape(2.dp)).drawBehind {
         drawRoundRect(p.accent, size = size.copy(width = size.width * share), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
     }.testTag("manuscript-progress-rule"))
+}
+
+/** "New scene" at the end of a chapter folder's scenes in the binder: a quiet accent row, as wide as a scene. */
+@Composable
+private fun NewSceneRow(chapter: PlannedChapter, actions: ManuscriptActions, modifier: Modifier = Modifier) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(onClickLabel = "Add a scene to ${chapter.title}") { actions.onNewScene(chapter.id) }
+            .semantics(mergeDescendants = true) { }
+            .padding(start = s.sm, top = s.xxs, bottom = s.xxs)
+            .testTag("new-scene-${chapter.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(RhyIcons.Add, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp))
+        Text("New scene", style = Rhy.type.reading.copy(fontSize = 15.sp, lineHeight = 20.sp), color = p.accent, modifier = Modifier.padding(start = s.xs))
+    }
+}
+
+/** "New scene" after a chapter folder's cards on the corkboard: a blank card's place, outlined in faint dashes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.FlowRowScope.NewSceneCard(chapter: PlannedChapter, actions: ManuscriptActions, modifier: Modifier = Modifier) {
+    val p = Rhy.palette
+    val shape = RoundedCornerShape(6.dp)
+    Column(
+        modifier.heightIn(min = 72.dp).fillMaxRowHeight()
+            .clip(shape)
+            .drawBehind {
+                val w = 1.dp.toPx()
+                drawRoundRect(
+                    p.inkFaint.copy(alpha = 0.7f), topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .clickable(onClickLabel = "Add a scene to ${chapter.title}") { actions.onNewScene(chapter.id) }
+            .semantics(mergeDescendants = true) { }
+            .padding(12.dp)
+            .testTag("new-card-${chapter.id}"),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(RhyIcons.Add, contentDescription = null, tint = p.accent, modifier = Modifier.size(20.dp))
+        Text("New scene", style = Rhy.type.reading.copy(fontSize = 15.sp, lineHeight = 20.sp), color = p.accent, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/**
+ * The manuscript's author and word target, on a slip at the top of the binder in the same window
+ * (no dialog over it): two fields, the progress the target would show, Cancel and Save. A target
+ * may be typed with grouping ("90,000"); empty is none.
+ */
+@Composable
+internal fun DetailsSlip(author: String, target: Int, words: Int, onCancel: () -> Unit, onSave: (author: String, target: Int) -> Unit) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    var name by rememberSaveable { mutableStateOf(author) }
+    var goal by rememberSaveable { mutableStateOf(if (target > 0) "%,d".format(target) else "") }
+    val parsed = Manuscripts.parseTarget(goal)
+    Column(
+        Modifier.fillMaxWidth().padding(top = s.xs, bottom = s.md)
+            .raisedSurface(p, RhyShapes.control).clip(RhyShapes.control)
+            .padding(start = s.md, end = s.xs, top = s.sm)
+            .testTag("manuscript-details-slip"),
+    ) {
+        Text("Author and target", style = Rhy.type.meta, color = p.inkSoft, modifier = Modifier.semantics { heading() })
+        com.daffyderp.rhylotic.core.designsystem.RhyTextField(
+            value = name, onValueChange = { name = it }, label = { Text("Author") }, placeholder = { Text("The name on the title page") }, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+            modifier = Modifier.fillMaxWidth().padding(top = s.sm, end = s.sm).testTag("manuscript-author-field"),
+        )
+        com.daffyderp.rhylotic.core.designsystem.RhyTextField(
+            value = goal, onValueChange = { goal = it }, label = { Text("Word target") }, placeholder = { Text("90,000") }, singleLine = true, isError = parsed == null,
+            supportingText = { Text(when { parsed == null -> "Words as a whole number, up to 10,000,000"; parsed == 0 -> "Empty: no target"; else -> Manuscripts.progress(words, parsed) }) },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            modifier = Modifier.fillMaxWidth().padding(top = s.sm, end = s.sm).testTag("manuscript-target-field"),
+        )
+        Row(Modifier.align(Alignment.End)) {
+            com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onCancel, contentColor = p.ink) { Text("Cancel") }
+            com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = { parsed?.let { onSave(name.trim(), it) } }, enabled = parsed != null) { Text("Save") }
+        }
+    }
 }
 
 private fun moveActions(index: Int, count: Int, name: String, move: (Int) -> Unit) = buildList {
@@ -556,19 +668,25 @@ internal fun frontMatterValue(body: String, key: String): String? {
  */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun CompileSheet(state: ManuscriptState, onDismiss: () -> Unit, onCompile: (CompileFormat, CompileOptions) -> Unit) {
+internal fun CompileSheet(state: ManuscriptState, initialConfirming: Boolean = false, onDismiss: () -> Unit, onCompile: (CompileFormat, CompileOptions) -> Unit) {
     val s = Rhy.spacing
     val p = Rhy.palette
-    var format by rememberSaveable { mutableStateOf(CompileFormat.Pdf) }
-    var titlePage by rememberSaveable { mutableStateOf(true) }
+    // Opens with the choices of the last compile (kept in the plan).
+    var format by rememberSaveable { mutableStateOf(CompileFormat.entries.firstOrNull { it.extension == state.plan.compileFormat } ?: CompileFormat.Pdf) }
+    var titlePage by rememberSaveable { mutableStateOf(state.plan.titlePage) }
     var sceneTitles by rememberSaveable { mutableStateOf(state.plan.sceneTitles) }
     var sceneBreak by rememberSaveable { mutableStateOf(state.plan.sceneBreak) }
+    val locked = state.planned.lockedScenes
+    // Compile with locked scenes asks first: their text is sealed, so they are left out.
+    var confirming by rememberSaveable { mutableStateOf(initialConfirming) }
+    val nothing = remember(state) { state.toManuscript().chapters.isEmpty() }
     com.daffyderp.rhylotic.core.designsystem.RhySheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // Scrolls: at large text the options outgrow a phone's height.
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = s.gutter).padding(bottom = s.xl).testTag("compile-sheet")) {
             Text("Compile ${state.folder.name}", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = p.ink, modifier = Modifier.semantics { heading() })
             Text(
-                "%,d words in ".format(state.planned.words) + chapters(state.planned.chapters.size) + (state.planned.research?.let { " · research left out" } ?: ""),
+                "%,d words in ".format(state.planned.words) + chapters(state.planned.chapters.size) + (state.planned.research?.let { " · research left out" } ?: "") +
+                    (if (locked.isNotEmpty()) " · ${locked.size}\u00A0locked" else ""),
                 style = Rhy.type.meta, color = p.inkSoft, modifier = Modifier.padding(top = s.xs, bottom = s.md),
             )
             RhySegmented(options = CompileFormat.entries.toList(), selected = format, onSelect = { format = it }, label = { it.label }, modifier = Modifier.fillMaxWidth().testTag("compile-format"))
@@ -580,20 +698,45 @@ internal fun CompileSheet(state: ManuscriptState, onDismiss: () -> Unit, onCompi
                 },
                 style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(top = s.sm, bottom = s.sm),
             )
-            com.daffyderp.rhylotic.core.designsystem.RhySwitchRow("Title page", titlePage, { titlePage = it }, supporting = "The title and ${state.plan.author.ifBlank { "the author" }} on a page of their own")
-            com.daffyderp.rhylotic.core.designsystem.RhySwitchRow("Scene titles", sceneTitles, { sceneTitles = it }, supporting = if (sceneTitles) "A working draft: each scene's title above it" else "A reading copy: scenes run on, with a mark between them")
+            // The switches' state on the rows themselves, so TalkBack reads On or Off.
+            com.daffyderp.rhylotic.core.designsystem.RhySwitchRow("Title page", titlePage, { titlePage = it }, modifier = Modifier.semantics { toggleableState = androidx.compose.ui.state.ToggleableState(titlePage) }, supporting = "The title and ${state.plan.author.ifBlank { "the author" }} on a page of their own")
+            com.daffyderp.rhylotic.core.designsystem.RhySwitchRow("Scene titles", sceneTitles, { sceneTitles = it }, modifier = Modifier.semantics { toggleableState = androidx.compose.ui.state.ToggleableState(sceneTitles) }, supporting = if (sceneTitles) "A working draft: each scene's title above it" else "A reading copy: scenes run on, with a mark between them")
             Text("BETWEEN SCENES", style = Rhy.type.overline, color = p.inkSoft, modifier = Modifier.padding(top = s.md, bottom = s.xs))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                 for (mark in listOf("⁂", "* * *", "#", "§")) {
                     com.daffyderp.rhylotic.core.designsystem.RhyChip(selected = sceneBreak == mark, onClick = { sceneBreak = mark }, label = { Text(mark) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
             }
-            RhyButton(
-                onClick = { onCompile(format, CompileOptions(sceneTitles = sceneTitles, sceneBreak = sceneBreak, titlePage = titlePage)) },
-                modifier = Modifier.fillMaxWidth().padding(top = s.lg).testTag("compile-go"),
+            val go = { onCompile(format, CompileOptions(sceneTitles = sceneTitles, sceneBreak = sceneBreak, titlePage = titlePage)) }
+            if (nothing) Text(
+                if (locked.isEmpty()) "Nothing to compile yet: add a chapter first." else "Nothing to compile: every scene is locked. Unlock a scene to compile it.",
+                style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(top = s.lg).testTag("compile-nothing"),
+            )
+            if (confirming && locked.isNotEmpty() && !nothing) Column(Modifier.padding(top = s.lg).testTag("compile-locked")) {
+                // The warning gets the whole width; the choice sits under it.
+                com.daffyderp.rhylotic.core.designsystem.RhyNotice(text = lockedWarning(locked.map { it.title }), icon = RhyIcons.Lock, tone = com.daffyderp.rhylotic.core.designsystem.NoticeTone.Danger)
+                FlowRow(Modifier.fillMaxWidth().padding(top = s.sm), horizontalArrangement = Arrangement.spacedBy(s.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                    RhySecondaryButton(onClick = { confirming = false }) { Text("Don't compile") }
+                    RhyButton(onClick = go) { Text("Compile anyway") }
+                }
+            } else RhyButton(
+                onClick = { if (locked.isNotEmpty()) confirming = true else go() }, enabled = !nothing,
+                modifier = Modifier.fillMaxWidth().padding(top = if (nothing) s.sm else s.lg).testTag("compile-go"),
             ) { Text(if (format == CompileFormat.Pdf) "Print or save as PDF" else "Save ${format.label} file") }
         }
     }
+}
+
+/** "2 locked scenes will be left out: The last ferry and On deck. Unlock them to include their text." */
+internal fun lockedWarning(titles: List<String>): String {
+    val names = titles.map { it.ifBlank { "Untitled" } }
+    val listed = when {
+        names.size == 1 -> names[0]
+        names.size <= 3 -> names.dropLast(1).joinToString(", ") + " and " + names.last()
+        else -> names.take(2).joinToString(", ") + " and ${names.size - 2} more"
+    }
+    return if (names.size == 1) "1 locked scene will be left out: $listed. Unlock it to include its text."
+    else "${names.size} locked scenes will be left out: $listed. Unlock them to include their text."
 }
 
 // ---------- Dragging in the binder and on the corkboard ----------

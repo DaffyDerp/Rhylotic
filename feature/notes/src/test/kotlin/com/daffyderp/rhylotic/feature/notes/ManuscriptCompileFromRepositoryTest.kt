@@ -84,4 +84,23 @@ class ManuscriptCompileFromRepositoryTest {
         assertTrue(doc.contains("r:embed=\"rIdImg1\"") && docx.containsKey("word/media/image1.png"))
         assertFalse(doc.contains("High water"))
     }
+
+    @Test fun lockedScenesAreLeftOutNotCompiledEmpty() = runBlocking {
+        val book = notes.createFolder("The Crossing", null)
+        manuscripts.make(book)
+        val one = manuscripts.newChapter(book, "One")
+        notes.createNote(folderId = one, title = "The last ferry", body = "The ferry left late.", now = 10)
+        val sealed = notes.createNote(folderId = one, title = "Letters", body = "", now = 20)
+        notes.createNote(folderId = one, title = "On deck", body = "Wind and spray.", now = 30)
+        val prologue = notes.createNote(folderId = book, title = "Sealed prologue", body = "", now = 1)
+        listOf(sealed, prologue).forEach { id -> notes.getNote(id)!!.let { notes.save(it.copy(lockPayload = "rv1:x")) } }
+        val state = manuscripts.state(book).first()!!
+        assertEquals("in reading order (the prologue, made after the chapter was ordered, follows it)", listOf("Letters", "Sealed prologue"), state.planned.lockedScenes.map { it.title })
+        val m = state.toManuscript()
+        assertEquals("a chapter that is one locked note goes with it", listOf("One"), m.chapters.map { it.title })
+        assertEquals(listOf("The last ferry", "On deck"), m.chapters[0].scenes.map { it.title })
+        val html = ManuscriptExport.html(m, CompileOptions(sceneTitles = true))
+        assertEquals("one break, between the two scenes left: no empty scene between breaks", 1, Regex("class=\"break\"").findAll(html).count())
+        assertFalse(html.contains("Letters"))
+    }
 }

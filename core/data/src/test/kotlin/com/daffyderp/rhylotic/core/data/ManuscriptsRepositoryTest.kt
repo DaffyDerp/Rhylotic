@@ -149,4 +149,92 @@ class ManuscriptsRepositoryTest : RepoTestBase() {
         assertNull(ManuscriptJson.parse("not json"))
         assertEquals(ManuscriptPlan(order = listOf("a")), ManuscriptJson.parse("""{"order":["a"],"future":42}"""))
     }
+
+    @Test fun authorAndTargetAreSetAndTheRestOfThePlanStays() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        m.make(book)
+        val one = m.newChapter(book, "One")
+        val two = m.newChapter(book, "Two")
+        m.moveChapter(book, two, 0)
+        repo.createNote(folderId = one, title = "A", body = "one two three", now = 10)
+        m.setAuthorAndTarget(book, "  Jade Ledbetter ", 90_000)
+        val s = m.state(book).first()!!
+        assertEquals("Jade Ledbetter", s.plan.author)
+        assertEquals(90_000, s.plan.target)
+        assertEquals("the order is untouched", listOf(two, one), s.planned.chapters.map { it.id })
+        assertEquals("3 words · 0% of 90,000", com.daffyderp.rhylotic.core.model.Manuscripts.progress(s.planned.words, s.plan.target))
+        m.setAuthorAndTarget(book, "", 0)
+        assertEquals("cleared" , ManuscriptPlan(order = listOf(two, one)), m.plan(book))
+    }
+
+    @Test fun compileChoicesAreKept() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        m.make(book, "Jade")
+        m.saveCompileChoices(book, "epub", titlePage = false, sceneTitles = true, sceneBreak = "§")
+        val p = m.plan(book)!!
+        assertEquals("epub", p.compileFormat)
+        assertEquals(false, p.titlePage)
+        assertEquals(true, p.sceneTitles)
+        assertEquals("§", p.sceneBreak)
+        assertEquals("and the author with them", "Jade", p.author)
+        // Kept through stopping and starting again, as the rest of the plan is.
+        m.unmake(book); m.make(book)
+        assertEquals(p, m.plan(book))
+    }
+
+    @Test fun aPlanFromBeforeCompileChoicesReadsTheSame() {
+        // Written by v0.1.93: no titlePage or format field.
+        val old = ManuscriptJson.parse("""{"v":1,"author":"A","order":["x"],"scenes":{},"sceneTitles":true}""")!!
+        assertEquals(true, old.titlePage)
+        assertEquals("", old.compileFormat)
+        assertEquals(ManuscriptPlan(author = "A", order = listOf("x"), sceneTitles = true), old)
+        val p = ManuscriptPlan(titlePage = false, compileFormat = "docx")
+        assertEquals(p, ManuscriptJson.parse(ManuscriptJson.encode(p)))
+        assertTrue("defaults aren't written", !ManuscriptJson.encode(ManuscriptPlan()).contains("titlePage") && !ManuscriptJson.encode(ManuscriptPlan()).contains("format"))
+    }
+
+    @Test fun aChapterOrResearchFolderCantBecomeAManuscript() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        m.make(book)
+        val one = m.newChapter(book, "One")
+        val research = m.setResearch(book, null, make = true)!!
+        val inner = repo.createFolder("Notes on one", one)
+        assertEquals(false, m.make(one))
+        assertEquals(false, m.make(research))
+        assertNull("still a chapter", m.plan(one))
+        assertNull(m.plan(research))
+        assertEquals(listOf(book), m.manuscripts.first().map { it.id })
+        // A folder further down isn't part of the book: it may be one.
+        assertEquals(true, m.make(inner))
+        // Once the book is an ordinary folder again, its folders may be manuscripts.
+        m.unmake(book)
+        assertEquals(true, m.make(one))
+    }
+
+    @Test fun aNewSceneGoesAtTheEndOfAnyChapter() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        m.make(book)
+        val one = m.newChapter(book, "One")
+        val two = m.newChapter(book, "Two")
+        val a = repo.createNote(folderId = one, title = "A", body = "a", now = 10)
+        val b = repo.createNote(folderId = one, title = "B", body = "b", now = 20)
+        repo.createNote(folderId = two, title = "C", body = "c", now = 30)
+        m.moveScene(book, one, b, 0)
+        val added = m.newScene(one, "")
+        val s = m.state(book).first()!!
+        assertEquals("into the first chapter, after its arranged scenes", listOf(b, a, added), s.planned.chapters.first { it.id == one }.scenes.map { it.id })
+        assertEquals(one, repo.getNote(added)!!.folderId)
+    }
+
+    @Test fun lockedScenesAreMarked() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        m.make(book)
+        val one = m.newChapter(book, "One")
+        val open = repo.createNote(folderId = one, title = "Open", body = "words here", now = 10)
+        val sealed = repo.createNote(folderId = one, title = "Sealed", body = "", now = 20)
+        repo.getNote(sealed)!!.let { repo.save(it.copy(lockPayload = "rv1:x")) }
+        val s = m.state(book).first()!!
+        assertEquals(listOf(sealed), s.planned.lockedScenes.map { it.id })
+        assertEquals(false, s.planned.chapters[0].scenes.first { it.id == open }.locked)
+    }
 }

@@ -26,6 +26,9 @@ data class ManuscriptScene(val title: String, val body: String)
 class ExportImage(val bytes: ByteArray, val mime: String, val width: Int, val height: Int) {
     val extension: String get() = when (mime) { "image/png" -> "png"; "image/gif" -> "gif"; else -> "jpeg" }
 
+    /** The picture inlined for a printed page (the PDF is laid out from HTML with no files beside it). */
+    fun dataUri(): String = "data:$mime;base64," + java.util.Base64.getEncoder().encodeToString(bytes)
+
     companion object {
         /** PNG, JPEG or GIF bytes with their type and size read from the file's header; null for anything else. */
         fun sniff(bytes: ByteArray): ExportImage? {
@@ -79,12 +82,32 @@ data class CompileOptions(
  * indented, as books are.
  */
 object ManuscriptExport {
+    /**
+     * The book's language as a BCP 47 tag for EPUB's `dc:language` and `xml:lang`, Word's proofing
+     * language and the PDF's hyphenation: the app's language (the device's unless set per app).
+     * English when the locale names none.
+     */
+    fun languageTag(locale: java.util.Locale?): String =
+        locale?.stripExtensions()?.toLanguageTag()?.takeIf { it.isNotBlank() && it != "und" && Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*").matches(it) } ?: "en"
+
+    /**
+     * [s] with what XML 1.0 can't hold taken out: control characters other than tab, line feed
+     * and carriage return (pasted text sometimes carries them), and U+FFFE / U+FFFF. A page with
+     * one of them won't open at all in an e-reader or in Word.
+     */
+    fun xmlSafe(s: String): String {
+        fun bad(c: Char) = (c < '\u0020' && c != '\t' && c != '\n' && c != '\r') || c == '\uFFFE' || c == '\uFFFF'
+        if (s.none(::bad)) return s
+        return s.filterNot(::bad)
+    }
+
     // ---------- HTML (for PDF) ----------
 
-    fun html(m: Manuscript, o: CompileOptions = CompileOptions(), image: (String) -> String? = { null }): String {
+    fun html(m: Manuscript, o: CompileOptions = CompileOptions(), language: String = "en", image: (String) -> String? = { null }): String {
         val out = StringBuilder()
-        out.append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").append(NoteHtml.escape(m.title)).append("</title><style>").append(BOOK_CSS).append("</style></head><body>")
-        if (o.titlePage) out.append(titlePageHtml(m))
+        // The language lets the page hyphenate (the book's CSS asks for it) in the right language.
+        out.append("<!doctype html><html lang=\"").append(NoteHtml.escape(language)).append("\"><head><meta charset=\"utf-8\"><title>").append(NoteHtml.escape(m.title)).append("</title><style>").append(BOOK_CSS).append("</style></head><body>")
+        if (o.titlePage || m.chapters.isEmpty()) out.append(titlePageHtml(m))
         m.chapters.forEach { out.append(chapterHtml(it, o, image)) }
         return out.append("</body></html>").toString()
     }
@@ -112,22 +135,27 @@ object ManuscriptExport {
      * read through [images]) go in `OEBPS/images/`, each once however often it is used, listed in
      * the manifest and set as a figure with the caption as its alt text and under it; one that
      * can't be read leaves its caption in brackets.
+     *
+     * Every book is valid however it is set: with no chapters the title page is there even when
+     * it is switched off (a spine and a contents list can't be empty), and the language is
+     * [language] (see [languageTag]).
      */
-    fun epub(m: Manuscript, o: CompileOptions = CompileOptions(), id: String, modified: String, images: (String) -> ExportImage? = { null }): ByteArray {
+    fun epub(m: Manuscript, o: CompileOptions = CompileOptions(), id: String, modified: String, language: String = "en", images: (String) -> ExportImage? = { null }): ByteArray {
         val files = linkedMapOf<String, String>()
         val pictures = Pictures(images, "images/pic")
         files["META-INF/container.xml"] = """<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
         val pages = buildList {
-            if (o.titlePage) add("title" to xhtml(m.title, titlePageHtml(m)))
-            m.chapters.forEachIndexed { i, c -> add("ch${i + 1}" to xhtml(c.title, chapterHtml(c, o, pictures::name))) }
+            if (o.titlePage || m.chapters.isEmpty()) add("title" to xhtml(m.title, titlePageHtml(m), language))
+            m.chapters.forEachIndexed { i, c -> add("ch${i + 1}" to xhtml(c.title, chapterHtml(c, o, pictures::name), language)) }
         }
         pages.forEach { (name, body) -> files["OEBPS/$name.xhtml"] = body }
         files["OEBPS/book.css"] = BOOK_CSS
-        files["OEBPS/nav.xhtml"] = xhtml("Contents", "<nav epub:type=\"toc\" id=\"toc\"><h1>Contents</h1><ol>" +
-            m.chapters.mapIndexed { i, c -> "<li><a href=\"ch${i + 1}.xhtml\">${x(c.title)}</a></li>" }.joinToString("") + "</ol></nav>")
+        val contents = m.chapters.mapIndexed { i, c -> "<li><a href=\"ch${i + 1}.xhtml\">${x(c.title.ifBlank { "Untitled" })}</a></li>" }
+            .ifEmpty { listOf("<li><a href=\"title.xhtml\">${x(m.title.ifBlank { "Untitled" })}</a></li>") }
+        files["OEBPS/nav.xhtml"] = xhtml("Contents", "<nav epub:type=\"toc\" id=\"toc\"><h1>Contents</h1><ol>" + contents.joinToString("") + "</ol></nav>", language)
         files["OEBPS/content.opf"] = buildString {
             append("""<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">""")
-            append("<dc:identifier id=\"bookid\">urn:uuid:${x(id)}</dc:identifier><dc:title>${x(m.title)}</dc:title><dc:language>en</dc:language>")
+            append("<dc:identifier id=\"bookid\">urn:uuid:${x(id)}</dc:identifier><dc:title>${x(m.title.ifBlank { "Untitled" })}</dc:title><dc:language>${x(language)}</dc:language>")
             if (m.author.isNotBlank()) append("<dc:creator>${x(m.author)}</dc:creator>")
             append("<meta property=\"dcterms:modified\">${x(modified)}</meta></metadata><manifest>")
             append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"css\" href=\"book.css\" media-type=\"text/css\"/>")
@@ -157,8 +185,8 @@ object ManuscriptExport {
         fun number(id: String): Int { val n = name(id) ?: return 0; return all.indexOfFirst { it.first == n } + 1 }
     }
 
-    private fun xhtml(title: String, body: String) =
-        """<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><meta charset="utf-8"/><title>${x(title)}</title><link rel="stylesheet" type="text/css" href="book.css"/></head><body>${toXhtml(body)}</body></html>"""
+    private fun xhtml(title: String, body: String, language: String) =
+        """<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${x(language)}" lang="${x(language)}"><head><meta charset="utf-8"/><title>${x(title.ifBlank { "Untitled" })}</title><link rel="stylesheet" type="text/css" href="book.css"/></head><body>${toXhtml(body)}</body></html>"""
 
     /** HTML void elements closed for XML (`<br>` → `<br/>`), so a page parses as XHTML. */
     internal fun toXhtml(html: String): String = html.replace(Regex("<(br|hr|img)(\\s[^>]*?)?\\s*/?>")) { "<${it.groupValues[1]}${it.groupValues[2]}/>" }
@@ -170,13 +198,13 @@ object ManuscriptExport {
      * Pictures (`att:` images, read through [images]) go in `word/media`, each once, as inline
      * drawings the width of the text block (or the share of it the image line asks for, `|60`),
      * with the caption as their description and as an italic paragraph under them; one that can't
-     * be read leaves its caption in brackets.
+     * be read leaves its caption in brackets. Word proofs it in [language].
      */
-    fun docx(m: Manuscript, o: CompileOptions = CompileOptions(), images: (String) -> ExportImage? = { null }): ByteArray {
+    fun docx(m: Manuscript, o: CompileOptions = CompileOptions(), language: String = "en", images: (String) -> ExportImage? = { null }): ByteArray {
         val body = StringBuilder()
         val pictures = Pictures(images, "media/image")
         var drawings = 0
-        if (o.titlePage) {
+        if (o.titlePage || m.chapters.isEmpty()) {
             body.append(para("Title", m.title))
             if (m.author.isNotBlank()) body.append(para("Subtitle", m.author))
         }
@@ -206,7 +234,7 @@ object ManuscriptExport {
             "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>$imageTypes<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>""",
             "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
             "word/_rels/document.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>$imageRels</Relationships>""",
-            "word/styles.xml" to DOCX_STYLES,
+            "word/styles.xml" to docxStyles(language),
             "word/document.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="$NS_R" xmlns:wp="$NS_WP" xmlns:a="$NS_A" xmlns:pic="$NS_PIC"><w:body>$body<w:sectPr><w:pgSz w:w="$PAGE_W" w:h="$PAGE_H"/><w:pgMar w:top="$MARGIN" w:right="$MARGIN" w:bottom="$MARGIN" w:left="$MARGIN" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>""",
         )
         return zip(files, media.associate { (name, img) -> "word/$name" to img.bytes })
@@ -321,7 +349,8 @@ object ManuscriptExport {
                 val e = ZipEntry(name).apply { method = ZipEntry.STORED; size = data.size.toLong(); compressedSize = data.size.toLong(); crc = CRC32().apply { update(data) }.value }
                 z.putNextEntry(e); z.write(data); z.closeEntry()
             }
-            for ((name, text) in files) { z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray(Charsets.UTF_8)); z.closeEntry() }
+            // Every text part is XML (or CSS): nothing XML can't hold goes in (see xmlSafe).
+            for ((name, text) in files) { z.putNextEntry(ZipEntry(name)); z.write(xmlSafe(text).toByteArray(Charsets.UTF_8)); z.closeEntry() }
             for ((name, data) in binary) { z.putNextEntry(ZipEntry(name)); z.write(data); z.closeEntry() }
         }
         return bytes.toByteArray()
@@ -347,8 +376,8 @@ figure{margin:1.5em 0;text-align:center;page-break-inside:avoid}figure img{max-w
 figcaption{font-style:italic;font-size:10pt;margin-top:.4em}p.missing{font-style:italic;text-align:center;text-indent:0;margin:1em 0}
 """
 
-    private val DOCX_STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">""" +
-        """<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>""" +
+    private fun docxStyles(language: String) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">""" +
+        """<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="24"/><w:lang w:val="${x(language)}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>""" +
         style("Normal", "Normal", "") +
         style("BodyText", "Body Text", "<w:ind w:firstLine=\"425\"/><w:jc w:val=\"both\"/>") +
         style("FirstParagraph", "First Paragraph", "<w:jc w:val=\"both\"/>") +
@@ -374,11 +403,24 @@ figcaption{font-style:italic;font-size:10pt;margin-top:.4em}p.missing{font-style
 }
 
 
-/** The manuscript a binder shows, as compile input: chapters and scenes in order, research left out. */
+/**
+ * The manuscript a binder shows, as compile input: chapters and scenes in order, research left
+ * out, and locked scenes left out (their text is sealed; the compile sheet says so first). A
+ * chapter that is one locked note goes with it; a chapter folder stays, with the scenes it can show.
+ */
 fun com.daffyderp.rhylotic.core.data.ManuscriptState.toManuscript(): Manuscript = Manuscript(
     folder.name, plan.author,
-    planned.chapters.map { c -> ManuscriptChapter(c.title, c.scenes.map { n -> ManuscriptScene(n.title, bodies[n.id].orEmpty()) }) },
+    planned.chapters.filter { it.isFolder || it.scenes.none { n -> n.locked } }
+        .map { c -> ManuscriptChapter(c.title, c.scenes.filterNot { it.locked }.map { n -> ManuscriptScene(n.title, bodies[n.id].orEmpty()) }) },
 )
+
+/**
+ * The compiled book laid out for the print dialog (PDF): pictures go through [exportImage], as in
+ * EPUB and Word, so a full-size photo is set at most [EXPORT_MAX_PX] on its long edge (and keeps
+ * its transparency as a PNG) instead of being inlined whole. [file] finds an attachment's file.
+ */
+internal fun printableBook(m: Manuscript, o: CompileOptions, language: String, file: (String) -> java.io.File?): String =
+    ManuscriptExport.html(m, o, language) { id -> exportImage(file(id))?.dataUri() }
 
 /**
  * A note's picture for EPUB and Word, read off the main thread: the file as it is when it is a

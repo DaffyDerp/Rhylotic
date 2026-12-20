@@ -35,14 +35,25 @@ data class ManuscriptState(val folder: Folder, val plan: ManuscriptPlan, val pla
 class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes: NotesRepository) {
     val manuscripts: Flow<List<Folder>> = db.folders().observeManuscripts().map { rows -> rows.map { Folder(it.id, it.name, it.parentId, it.color, it.createdAt) } }
 
-    /** Makes the folder a manuscript; one that was a manuscript before gets its old plan back (its order, research, settings). */
-    suspend fun make(folderId: String, author: String = "") {
-        val old = db.folders().get(folderId)?.manuscript
+    /**
+     * Makes the folder a manuscript; one that was a manuscript before gets its old plan back (its
+     * order, research, settings). False, and nothing changes, for a folder that is already part of
+     * a manuscript (a chapter or its research folder): a book can't hold a book.
+     */
+    suspend fun make(folderId: String, author: String = ""): Boolean {
+        val folder = db.folders().get(folderId) ?: return false
+        if (partOfManuscript(folder.parentId)) return false
+        val old = folder.manuscript
         when {
             old == null || ManuscriptJson.parseAny(old) == null -> db.folders().setManuscript(folderId, ManuscriptJson.encode(ManuscriptPlan(author = author.trim())))
             ManuscriptJson.retired(old) -> db.folders().setManuscript(folderId, ManuscriptJson.revived(old))
         }
+        return true
     }
+
+    /** Whether folder [parentId] is a manuscript, so its subfolders are its chapters or research. */
+    private suspend fun partOfManuscript(parentId: String?): Boolean =
+        parentId != null && db.folders().get(parentId)?.let { it.trashedAt == null && ManuscriptJson.parse(it.manuscript) != null } == true
 
     /**
      * Back to an ordinary folder; every chapter and scene stays where it is. The plan (chapter and
@@ -58,6 +69,19 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
 
     suspend fun savePlan(folderId: String, plan: ManuscriptPlan) = db.folders().setManuscript(folderId, ManuscriptJson.encode(plan))
 
+    /** The author and word target (0: none), from the binder's slip; the rest of the plan stays. */
+    suspend fun setAuthorAndTarget(folderId: String, author: String, target: Int) {
+        val plan = plan(folderId) ?: return
+        savePlan(folderId, plan.copy(author = author.trim(), target = target.coerceIn(0, Manuscripts.MAX_TARGET)))
+    }
+
+    /** The compile sheet's choices, kept so the sheet opens with them next time. */
+    suspend fun saveCompileChoices(folderId: String, format: String, titlePage: Boolean, sceneTitles: Boolean, sceneBreak: String) {
+        val plan = plan(folderId) ?: return
+        val next = plan.copy(compileFormat = format, titlePage = titlePage, sceneTitles = sceneTitles, sceneBreak = sceneBreak.ifEmpty { ManuscriptPlan().sceneBreak })
+        if (next != plan) savePlan(folderId, next)
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun state(folderId: String): Flow<ManuscriptState?> =
         db.folders().observeActive().map { folders ->
@@ -70,7 +94,7 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
             db.notes().observeInFolders(listOf(folderId) + children.map { it.id }).map { rows ->
                 val bodies = rows.associate { it.note.id to it.note.body }
                 val byFolder: Map<String, List<PlanNote>> = rows.filter { it.note.folderId != null }.groupBy { it.note.folderId!! }.mapValues { (_, rs) ->
-                    rs.map { r -> PlanNote(r.note.id, r.note.title, if (r.note.lockPayload != null) 0 else Markdown.wordCount(r.note.body), r.note.createdAt) }
+                    rs.map { r -> PlanNote(r.note.id, r.note.title, if (r.note.lockPayload != null) 0 else Markdown.wordCount(r.note.body), r.note.createdAt, locked = r.note.lockPayload != null) }
                 }
                 ManuscriptState(
                     Folder(f.id, f.name, f.parentId, f.color, f.createdAt), plan,
@@ -137,7 +161,7 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
         return id
     }
 
-    /** A new scene at the end of chapter [chapterId]. */
+    /** A new scene at the end of chapter folder [chapterId] (any chapter: a scene the plan doesn't list yet follows the listed ones). */
     suspend fun newScene(chapterId: String, title: String): String = notes.createNote(folderId = chapterId, title = title)
 
     /** Uses [researchId] (a subfolder) as the research folder, or makes one called Research; null turns research off. */
@@ -160,6 +184,8 @@ object ManuscriptJson {
         if (p.target > 0) put("target", p.target)
         if (p.sceneTitles) put("sceneTitles", true)
         if (p.sceneBreak != ManuscriptPlan().sceneBreak) put("sceneBreak", p.sceneBreak)
+        if (!p.titlePage) put("titlePage", false)
+        if (p.compileFormat.isNotEmpty()) put("format", p.compileFormat)
     }.toString()
 
     /** The field marking a plan kept for a folder that stopped being a manuscript. */
@@ -187,6 +213,7 @@ object ManuscriptJson {
             author = o.optString("author"), order = strings(o.optJSONArray("order")), scenes = scenes,
             research = o.optString("research").takeIf { it.isNotEmpty() }, target = o.optInt("target"),
             sceneTitles = o.optBoolean("sceneTitles"), sceneBreak = o.optString("sceneBreak").ifEmpty { d.sceneBreak },
+            titlePage = o.optBoolean("titlePage", d.titlePage), compileFormat = o.optString("format"),
         )
     }
 }

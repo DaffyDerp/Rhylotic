@@ -482,10 +482,11 @@ All live in `core:designsystem` and are the only versions used.
   manuscript itself is a chapter of one scene; one subfolder may be the research folder, kept
   beside the draft and never compiled. Making a folder a manuscript (a chip beside "Make a
   collection") changes no folder or note; only the order is stored. "Stop being a manuscript" leaves
-  every word where it is.
+  every word where it is. A manuscript's own chapter or research folder never offers "Make a
+  manuscript" (no book inside a book): its chip reads "Open the manuscript" and opens the book.
 - **Binder:** the folder's name in the bar, the author in italic, then one small-caps line: words,
-  share of the target, chapters, scenes; a hairline fills with the accent toward the target. A
-  Binder | Corkboard switch. Chapters are headings in Display 22 sp with their word count; scenes are
+  share of the target, chapters, scenes; a hairline fills with the accent toward the target (with no
+  target, a quiet accent "Set a word target" in its place). A Binder | Corkboard switch. Chapters are headings in Display 22 sp with their word count; scenes are
   rows (title, synopsis or opening words in italic, words in tabular figures), each chapter and scene
   ending in the outline's six-dot grip in `inkFaint`. "Rearrange chapters and scenes" (More) puts
   accent up/down buttons in the grip's place until Done; TalkBack offers Move up / Move down on each
@@ -503,15 +504,33 @@ All live in `core:designsystem` and are the only versions used.
   and between chapter folders (the note moves into the other chapter's folder); a lifted chapter takes
   its scenes with it. Near the top or bottom edge the list scrolls under it. Release saves the order,
   which shows at once; a tick of haptics as the gap moves, a long-press thump on lift.
-- **New chapter / New scene:** in a bar under the content (the dock's paper), never floating.
+- **Author and target:** "Author and target…" in More (or "Set a word target") opens a slip at the
+  top of the binder, in the window (no dialog): a raised paper slip with a small-caps label, Author
+  and Word target fields (`RhyTextField`; the target takes "90,000", "90 000" or nothing for none, and
+  its help line shows the progress it would read, or what's wrong in the danger tone), then Cancel
+  and Save as text buttons at the end.
+- **New chapter / New scene:** New chapter in a bar under the content (the dock's paper), never
+  floating. New scene belongs to its chapter: every chapter folder ends in a quiet accent "+ New
+  scene" row under its scenes in the binder, and a card's place outlined in faint dashes ("+ New
+  scene" in accent) after its cards on the corkboard (as tall as the cards beside it, 72 dp alone).
+  A one-note chapter takes none (it is a note).
 - **Compile:** a sheet: PDF (the system print dialog: Save as PDF or a printer; pictures included),
   EPUB or Word (saved where you choose, pictures included: in EPUB each picture once in
   `OEBPS/images/`, a figure with the caption as alt text and under it; in Word an inline drawing the
   width of the text block, or the share `|60` asks for, never taller than the page, with the caption
   in italic under it; a picture that can't be read leaves its caption in brackets); a title
   page, scene titles (a working draft) or none (a reading copy), and the mark between scenes
-  (⁂, * * *, #, §). Books are set as books: chapters on new pages, first paragraphs flush and the
-  rest indented, front matter left out.
+  (⁂, * * *, #, §). The sheet opens with the last compile's choices (kept in the manuscript's plan).
+  Books are set as books: chapters on new pages, first paragraphs flush and the rest indented, front
+  matter left out. PDF pictures are scaled as EPUB and Word scale them (at most 1800 px on the long
+  edge, transparency kept). Every EPUB is valid: with no chapters the title page is there even when
+  switched off; the language (`dc:language`, `xml:lang`, Word's proofing language, the PDF's
+  hyphenation) is the app's; characters XML can't hold are taken out of the text.
+  Locked scenes are left out (their text is sealed): the sheet's summary says "· 2 locked", and
+  Compile first asks, in place of its button, with a danger notice naming them ("2 locked scenes will
+  be left out: … Unlock them to include their text.") over Don't compile / Compile anyway. With
+  nothing to compile (no chapters, or every scene locked) the button is disabled with the reason
+  above it in caption `inkSoft`.
 - **Research beside the draft:** in the editor, a note of a manuscript (a scene, a chapter note or a
   research note) whose research folder holds other notes has "Research" in More, and Ctrl+R. From an
   editor 840 dp wide it is a pane beside the writing column: a sheet of page paper lying to the right

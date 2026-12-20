@@ -60,4 +60,30 @@ class ManuscriptPlanTest {
         assertEquals("not into a one-note chapter", ManuscriptPlan(), Manuscripts.moveSceneAcross(ManuscriptPlan(), m, "c1", "p", "a", 0))
         assertEquals("not a scene of that chapter", ManuscriptPlan(), Manuscripts.moveSceneAcross(ManuscriptPlan(), m, "c2", "c1", "a", 0))
     }
+
+    @Test fun aWordTargetIsReadAsTyped() {
+        assertEquals(90_000, Manuscripts.parseTarget("90000"))
+        assertEquals(90_000, Manuscripts.parseTarget("90,000"))
+        assertEquals("a space or a dot groups too", 90_000, Manuscripts.parseTarget(" 90 000 "))
+        assertEquals(90_000, Manuscripts.parseTarget("90.000"))
+        assertEquals(90_000, Manuscripts.parseTarget("90\u202F000"))
+        assertEquals("empty: no target", 0, Manuscripts.parseTarget(""))
+        assertEquals(0, Manuscripts.parseTarget("   "))
+        assertNull("not a number", Manuscripts.parseTarget("ninety thousand"))
+        assertNull(Manuscripts.parseTarget("-5"))
+        assertNull("past any book", Manuscripts.parseTarget("10,000,001"))
+        assertNull(Manuscripts.parseTarget("99999999999999"))
+        assertEquals(Manuscripts.MAX_TARGET, Manuscripts.parseTarget("10,000,000"))
+    }
+
+    @Test fun lockedScenesAreListedInReadingOrderAndResearchIsApart() {
+        val sealed = mapOf(
+            "c1" to listOf(PlanNote("a", "A", 0, 11, locked = true), PlanNote("b", "B", 500, 12)),
+            "c2" to listOf(PlanNote("c", "C", 0, 21, locked = true)),
+            "r" to listOf(PlanNote("t", "Tide tables", 0, 6, locked = true)),
+        )
+        val m = Manuscripts.arrange(ManuscriptPlan(research = "r", order = listOf("c2", "c1")), listOf(ch1, ch2, research), listOf(prologue), sealed)
+        assertEquals(listOf("c", "a"), m.lockedScenes.map { it.id })
+        assertEquals(emptyList<PlanNote>(), Manuscripts.arrange(ManuscriptPlan(), listOf(ch1, ch2), listOf(prologue), notes).lockedScenes)
+    }
 }
