@@ -109,7 +109,7 @@ fun LiveMarkdownEditor(
     }
     AndroidView(
         modifier = modifier,
-        factory = { ctx ->
+        factory = { ctx -> traced("live.factory", 0) {
             val v = LiveEditText(ctx)
             run {
                 holder[0] = v
@@ -137,7 +137,7 @@ fun LiveMarkdownEditor(
                 v.onHistoryState = { u, r -> latestHistoryState.value?.invoke(u, r) }
                 onView(v)
             }
-            if (header == null) return@AndroidView v
+            if (header == null) return@traced v
             // Header and text in one scroll container: the header is a ComposeView sharing this composition's locals.
             val scroll = androidx.core.widget.NestedScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false }
             val column = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL }
@@ -177,7 +177,7 @@ fun LiveMarkdownEditor(
             v.scrollHost = scroll
             scroll.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> v.onViewportScrolled() })
             scroll
-        },
+        } },
         update = { root ->
             val v = (root as? LiveEditText) ?: holder[0]!!
             holder[0] = v

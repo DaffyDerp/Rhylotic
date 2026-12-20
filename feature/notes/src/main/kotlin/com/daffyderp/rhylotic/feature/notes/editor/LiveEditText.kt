@@ -351,14 +351,14 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     /** Sets the whole text (opening a note). Restores nothing; the history stays as given. */
-    fun setMarkdown(text: String, selStart: Int = text.length, selEnd: Int = selStart) {
+    fun setMarkdown(text: String, selStart: Int = text.length, selEnd: Int = selStart) = traced("live.setMarkdown", 0) {
         val a = selStart.coerceIn(0, text.length); val b = selEnd.coerceIn(0, text.length)
         // Styled before it is attached: setting spans on text the layout already holds would reflow
         // it once per span, which for a long note is tens of thousands of reflows.
-        val styled = styledCopy(text, a, b)
+        val styled = traced("live.styledCopy", 0) { styledCopy(text, a, b) }
         applyingHistory = true
         internal++
-        try { setText(styled, BufferType.EDITABLE) } finally { internal--; applyingHistory = false }
+        try { traced("live.setText", 0) { setText(styled, BufferType.EDITABLE) } } finally { internal--; applyingHistory = false }
         // A new text altogether: nothing to carry marks through.
         edits.clear(); matchEdits.clear()
         setSelection(a, b)
@@ -802,7 +802,7 @@ class LiveEditText(context: Context) : EditText(context) {
     val shownComments: List<Pair<Long, IntRange>> get() = comments
 
     override fun onDraw(canvas: android.graphics.Canvas) {
-        super.onDraw(canvas)
+        traced("live.onDraw") { super.onDraw(canvas) }
         val l = layout ?: return
         val t = theme ?: return
         drawHangingMarks(canvas, l)
@@ -898,11 +898,19 @@ class LiveEditText(context: Context) : EditText(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val spec = android.view.View.MeasureSpec.getSize(widthMeasureSpec)
         if (android.view.View.MeasureSpec.getMode(widthMeasureSpec) == android.view.View.MeasureSpec.EXACTLY && spec != width) holdReadingPlace()
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        traced("live.onMeasure") { super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+        traced("live.a11yNodeInfo") { super.onInitializeAccessibilityNodeInfo(info) }
+    }
+
+    override fun onPopulateAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent) {
+        traced("live.a11yEvent") { super.onPopulateAccessibilityEvent(event) }
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        super.onLayout(changed, left, top, right, bottom)
+        traced("live.onLayout") { super.onLayout(changed, left, top, right, bottom) }
         val place = readingPlace ?: return
         // Measured for a width it didn't take: nothing moved. Else once laid out (after any pictures are refitted).
         if (pageWidth() == place.third) readingPlace = null else post { keepReadingPlace() }

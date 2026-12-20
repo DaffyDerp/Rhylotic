@@ -164,6 +164,9 @@ class LongNoteTypingBenchmark {
         setupBlock = {
             startActivityAndWait { intent: Intent -> intent.putExtra("benchRoute", "longnote"); intent.putExtra("longNoteWords", 100_000) }
             device.wait(Until.findObject(By.text("Write")), 30_000)?.click()
+            val t0 = SystemClock.elapsedRealtime()
+            need("editor", 60_000)
+            android.util.Log.i("RhyBench", "editor found ${SystemClock.elapsedRealtime() - t0} ms after tapping Write")
         },
     ) {
         val editor = need("editor")
