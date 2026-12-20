@@ -32,8 +32,6 @@ data class EditorState(
     /** Tags added by hand; inline #tags come from [body]. */
     val tags: List<String> = emptyList(),
     val formatted: Boolean = false,
-    val canUndo: Boolean = false,
-    val canRedo: Boolean = false,
     val saved: Boolean = true,
     /** The note is locked and its text is open in memory: saves go through the vault. */
     val isLocked: Boolean = false,
@@ -60,9 +58,6 @@ class EditorViewModel(
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
 
-    private val undo = ArrayDeque<Pair<String, String>>()
-    private val redo = ArrayDeque<Pair<String, String>>()
-    private var lastCheckpoint: Pair<String, String>? = null
     private var saveJob: Job? = null
 
     /** Serialises writes: the debounced save, the lifecycle save and the final save never interleave. */
@@ -83,7 +78,6 @@ class EditorViewModel(
         viewModelScope.launch {
             val note = notes.getNote(noteId)
             if (note != null && note.locked) { openLocked(note); return@launch }
-            lastCheckpoint = note?.let { it.title to it.body }
             titleAtOpen = note?.title.orEmpty()
             hadContent = note != null && (note.title.isNotBlank() || note.body.isNotBlank())
             _state.value = EditorState(
@@ -124,61 +118,28 @@ class EditorViewModel(
         scheduleSave()
     }
 
-    /** Saves 600 ms after typing stops; the same pause marks an undo checkpoint. */
+    /**
+     * Saves 600 ms after typing stops. (Undo is the writing view's own: the live editor keeps a
+     * word-by-word history of the text, saved across sessions; Read has no Undo.)
+     */
     private fun scheduleSave() {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
-            checkpoint()
             persist()
         }
     }
 
-    private fun checkpoint() {
-        val s = _state.value
-        val prev = lastCheckpoint
-        if (prev != null && prev != (s.title to s.body)) {
-            undo.addLast(prev)
-            if (undo.size > MAX_UNDO) undo.removeFirst()
-            redo.clear()
-        }
-        lastCheckpoint = s.title to s.body
-        _state.value = s.copy(canUndo = undo.isNotEmpty(), canRedo = redo.isNotEmpty())
-    }
-
-    fun undo() {
-        saveJob?.cancel(); checkpoint()
-        val target = undo.removeLastOrNull() ?: return
-        redo.addLast(_state.value.title to _state.value.body)
-        apply(target)
-    }
-
-    fun redo() {
-        saveJob?.cancel(); checkpoint()
-        val target = redo.removeLastOrNull() ?: return
-        undo.addLast(_state.value.title to _state.value.body)
-        apply(target)
-    }
-
-    private fun apply(target: Pair<String, String>) {
-        lastCheckpoint = target
-        _state.value = _state.value.copy(
-            title = target.first, body = target.second,
-            canUndo = undo.isNotEmpty(), canRedo = redo.isNotEmpty(), saved = false,
-        )
-        viewModelScope.launch { persist() }
-    }
-
     /**
-     * Puts back [version]'s text as one undo step. The title stays as it is now: the compare view
-     * shows only the text's differences, and the writing view's undo walks the text alone, so a
-     * title put back with it could not be taken out again in the same step.
+     * Puts back [version]'s text. The title stays as it is now: the compare view shows only the
+     * text's differences. While writing, the live editor takes the new text as one replacement, so
+     * one Undo takes it out again.
      */
     fun restoreVersion(version: NoteVersion) {
-        saveJob?.cancel(); checkpoint()
+        saveJob?.cancel()
         if (version.body == _state.value.body) return
-        undo.addLast(_state.value.title to _state.value.body)
-        apply(_state.value.title to version.body)
+        _state.value = _state.value.copy(body = version.body, saved = false)
+        viewModelScope.launch { persist() }
     }
 
     /** Shows a locked note: its text if the vault is open, otherwise the unlock screen. */
@@ -186,7 +147,6 @@ class EditorViewModel(
         val content = locks?.read(note.id)
         _state.value = if (content == null) EditorState(loading = false, note = note, title = note.title, lockedClosed = true, formatted = true)
         else {
-            lastCheckpoint = content.title to content.body
             titleAtOpen = content.title
             hadContent = true
             EditorState(loading = false, note = note, title = content.title, body = content.body, tags = note.tags, formatted = true, isLocked = true)
@@ -278,7 +238,6 @@ class EditorViewModel(
     /** Saves right away (on Lifecycle ON_STOP), so switching apps or a process kill never loses text. */
     fun saveNow() {
         saveJob?.cancel()
-        checkpoint()
         appScope.launch { persist() }
     }
 
@@ -342,7 +301,6 @@ class EditorViewModel(
 
     companion object {
         const val SAVE_DELAY_MS = 600L
-        const val MAX_UNDO = 200
     }
 }
 

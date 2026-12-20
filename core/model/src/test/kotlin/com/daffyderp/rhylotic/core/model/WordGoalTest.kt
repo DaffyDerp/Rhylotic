@@ -17,4 +17,22 @@ class WordGoalTest {
         assertNull(WordGoal.progress("no goal here"))
         assertNull(WordGoal.goal("---\ngoal: soon\n---\n"))
     }
+
+    /** A note opening with `---` that never closes: the goal, cover and fields are read only so far, not to the end. */
+    @Test fun unclosedFrontMatterIsReadOnlySoFar() {
+        val note = "---\ngoal: 500\n" + "A long line of the draft that goes on.\n".repeat(60_000) // about 2.3 MB
+        assertNull(WordGoal.goal(note))
+        assertEquals("", Markdown.frontMatterBlock(note))
+        assertEquals(emptyMap<String, PropValue>(), Props.read(note))
+        // Still found when it closes within reach, even in a long note.
+        val closed = "---\ngoal: 500\n---\n" + note.drop(4)
+        assertEquals(500, WordGoal.goal(closed))
+        assertEquals("---\ngoal: 500\n---", Markdown.frontMatterBlock(closed))
+        // A rule far down the note is not where front matter ends.
+        assertEquals("", Markdown.frontMatterBlock("---\n" + "x\n".repeat(20_000) + "---\nmore"))
+        val t0 = System.nanoTime()
+        repeat(200) { WordGoal.goal(note); Markdown.frontMatterBlock(note) }
+        val each = (System.nanoTime() - t0) / 200
+        assertTrue("each keystroke's read took ${each / 1000} µs", each < 2_000_000)
+    }
 }

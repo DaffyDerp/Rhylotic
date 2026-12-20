@@ -42,7 +42,7 @@ class ViewSwitchUiTest {
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-hdpi", fontScale = 2.0f)
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun theTopBarFitsAt2xOnASmallPhone() {
-        compose.setContent { RhyloticTheme { EditorContent(SampleData.editorFormatted.copy(formatted = false, canUndo = true), emptyList(), emptyList(), EditorActions()) } }
+        compose.setContent { RhyloticTheme { EditorContent(SampleData.editorFormatted.copy(formatted = false), emptyList(), emptyList(), EditorActions()) } }
         fun b(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onNode(m).fetchSemanticsNode().boundsInRoot
         val row = listOf(
             b(androidx.compose.ui.test.hasContentDescription("Back to notes")),

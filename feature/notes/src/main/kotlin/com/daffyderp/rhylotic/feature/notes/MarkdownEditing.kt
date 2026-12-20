@@ -115,16 +115,39 @@ object MarkdownEditing {
         Edit(e.text.substring(0, e.start) + "[[" + sel + "]]" + e.text.substring(e.end), e.start + 2, e.end + 2)
     }
 
-    private val openLink = Regex("""\[\[([^\]\[\n|#]*)$""")
+    /** How far back from the cursor an unfinished `[[` is looked for: a title is never longer. */
+    const val LINK_QUERY_REACH = 200
+
+    /**
+     * Where the unfinished `[[` the cursor is typing in starts, or -1. Reads back from the cursor
+     * only, to the line's start and at most [LINK_QUERY_REACH] characters, so it costs the same
+     * on every keystroke and cursor move however long the note is. (The title typed so far can't
+     * hold a bracket, a newline, `|` or `#`.)
+     */
+    private fun openLinkAt(text: String, cursor: Int): Int {
+        val c = cursor.coerceIn(0, text.length)
+        var i = c - 1
+        val stop = maxOf(-1, c - 1 - LINK_QUERY_REACH)
+        while (i > stop) {
+            when (text[i]) {
+                '[' -> return if (i > 0 && text[i - 1] == '[') i - 1 else -1
+                ']', '\n', '|', '#' -> return -1
+            }
+            i--
+        }
+        return -1
+    }
 
     /** The partial title being typed inside an unfinished `[[` at the cursor, or null. */
-    fun linkQuery(e: Edit): String? =
-        if (e.start != e.end) null else openLink.find(e.text.substring(0, e.start))?.groupValues?.get(1)
+    fun linkQuery(e: Edit): String? {
+        if (e.start != e.end) return null
+        val at = openLinkAt(e.text, e.start)
+        return if (at < 0) null else e.text.substring(at + 2, e.start)
+    }
 
     /** Completes the link at the cursor with [title], reusing a following "]]" if there is one. */
     fun completeLink(e: Edit, title: String): Edit {
-        val m = openLink.find(e.text.substring(0, e.start)) ?: return e
-        val openAt = m.range.first
+        val openAt = openLinkAt(e.text, e.start).takeIf { it >= 0 } ?: return e
         val tail = e.text.substring(e.start).let { if (it.startsWith("]]")) it.drop(2) else it }
         val inserted = "[[$title]]"
         return Edit(e.text.substring(0, openAt) + inserted + tail, openAt + inserted.length)

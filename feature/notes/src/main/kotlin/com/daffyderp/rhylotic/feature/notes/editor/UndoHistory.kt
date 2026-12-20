@@ -104,6 +104,64 @@ class UndoHistory(
             .put("undo", arr(steps)).put("redo", arr(if (total > maxStoredChars) emptyList() else redo)).toString()
     }
 
+    /**
+     * Several replacements made by one keystroke (the key itself, then the editor's fix-up: a list
+     * continued or ended, a smart quote, a dash), gathered so they are recorded as one step from
+     * the text before the keystroke to the text after it. Undo then takes the keystroke back in one
+     * go, and Redo puts it back the same way.
+     *
+     * Only the stretch of text the replacements touched is read (never the whole note): its first
+     * character is the leftmost replacement's start, which no later replacement can move, and its
+     * end is carried forward through each one.
+     */
+    class Group(private val selBefore: Int) {
+        private val parts = ArrayList<Triple<Int, String, String>>()
+        private var lo = Int.MAX_VALUE
+        private var hi = 0
+
+        val isEmpty get() = parts.isEmpty()
+
+        /** One replacement, in the text as it was just before it. */
+        fun add(start: Int, removed: String, inserted: String) {
+            if (removed == inserted) return
+            val end = start + removed.length
+            val delta = inserted.length - removed.length
+            if (parts.isEmpty()) { lo = start; hi = start + inserted.length }
+            else {
+                // Where the touched stretch's end lands after this replacement.
+                val moved = when { hi <= start -> hi; hi >= end -> hi + delta; else -> start + inserted.length }
+                hi = maxOf(moved, start + inserted.length)
+                lo = minOf(lo, start)
+            }
+            parts += Triple(start, removed, inserted)
+        }
+
+        /**
+         * The net step, given the text now ([now]) and the cursor after; null if the keystroke
+         * changed nothing in the end (or the parts don't fit the text, which never should happen).
+         */
+        fun net(now: CharSequence, selAfter: Int, at: Long): Step? {
+            if (parts.isEmpty() || hi > now.length || lo > hi) return null
+            val after = now.subSequence(lo, hi).toString()
+            // Undo the parts, last first, on that stretch alone: what it was before the keystroke.
+            val sb = StringBuilder(after)
+            for ((s, rem, ins) in parts.asReversed()) {
+                val a = s - lo
+                if (a < 0 || a + ins.length > sb.length || sb.substring(a, a + ins.length) != ins) return null
+                sb.replace(a, a + ins.length, rem)
+            }
+            val before = sb.toString()
+            var p = 0
+            while (p < before.length && p < after.length && before[p] == after[p]) p++
+            var q = 0
+            while (q < before.length - p && q < after.length - p && before[before.length - 1 - q] == after[after.length - 1 - q]) q++
+            val removed = before.substring(p, before.length - q)
+            val inserted = after.substring(p, after.length - q)
+            if (removed == inserted) return null
+            return Step(lo + p, removed, inserted, selBefore, selAfter, at)
+        }
+    }
+
     companion object {
         /** Restores history saved by [toJson], or an empty one if it is missing, damaged or out of date. */
         fun fromJson(json: String?, text: String): UndoHistory {

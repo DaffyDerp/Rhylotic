@@ -17,7 +17,14 @@ data class NoteComment(
  * (still readable, with the words it was on) until resolved or deleted.
  */
 object CommentAnchor {
-    fun locate(text: String, quote: String, hint: Int): IntRange? {
+    fun locate(text: String, quote: String, hint: Int): IntRange? = near(text, quote, hint) ?: everywhere(text, quote, hint)
+
+    /**
+     * The quote's occurrence nearest [hint], looked for only within [NEAR] characters of it: the
+     * same cost on every keystroke however long the note is. Null if it isn't there; [everywhere]
+     * then looks through the whole text (once typing pauses, off the main thread).
+     */
+    fun near(text: String, quote: String, hint: Int): IntRange? {
         if (quote.isEmpty()) return null
         // Typing moves words only a little, so look outward from where they were first (nearest
         // first, the earlier of two equally near, as the whole-text search below decides). Only words
@@ -33,13 +40,19 @@ object CommentAnchor {
             if (lo >= 0 && text[lo] == first && text.regionMatches(lo, quote, 0, quote.length)) return lo until lo + quote.length
             if (d > 0 && hi <= last && text[hi] == first && text.regionMatches(hi, quote, 0, quote.length)) return hi until hi + quote.length
         }
-        return everywhere(text, quote, hint)
+        return null
     }
 
     /** How far from its last place (in characters, each way) a comment's words are looked for first. */
     private const val NEAR = 4_096
 
-    internal fun everywhere(text: String, quote: String, hint: Int): IntRange? {
+    /** How many whole-text searches have run (for tests: typing must not start one per keystroke). */
+    val wholeTextSearches = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The quote's occurrence nearest [hint] anywhere in [text]: reads the whole text. */
+    fun everywhere(text: String, quote: String, hint: Int): IntRange? {
+        if (quote.isEmpty()) return null
+        wholeTextSearches.incrementAndGet()
         var best = -1
         var bestDistance = Int.MAX_VALUE
         var at = text.indexOf(quote)

@@ -88,8 +88,21 @@ object Props {
     private val block = Regex("""\A\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)""")
     private val keyLine = Regex("""^([^\s:#][^:]*):(.*)$""")
 
+    /**
+     * The front-matter block of [md], looked for only within its first [Markdown.FRONT_MATTER_REACH]
+     * characters: a note opening with a `---` that never closes is read that far, not to its end
+     * (this runs at every keystroke, for the word goal and a collection's fields).
+     */
+    private fun findBlock(md: String): MatchResult? {
+        if (md.length <= Markdown.FRONT_MATTER_REACH) return block.find(md)
+        val head = md.substring(0, Markdown.FRONT_MATTER_REACH)
+        val m = block.find(head) ?: return null
+        // Closed exactly at the cut: whether the line really ends there needs the next character.
+        return if (m.range.last + 1 < head.length) m else block.find(md.substring(0, Markdown.FRONT_MATTER_REACH + 2))
+    }
+
     fun read(md: String): Map<String, PropValue> {
-        val m = block.find(md) ?: return emptyMap()
+        val m = findBlock(md) ?: return emptyMap()
         val out = LinkedHashMap<String, PropValue>()
         val lines = m.groupValues[1].lines()
         var i = 0

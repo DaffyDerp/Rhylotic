@@ -37,6 +37,16 @@ class CommentAnchorTest {
         assert(perCall < 200_000) { "each look took ${perCall / 1000} µs" }
     }
 
+    @Test fun nearLooksOnlyAroundItsPlace() {
+        val note = "The quiet field. " + "words ".repeat(10_000) + "The quiet field."
+        assertEquals(4 until 15, CommentAnchor.near(note, "quiet field", 6))
+        assertNull("words that moved far are not looked for through the whole note", CommentAnchor.near(note, "quiet field", note.length / 2))
+        val before = CommentAnchor.wholeTextSearches.get()
+        assertNull(CommentAnchor.near("Entirely new text.", "quiet field", 10))
+        assertEquals(before, CommentAnchor.wholeTextSearches.get())
+        assertEquals(4 until 15, CommentAnchor.locate(note, "quiet field", note.length / 3))
+    }
+
     @Test fun rewrittenWordsDetach() {
         assertNull(CommentAnchor.locate("Entirely new text.", "quiet field", 10))
         assertNull(CommentAnchor.locate("anything", "", 0))
