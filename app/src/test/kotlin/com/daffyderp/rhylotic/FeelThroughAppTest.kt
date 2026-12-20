@@ -94,11 +94,12 @@ class FeelThroughAppTest {
     }
 
     @Test fun aHintShowsUntilDismissedIsRememberedAndComesBackFromHelp() {
+        foldHome(compose.activity) // the hint sits among the list's own cards, below the home
         runBlocking { data.notes.createNote(title = "Tide table", body = "High water at six.") }
         runBlocking { data.settings.setOnboarded(true) }
         settle("the swipe hint") { has(hasTestTag("hint-${HintIds.NOTE_SWIPES}")) }
         // It says what swipes do now.
-        assertTrue(has(hasText("Swipe a note right to pin it, left to move it to the trash.", substring = true)))
+        settle("the hint says what swipes do") { has(hasText("Swipe a note right to pin it, left to move it to the trash.", substring = true)) }
         compose.onNode(hasContentDescription("Dismiss tip") and hasAnyAncestor(hasTestTag("hint-${HintIds.NOTE_SWIPES}"))).performClick()
         settle("remembered") { HintIds.NOTE_SWIPES in stored().custom.hintsSeen }
         settle("gone") { !has(hasTestTag("hint-${HintIds.NOTE_SWIPES}")) }

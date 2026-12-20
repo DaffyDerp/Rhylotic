@@ -34,7 +34,7 @@ import com.daffyderp.rhylotic.core.model.Folder
 
 /**
  * The top of the list while notes are chosen: a close mark and "2 selected" in Literata, then
- * Select all and the rarer actions under More (Duplicate, Export as Markdown, Lock). It is a plain
+ * Select all and the rarer actions under More (Duplicate, Export as Markdown, Add to favourites, Archive, Lock). It is a plain
  * row rather than a fixed-height bar, so at the largest text the words wrap and the row grows
  * instead of shrinking to a bare number.
  */
@@ -46,6 +46,8 @@ internal fun SelectionTopBar(
     onDuplicate: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     onLock: (() -> Unit)? = null,
+    onFavorite: (() -> Unit)? = null,
+    onArchive: (() -> Unit)? = null,
 ) {
     val p = Rhy.palette
     var more by remember { mutableStateOf(false) }
@@ -71,13 +73,17 @@ internal fun SelectionTopBar(
         if (onSelectAll != null) com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onSelectAll, contentColor = p.ink) {
             Text("Select all", maxLines = 1, softWrap = false)
         }
-        if (onDuplicate != null || onExport != null || onLock != null) Box {
+        if (onDuplicate != null || onExport != null || onLock != null || onFavorite != null || onArchive != null) Box {
             IconButton(onClick = { more = true }) { Icon(RhyIcons.More, contentDescription = "More for the selected notes", tint = p.ink) }
             RhyDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 if (onDuplicate != null) RhyMenuItem("Duplicate", onClick = { more = false; onDuplicate() },
                     leading = { Icon(RhyIcons.Copy, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
                 if (onExport != null) RhyMenuItem("Export as Markdown…", onClick = { more = false; onExport() },
                     leading = { Icon(RhyIcons.Download, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
+                if (onFavorite != null) RhyMenuItem("Add to favourites", onClick = { more = false; onFavorite() },
+                    leading = { Icon(RhyIcons.Star, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
+                if (onArchive != null) RhyMenuItem("Archive", onClick = { more = false; onArchive() },
+                    leading = { Icon(RhyIcons.Archive, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
                 if (onLock != null) RhyMenuItem("Lock…", onClick = { more = false; onLock() },
                     leading = { Icon(RhyIcons.Lock, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
             }

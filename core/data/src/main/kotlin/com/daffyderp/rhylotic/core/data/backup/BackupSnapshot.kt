@@ -35,6 +35,8 @@ data class BackupNote(
     val sourceId: String?,
     /** Sealed contents of a locked note (opens only with the vault in [BackupSnapshot.vault]). */
     val lockPayload: String? = null,
+    /** Archived (out of lists, in Archive). */
+    val archivedAt: Long? = null,
 )
 
 data class BackupFolder(
@@ -48,6 +50,8 @@ data class BackupFolder(
     val collection: String? = null,
     /** The manuscript plan (JSON), when the folder is a manuscript. */
     val manuscript: String? = null,
+    /** The folder's icon; its colour is [color]. */
+    val icon: String? = null,
 )
 
 data class BackupAttachment(
@@ -73,4 +77,6 @@ data class BackupVersion(
     val title: String,
     val body: String,
     val savedAt: Long,
+    /** A named snapshot (never pruned). */
+    val name: String? = null,
 )

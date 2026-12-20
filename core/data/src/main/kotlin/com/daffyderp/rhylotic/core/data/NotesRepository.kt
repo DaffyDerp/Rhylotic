@@ -143,8 +143,44 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
     fun versions(noteId: String): Flow<List<NoteVersion>> =
         notes.observeVersions(noteId).map { list ->
-            list.map { NoteVersion(it.id, it.noteId, it.title, it.body, it.savedAt) }
+            list.map { NoteVersion(it.id, it.noteId, it.title, it.body, it.savedAt, it.name) }
         }
+
+    /**
+     * Keeps the note as it is now as a named snapshot ("before the big rewrite"): named versions are
+     * never pruned. Returns the version's id, or null when the note is gone, locked or empty.
+     */
+    suspend fun snapshot(noteId: String, name: String, now: Long = System.currentTimeMillis(), title: String? = null, body: String? = null): Long? {
+        val n = getNote(noteId)?.takeIf { !it.locked } ?: return null
+        val t = title ?: n.title; val b = body ?: n.body
+        if (t.isBlank() && b.isBlank()) return null
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_SNAPSHOT_NAME).ifBlank { return null }
+        return notes.insertVersion(NoteVersionEntity(noteId = n.id, title = t, body = b, savedAt = now, name = clean))
+    }
+
+    /** Names (or with a blank name, un-names) a kept version; an un-named one is pruned like the rest again. */
+    suspend fun nameVersion(versionId: Long, name: String?) =
+        notes.setVersionName(versionId, name?.trim()?.replace(Regex("\\s+"), " ")?.take(MAX_SNAPSHOT_NAME)?.takeIf { it.isNotEmpty() })
+
+    // ----- Favourites and the archive -----
+
+    suspend fun setFavorite(id: String, favorite: Boolean) = notes.setFavorite(id, favorite)
+
+    /** Archives notes: they leave every list and search (unless `is:archived`), and wait in Archive. */
+    suspend fun archive(ids: List<String>, now: Long = System.currentTimeMillis()) = db.withTransaction { ids.forEach { notes.setArchived(it, now) } }
+    suspend fun unarchive(ids: List<String>) = db.withTransaction { ids.forEach { notes.setArchived(it, null) } }
+
+    val favoriteCount: Flow<Int> = notes.observeFavoriteCount()
+    val archivedCount: Flow<Int> = notes.observeArchivedCount()
+    /** Status labels in use, most used first. */
+    val statusCounts: Flow<List<TagCount>> = notes.observeStatusCounts()
+
+    /** The home's pinned and recent notes: a few rows each, no bodies. */
+    fun pinnedRows(limit: Int): Flow<List<NoteSummary>> = notes.observePinnedRows(limit).map { l -> l.map { it.toSummary() } }
+    fun recentRows(limit: Int): Flow<List<NoteSummary>> = notes.observeRecentRows(limit).map { l -> l.map { it.toSummary() } }
+
+    /** A folder's icon (null: the plain folder) and colour (0: none). */
+    suspend fun setFolderLook(id: String, icon: String?, color: Int) = folders.setLook(id, icon, color)
 
     suspend fun idForTitle(title: String): String? = notes.idForTitle(title.trim())
 
@@ -368,7 +404,10 @@ class NotesRepository(private val db: RhyloticDatabase) {
                 }
             }
             faultAfterSnapshot?.invoke()
-            save(note.copy(updatedAt = now))
+            // Pinned, starred and archived are changed only by their own actions (never by an edit):
+            // an editor holding an older copy of the note must not undo them when it saves.
+            val flags = before?.let { note.copy(pinned = it.pinned, favorite = it.favorite, archivedAt = it.archivedAt) } ?: note
+            save(flags.copy(updatedAt = now))
             if (before != null && (before.title != note.title || before.body != note.body)) activity.record(ActivityKind.EDITED, note.title, note.id, now = now)
         }
     }
@@ -381,7 +420,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
         val src = getNote(id) ?: return null
         val now = System.currentTimeMillis()
         val copyId = newId()
-        save(src.copy(id = copyId, title = "${src.displayTitle} (copy)", pinned = false, createdAt = now, updatedAt = now))
+        save(src.copy(id = copyId, title = "${src.displayTitle} (copy)", pinned = false, archivedAt = null, createdAt = now, updatedAt = now))
         return copyId
     }
 
@@ -570,6 +609,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
     }
 
     companion object {
+        /** A snapshot's name, at most this long. */
+        const val MAX_SNAPSHOT_NAME = 60
+
         /** Ten minutes: frequent enough to recover a lost paragraph, sparse enough that history stays readable. */
         const val VERSION_INTERVAL_MS = 10 * 60 * 1000L
 
@@ -600,25 +642,32 @@ internal fun NoteWithTags.toModel() = Note(
     updatedAt = note.updatedAt,
     trashedAt = note.trashedAt,
     lockPayload = note.lockPayload,
+    archivedAt = note.archivedAt,
 )
 
-private fun Note.toEntity(sourceId: String?, preview: String) = NoteEntity(
-    id, title, if (lockPayload != null) "" else body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId,
-    if (lockPayload != null) LOCKED_PREVIEW else preview, lockPayload,
-)
+private fun Note.toEntity(sourceId: String?, preview: String): NoteEntity {
+    // A locked note shows none of its front matter either: its looks wait until it is opened.
+    val looks = if (lockPayload != null) com.daffyderp.rhylotic.core.model.NoteLooks.Looks() else com.daffyderp.rhylotic.core.model.NoteLooks.read(body)
+    return NoteEntity(
+        id, title, if (lockPayload != null) "" else body, folderId, pinned, favorite, createdAt, updatedAt, trashedAt, sourceId,
+        if (lockPayload != null) LOCKED_PREVIEW else preview, lockPayload,
+        archivedAt = archivedAt, icon = looks.icon, color = looks.color, status = looks.status,
+    )
+}
 
 private val ATT_REF = Regex("""att:[\w.-]+""")
 
 /** What the list shows for a locked note: never any of its text. */
 const val LOCKED_PREVIEW = "🔒 Locked"
 
-private fun NoteListRow.toSummary() = NoteSummary(
+internal fun NoteListRow.toSummary() = NoteSummary(
     id = id, title = title, preview = preview, folderId = folderId, pinned = pinned,
     createdAt = createdAt, updatedAt = updatedAt,
     tags = tagLine?.split(' ')?.filter { it.isNotEmpty() } ?: emptyList(),
+    favorite = favorite, icon = icon, color = color, status = status, archived = archivedAt != null,
 )
 
-private fun FolderEntity.toModel() = Folder(id, name, parentId, color, createdAt)
+private fun FolderEntity.toModel() = Folder(id, name, parentId, color, createdAt, icon)
 
 /** A rename whose links still point at [oldTitle]; [count] other notes would change. */
 data class PendingRename(val noteId: String, val oldTitle: String, val newTitle: String, val count: Int)

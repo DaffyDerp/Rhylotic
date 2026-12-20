@@ -1,0 +1,74 @@
+# Depth 1: icons and colours. A note's More → Icon and colour… (a lightbulb in sage) and its card
+# wears the mark; a folder chip's long press → Icon and colour… (a quill in plum) on its chip.
+appId: com.daffyderp.rhylotic
+name: "50 Icons and colours on notes and folders"
+tags: [journey, depth]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Harbour lights"
+      BODY: "The lamps along the quay."
+- tapOn: "Harbour lights.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Icon and colour…"
+    direction: DOWN
+- tapOn: "Icon and colour…"
+- extendedWaitUntil:
+    visible:
+      id: "looks-slip"
+    timeout: 5000
+- tapOn: "Icon Lightbulb"
+- scrollUntilVisible:
+    element: "Colour Sage"
+    direction: DOWN
+- tapOn: "Colour Sage"
+- assertVisible: "Lightbulb · Sage"
+- takeScreenshot: 50-looks-slip
+- tapOn:
+    id: "looks-done"
+- assertNotVisible:
+    id: "looks-slip"
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible:
+      id: "look:lightbulb:sage"
+    timeout: 10000
+- takeScreenshot: 50-card
+# A folder of its own, then its look from the chip's long press.
+- tapOn: "New folder"
+- tapOn:
+    id: "rhy-field-text"
+- inputText: "Letters"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Letters"
+    timeout: 5000
+- longPressOn: "Letters"
+- tapOn: "Icon and colour…"
+- extendedWaitUntil:
+    visible:
+      id: "folder-looks"
+    timeout: 5000
+- tapOn: "Icon Quill"
+- scrollUntilVisible:
+    element: "Colour Plum"
+    direction: DOWN
+- tapOn: "Colour Plum"
+- scrollUntilVisible:
+    element:
+      id: "folder-looks-done"
+    direction: DOWN
+- tapOn:
+    id: "folder-looks-done"
+- extendedWaitUntil:
+    visible:
+      id: "look:quill:plum"
+    timeout: 10000
+- takeScreenshot: 50-folder-chip

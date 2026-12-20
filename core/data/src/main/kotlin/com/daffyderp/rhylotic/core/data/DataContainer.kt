@@ -28,6 +28,8 @@ class DataContainer(context: Context) {
     val comments = CommentsRepository(database)
     /** The notes list's sort and view, per folder. */
     val folderViews = com.daffyderp.rhylotic.core.datastore.FolderViewStore(context.applicationContext)
+    /** Searches kept as places (the home's Smart folders). */
+    val smartFolders = SmartFolderStore(java.io.File(context.applicationContext.filesDir, "smart-folders.json"))
 
     /**
      * Lives as long as the process. Final saves run here so they finish even

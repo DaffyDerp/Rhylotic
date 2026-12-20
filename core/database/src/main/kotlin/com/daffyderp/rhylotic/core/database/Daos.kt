@@ -96,7 +96,7 @@ interface NoteDao {
     suspend fun liveTags(): List<NoteTagRow>
 
     /** For the home-screen widget: pinned first, then the most recently edited. */
-    @Query("SELECT id, title, preview, pinned, updatedAt FROM notes WHERE trashedAt IS NULL ORDER BY pinned DESC, updatedAt DESC LIMIT :limit")
+    @Query("SELECT id, title, preview, pinned, updatedAt FROM notes WHERE trashedAt IS NULL AND archivedAt IS NULL ORDER BY pinned DESC, updatedAt DESC LIMIT :limit")
     suspend fun widgetRows(limit: Int): List<WidgetRow>
 
     /** Changes whenever the widget's list would: a cheap signal, not the notes themselves. */
@@ -113,13 +113,13 @@ interface NoteDao {
     // ----- List projection (paged) -----
     // `folderId IS :folderId` matches NULL to NULL, so one query serves the top level and folders.
 
-    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, updatedAt DESC, id")
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, updatedAt DESC, id")
     fun pageByUpdated(folderId: String?): PagingSource<Int, NoteListRow>
 
-    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, createdAt DESC, id")
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, createdAt DESC, id")
     fun pageByCreated(folderId: String?): PagingSource<Int, NoteListRow>
 
-    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND folderId IS :folderId ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
     fun pageByTitle(folderId: String?): PagingSource<Int, NoteListRow>
 
     /** Longest first: words are counted roughly, as the gaps between them (enough to order by). */
@@ -137,13 +137,13 @@ interface NoteDao {
     fun pageByTagWords(tag: String): PagingSource<Int, NoteListRow>
 
     // Notes with a tag (explicit or inline), across all folders.
-    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, updatedAt DESC, id")
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, updatedAt DESC, id")
     fun pageByTagUpdated(tag: String): PagingSource<Int, NoteListRow>
 
-    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, createdAt DESC, id")
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, createdAt DESC, id")
     fun pageByTagCreated(tag: String): PagingSource<Int, NoteListRow>
 
-    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND id IN ($TAGGED) ORDER BY pinned DESC, CASE WHEN trim(title) = '' THEN 'untitled' ELSE lower(title) END, id")
     fun pageByTagTitle(tag: String): PagingSource<Int, NoteListRow>
 
     @Query("$ROW_SELECT WHERE id IN (:ids)")
@@ -186,7 +186,7 @@ interface NoteDao {
     suspend fun idsWithTag(tag: String): List<String>
 
     /** The small facts search operators filter on, for every live note. */
-    @Query("SELECT id, folderId, pinned, updatedAt, (lockPayload IS NOT NULL) AS locked FROM notes WHERE trashedAt IS NULL")
+    @Query("SELECT id, folderId, pinned, updatedAt, (lockPayload IS NOT NULL) AS locked, favorite, (archivedAt IS NOT NULL) AS archived, status FROM notes WHERE trashedAt IS NULL")
     suspend fun liveFacets(): List<NoteFacet>
 
     /** Live, unlocked notes whose text contains [needle] exactly (instr: case-sensitive, no wildcards). */
@@ -223,6 +223,34 @@ interface NoteDao {
 
     @Query("UPDATE notes SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: String, pinned: Boolean)
+
+    @Query("UPDATE notes SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: String, favorite: Boolean)
+
+    @Query("UPDATE notes SET archivedAt = :at WHERE id = :id")
+    suspend fun setArchived(id: String, at: Long?)
+
+    /** Archived notes out of the trash: the ones search leaves out unless asked (`is:archived`). */
+    @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND archivedAt IS NOT NULL")
+    suspend fun archivedIds(): List<String>
+
+    // ----- The home: a few rows each, observed -----
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL AND pinned = 1 ORDER BY updatedAt DESC, id LIMIT :limit")
+    fun observePinnedRows(limit: Int): Flow<List<NoteListRow>>
+
+    @Query("$ROW_SELECT WHERE trashedAt IS NULL AND archivedAt IS NULL ORDER BY updatedAt DESC, id LIMIT :limit")
+    fun observeRecentRows(limit: Int): Flow<List<NoteListRow>>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE trashedAt IS NULL AND archivedAt IS NULL AND favorite = 1")
+    fun observeFavoriteCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE trashedAt IS NULL AND archivedAt IS NOT NULL")
+    fun observeArchivedCount(): Flow<Int>
+
+    /** Status labels in use (live notes), most used first: the filter's choices. */
+    @Query("SELECT status AS tag, COUNT(*) AS count FROM notes WHERE trashedAt IS NULL AND archivedAt IS NULL AND status IS NOT NULL GROUP BY lower(status) ORDER BY count DESC, status")
+    fun observeStatusCounts(): Flow<List<TagCount>>
 
     @Query("UPDATE notes SET folderId = :folderId WHERE id = :id")
     suspend fun setFolder(id: String, folderId: String?)
@@ -262,7 +290,7 @@ interface NoteDao {
         """
         SELECT note_tags.tag AS tag, COUNT(*) AS count FROM note_tags
         JOIN notes ON notes.id = note_tags.noteId
-        WHERE notes.trashedAt IS NULL
+        WHERE notes.trashedAt IS NULL AND notes.archivedAt IS NULL
         GROUP BY lower(note_tags.tag) ORDER BY count DESC, tag
         """,
     )
@@ -290,7 +318,10 @@ interface NoteDao {
     fun observeBacklinks(titleKey: String): Flow<List<NoteWithTags>>
 
     // Versions
-    @Insert suspend fun insertVersion(version: NoteVersionEntity)
+    @Insert suspend fun insertVersion(version: NoteVersionEntity): Long
+
+    @Query("UPDATE note_versions SET name = :name WHERE id = :id")
+    suspend fun setVersionName(id: Long, name: String?)
 
     @Query("SELECT * FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC, id DESC")
     fun observeVersions(noteId: String): Flow<List<NoteVersionEntity>>
@@ -298,11 +329,11 @@ interface NoteDao {
     @Query("SELECT * FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC, id DESC LIMIT 1")
     suspend fun latestVersion(noteId: String): NoteVersionEntity?
 
-    /** Keeps the newest [keep] versions of a note. */
+    /** Keeps the newest [keep] automatic versions of a note; named snapshots are never pruned. */
     @Query(
         """
-        DELETE FROM note_versions WHERE noteId = :noteId AND id NOT IN
-        (SELECT id FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC LIMIT :keep)
+        DELETE FROM note_versions WHERE noteId = :noteId AND name IS NULL AND id NOT IN
+        (SELECT id FROM note_versions WHERE noteId = :noteId AND name IS NULL ORDER BY savedAt DESC LIMIT :keep)
         """,
     )
     suspend fun pruneVersions(noteId: String, keep: Int)
@@ -321,7 +352,7 @@ private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lowe
 private const val WORDS = "(CASE WHEN trim(body) = '' THEN 0 ELSE length(trim(replace(replace(body, char(10), ' '), char(9), ' '))) - length(replace(replace(replace(trim(body), char(10), ''), char(9), ''), ' ', '')) + 1 END)"
 
 private const val ROW_SELECT =
-    "SELECT id, title, preview, folderId, pinned, createdAt, updatedAt, " +
+    "SELECT id, title, preview, folderId, pinned, createdAt, updatedAt, favorite, icon, color, status, archivedAt, " +
         "(SELECT group_concat(tag, ' ') FROM (SELECT tag FROM note_tags WHERE noteId = notes.id ORDER BY isInline, tag)) AS tagLine " +
         "FROM notes"
 
@@ -370,6 +401,10 @@ interface FolderDao {
 
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String)
+
+    /** The folder's icon (null: the plain folder) and colour (0: none). */
+    @Query("UPDATE folders SET icon = :icon, color = :color WHERE id = :id")
+    suspend fun setLook(id: String, icon: String?, color: Int)
 
     @Query("UPDATE folders SET parentId = :parentId WHERE id = :id")
     suspend fun move(id: String, parentId: String?)

@@ -184,6 +184,13 @@ data class NotesListActions(
     val onOpenStatistics: () -> Unit = {},
     /** The blank page's Try a sample note: a short note that shows what Rhylotic does, opened at once. */
     val onTrySample: () -> Unit = {},
+    /** Depth: star or archive a note from its card; a folder's icon and colour (0: none). */
+    val onFavorite: (NoteSummary, Boolean) -> Unit = { _, _ -> },
+    val onArchive: (NoteSummary) -> Unit = {},
+    /** The chosen notes into Favourites, or into the Archive (with Undo). */
+    val onFavoriteMany: (List<String>) -> Unit = {},
+    val onArchiveMany: (List<String>) -> Unit = {},
+    val onFolderLook: (String, String?, Int) -> Unit = { _, _, _ -> },
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -218,6 +225,8 @@ fun NotesListScreen(
     /** Whether notes are being chosen: on wide screens the window's dock gives way while they are. */
     onSelectingChanged: (Boolean) -> Unit = {},
     onOpenStatistics: () -> Unit = {},
+    /** The home at the library's top, given the list's actions (the app passes HomeDashboard). */
+    home: @Composable (NotesListActions) -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings, data.folderViews, data.manuscripts) }
@@ -346,12 +355,21 @@ fun NotesListScreen(
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
             onOpenStatistics = onOpenStatistics,
             onTrySample = { scope.launch { val id = data.notes.createNote(title = SampleNote.TITLE, body = SampleNote.body(java.time.LocalDate.now())); onOpenNote(id) } },
+            onFavorite = { n, on -> scope.launch { data.notes.setFavorite(n.id, on) } },
+            onArchive = { n -> scope.launch { archiveWithUndo(data.notes, listOf(n.id), "Archived “${n.displayTitle}”", snackbar) } },
+            onFavoriteMany = { ids -> scope.launch { ids.forEach { data.notes.setFavorite(it, true) }; snackbar.showSnackbar(if (ids.size == 1) "Added 1 note to Favourites" else "Added ${ids.size} notes to Favourites", withDismissAction = true) } },
+            onArchiveMany = { ids -> scope.launch { archiveWithUndo(data.notes, ids, if (ids.size == 1) "Archived 1 note" else "Archived ${ids.size} notes", snackbar) } },
+            onFolderLook = { id, icon, color -> scope.launch { data.notes.setFolderLook(id, icon, color) } },
         )
     }
+    // An Undo from a screen that has gone (a note archived from inside it) is offered here.
+    DepthUndoHost(snackbar)
     val manuscripts by data.manuscripts.manuscripts.collectAsState(initial = emptyList())
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
+    val statuses by data.notes.statusCounts.collectAsState(initial = emptyList())
+    val homeLayout = HomeLayout.of(androidx.compose.ui.platform.LocalContext.current)
     // Pictures for the cards view, read only while it shows.
     val covers by remember(state.view) {
         if (state.view == com.daffyderp.rhylotic.core.model.NoteView.CARDS) data.notes.attachmentRefs else kotlinx.coroutines.flow.flowOf(emptyMap())
@@ -359,7 +377,7 @@ fun NotesListScreen(
     val loadPicture: suspend (String, Int) -> android.graphics.Bitmap? = remember(data) {
         { id, px -> data.attachments.get(id)?.takeIf { it.isImage }?.let { data.attachments.file(id) }?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.load("card:$id", it, px) } }
     }
-    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, covers = covers, loadPicture = loadPicture, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
+    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, covers = covers, loadPicture = loadPicture, statuses = statuses, home = { home(actions) }, homeShown = !homeLayout.hidden, onToggleHome = { homeLayout.hide(!homeLayout.hidden) }, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
     lockingMany?.let { ids ->
         LockManyDialog(ids, snackbar, scope, onDone = { lockingMany = null })
     }
@@ -414,7 +432,15 @@ fun NotesListContent(
     /** The cards view's pictures: note id to attachment id, and a loader (null: no pictures, as in previews). */
     covers: Map<String, String> = emptyMap(),
     loadPicture: (suspend (String, Int) -> android.graphics.Bitmap?)? = null,
+    /** Status labels in use, for More → Filter by status… */
+    statuses: List<TagCount> = emptyList(),
+    /** The home at the library's top (pinned, recent, today, tasks, writing, places); nothing in a folder. */
+    home: @Composable () -> Unit = {},
+    /** Whether the home shows (null: no Show/Hide the home in More, as in screenshots), and the switch. */
+    homeShown: Boolean? = null,
+    onToggleHome: () -> Unit = {},
 ) {
+    var statusSheet by rememberSaveable { mutableStateOf(false) }
     var tagSheet by rememberSaveable { mutableStateOf(initialTagSheetOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var taggingMany by remember { mutableStateOf(false) }
@@ -529,6 +555,8 @@ fun NotesListContent(
                 onDuplicate = { actions.onDuplicateMany(selection); selection = emptyList() },
                 onExport = { actions.onExportMany(selection); selection = emptyList() },
                 onLock = { actions.onLockMany(selection); selection = emptyList() },
+                onFavorite = { actions.onFavoriteMany(selection); selection = emptyList() },
+                onArchive = { actions.onArchiveMany(selection); selection = emptyList() },
             )
             else RhyLargeTopBar(
                 title = {
@@ -560,6 +588,8 @@ fun NotesListContent(
                         onGoTo = actions.onQuickSwitch,
                         onToday = actions.onToday,
                         onStatistics = actions.onOpenStatistics,
+                        onStatuses = { statusSheet = true },
+                        homeShown = homeShown, onToggleHome = onToggleHome,
                     )
                 },
                 scrollBehavior = scroll,
@@ -643,6 +673,7 @@ fun NotesListContent(
                         onDeleteFolder = actions.onDeleteFolder,
                         onMoveFolder = actions.onMoveFolder,
                         onRememberSearch = actions.onRememberSearch,
+                        depth = actions,
                         selection = selection,
                         onToggleSelect = toggle,
                         // The first time there are notes to swipe: what swiping does (as chosen in Settings → Customise).
@@ -652,6 +683,7 @@ fun NotesListContent(
                         onView = actions.onView,
                         covers = covers,
                         loadPicture = loadPicture,
+                        home = home,
                     )
                     // Cards scrolled up under the title soften into the canvas instead of being sliced.
                     val p = Rhy.palette
@@ -664,6 +696,7 @@ fun NotesListContent(
         }
     }
 
+    if (statusSheet) StatusSheet(statuses, onPick = { st -> statusSheet = false; searchOpen = true; actions.onQuery(statusQuery(st)) }, onDismiss = { statusSheet = false })
     if (tagSheet) {
         TagSheet(
             tags = state.tags,
@@ -698,7 +731,7 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}, onStatuses: () -> Unit = {}, homeShown: Boolean? = null, onToggleHome: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
@@ -715,6 +748,14 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
             if (showTags) RhyMenuItem(
                 "Filter by tag…", onClick = { open = false; onTags() },
                 leading = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+            )
+            if (homeShown != null) RhyMenuItem(
+                if (homeShown) "Hide the home" else "Show the home", onClick = { open = false; onToggleHome() },
+                leading = { Icon(RhyIcons.Home, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+            )
+            RhyMenuItem(
+                "Filter by status…", onClick = { open = false; onStatuses() },
+                leading = { Icon(RhyIcons.Flag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
             RhyMenuItem(
                 "Statistics", onClick = { open = false; onStatistics() },
@@ -954,9 +995,14 @@ private fun NoteList(
     /** For the cards view: each note's picture (an attachment id), and how to load one at a width in pixels. */
     covers: Map<String, String> = emptyMap(),
     loadPicture: (suspend (String, Int) -> android.graphics.Bitmap?)? = null,
+    /** Depth's actions (favourite, archive, a folder's looks). */
+    depth: NotesListActions = NotesListActions(),
+    /** The home, above the notes at the library's top. */
+    home: @Composable () -> Unit = {},
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
+    var lookingFolder by remember { mutableStateOf<Folder?>(null) }
     val stagger = com.daffyderp.rhylotic.core.designsystem.rememberStagger()
     // The cards view's columns follow the list's own width (beside a note on a tablet it is narrower than the screen).
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -1003,6 +1049,7 @@ private fun NoteList(
                         onDelete = { onDeleteFolder(folder.id) },
                         moveTargets = folderMoveTargets(folder, state.folders),
                         onMove = { onMoveFolder(folder.id, it) },
+                        onLooks = { lookingFolder = folder },
                     )
                 }
                 // One scrolling row at every text size (wrapping them at large text pushed the notes
@@ -1035,6 +1082,7 @@ private fun NoteList(
                     item(key = "new-folder") { newFolderChip() }
                 }
             }
+            if (state.folderId == null) item(key = "home") { home() }
             if (!state.searching && state.tagFilter == null && folderHeader != null) item(key = "folder-header") {
                 Box(Modifier.padding(horizontal = s.gutter)) { folderHeader() }
             }
@@ -1115,6 +1163,8 @@ private fun NoteList(
                 onDuplicate = { onDuplicate(note) },
                 onTrash = { onTrash(note) },
                 onMove = { onMove(note, it) },
+                onFavorite = { depth.onFavorite(note, !note.favorite) },
+                onArchive = { depth.onArchive(note) },
                 selecting = selection.isNotEmpty(),
                 selected = note.id in selection,
                 onSelect = { onToggleSelect(note.id) },
@@ -1135,6 +1185,7 @@ private fun NoteList(
             onConfirm = { onRenameFolder(folder.id, it); renaming = null },
         )
     }
+    lookingFolder?.let { f -> FolderLooksSheet(f, onDismiss = { lookingFolder = null }) { icon, color -> depth.onFolderLook(f.id, icon, color); lookingFolder = null } }
 }
 
 /**
@@ -1143,7 +1194,7 @@ private fun NoteList(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, moveTargets: List<Pair<String?, String>> = emptyList(), onMove: (String?) -> Unit = {}) {
+private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, moveTargets: List<Pair<String?, String>> = emptyList(), onMove: (String?) -> Unit = {}, onLooks: () -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
     val s = Rhy.spacing
@@ -1167,11 +1218,12 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                         CustomAccessibilityAction("Rename folder") { onRename(); true },
                         CustomAccessibilityAction("Move folder") { moveMenu = true; true },
                         CustomAccessibilityAction("Delete folder") { onDelete(); true },
+                        CustomAccessibilityAction("Icon and colour") { onLooks(); true },
                     )
                 }
                 .padding(start = s.md, end = s.lg, top = s.md, bottom = s.md),
         ) {
-            Icon(RhyIcons.Folder, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
+            com.daffyderp.rhylotic.core.designsystem.LookMark(folder.icon, com.daffyderp.rhylotic.core.model.NoteTint.ofIndex(folder.color)?.key, fallback = RhyIcons.Folder)
             // The whole name: on one line in the scrolling row, wrapping inside the chip only when
             // it is longer than the row is wide.
             Text(
@@ -1184,6 +1236,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             RhyMenuItem("Rename", onClick = { menu = false; onRename() })
             if (moveTargets.isNotEmpty()) RhyMenuItem("Move to folder…", onClick = { menu = false; moveMenu = true })
+            RhyMenuItem("Icon and colour…", onClick = { menu = false; onLooks() })
             RhyMenuItem("Delete folder (keeps its notes)", onClick = { menu = false; onDelete() })
         }
         // Where it can go: the top level and every folder that isn't itself or inside it.
@@ -1204,6 +1257,8 @@ private fun NoteRow(
     onDuplicate: () -> Unit,
     onTrash: () -> Unit,
     onMove: (String?) -> Unit,
+    onFavorite: () -> Unit = {},
+    onArchive: () -> Unit = {},
     selecting: Boolean = false,
     selected: Boolean = false,
     onSelect: () -> Unit = {},
@@ -1296,6 +1351,8 @@ private fun NoteRow(
                         tint = if (selected) p.accent else p.inkSoft, modifier = Modifier.padding(top = 1.dp, end = s.sm).size(22.dp),
                     )
                 }
+                // The note's own mark (its icon in its colour), as a folder's chip carries one.
+                com.daffyderp.rhylotic.core.designsystem.LookMark(note.icon, note.color, size = 20.dp, modifier = Modifier.padding(top = 2.dp, end = s.sm))
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
@@ -1320,6 +1377,8 @@ private fun NoteRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.padding(top = 2.dp),
             ) {
+                if (note.favorite) Icon(RhyIcons.StarFilled, contentDescription = "Favourite", tint = p.gilt, modifier = Modifier.size(14.dp).align(Alignment.CenterVertically))
+                note.status?.let { com.daffyderp.rhylotic.core.designsystem.StatusPill(it) }
                 Text(relativeTime(note.updatedAt).let { if (it == "now" || it.first().isLetter()) it else if (it.last().isLetter() && it.length <= 4) "$it ago" else it }, style = Rhy.type.meta, color = p.inkSoft)
                 NoteReminderMeta(note.id)
                 if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))

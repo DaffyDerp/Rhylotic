@@ -142,6 +142,7 @@ class PlacesNavigationTest {
     @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp")
     fun onATabletChoosingNotesLeavesOneBottomBar() {
         val data = (compose.activity.application as RhyloticApplication).data
+        foldHome(compose.activity) // the list's own cards, not the home's copies
         runBlocking {
             data.settings.setOnboarded(true)
             data.notes.createNote(title = "Chapter one", body = "The lighthouse keeper's first night")

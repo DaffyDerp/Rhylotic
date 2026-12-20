@@ -24,6 +24,7 @@ object BackupJson {
                 put("trashedAt", n.trashedAt ?: JSONObject.NULL)
                 put("sourceId", n.sourceId ?: JSONObject.NULL)
                 n.lockPayload?.let { put("lockPayload", it) }
+                n.archivedAt?.let { put("archivedAt", it) }
             }
         }))
         put("folders", JSONArray(s.folders.map { f ->
@@ -34,6 +35,7 @@ object BackupJson {
                 put("trashedAt", f.trashedAt ?: JSONObject.NULL)
                 f.collection?.let { put("collection", JSONObject(it)) }
                 f.manuscript?.let { put("manuscript", JSONObject(it)) }
+                f.icon?.let { put("icon", it) }
             }
         }))
         put("attachments", JSONArray(s.attachments.map { a ->
@@ -44,7 +46,7 @@ object BackupJson {
         }))
         s.vault?.let { put("vault", JSONObject(it)) }
         put("versions", JSONArray(s.versions.map { v ->
-            JSONObject().apply { put("noteId", v.noteId); put("title", v.title); put("body", v.body); put("savedAt", v.savedAt) }
+            JSONObject().apply { put("noteId", v.noteId); put("title", v.title); put("body", v.body); put("savedAt", v.savedAt); v.name?.let { put("name", it) } }
         }))
         put("comments", JSONArray(s.comments.map { c ->
             JSONObject().apply {
@@ -69,6 +71,7 @@ object BackupJson {
                     createdAt = n.optLong("createdAt"), updatedAt = n.optLong("updatedAt"),
                     trashedAt = n.optLongOrNull("trashedAt"), sourceId = n.optStringOrNull("sourceId"),
                     lockPayload = if (n.has("lockPayload")) n.optStringOrNull("lockPayload") else null,
+                    archivedAt = if (n.has("archivedAt")) n.optLongOrNull("archivedAt") else null,
                 )
             },
             folders = o.optJSONArray("folders").objects().map { f ->
@@ -77,10 +80,11 @@ object BackupJson {
                     color = f.optInt("color"), createdAt = f.optLong("createdAt"), trashedAt = f.optLongOrNull("trashedAt"),
                     collection = f.optJSONObject("collection")?.toString(),
                     manuscript = f.optJSONObject("manuscript")?.toString(),
+                    icon = if (f.has("icon")) f.optStringOrNull("icon") else null,
                 )
             },
             versions = o.optJSONArray("versions").objects().map { v ->
-                BackupVersion(v.getString("noteId"), v.optString("title"), v.optString("body"), v.optLong("savedAt"))
+                BackupVersion(v.getString("noteId"), v.optString("title"), v.optString("body"), v.optLong("savedAt"), if (v.has("name")) v.optStringOrNull("name") else null)
             },
             attachments = o.optJSONArray("attachments").objects().map { a ->
                 BackupAttachment(a.getString("id"), a.optString("name"), a.optString("mime"), a.optLong("size"), a.optLong("createdAt"), a.optStringOrNull("sourceId"))

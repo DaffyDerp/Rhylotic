@@ -65,6 +65,7 @@ class NoteSafetyUiTest {
 
     /** On a fresh install the welcome screen comes first; choose "Start with a blank page". */
     private fun pastWelcome() {
+        foldHome(compose.activity) // the list's own rows, not the home's copies of recent notes
         settle { compose.onAllNodesWithTextSafe("Start with a blank page") || compose.onAllNodesWithDescriptionSafe("New note") }
         if (compose.onAllNodesWithTextSafe("Start with a blank page")) {
             compose.onNodeWithText("Start with a blank page").performScrollTo().performClick()
@@ -90,7 +91,9 @@ class NoteSafetyUiTest {
         settle {
             runBlocking { data.notes.activeNotes.first() }.any { it.body == "Remember the cat food" }
         }
+        // Under the home on Robolectric's small screen: scrolled to, as a person would.
         settle {
+            runCatching { compose.onNodeWithTag("notes").performScrollToNode(androidx.compose.ui.test.hasText("Remember the cat food", substring = true)) }
             compose.onAllNodesWithTextSafe("Remember the cat food")
         }
     }

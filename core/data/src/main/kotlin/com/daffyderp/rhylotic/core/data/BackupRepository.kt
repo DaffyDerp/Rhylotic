@@ -40,11 +40,11 @@ class BackupRepository(
                         id = n.id, title = n.title, body = n.body, folderId = n.folderId,
                         tags = r.tags.filter { !it.isInline }.map { it.tag },
                         pinned = n.pinned, favorite = n.favorite, createdAt = n.createdAt, updatedAt = n.updatedAt,
-                        trashedAt = n.trashedAt, sourceId = n.sourceId, lockPayload = n.lockPayload,
+                        trashedAt = n.trashedAt, sourceId = n.sourceId, lockPayload = n.lockPayload, archivedAt = n.archivedAt,
                     )
                 },
-                folders = db.folders().all().map { BackupFolder(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection, it.manuscript) },
-                versions = db.notes().allVersions().map { BackupVersion(it.noteId, it.title, it.body, it.savedAt) },
+                folders = db.folders().all().map { BackupFolder(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection, it.manuscript, it.icon) },
+                versions = db.notes().allVersions().map { BackupVersion(it.noteId, it.title, it.body, it.savedAt, it.name) },
                 attachments = db.attachments().all().map { BackupAttachment(it.id, it.name, it.mime, it.size, it.createdAt, it.sourceId) },
                 createdAt = now,
                 appVersion = appVersion,
@@ -64,17 +64,17 @@ class BackupRepository(
         db.withTransaction {
             db.notes().deleteAll()
             db.folders().deleteAll()
-            db.folders().insertAll(snapshot.folders.map { FolderEntity(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection, it.manuscript) })
+            db.folders().insertAll(snapshot.folders.map { FolderEntity(it.id, it.name, it.parentId, it.color, it.createdAt, it.trashedAt, it.collection, it.manuscript, it.icon) })
             for (n in snapshot.notes) {
                 notes.save(
-                    Note(n.id, n.title, n.body, n.folderId, n.tags, n.pinned, n.favorite, n.createdAt, n.updatedAt, n.trashedAt, lockPayload = n.lockPayload),
+                    Note(n.id, n.title, n.body, n.folderId, n.tags, n.pinned, n.favorite, n.createdAt, n.updatedAt, n.trashedAt, lockPayload = n.lockPayload, archivedAt = n.archivedAt),
                     sourceId = n.sourceId,
                 )
             }
             val ids = snapshot.notes.map { it.id }.toSet()
             val versions = snapshot.versions.filter { it.noteId in ids }
             if (versions.isNotEmpty()) {
-                db.notes().insertVersions(versions.map { NoteVersionEntity(noteId = it.noteId, title = it.title, body = it.body, savedAt = it.savedAt) })
+                db.notes().insertVersions(versions.map { NoteVersionEntity(noteId = it.noteId, title = it.title, body = it.body, savedAt = it.savedAt, name = it.name) })
             }
             val comments = snapshot.comments.filter { it.noteId in ids }
             if (comments.isNotEmpty()) {

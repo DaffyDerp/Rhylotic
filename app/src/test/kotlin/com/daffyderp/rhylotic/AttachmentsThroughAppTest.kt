@@ -58,6 +58,7 @@ class AttachmentsThroughAppTest {
     }
 
     @Test fun everyAttachmentWithItsNotesRenameDeleteUndoAndOpen() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val (walk, ferry) = runBlocking {
             data.settings.setOnboarded(true)
             data.attachments.put("pic1", "IMG_2041.png", "image/png", 1_766_000_000_000, png)

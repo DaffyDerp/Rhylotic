@@ -41,6 +41,9 @@ import java.time.Duration
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-normal-long-notround-port-hdpi")
 class CustomiseThroughAppTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    /** The swipes are on the list's own cards, not the home's copies above them. */
+    @org.junit.Before fun listFirst() { foldHome(compose.activity) }
     private val app get() = compose.activity.application as RhyloticApplication
     private val data get() = app.data
 

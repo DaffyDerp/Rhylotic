@@ -155,7 +155,7 @@ class Libraries2Importer(
                 val before = db.folders().get(folderId(f.key))
                 val existing = before?.collection
                 // So is a manuscript made of it (Libraries 2 has no manuscripts to bring).
-                db.folders().upsert(FolderEntity(folderId(f.key), f.name, parent, 0, f.createdAt ?: now, null, existing ?: f.collection, before?.manuscript))
+                db.folders().upsert(FolderEntity(folderId(f.key), f.name, parent, before?.color ?: 0, f.createdAt ?: now, null, existing ?: f.collection, before?.manuscript, before?.icon))
             }
             for (n in p.notes) {
                 if (n.locked) continue
@@ -181,7 +181,7 @@ class Libraries2Importer(
                     }
                     // Newer in Libraries 2 than what was imported last time, and not edited in Rhylotic since.
                     note.updatedAt > existing.updatedAt -> {
-                        notes.save(note.copy(pinned = existing.pinned), sourceId = sourceId(n.key)); updated++
+                        notes.save(note.copy(pinned = existing.pinned, favorite = existing.favorite || note.favorite, archivedAt = existing.archivedAt), sourceId = sourceId(n.key)); updated++
                     }
                     else -> unchanged++
                 }

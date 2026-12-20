@@ -11,7 +11,7 @@ internal object SearchFilter {
         val match = q.match()
         val matches = match?.let { notes.searchMatches(it) }
         // Facets are needed for most operators and for the no-text case (newest first).
-        val needFacets = matches == null || q.pinned || q.locked || q.after != null || q.before != null
+        val needFacets = matches == null || q.pinned || q.locked || q.favorite || q.archived || q.statuses.isNotEmpty() || q.after != null || q.before != null
         val facets = if (needFacets) notes.liveFacets().associateBy { it.id } else emptyMap()
 
         var ids: List<String> = matches?.map { it.id } ?: facets.values.sortedByDescending { it.updatedAt }.map { it.id }
@@ -46,6 +46,14 @@ internal object SearchFilter {
                 ParsedSearch.Has.COMMENT -> notes.idsWithOpenComments().toHashSet()
             }
             ids = ids.filter { it in with }
+        }
+        // Archived notes wait in Archive: only `is:archived` finds them.
+        if (q.archived) ids = ids.filter { facets[it]?.archived == true }
+        else notes.archivedIds().takeIf { it.isNotEmpty() }?.toHashSet()?.let { out -> ids = ids.filterNot { it in out } }
+        if (q.favorite) ids = ids.filter { facets[it]?.favorite == true }
+        if (q.statuses.isNotEmpty()) {
+            val want = q.statuses.map { it.lowercase() }.toSet()
+            ids = ids.filter { facets[it]?.status?.lowercase() in want }
         }
         if (q.pinned) ids = ids.filter { facets[it]?.pinned == true }
         if (q.locked) ids = ids.filter { facets[it]?.locked == true }

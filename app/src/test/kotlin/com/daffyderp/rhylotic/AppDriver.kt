@@ -67,6 +67,7 @@ class AppDriver(private val compose: AndroidComposeTestRule<ActivityScenarioRule
     /** Starts past the first-run welcome, with [seed] run against the real database first. */
     fun start(seed: suspend AppDriver.() -> Unit = {}) {
         compose.mainClock.autoAdvance = false
+        foldHome(compose.activity)
         runBlocking { data.settings.setOnboarded(true); seed() }
         settle("the notes list") { has(androidx.compose.ui.test.hasTestTag("places-dock")) }
     }
@@ -115,4 +116,15 @@ class AppDriver(private val compose: AndroidComposeTestRule<ActivityScenarioRule
     fun back() { compose.runOnUiThread { (compose.activity as ComponentActivity).onBackPressedDispatcher.onBackPressed() }; idle(); idle(450) }
 
     fun <T> db(block: suspend () -> T): T = runBlocking { block() }
+}
+
+/**
+ * Hides the home (the library's top), as Notes → More → Hide the home does: tests of the list
+ * itself then find its own rows on the first screen, not under the home or its copies of recent
+ * and pinned notes. HomeThroughAppTest and DepthPlacesThroughAppTest drive the home as it starts.
+ */
+fun foldHome(context: android.content.Context) {
+    context.getSharedPreferences(com.daffyderp.rhylotic.feature.notes.HomeLayout.PREFS, android.content.Context.MODE_PRIVATE).edit()
+        .putBoolean(com.daffyderp.rhylotic.feature.notes.HomeLayout.HIDDEN, true).commit()
+    com.daffyderp.rhylotic.feature.notes.HomeLayout.of(context).hide(true)
 }

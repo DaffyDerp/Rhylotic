@@ -112,6 +112,15 @@ object RhyIcons {
     val File: ImageVector by lazy { build("File", false, File_PARTS) }
     val Globe: ImageVector by lazy { build("Globe", false, Globe_PARTS) }
     val LinkCard: ImageVector by lazy { build("LinkCard", false, LinkCard_PARTS) }
+    val Heart: ImageVector by lazy { build("Heart", false, Heart_PARTS) }
+    val Home: ImageVector by lazy { build("Home", false, Home_PARTS) }
+    val Music: ImageVector by lazy { build("Music", false, Music_PARTS) }
+    val Plane: ImageVector by lazy { build("Plane", false, Plane_PARTS) }
+    val Coffee: ImageVector by lazy { build("Coffee", false, Coffee_PARTS) }
+    val Briefcase: ImageVector by lazy { build("Briefcase", false, Briefcase_PARTS) }
+    val SmartFolder: ImageVector by lazy { build("SmartFolder", false, SmartFolder_PARTS) }
+    val Palette: ImageVector by lazy { build("Palette", false, Palette_PARTS) }
+    val TextSize: ImageVector by lazy { build("TextSize", false, TextSize_PARTS) }
 
     private val Close_PARTS = listOf(P(false, "M6.5 6.5Q11.8 11.7 17.5 17.5", 1.5f), P(false, "M17.5 6.5Q12.2 11.9 6.5 17.5", 1.5f))
     private val Add_PARTS = listOf(P(false, "M12 5v14", 1.75f), P(false, "M5 12h14", 1.35f))
@@ -211,6 +220,15 @@ object RhyIcons {
     private val File_PARTS = listOf(P(false, "M6.6 3.5H14l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H6.6A1.5 1.5 0 0 1 5.1 19V5a1.5 1.5 0 0 1 1.5-1.5z", 1.5f), P(false, "M14 3.6V8h4.4", 1.25f))
     private val Globe_PARTS = listOf(P(false, "M3.6 12a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0 -16.8 0z", 1.5f), P(false, "M3.8 12h16.4", 1.15f), P(false, "M12 3.6c-2.6 2.4-3.6 5.2-3.6 8.4s1 6 3.6 8.4", 1.15f), P(false, "M12 3.6c2.6 2.4 3.6 5.2 3.6 8.4s-1 6-3.6 8.4", 1.15f))
     private val LinkCard_PARTS = listOf(P(false, "M6 5h12a2.4 2.4 0 0 1 2.4 2.4v9.2a2.4 2.4 0 0 1 -2.4 2.4h-12a2.4 2.4 0 0 1 -2.4 -2.4v-9.2a2.4 2.4 0 0 1 2.4 -2.4z", 1.5f), P(false, "M3.8 9.4h16.4", 1.15f), P(false, "M7.2 13h9.6", 1.35f), P(false, "M7.2 16h5.6", 1.15f))
+    private val Heart_PARTS = listOf(P(false, "M12 19.4C7.6 16.3 4 13.3 4 9.5 4 7.1 5.8 5.3 8.1 5.3c1.6 0 3 .9 3.9 2.2.9-1.3 2.3-2.2 3.9-2.2 2.3 0 4.1 1.8 4.1 4.2 0 3.8-3.6 6.8-8 9.9z", 1.5f))
+    private val Home_PARTS = listOf(P(false, "M3.9 11.3 12 4.6l8.1 6.7", 1.5f), P(false, "M6.3 9.6v8.8a1 1 0 0 0 1 1h9.4a1 1 0 0 0 1-1V9.6", 1.75f), P(false, "M10.2 19.3v-4.6h3.6v4.6", 1.15f))
+    private val Music_PARTS = listOf(P(false, "M9.8 16.6a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0z", 1.5f), P(false, "M15 16.4V4.8", 1.75f), P(false, "M15 4.8c1.7.7 3.6 1.7 4 3.9", 1.5f))
+    private val Plane_PARTS = listOf(P(false, "M3.8 11.3 20.2 4.4l-5.3 15.3-3.4-6.3z", 1.5f), P(false, "M11.5 13.4 20.2 4.4", 1.15f))
+    private val Coffee_PARTS = listOf(P(false, "M5 9.2h11v5a4.3 4.3 0 0 1-4.3 4.3H9.3A4.3 4.3 0 0 1 5 14.2z", 1.5f), P(false, "M16 10.6h1.3a2.2 2.2 0 0 1 0 4.4H16", 1.15f), P(false, "M8.6 3.8c-.9 1 .9 1.9 0 3", 1.15f), P(false, "M12.2 3.8c-.9 1 .9 1.9 0 3", 1.15f), P(false, "M4 20.6h13", 1.35f))
+    private val Briefcase_PARTS = listOf(P(false, "M5.8 7.6h12.4a2 2 0 0 1 2 2v7.6a2 2 0 0 1 -2 2h-12.4a2 2 0 0 1 -2 -2v-7.6a2 2 0 0 1 2 -2z", 1.5f), P(false, "M9 7.6V5.9a1.3 1.3 0 0 1 1.3-1.3h3.4A1.3 1.3 0 0 1 15 5.9v1.7", 1.15f), P(false, "M3.9 12.6h16.2", 1.15f))
+    private val SmartFolder_PARTS = listOf(P(false, "M12.6 19.5H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2A1.7 1.7 0 0 1 5.2 5.5h4l2 2h7.6a1.7 1.7 0 0 1 1.7 1.7v3", 1.5f), P(false, "M3.8 10.2h16.4", 1.0499999999999998f), P(true, "M17.4 12.4c.3 2.1.9 2.7 3 3-2.1.3-2.7.9-3 3-.3-2.1-.9-2.7-3-3 2.1-.3 2.7-.9 3-3z", 0f))
+    private val Palette_PARTS = listOf(P(false, "M12 4C7.3 4 4 7.4 4 11.6 4 15.8 7.4 20 11.3 20c1.3 0 1.9-.8 1.9-1.7 0-1.2-1-1.5-1-2.6 0-.9.7-1.5 1.7-1.5h2.2c2.3 0 3.9-1.6 3.9-3.9C20 6.9 16.4 4 12 4z", 1.5f), P(true, "M6.95 11.2a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(true, "M9.15 7.9a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(true, "M12.95 7.9a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f), P(true, "M15.15 10.9a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0z", 0f))
+    private val TextSize_PARTS = listOf(P(false, "M3.8 18.6 8.4 6l4.6 12.6", 1.5f), P(false, "M5.6 14.2h5.6", 1.35f), P(false, "M14.4 15.8a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0z", 1.5f), P(false, "M19.8 12.8v5.8", 1.75f))
 
     private class P(val fill: Boolean, val d: String, val w: Float)
 
