@@ -252,7 +252,7 @@ class ScreenshotTest {
         for (theme in themes) {
             shooting = theme
             val wanted = screens.filter { (n, _) -> if (only != null) n.startsWith(only) else !n.startsWith("tablet-") && !n.startsWith("page-") }
-            for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.let { s.first.startsWith(it) } ?: true }) {
+            for ((name, content) in wanted.filter { s -> System.getenv("SHOTS")?.split(",")?.any { p -> s.first.startsWith(p) } ?: true }) {
                 captureRoboImage("build/outputs/roborazzi/$dir/${theme.name.lowercase()}/$name.png") {
                     CompositionLocalProvider(LocalInspectionMode provides true) {
                         RhyloticTheme(theme = theme) {
