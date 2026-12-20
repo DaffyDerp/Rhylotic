@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 
 /**
  * Formatting above the keyboard while editing. When a `[[` link is being
@@ -38,14 +40,10 @@ internal fun EditorToolbar(
     onAction: (ToolbarAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // A paper tray of tools resting above the keyboard: raised, rounded, inked icons.
+    // The tools on the dock's paper, the full width, under the text rather than floating over it.
     val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
-    Box(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Column(
-            Modifier.fillMaxWidth()
-                .raisedSurface(p, com.daffyderp.rhylotic.core.designsystem.RhyShapes.card, lifted = true)
-                .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.card),
-        ) {
+    Box(modifier.fillMaxWidth().testTag("editor-toolbar")) {
+        Column(Modifier.fillMaxWidth()) {
             if (linkQuery != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -70,8 +68,9 @@ internal fun EditorToolbar(
                 }
                 RhyRule()
             }
+            // As wide as the text column at most, at its side: on a tablet the tools stay together under the words.
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
+                Modifier.widthIn(max = com.daffyderp.rhylotic.core.designsystem.Rhy.spacing.readingWidth).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 ToolbarAction.entries.forEach { a ->

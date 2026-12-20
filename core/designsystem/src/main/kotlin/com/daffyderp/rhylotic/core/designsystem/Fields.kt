@@ -1,5 +1,9 @@
 package com.daffyderp.rhylotic.core.designsystem
 
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -212,13 +216,41 @@ private fun FieldInner(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (leadingIcon != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft) { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { leadingIcon() } }
         if (prefix != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { prefix() }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (empty && placeholder != null) {
-                // A placeholder is often a field's only label ("Add a task"), so it reads at 4.5:1:
-                // inkSoft, in italics to keep it apart from typed text (DESIGN.md §3, Contrast).
-                CompositionLocalProvider(LocalContentColor provides placeholderColor(p), LocalTextStyle provides placeholderStyle()) { placeholder() }
+        // The placeholder sits on the typed text's first baseline, so the cursor stands on the same
+        // line as the words it will replace (a two-line field centred the placeholder below it).
+        androidx.compose.ui.layout.Layout(
+            content = {
+                Box(Modifier.layoutId("inner").testTag("rhy-field-text")) { inner() }
+                if (empty && placeholder != null) Box(Modifier.layoutId("placeholder")) {
+                    // A placeholder is often a field's only label ("Add a task"), so it reads at 4.5:1:
+                    // inkSoft, in italics to keep it apart from typed text (DESIGN.md §3, Contrast).
+                    CompositionLocalProvider(LocalContentColor provides placeholderColor(p), LocalTextStyle provides placeholderStyle()) { placeholder() }
+                }
+            },
+            modifier = Modifier.weight(1f),
+        ) { measurables, c ->
+            val loose = c.copy(minWidth = 0, minHeight = 0)
+            val text = measurables.first { it.layoutId == "inner" }.measure(loose)
+            val hint = measurables.firstOrNull { it.layoutId == "placeholder" }?.measure(loose)
+            val width = c.constrainWidth(maxOf(text.width, hint?.width ?: 0))
+            val textBase = text[androidx.compose.ui.layout.FirstBaseline]
+            val hintBase = hint?.get(androidx.compose.ui.layout.FirstBaseline) ?: androidx.compose.ui.layout.AlignmentLine.Unspecified
+            val aligned = hint != null && textBase != androidx.compose.ui.layout.AlignmentLine.Unspecified && hintBase != androidx.compose.ui.layout.AlignmentLine.Unspecified
+            // Without baselines to go by, both are centred, as before.
+            val hintShift = if (aligned) textBase - hintBase else 0
+            val top = minOf(0, hintShift)
+            val content = maxOf(text.height, (hint?.height ?: 0) + hintShift) - top
+            val height = c.constrainHeight(if (aligned) content else maxOf(text.height, hint?.height ?: 0))
+            layout(width, height) {
+                if (aligned) {
+                    val y = (height - content) / 2 - top
+                    text.place(0, y)
+                    hint!!.place(0, y + hintShift)
+                } else {
+                    text.place(0, (height - text.height) / 2)
+                    hint?.place(0, (height - hint.height) / 2)
+                }
             }
-            inner()
         }
         if (suffix != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft, LocalTextStyle provides MaterialTheme.typography.bodyLarge) { suffix() }
         if (trailingIcon != null) CompositionLocalProvider(LocalContentColor provides p.inkSoft) { trailingIcon() }

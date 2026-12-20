@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
@@ -82,6 +84,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.offset
 import com.daffyderp.rhylotic.core.designsystem.sharedElement
 import com.daffyderp.rhylotic.core.model.Markdown
@@ -353,6 +356,8 @@ fun EditorContent(
     initialReplaceOpen: Boolean = false,
     /** For a daily note (titled by its date): the calendar strip's days and what a tap does. */
     daily: DailyInfo? = null,
+    /** For previews/screenshots: open writing a comment on these words (quote, where). */
+    initialCommentDraft: Pair<String, Int>? = null,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
@@ -456,7 +461,7 @@ fun EditorContent(
     var commentsOpen by remember { mutableStateOf(initialCommentsOpen) }
     var commentFocus by remember { mutableStateOf<Long?>(null) }
     /** Writing a new comment on (quote, start), or editing one. */
-    var commentDraft by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var commentDraft by remember { mutableStateOf(initialCommentDraft) }
     var commentEditing by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.NoteComment?>(null) }
     val canComment = !state.isLocked && state.note != null
     // Where each open comment's words are now; once the text settles, remember the new places.
@@ -611,14 +616,6 @@ fun EditorContent(
                     }
                 },
 )
-            if (!state.formatted) imageHere?.let { (a, b, img) ->
-                ImageSizeSlip(img.width) { w ->
-                    com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
-                        val t = field.text.replaceRange(a, b, line)
-                        applyEdit(Edit(t, a + line.length, a + line.length))
-                    }
-                }
-            }
             commentDraft?.let { (quote, start) ->
                 CommentSlip(quote, initial = "", onCancel = { commentDraft = null }, onSave = { body -> actions.onAddComment(quote, start, body); commentDraft = null })
             }
@@ -663,7 +660,14 @@ fun EditorContent(
         },
         bottomBar = {
             if (state.note != null && !state.formatted && !inFullScreen) {
-                Column(Modifier.navigationBarsPadding().imePadding()) {
+                // Docked, not floating: one opaque paper strip under a hairline, from the text's end
+                // down through the gesture bar (or to the keyboard), so no line shows around it.
+                val dockRule = Rhy.palette.inkFaint.copy(alpha = if (Rhy.palette.dark) 0.30f else 0.26f)
+                Column(
+                    Modifier.fillMaxWidth().background(Rhy.palette.page)
+                        .drawBehind { drawLine(dockRule, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 1.dp.toPx()) }
+                        .navigationBarsPadding().imePadding().testTag("editor-dock"),
+                ) {
                     if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                         TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
                     }
@@ -817,9 +821,24 @@ fun EditorContent(
                                 onLinkTap = { target, wiki -> if (wiki) actions.onWikiLink(target) else runCatching { uri.openUri(target) } },
                                 padding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
                                 header = { Column(Modifier.fillMaxWidth().padding(horizontal = s.gutter)) { header() } },
+                                // On an image line, its size picker is attached under the line itself.
+                                accessoryAt = imageHere?.first,
+                                accessory = imageHere?.let { (a, b, img) ->
+                                    {
+                                        ImageSizeSlip(img.width, Modifier.padding(horizontal = s.gutter)) { w ->
+                                            com.daffyderp.rhylotic.core.model.ImageMarkup.withWidth(field.text.substring(a, b), w)?.let { line ->
+                                                val t = field.text.replaceRange(a, b, line)
+                                                applyEdit(Edit(t, a + line.length, a + line.length))
+                                            }
+                                        }
+                                    }
+                                },
                                 onView = { liveView.value = it },
-                                comments = anchors.map { (c, r) -> c.id to r },
-                                onCommentTap = { id -> commentFocus = id; commentsOpen = true },
+                                comments = anchors.map { (c, r) -> c.id to r } + listOfNotNull(
+                                    // While a comment is being written, its words are marked in the text (as a comment's are).
+                                    commentDraft?.let { (q, at) -> (DRAFT_COMMENT_ID to (at until at + q.length)).takeIf { at >= 0 && at + q.length <= field.text.length && q.isNotEmpty() } },
+                                ),
+                                onCommentTap = { id -> if (id != DRAFT_COMMENT_ID) { commentFocus = id; commentsOpen = true } },
                                 onCommentRequest = if (canComment) ({ requestComment() }) else null,
                                 loadImage = attachments?.let { r -> { target: String -> target.removePrefix("att:").takeIf { target.startsWith("att:") }?.let(r::file)?.let { f -> decodeSampled(f)?.asAndroidBitmap() } } },
                                 onShortcut = { key, shift ->
@@ -950,6 +969,9 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
     )
 }
 
+/** The comment being written: its words are marked in the text under this id while the slip is open. */
+private const val DRAFT_COMMENT_ID = -1L
+
 /** The Write | Read switch's largest text scale (see the top bar). */
 private const val VIEW_SWITCH_MAX_FONT_SCALE = 1.3f
 
@@ -1027,7 +1049,11 @@ private const val FIND_DEBOUNCE_MS = 120L
 /** Replace all may work this long on a pattern before giving up ("Pattern too slow"). */
 private const val REPLACE_BUDGET_MS = 2_000L
 
-/** Find in note: the query, where you are among the matches, previous, next and close. */
+/**
+ * Find in note: the query on a row of its own (the field takes the width, Close at its end), then
+ * where you are among the matches and the way through. On a wide window at ordinary text sizes it
+ * is one row; elsewhere the count sits under the field, so it never squeezes or covers the query.
+ */
 @Composable
 internal fun FindBar(
     query: String, matches: Int, current: Int, onQuery: (String) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit,
@@ -1049,61 +1075,106 @@ internal fun FindBar(
     // further, the replacement and how to match.
     val pal = Rhy.palette
     val s = Rhy.spacing
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
-            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
-            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
-            BasicTextField(
-                query, onQuery, singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
-                cursorBrush = SolidColor(pal.accent),
-                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
-                modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).semantics { contentDescription = "Find in note" },
-                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
-            )
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink)
+    // The placeholders are each field's only label: inkSoft, one line, an ellipsis before they would wrap.
+    val hintStyle = Rhy.type.caption.copy(fontSize = 16.sp)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)) {
+        val oneRow = maxWidth >= FIND_ONE_ROW_WIDTH && fontScale <= FIND_INLINE_MAX_FONT_SCALE
+        // Replace and All fit beside the replacement on any phone at ordinary sizes.
+        val replaceInline = fontScale <= FIND_INLINE_MAX_FONT_SCALE
+        val count: @Composable (Modifier) -> Unit = { m ->
             Text(
                 when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> if (searching) "" else "No matches"; else -> "${current + 1} of $matches" },
                 style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0 && !searching) pal.danger else pal.inkSoft,
-                modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = m.testTag("find-count").semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
             )
+        }
+        val steps: @Composable () -> Unit = {
             IconButton(onClick = onPrevious, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronUp, contentDescription = "Previous match") }
             IconButton(onClick = onNext, enabled = matches > 0) { androidx.compose.material3.Icon(RhyIcons.ChevronDown, contentDescription = "Next match") }
             if (onOptions != null) IconButton(onClick = { expanded = !expanded }) {
                 androidx.compose.material3.Icon(RhyIcons.More, contentDescription = if (expanded) "Hide replace and options" else "Replace and options")
             }
-            IconButton(onClick = onClose) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
         }
-        if (expanded && onOptions != null) {
-            com.daffyderp.rhylotic.core.designsystem.RhyRule()
-            Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.sm), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+        Column(
+            Modifier.fillMaxWidth()
+                .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+                .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(RhyIcons.Search, contentDescription = null, tint = pal.accent, modifier = Modifier.size(20.dp))
                 BasicTextField(
-                    replacement, { onReplacement?.invoke(it) }, singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+                    query, onQuery, singleLine = true,
+                    textStyle = fieldStyle,
                     cursorBrush = SolidColor(pal.accent),
-                    modifier = Modifier.weight(1f).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).semantics { contentDescription = "Replace with" },
-                    decorationBox = { inner -> Box { if (replacement.isEmpty()) Text(if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = Rhy.type.caption.copy(fontSize = 16.sp), color = pal.inkSoft); inner() } }, // the field's only label: inkSoft
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
+                    modifier = Modifier.weight(1f).widthIn(min = FIND_FIELD_MIN_WIDTH).padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically)
+                        .focusRequester(focus).testTag("find-field").semantics { contentDescription = "Find in note" },
+                    decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find in note", style = hintStyle, color = pal.inkSoft, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); inner() } },
                 )
-                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace") }
-                com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All") }
+                if (oneRow) { count(Modifier.padding(end = s.xs)); steps() }
+                IconButton(onClick = onClose, modifier = Modifier.testTag("find-close")) { androidx.compose.material3.Icon(RhyIcons.Close, contentDescription = "Close find") }
             }
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.fillMaxWidth().padding(start = s.lg, end = s.lg, bottom = s.sm),
-                horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs),
-            ) {
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.matchCase, { onOptions(options.copy(matchCase = !options.matchCase)) }, label = { Text("Match case") })
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.wholeWord, { onOptions(options.copy(wholeWord = !options.wholeWord)) }, label = { Text("Whole words") })
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(options.regex, { onOptions(options.copy(regex = !options.regex)) }, label = { Text("Regex") })
+            if (!oneRow) {
+                // Under the field, its count lined up with the typed word; the steps at the end.
+                Row(Modifier.fillMaxWidth().padding(start = s.lg + 20.dp + s.sm, end = s.xs), verticalAlignment = Alignment.CenterVertically) {
+                    count(Modifier.weight(1f).padding(end = s.sm))
+                    steps()
+                }
             }
-            if (error != null) Text(error, style = Rhy.type.caption, color = pal.danger, modifier = Modifier.padding(start = s.lg, end = s.lg, bottom = s.sm))
+            if (expanded && onOptions != null) {
+                com.daffyderp.rhylotic.core.designsystem.RhyRule()
+                val replaceField: @Composable (Modifier) -> Unit = { m ->
+                    BasicTextField(
+                        replacement, { onReplacement?.invoke(it) }, singleLine = true,
+                        textStyle = fieldStyle,
+                        cursorBrush = SolidColor(pal.accent),
+                        modifier = m.padding(horizontal = s.sm).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).testTag("find-replace-field").semantics { contentDescription = "Replace with" },
+                        decorationBox = { inner ->
+                            Box {
+                                if (replacement.isEmpty()) Text(
+                                    if (options.regex) "Replace with ($1 for a group)" else "Replace with", style = hintStyle, color = pal.inkSoft,
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                inner()
+                            }
+                        },
+                    )
+                }
+                val buttons: @Composable () -> Unit = {
+                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplace, enabled = matches > 0) { Text("Replace", maxLines = 1, softWrap = false) }
+                    com.daffyderp.rhylotic.core.designsystem.RhyTextButton(onClick = onReplaceAll, enabled = matches > 0) { Text("All", maxLines = 1, softWrap = false) }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = s.lg, end = s.sm), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(RhyIcons.Quill, contentDescription = null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+                    replaceField(Modifier.weight(1f).widthIn(min = FIND_FIELD_MIN_WIDTH))
+                    if (replaceInline) buttons()
+                }
+                // At large text the replacement keeps the row, and Replace and All come under it.
+                if (!replaceInline) Row(Modifier.fillMaxWidth().padding(end = s.sm), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { buttons() }
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth().padding(start = s.lg, end = s.lg, bottom = s.sm),
+                    horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.xs),
+                ) {
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(options.matchCase, { onOptions(options.copy(matchCase = !options.matchCase)) }, label = { Text("Match case", maxLines = 1, softWrap = false) })
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(options.wholeWord, { onOptions(options.copy(wholeWord = !options.wholeWord)) }, label = { Text("Whole words", maxLines = 1, softWrap = false) })
+                    com.daffyderp.rhylotic.core.designsystem.RhyChip(options.regex, { onOptions(options.copy(regex = !options.regex)) }, label = { Text("Regex", maxLines = 1, softWrap = false) })
+                }
+                if (error != null) Text(error, style = Rhy.type.caption, color = pal.danger, modifier = Modifier.padding(start = s.lg, end = s.lg, bottom = s.sm))
+            }
         }
     }
 }
+
+/** The find slip is one row only this wide and up to this text scale; else the count goes under the field. */
+private val FIND_ONE_ROW_WIDTH = 600.dp
+private const val FIND_INLINE_MAX_FONT_SCALE = 1.3f
+/** The query and replacement fields never shrink below this, whatever shares their row. */
+private val FIND_FIELD_MIN_WIDTH = 120.dp
 
 /** After pasting a bare address: offer to make it a Markdown link named after the page's address. */
 @Composable
@@ -1153,22 +1224,51 @@ internal fun ShortcutsSheet() {
 }
 
 
-/** With the cursor on an image line: how wide the picture is on the page. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * With the cursor on an image line: how wide the picture is on the page, as one row of chips
+ * attached under the line (Small, Medium, Large, Full). When the four don't fit one row (large
+ * text), they go two and two, never three and one alone.
+ */
 @Composable
-internal fun ImageSizeSlip(width: Int?, onWidth: (Int?) -> Unit) {
-    val pal = Rhy.palette
+internal fun ImageSizeSlip(width: Int?, modifier: Modifier = Modifier, onWidth: (Int?) -> Unit) {
     val s = Rhy.spacing
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = s.md, vertical = s.xs)
-            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
-            .padding(horizontal = s.md, vertical = s.xs).testTag("image-size"),
-        verticalAlignment = Alignment.CenterVertically,
+    BalancedRow(
+        gap = s.sm,
+        modifier = modifier.fillMaxWidth().padding(vertical = s.xs).testTag("image-size").semantics { contentDescription = "Picture size" },
     ) {
-        Text("Picture", style = Rhy.type.overline, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm))
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-            for ((w, name) in listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full width")) {
-                com.daffyderp.rhylotic.core.designsystem.RhyChip(width == w, { onWidth(w) }, label = { Text(name) })
+        for ((w, name) in listOf(33 to "Small", 50 to "Medium", 75 to "Large", null to "Full")) {
+            com.daffyderp.rhylotic.core.designsystem.RhyChip(width == w, { onWidth(w) }, label = { Text(name, maxLines = 1, softWrap = false) })
+        }
+    }
+}
+
+/**
+ * Items in one row when they fit; otherwise in as few rows as they need with the same number in
+ * each (the last row may hold fewer, never one alone while another holds three), each row centred
+ * on the start edge as a chip row is.
+ */
+@Composable
+internal fun BalancedRow(gap: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val gapPx = gap.roundToPx()
+        val items = measurables.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        if (items.isEmpty()) return@Layout layout(c.minWidth, c.minHeight) {}
+        val max = c.maxWidth
+        fun fits(perRow: Int) = items.chunked(perRow).all { row -> row.sumOf { it.width } + gapPx * (row.size - 1) <= max }
+        // The most per row that fit, then spread evenly over the rows that takes.
+        var perRow = items.size
+        while (perRow > 1 && !fits(perRow)) perRow--
+        val rows = (items.size + perRow - 1) / perRow
+        perRow = (items.size + rows - 1) / rows
+        val lines = items.chunked(perRow)
+        val heights = lines.map { row -> row.maxOf { it.height } }
+        val height = heights.sum() + gapPx / 2 * (lines.size - 1)
+        layout(c.constrainWidth(if (c.hasBoundedWidth) max else lines.maxOf { r -> r.sumOf { it.width } + gapPx * (r.size - 1) }), c.constrainHeight(height)) {
+            var y = 0
+            lines.forEachIndexed { i, row ->
+                var x = 0
+                for (p in row) { p.place(x, y + (heights[i] - p.height) / 2); x += p.width + gapPx }
+                y += heights[i] + gapPx / 2
             }
         }
     }

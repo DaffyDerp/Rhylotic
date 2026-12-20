@@ -47,7 +47,7 @@ class LiveEditText(context: Context) : EditText(context) {
         if (t == null || loader == null) null else {
             val bmp = imageCache.get(img.target) ?: loader(img.target)?.also { imageCache.put(img.target, it) }
             val page = ((if (width > 0) width else resources.displayMetrics.widthPixels) - totalPaddingLeft - totalPaddingRight).coerceAtLeast(1)
-            ImageBlockSpan(bmp, img.caption, (img.width ?: 100) / 100f, page, t.inkSoft, t.inkFaint, t.face(400, true, LiveTheme.Role.Body), t.textSize)
+            ImageBlockSpan(bmp, img.caption, (img.width ?: 100) / 100f, page, t.inkSoft, t.inkFaint, t.face(400, true, LiveTheme.Role.Body), t.textSize, spacing = lineSpacingMultiplier, brightness = t.imageBrightness)
         }
     }
 
@@ -189,6 +189,7 @@ class LiveEditText(context: Context) : EditText(context) {
             override fun afterTextChanged(s: Editable) {
                 android.os.Trace.beginSection("live.afterTextChanged")
                 try { afterChange(s) } finally { android.os.Trace.endSection() }
+                linesMoved()
             }
             fun afterChange(s: Editable) {
                 pending?.let { p -> pending = null; internal++; try { p() } finally { internal-- } }
@@ -329,6 +330,7 @@ class LiveEditText(context: Context) : EditText(context) {
         scrollViewportTo(y)
         overlays.clear()
         updateFocus()
+        linesMoved()
     }
 
     private fun blockKind(k: Int): Kind? = if (k !in 0 until parsed.lineCount) null
@@ -461,6 +463,37 @@ class LiveEditText(context: Context) : EditText(context) {
         invalidate()
     }
 
+    private var roomSpan: RoomBelowSpan? = null
+
+    /**
+     * Keeps [px] of room under the paragraph holding [at] (null: none), for a row of controls the
+     * parent draws there ([roomTop]); the room moves with the text as it is edited.
+     */
+    fun setRoomBelow(at: Int?, px: Int) {
+        val s = editableText ?: return
+        val old = roomSpan
+        if (at == null || px <= 0 || at > s.length) {
+            if (old != null) { s.removeSpan(old); roomSpan = null }
+            return
+        }
+        val a = if (at == 0) 0 else s.lastIndexOf('\n', at - 1) + 1
+        val b = s.indexOf('\n', at).let { if (it < 0) s.length else it }
+        if (old != null && old.px == px && s.getSpanStart(old) == a && s.getSpanEnd(old) == b) return
+        if (old != null) s.removeSpan(old)
+        if (b <= a) { roomSpan = null; return }
+        roomSpan = RoomBelowSpan(px, lineSpacingMultiplier).also { s.setSpan(it, a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+    }
+
+    /** The top of the room kept by [setRoomBelow], in this view's coordinates; null when there is none. */
+    fun roomTop(): Int? {
+        val span = roomSpan ?: return null
+        val l = layout ?: return null
+        val s = editableText ?: return null
+        val end = s.getSpanEnd(span).takeIf { it > 0 } ?: return null
+        val line = l.getLineForOffset(end - 1)
+        return l.getLineBottom(line) - span.px + totalPaddingTop
+    }
+
     /** For tests: the comments shown. */
     val shownComments: List<Pair<Long, IntRange>> get() = comments
 
@@ -513,6 +546,33 @@ class LiveEditText(context: Context) : EditText(context) {
     }
 
     // ----- scrolling -----
+
+    /**
+     * Pictures are sized to the page: drawn before the first layout they took the screen's width,
+     * so on a tablet's reading column they ran past the edge. A new width redraws them to fit.
+     */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w == oldw) return
+        val e = editableText ?: return
+        if (e.getSpans(0, e.length, ImageBlockSpan::class.java).isNotEmpty()) post { restyle(window); linesMoved() }
+    }
+
+    /**
+     * Called (posted, once laid out) when lines may have moved: an edit, a restyle, a new width. For
+     * a row the parent lays over the text at a line ([roomTop]); a frame's pre-draw also covers it.
+     */
+    var onLinesMoved: (() -> Unit)? = null
+    private fun linesMoved() { onLinesMoved?.let { post(it) } }
+
+    /**
+     * In a scroll host the text is as tall as its lines and never scrolls itself: the host does.
+     * (A line growing under the cursor, as when room opens under it, could otherwise leave the
+     * text scrolled inside itself, sliding its first lines under the header.)
+     */
+    override fun scrollTo(x: Int, y: Int) {
+        if (scrollHost != null) super.scrollTo(0, 0) else super.scrollTo(x, y)
+    }
 
     override fun bringPointIntoView(offset: Int): Boolean {
         if (typewriter) { keepCursorCentred(animate = true); return true }

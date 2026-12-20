@@ -432,7 +432,7 @@ internal fun CollectionNewItemBar(label: String, onClick: () -> Unit, modifier: 
 internal val MoreEdgeWidth = 40.dp
 
 /** The fade itself: the canvas rising over the last stretch, so whatever follows reads as "more this way". */
-private fun moreEdgeBrush(canvas: Color, startX: Float, endX: Float) = androidx.compose.ui.graphics.Brush.horizontalGradient(
+internal fun moreEdgeBrush(canvas: Color, startX: Float, endX: Float) = androidx.compose.ui.graphics.Brush.horizontalGradient(
     0f to canvas.copy(alpha = 0f), 0.55f to canvas.copy(alpha = 0.8f), 1f to canvas, startX = startX, endX = endX,
 )
 

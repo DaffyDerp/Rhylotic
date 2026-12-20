@@ -49,7 +49,7 @@ class InlineImageUiTest {
         compose.onNodeWithText("Large").performClick()
         compose.waitForIdle()
         assertTrue(compose.noteText().startsWith("![Harbour in March|75](att:harbour)\n"))
-        compose.onNodeWithText("Full width").performClick()
+        compose.onNodeWithText("Full").performClick()
         compose.waitForIdle()
         assertTrue(compose.noteText().startsWith("![Harbour in March](att:harbour)\n"))
         compose.runOnUiThread { v.undo() }
