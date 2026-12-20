@@ -209,13 +209,9 @@ internal fun AppearanceSlip(current: NoteAppearance, onChange: (NoteAppearance) 
         val size = current.sizePercent ?: 100
         val i = NoteAppearance.SIZES.indexOf(size).takeIf { it >= 0 } ?: NoteAppearance.SIZES.indexOf(100)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = s.sm)) {
-            RhyTextButton(onClick = { onChange(current.copy(sizePercent = NoteAppearance.SIZES[(i - 1).coerceAtLeast(0)])) }, enabled = i > 0, contentColor = pal.ink, modifier = Modifier.semantics { contentDescription = "Smaller text" }) {
-                Text("A", style = Rhy.type.reading.copy(fontSize = Rhy.type.reading.fontSize * 0.75f), maxLines = 1)
-            }
+            SizeStep("Smaller text", enabled = i > 0, scale = 0.75f) { onChange(current.copy(sizePercent = NoteAppearance.SIZES[(i - 1).coerceAtLeast(0)])) }
             Text("$size%", style = Rhy.type.figures, color = pal.ink, modifier = Modifier.weight(1f).testTag("appearance-size"), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            RhyTextButton(onClick = { onChange(current.copy(sizePercent = NoteAppearance.SIZES[(i + 1).coerceAtMost(NoteAppearance.SIZES.lastIndex)])) }, enabled = i < NoteAppearance.SIZES.lastIndex, contentColor = pal.ink, modifier = Modifier.semantics { contentDescription = "Larger text" }) {
-                Text("A", style = Rhy.type.reading.copy(fontSize = Rhy.type.reading.fontSize * 1.15f), maxLines = 1)
-            }
+            SizeStep("Larger text", enabled = i < NoteAppearance.SIZES.lastIndex, scale = 1.15f) { onChange(current.copy(sizePercent = NoteAppearance.SIZES[(i + 1).coerceAtMost(NoteAppearance.SIZES.lastIndex)])) }
         }
         Text("Page width", style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.padding(top = s.xs))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.padding(end = s.sm)) {
@@ -230,6 +226,18 @@ internal fun AppearanceSlip(current: NoteAppearance, onChange: (NoteAppearance) 
             remove = if (!current.isDefault) ({ onChange(NoteAppearance.NONE) }) else null, removeLabel = "As the app",
             confirm = "Done", confirmTag = "appearance-done", onConfirm = onDone,
         )
+    }
+}
+
+/** A step of the size: a 48 dp "A", small or large, in ink (faint when it can go no further). */
+@Composable
+private fun SizeStep(label: String, enabled: Boolean, scale: Float, onClick: () -> Unit) {
+    val pal = Rhy.palette
+    Box(
+        Modifier.size(48.dp).clip(RhyShapes.control).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("A", style = Rhy.type.reading.copy(fontSize = Rhy.type.reading.fontSize * scale), color = if (enabled) pal.ink else pal.inkFaint, maxLines = 1) // faint-ok: a disabled control's glyph
     }
 }
 

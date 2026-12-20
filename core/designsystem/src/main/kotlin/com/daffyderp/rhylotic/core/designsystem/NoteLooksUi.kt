@@ -108,10 +108,12 @@ fun StatusPill(status: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun NoteAppearanceScope(appearance: NoteAppearance, content: @Composable () -> Unit) {
-    if (appearance.isDefault) { content(); return }
+    // Always the same provider (with the app's own values when the note has none): switching between
+    // a plain and a styled note must not change the composition's shape, or what is inside loses its state.
     val baseType = Rhy.type
     val baseSpacing = Rhy.spacing
     val type = remember(appearance, baseType) {
+        if (appearance.isDefault) return@remember baseType
         val t = appearance.font?.let { rhyType(it.family()) } ?: baseType
         val k = appearance.scale
         t.copy(reading = t.reading.copy(fontSize = t.reading.fontSize * k, lineHeight = t.reading.lineHeight * k))
@@ -119,6 +121,7 @@ fun NoteAppearanceScope(appearance: NoteAppearance, content: @Composable () -> U
     // Narrow narrows the page on a phone too (where the measure is the screen): to 84% of the window.
     val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     val spacing = remember(appearance, baseSpacing, screen) {
+        if (appearance.isDefault) return@remember baseSpacing
         val w = appearance.width ?: com.daffyderp.rhylotic.core.model.PageWidth.NORMAL
         val measure = if (w == com.daffyderp.rhylotic.core.model.PageWidth.NARROW) minOf(baseSpacing.readingWidth * w.factor, screen * 0.84f) else baseSpacing.readingWidth * w.factor
         baseSpacing.copy(readingWidth = measure)

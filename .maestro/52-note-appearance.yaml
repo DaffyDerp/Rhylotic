@@ -1,0 +1,53 @@
+# Depth 3: one note's appearance. More → Appearance…: Sans, two steps larger, Narrow; shown on the
+# note at once; Done keeps it (front matter); Read draws it too; another note is untouched.
+appId: com.daffyderp.rhylotic
+name: "52 Per-note appearance: font, size, page width"
+tags: [journey, depth]
+---
+- runFlow: common/start-fresh.yaml
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Plain note"
+      BODY: "Set as the app is."
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Harbour lights"
+      BODY: "The lamps along the quay went out one by one."
+- tapOn: "Harbour lights.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runFlow: common/write-mode.yaml
+- tapOn: "More options"
+- scrollUntilVisible:
+    element: "Appearance…"
+    direction: DOWN
+- tapOn: "Appearance…"
+- extendedWaitUntil:
+    visible:
+      id: "appearance-slip"
+    timeout: 5000
+- tapOn: "Sans"
+- tapOn: "Larger text"
+- tapOn: "Larger text"
+- assertVisible: "115%"
+- tapOn: "Narrow"
+- takeScreenshot: 52-slip
+- tapOn:
+    id: "appearance-done"
+- assertNotVisible:
+    id: "appearance-slip"
+- assertVisible: ".*font: sans.*"
+- takeScreenshot: 52-write
+- tapOn: "Read"
+- takeScreenshot: 52-read
+- tapOn: "Back to notes"
+- tapOn: "Plain note.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- takeScreenshot: 52-other-note

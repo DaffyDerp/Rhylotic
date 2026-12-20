@@ -377,6 +377,7 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Manuscript index card: the scene's status | A status pill in its colour (was accent small caps) | Works | read only (the same `StatusPill` as cards) |
 | Note More → Keep a snapshot… | A slip with a name field; keeps the note as it is now under that name, never pruned | Works | **app:** `StatusAndSnapshotsThroughAppTest.aNamedSnapshotIsKeptAndAVersionCanBeNamed`; unit: `DepthRepositoryTest.namedSnapshotsAreNeverPruned`; flow 51 |
 | Version history: named versions; Keep a snapshot of now…; Name / Rename this version… (compare view) | Named ones lead with their name and say "kept for good"; naming an automatic version keeps it | Works | **app:** as above |
+| Note More → Appearance… | A slip: font (as the app, Serif, Sans, Mono), size (85–140%, two 48 dp steps), page width (Narrow, Normal, Wide); shown on the note while chosen; Done keeps `font:`/`font-size:`/`width:`, Cancel puts it back; applied in Write and Read | Works | **app:** `NoteAppearanceThroughAppTest`; flow 52 |
 
 ## Counts
 
