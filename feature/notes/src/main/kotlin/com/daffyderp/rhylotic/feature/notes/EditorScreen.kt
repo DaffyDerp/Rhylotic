@@ -103,6 +103,8 @@ class EditorActions(
     val onNewNote: () -> Unit = {},
     /** Ctrl+Shift+F: search every note. */
     val onSearchAll: () -> Unit = {},
+    /** Ctrl+P: the quick switcher. */
+    val onQuickSwitch: () -> Unit = {},
     val onTitle: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFormatted: (Boolean) -> Unit = {},
@@ -146,6 +148,7 @@ fun EditorScreen(
     onCreateNote: (String) -> Unit = onOpenNote,
     /** Ctrl+Shift+F: search every note. */
     onSearchAll: () -> Unit = {},
+    onQuickSwitch: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
@@ -242,6 +245,7 @@ fun EditorScreen(
                 onShowInWeb = onShowInWeb,
                 onNewNote = { scope.launch { onCreateNote(data.notes.createNote()) } },
                 onSearchAll = onSearchAll,
+                onQuickSwitch = onQuickSwitch,
                 onUnlock = vm::unlockWith,
                 onLock = vm::lock,
                 onRemoveLock = vm::removeLock,
@@ -708,6 +712,7 @@ fun EditorContent(
                                         android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
                                         android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
                                         android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
+                                    android.view.KeyEvent.KEYCODE_P -> { actions.onQuickSwitch(); true }
                                         android.view.KeyEvent.KEYCODE_M -> { if (canComment) requestComment(); canComment }
                                         else -> false
                                     }
@@ -953,7 +958,7 @@ internal fun ShortcutsSheet() {
         "Ctrl B" to "Bold", "Ctrl I" to "Italic", "Ctrl K" to "Link to a note",
         "Ctrl Z" to "Undo", "Ctrl Shift Z" to "Redo",
         "Ctrl F" to "Find in this note", "Ctrl Shift F" to "Search every note", "Ctrl O" to "Outline", "Ctrl M" to "Comment on the selection", "Ctrl E" to "Read (formatted view)",
-        "Ctrl N" to "New note", "Ctrl /" to "This list",
+        "Ctrl N" to "New note", "Ctrl P" to "Go to a note, or a command", "Ctrl /" to "This list",
     )
     Column(Modifier.padding(horizontal = s.gutter).padding(bottom = s.xl)) {
         Text("Keyboard shortcuts", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.md).semantics { heading() })

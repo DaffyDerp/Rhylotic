@@ -118,6 +118,8 @@ import java.util.concurrent.TimeUnit
 
 /** Everything the notes list can ask for. Kept separate so screenshots and tests can render it without a database. */
 data class NotesListActions(
+    /** Ctrl+P, or Go to… in the menu: the quick switcher. */
+    val onQuickSwitch: () -> Unit = {},
     val onQuery: (String) -> Unit = {},
     val onOpenFolder: (String?) -> Unit = {},
     val onSort: (NoteSort) -> Unit = {},
@@ -177,6 +179,7 @@ fun NotesListScreen(
     banner: @Composable (notes: Int) -> Unit = {},
     /** Bumped from elsewhere (Ctrl+Shift+F in a note) to open search here. */
     searchRequest: Int = 0,
+    onQuickSwitch: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -205,6 +208,7 @@ fun NotesListScreen(
             onVoiceNote = onVoiceNote,
             onPhotoNote = onPhotoNote,
             onOpenSearchResult = onOpenSearchResult,
+            onQuickSwitch = onQuickSwitch,
             onPin = { vm.togglePin(it) },
             onDuplicate = { vm.duplicate(it) },
             onTrash = { note ->
@@ -347,6 +351,7 @@ fun NotesListContent(
                     androidx.compose.ui.input.key.Key.N -> { actions.onCreateNote(); true }
                     androidx.compose.ui.input.key.Key.F -> { searchOpen = true; true }
                     androidx.compose.ui.input.key.Key.Slash -> { shortcutsOpen = true; true }
+                    androidx.compose.ui.input.key.Key.P -> { actions.onQuickSwitch(); true }
                     else -> false
                 }
             },
@@ -407,6 +412,7 @@ fun NotesListContent(
                         trashCount = trashCount,
                         onTags = { tagSheet = true },
                         onTrash = actions.onOpenTrash,
+                        onGoTo = actions.onQuickSwitch,
                     )
                 },
                 scrollBehavior = scroll,
@@ -524,12 +530,19 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(RhyIcons.More, contentDescription = "More") }
         RhyDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Go to a note…") },
+                leadingIcon = { Icon(RhyIcons.Forward, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+                trailingIcon = { Text("Ctrl P", style = Rhy.type.meta, color = p.inkSoft) },
+                onClick = { open = false; onGoTo() },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
             if (showTags) DropdownMenuItem(
                 text = { Text("Filter by tag…") },
                 leadingIcon = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },

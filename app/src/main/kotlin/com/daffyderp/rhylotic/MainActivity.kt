@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.fillMaxSize
 import android.graphics.Color as AndroidColor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -288,6 +289,19 @@ private fun RhyloticNavHost() {
     androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalSharedTransitionScope provides this) {
     // Ctrl+Shift+F in a note opens search in the list (beside it on wide screens, back to it on phones).
     var searchRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Ctrl+P anywhere: the quick switcher, drawn over the page in this window.
+    var switcherOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var switcherNotes by androidx.compose.runtime.remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    val switcherApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
+    androidx.compose.runtime.LaunchedEffect(switcherOpen) { if (switcherOpen) switcherNotes = switcherApp.data.notes.titlesByRecent() }
+    /** A note to open beside the list on wide screens (the Notes destination opens it). */
+    var openRequest by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    val wideNow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+    fun openFromSwitcher(id: String) {
+        if (wideNow) { nav.goPlace(Place.Notes); openRequest = id } else nav.navigate(Routes.editor(id))
+    }
+    val switcherScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     NavHost(
         navController = nav,
         startDestination = Routes.NOTES,
@@ -307,6 +321,7 @@ private fun RhyloticNavHost() {
                 if (wide) { open = id; openNew = isNew; openCursor = cursor; openFind = find }
                 else nav.navigate(Routes.editor(id, isNew = isNew, cursor = cursor, find = find))
             }
+            androidx.compose.runtime.LaunchedEffect(openRequest) { openRequest?.let { show(it); openRequest = null } }
             androidx.activity.compose.BackHandler(enabled = wide && open != null) { open = null }
             val panes: PaneStores = androidx.lifecycle.viewmodel.compose.viewModel()
             // After a pane closes or switches note (and that editor has saved on leaving), let its state go.
@@ -331,6 +346,7 @@ private fun RhyloticNavHost() {
                     onPhotoNote = { nav.navigate(Routes.capture("PHOTO")) },
                     onOpenSearchResult = { id, word -> show(id, find = word) },
                     searchRequest = searchRequest,
+                    onQuickSwitch = { switcherOpen = true },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
                         com.daffyderp.rhylotic.feature.backup.BackupNudge(app.backupManager, n, onOpenSettings = { nav.goPlace(Place.Settings) })
@@ -348,6 +364,7 @@ private fun RhyloticNavHost() {
                             onBack = { open = null },
                             onOpenNote = { show(it) },
                             onSearchAll = { searchRequest++ },
+                            onQuickSwitch = { switcherOpen = true },
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
                             onCreateNote = { show(it, isNew = true) },
                         )
@@ -406,6 +423,7 @@ private fun RhyloticNavHost() {
                 find = entry.arguments?.getString("find"),
                 onBack = { nav.popBackStack() },
                 onSearchAll = { searchRequest++; nav.popBackStack(Routes.NOTES, inclusive = false) },
+                onQuickSwitch = { switcherOpen = true },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onShowInWeb = { nav.navigate(Routes.web(id)) },
                 onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
@@ -431,6 +449,27 @@ private fun RhyloticNavHost() {
                 )
             }
         }
+    }
+    if (switcherOpen) {
+        val commands = listOf(
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Quill, "Ctrl N") {
+                switcherScope.launch { val id = switcherApp.data.notes.createNote(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openFromSwitcher(id) } }
+            },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Search every note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Search, "Ctrl Shift F") { nav.goPlace(Place.Notes); searchRequest++ },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Quick capture", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Scan) { nav.navigate(Routes.capture("TYPE")) },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Tasks", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Tasks) { nav.goPlace(Place.Tasks) },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Web", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Web) { nav.goPlace(Place.Web) },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Settings", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Settings) { nav.goPlace(Place.Settings) },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Trash", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Delete) { nav.navigate(Routes.TRASH) },
+        )
+        androidx.activity.compose.BackHandler { switcherOpen = false }
+        com.daffyderp.rhylotic.feature.notes.QuickSwitcher(
+            notes = switcherNotes, commands = commands,
+            onOpenNote = ::openFromSwitcher,
+            onCreateNote = { title -> switcherScope.launch { val id = switcherApp.data.notes.createNote(title = title); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openFromSwitcher(id) } } },
+            onDismiss = { switcherOpen = false },
+        )
+    }
     }
     }
     }

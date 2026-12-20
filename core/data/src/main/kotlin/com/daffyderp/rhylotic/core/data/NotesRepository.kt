@@ -92,6 +92,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
     /** The Web: linked notes and their links, at most [maxNodes] of the most-linked notes. */
     suspend fun webGraph(maxNodes: Int = WEB_MAX_NODES): WebGraph = WebGraphBuilder.build(db, maxNodes)
 
+    /** Every live note as (id, title), most recently edited first: what the quick switcher searches. */
+    suspend fun titlesByRecent(): List<Pair<String, String>> = notes.titlesByRecent().map { it.id to it.title }
+
     /** Note titles for `[[` autocomplete: ones starting with [text] first, then ones containing it, newest first. */
     suspend fun titlesMatching(text: String, excludeId: String = "", limit: Int = 6): List<String> {
         val escaped = text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

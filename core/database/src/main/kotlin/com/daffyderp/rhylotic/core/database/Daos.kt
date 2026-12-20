@@ -64,6 +64,10 @@ interface NoteDao {
     @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitles(): List<IdTitle>
 
+    /** For the quick switcher: every live note's title, most recently edited first. */
+    @Query("SELECT id, title FROM notes WHERE trashedAt IS NULL ORDER BY updatedAt DESC")
+    suspend fun titlesByRecent(): List<IdTitle>
+
     /** For the Web: each live note's title and folder (the folder colours and clusters it). */
     @Query("SELECT id, title, folderId FROM notes WHERE trashedAt IS NULL")
     suspend fun allTitlesWithFolder(): List<IdTitleFolder>
