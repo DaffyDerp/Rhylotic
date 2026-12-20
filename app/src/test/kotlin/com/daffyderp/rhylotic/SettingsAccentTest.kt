@@ -109,13 +109,14 @@ class SettingsAccentTest {
                 val l = r.single()
                 assertTrue("$label: “${l.layoutInput.text}” is in the accent", l.layoutInput.style.color != p.accent)
             }
-            // The switch is on, and its track is gilt, not the accent.
+            // The switch is on, and its track is ink, not the accent.
             val sw = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch), useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue("$label: a switch", sw.isNotEmpty())
         }
     }
 
-    @Test fun theSwitchTrackIsGiltInEveryTheme() {
+    /** The on track is ink (switchOnColor), never the accent nor near it: no amber in Lamplight's Settings. */
+    @Test fun theSwitchTrackIsInkNotTheAccentInEveryTheme() {
         var theme by androidx.compose.runtime.mutableStateOf(ThemeChoice.LIGHT)
         compose.setContent {
             RhyloticTheme(theme = theme) {
@@ -128,10 +129,11 @@ class SettingsAccentTest {
             theme = choice
             compose.waitForIdle()
             val px = pixels("switch")
-            val gilt = px.count { near(it, p.gilt) }
+            val track = px.count { near(it, com.daffyderp.rhylotic.core.designsystem.switchOnColor(p)) }
             val accent = px.count { near(it, p.accent, 10) }
-            assertTrue("${p.name}: gilt track pixels $gilt", gilt > 200)
+            assertTrue("${p.name}: ink track pixels $track", track > 200)
             assertEquals("${p.name}: accent pixels in the switch", 0, accent)
+            assertEquals("${p.name}: amber pixels in the switch", 0, px.count { amberLike(it, p) })
         }
     }
 

@@ -181,16 +181,31 @@ class DropCapGeometryTest {
             g as RaisedInitialGeometry
             val bodyPx = with(d) { body.fontSize.toPx() }
             assertTrue("$label: initial at ${g.fontSizePx / bodyPx}x the body", g.fontSizePx / bodyPx in 2f..2.4f)
-            assertEquals(label, if (text.text.startsWith("\u201C")) "\u201CH" else "H", g.initial)
+            val quoted = text.text.startsWith("\u201C")
+            assertEquals(label, if (quoted) "\u201CH" else "H", g.initial)
+            assertEquals(label, "H", g.letter)
             // Measured here: the rest laid out as given, its line 1 baseline against the initial's as drawn.
             val m = TextMeasurer(resolver, d, LayoutDirection.Ltr, 0)
             val rest = m.measure(g.rest, g.restStyle, constraints = Constraints(maxWidth = width(d, screen)))
             val line1 = g.restY + rest.firstBaseline
             val initialBaseline = g.origin.y + g.layout.firstBaseline
             assertTrue("$label: initial baseline $initialBaseline vs line 1 $line1", abs(initialBaseline - line1) <= 1f)
-            // Its ink: on the text edge, rising above line 1 (taller than a body capital) but inside the paragraph's top.
-            val ink = ink(capFamily, g.initial, g.fontSizePx)
-            assertTrue("$label: ink left ${g.origin.x + ink.left}", abs(g.origin.x + ink.left) <= 1f)
+            // Its ink: on the text edge (the quote's, where a phone's 8dp can't take it hanging, else the
+            // letter's), rising above line 1 (taller than a body capital) but inside the paragraph's top.
+            val ink = ink(capFamily, g.letter, g.fontSizePx)
+            if (quoted) {
+                assertEquals(label, QuoteSetting.INLINE, g.quote)
+                val q = ink(capFamily, "\u201C", g.quoteFontSizePx)
+                val quoteLeft = g.openerOrigin.x + q.left
+                val quoteRight = g.openerOrigin.x + q.right
+                assertTrue("$label: quote ink left $quoteLeft", abs(quoteLeft) <= 1f)
+                assertEquals("$label: quote at the initial's size", g.fontSizePx, g.quoteFontSizePx, 0.5f)
+                assertTrue("$label: ink gap ${g.origin.x + ink.left - quoteRight}px", g.origin.x + ink.left - quoteRight >= MIN_OPENER_GAP_DP * d.density - 0.5f)
+                val quoteTop = g.openerOrigin.y + g.openerLayout!!.firstBaseline + q.top
+                assertTrue("$label: quote top $quoteTop vs cap top ${initialBaseline - capHeight(capFamily, g.fontSizePx)}", abs(quoteTop - (initialBaseline - capHeight(capFamily, g.fontSizePx))) <= 1f)
+            } else {
+                assertTrue("$label: ink left ${g.origin.x + ink.left}", abs(g.origin.x + ink.left) <= 1f)
+            }
             val inkTop = initialBaseline + ink.top
             assertTrue("$label: ink top $inkTop", inkTop >= -1f)
             assertTrue("$label: rises above line 1's capitals", initialBaseline - inkTop > 1.8f * capHeight(body.fontFamily!!, bodyPx))
@@ -232,115 +247,145 @@ class DropCapGeometryTest {
         assertNull(paragraphOpening(short, body, dropCapFamily(body.fontFamily), width(d2, 360), d2, resolver))
     }
 
-    @Test fun anOpeningQuoteGoesWithTheLetterAndHangsIntoTheMargin() {
+    /** The quote as drawn, measured here: its size, ink edges and top; the letter's ink left. */
+    private data class Drawn(val px: Float, val left: Float, val right: Float, val top: Float, val letterLeft: Float)
+
+    private fun drawn(g: DropCapGeometry, capFamily: androidx.compose.ui.text.font.FontFamily, d: Density): Drawn {
+        val letterInk = ink(capFamily, g.letter, g.capFontSizePx)
+        val px = g.openerLayout!!.layoutInput.style.fontSize.value * d.density
+        val q = ink(capFamily, g.opener, px)
+        return Drawn(px, g.openerOrigin.x + q.left, g.openerOrigin.x + q.right, g.openerOrigin.y + g.openerLayout!!.firstBaseline + q.top, g.capOrigin.x + letterInk.left)
+    }
+
+    /**
+     * The review's case: at body size the hanging quote was a speck off the corner of a 100px cap, and
+     * in Plex Mono it touched the M's stem. Now: never under 0.38 of the cap, top-aligned with it, 2dp
+     * or more of clear space between the inks; hanging only where the margin can take it that large,
+     * else inline at the text edge with the letter after it.
+     */
+    @Test fun anOpeningQuoteIsSizedToTheCapAndNeverTouchesTheLetter() {
         var checked = 0
-        for (screen in listOf(360, 411)) for (scale in listOf(1f, 1.3f, 2f)) for (font in FontChoice.entries) {
+        for (screen in listOf(360, 411)) for (scale in listOf(1f, 1.3f, 2f)) for (font in FontChoice.entries) for (letter in listOf("H", "M")) {
             val d = density(scale)
             val body = reading(font)
             val capFamily = dropCapFamily(body.fontFamily)
-            val quoted = AnnotatedString("\u201C" + paragraph.text)
+            val text = AnnotatedString("\u201C" + letter + paragraph.text.drop(1))
             val room = hangRoom(d)
-            val g = dropCapGeometry(quoted, body, capFamily, width(d, screen), d, resolver, hangRoomPx = room) ?: continue
+            val g = dropCapGeometry(text, body, capFamily, width(d, screen), d, resolver, hangRoomPx = room) ?: continue
             checked++
-            val label = "$font at $scale on ${screen}dp"
+            val label = "$font at $scale on ${screen}dp, $letter"
             assertEquals("\u201C", g.opener)
-            assertEquals("H", g.letter)
+            assertEquals(letter, g.letter)
             assertTrue(g.side.text.startsWith("ollyhocks"))
-            // At normal size every font's quote hangs; at 1.3 Plex Mono's wide quote (0.42em) outgrows a
-            // phone's 8dp even at body size and is set inline (checked in aMarginTooNarrow…).
-            if (scale == 1f) assertEquals(label, QuoteSetting.HANGING, g.quote)
-            if (g.quote == QuoteSetting.INLINE) { println("$label: quote inline"); continue }
-
-            // Measured as drawn: the letter's ink from its layout origin, the quote's from its own.
-            val letterInk = ink(capFamily, "H", g.capFontSizePx)
-            val letterLeft = g.capOrigin.x + letterInk.left
-            val openerPx = g.openerLayout!!.layoutInput.style.fontSize.value * d.density
-            val q = ink(capFamily, "\u201C", openerPx)
-            val quoteLeft = g.openerOrigin.x + q.left
-            val quoteRight = g.openerOrigin.x + q.right
-            val quoteTop = g.openerOrigin.y + g.openerLayout!!.firstBaseline + q.top
-            println("$label: quote ${openerPx}px ink ${quoteLeft}..$quoteRight, letter ink from $letterLeft, room $room")
-            // The letter never steps in: its ink is on the text edge. The quote hangs left of it,
-            // within the margin, at least 12dp off the screen's edge (the gutter is 20dp).
-            assertTrue("$label: letter ink left $letterLeft", abs(letterLeft) <= 1f)
-            assertTrue("$label: quote left $quoteLeft vs room $room", quoteLeft >= -room - 1f)
-            assertTrue("$label: quote ${quoteLeft + 20f * d.density}px from the edge", quoteLeft + 20f * d.density >= MIN_EDGE_CLEARANCE_DP * d.density - 1f)
-            assertTrue("$label: quote right $quoteRight", quoteRight < letterLeft)
-            // Shrunk to fit, but never below body size nor above its full size.
-            val bodyPx = with(d) { body.fontSize.toPx() }
-            assertTrue("$label: quote ${openerPx}px vs body ${bodyPx}px", openerPx >= bodyPx - 0.5f)
-            assertTrue("$label: quote at ${openerPx / g.capFontSizePx} of the cap", openerPx / g.capFontSizePx <= OPENER_SCALE + 0.005f)
-            assertTrue("$label: quote top $quoteTop vs cap top ${g.capTop}", abs(quoteTop - g.capTop) <= 1f)
-            // And the column beside the cap is where it would be without the quote.
-            val plain = dropCapGeometry(paragraph, body, capFamily, width(d, screen), d, resolver, hangRoomPx = room)!!
-            assertEquals(label, plain.sideX, g.sideX)
+            val q = drawn(g, capFamily, d)
+            println("$label: ${g.quote} quote ${q.px}px (${q.px / g.capFontSizePx} of the cap) ink ${q.left}..${q.right}, letter from ${q.letterLeft}, room $room")
+            // A real size beside the cap, top-aligned with it, and clear of the letter by 2dp.
+            assertTrue("$label: quote at ${q.px / g.capFontSizePx} of the cap", q.px / g.capFontSizePx in MIN_HANG_SCALE - 0.005f..OPENER_SCALE + 0.005f)
+            assertTrue("$label: quote top ${q.top} vs cap top ${g.capTop}", abs(q.top - g.capTop) <= 1f)
+            assertTrue("$label: ink gap ${q.letterLeft - q.right}px", q.letterLeft - q.right >= MIN_OPENER_GAP_DP * d.density - 0.5f)
+            // A phone's 8dp of hang room can't hold a quote of 0.38 of a cap this size: it stands inline.
+            assertEquals(label, QuoteSetting.INLINE, g.quote)
+            assertTrue("$label: quote ink left ${q.left}", abs(q.left) <= 1f)
+            // The column beside the cap starts its gap after the letter, which follows the quote.
+            assertTrue(label, g.sideInkLeft > g.capInkRight)
         }
-        assertTrue("quoted caps checked: $checked", checked >= 2 * FontChoice.entries.size)
+        assertTrue("quoted caps checked: $checked", checked >= 2 * 2 * FontChoice.entries.size)
     }
 
-    /** With room to spare (a tablet's 32dp gutter) the quote is set at its full size. */
-    @Test fun aWideMarginTakesTheQuoteAtFullSize() {
+    /** With room in the margin (a 56dp margin) the quote hangs at its full size and the letter keeps the text edge. */
+    @Test fun aWideMarginHangsTheQuoteAtFullSize() {
+        val d = density(1f)
+        val room = hangRoomPx(56f * d.density, d.density)
+        for (font in FontChoice.entries) {
+            val body = reading(font)
+            val capFamily = dropCapFamily(body.fontFamily)
+            val g = dropCapGeometry(AnnotatedString("\u201C" + paragraph.text), body, capFamily, width(d), d, resolver, hangRoomPx = room)!!
+            val q = drawn(g, capFamily, d)
+            val label = "$font: quote ${q.px / g.capFontSizePx} of the cap, ink ${q.left}..${q.right}, letter from ${q.letterLeft}"
+            println(label)
+            assertEquals(label, QuoteSetting.HANGING, g.quote)
+            assertEquals(label, OPENER_SCALE, q.px / g.capFontSizePx, 0.005f)
+            assertTrue(label, abs(q.letterLeft) <= 1f)
+            assertTrue(label, q.left >= -room - 1f)
+            assertTrue(label, q.letterLeft - q.right >= MIN_OPENER_GAP_DP * d.density - 0.5f)
+            assertTrue(label, abs(q.top - g.capTop) <= 1f)
+            // The column beside the cap is where it would be without the quote.
+            assertEquals(label, dropCapGeometry(paragraph, body, capFamily, width(d), d, resolver, hangRoomPx = room)!!.sideX, g.sideX)
+        }
+    }
+
+    /** A margin that holds the quote at 0.38 of the cap hangs it there; one pixel less and it stands inline at full size. */
+    @Test fun belowTheSmallestHangingSizeTheQuoteGoesInline() {
         val d = density(1f)
         for (font in FontChoice.entries) {
             val body = reading(font)
-            val g = dropCapGeometry(AnnotatedString("\u201C" + paragraph.text), body, dropCapFamily(body.fontFamily), width(d), d, resolver, hangRoomPx = hangRoomPx(32f * d.density, d.density))!!
-            val room = hangRoomPx(32f * d.density, d.density)
-            val q = ink(dropCapFamily(body.fontFamily), "\u201C", g.quoteFontSizePx)
-            // Full size, or (Plex Mono's wide quote) as large as fills the room, well above body size.
-            val full = abs(g.quoteFontSizePx / g.capFontSizePx - OPENER_SCALE) <= 0.005f
-            val fills = abs(q.width() + OPENER_GAP_EM * g.quoteFontSizePx - room) <= 1f
-            assertTrue("$font: quote at ${g.quoteFontSizePx / g.capFontSizePx} of the cap", full || (fills && g.quoteFontSizePx / g.capFontSizePx >= 0.38f))
-            assertEquals("$font", QuoteSetting.HANGING, g.quote)
-            assertTrue("$font", abs(g.letterInkLeft) <= 0.01f)
+            val capFamily = dropCapFamily(body.fontFamily)
+            val text = AnnotatedString("\u201C" + paragraph.text)
+            val capPx = dropCapGeometry(paragraph, body, capFamily, width(d), d, resolver)!!.capFontSizePx
+            val smallest = MIN_HANG_SCALE * capPx
+            val need = ink(capFamily, "\u201C", smallest).width() + quoteGap(smallest, MIN_OPENER_GAP_DP * d.density)
+            val hung = dropCapGeometry(text, body, capFamily, width(d), d, resolver, hangRoomPx = need + 0.5f)!!
+            assertEquals("$font with ${need + 0.5f}px", QuoteSetting.HANGING, hung.quote)
+            assertTrue("$font: ${hung.quoteFontSizePx / capPx}", hung.quoteFontSizePx / capPx >= MIN_HANG_SCALE - 0.005f)
+            val inline = dropCapGeometry(text, body, capFamily, width(d), d, resolver, hangRoomPx = need - 1.5f)!!
+            assertEquals("$font with ${need - 1.5f}px", QuoteSetting.INLINE, inline.quote)
+            assertEquals("$font", OPENER_SCALE, inline.quoteFontSizePx / inline.capFontSizePx, 0.005f)
+            val q = drawn(inline, capFamily, d)
+            assertTrue("$font: quote ink left ${q.left}", abs(q.left) <= 1f)
+            assertTrue("$font: letter after the quote", q.letterLeft - q.right >= MIN_OPENER_GAP_DP * d.density - 0.5f)
         }
     }
 
-    /** Body size with its gap won't fit, but body size alone will: it closes up to the letter, its left on the 12dp line. */
-    @Test fun aTightMarginClosesTheBodySizeQuoteUpToTheLetter() {
-        val d = density(1f)
-        val body = reading(FontChoice.SERIF)
-        val capFamily = dropCapFamily(body.fontFamily)
-        val bodyPx = with(d) { body.fontSize.toPx() }
-        val quoteInk = ink(capFamily, "\u201C", bodyPx).width()
-        val room = quoteInk + 1f * d.density // ink plus 1dp: less than the 0.08em gap a body quote wants
-        assertTrue(room < quoteInk + OPENER_GAP_EM * bodyPx)
-        val g = dropCapGeometry(AnnotatedString("\u201C" + paragraph.text), body, capFamily, width(d), d, resolver, hangRoomPx = room)!!
-        assertEquals(QuoteSetting.HANGING, g.quote)
-        assertEquals(bodyPx, g.quoteFontSizePx, 0.5f)
-        val q = ink(capFamily, "\u201C", g.quoteFontSizePx)
-        assertTrue("quote left ${g.openerOrigin.x + q.left} vs -$room", abs(g.openerOrigin.x + q.left + room) <= 1f)
-        assertTrue(abs(g.letterInkLeft) <= 0.01f)
-        assertTrue(g.openerOrigin.x + q.right < g.capOrigin.x + ink(capFamily, "H", g.capFontSizePx).left)
-    }
-
-    /** A margin narrower than a body-size quote (no real gutter is): the quote is set inline at body size, at the text edge. */
-    @Test fun aMarginTooNarrowForEvenABodySizeQuoteSetsItInline() {
-        val d = density(1f)
-        val body = reading(FontChoice.SERIF)
-        val capFamily = dropCapFamily(body.fontFamily)
-        val g = dropCapGeometry(AnnotatedString("\u201C" + paragraph.text), body, capFamily, width(d), d, resolver, hangRoomPx = 3f * d.density)!!
-        assertEquals(QuoteSetting.INLINE, g.quote)
-        val bodyPx = with(d) { body.fontSize.toPx() }
-        assertEquals(bodyPx, g.quoteFontSizePx, 0.5f)
-        val q = ink(capFamily, "\u201C", g.quoteFontSizePx)
-        assertTrue("quote left ${g.openerOrigin.x + q.left}", abs(g.openerOrigin.x + q.left) <= 1f)
-        val letterLeft = g.capOrigin.x + ink(capFamily, "H", g.capFontSizePx).left
-        assertTrue("letter after the quote: $letterLeft", letterLeft > g.openerOrigin.x + q.right)
-        // Top-aligned with the cap, on line 1.
-        assertTrue(abs(g.openerOrigin.y + g.openerLayout!!.firstBaseline + q.top - g.capTop) <= 1f)
-    }
-
-    @Test fun quoteFitShrinksToBodySizeThenClosesUpThenGoesInline() {
-        // A quote 0.3em wide, a 26px body, a 60px full size, 12px of room, 1.5px least gap.
-        val roomy = quoteFit(0.3f, 100f, 26f, 60f, 1.5f)
+    @Test fun quoteFitHangsShrinksToItsSmallestThenGoesInlineAtFullSize() {
+        // A quote 0.3em wide, 60px at full size, 54px at its smallest hanging, a 4px least gap.
+        val roomy = quoteFit(0.3f, 100f, 60f, 54f, 4f)
         assertEquals(QuoteFit(60f, OPENER_GAP_EM * 60f, QuoteSetting.HANGING), roomy)
-        val shrunk = quoteFit(0.3f, 12f, 26f, 60f, 1.5f)
+        val shrunk = quoteFit(0.3f, 21f, 60f, 54f, 4f)
         assertEquals(QuoteSetting.HANGING, shrunk.setting)
-        assertEquals(12f / (0.3f + OPENER_GAP_EM), shrunk.px, 0.01f)
-        assertEquals(12f, 0.3f * shrunk.px + shrunk.gap, 0.01f)
-        val closed = quoteFit(0.3f, 9.5f, 26f, 60f, 1.5f)
-        assertEquals(QuoteSetting.HANGING, closed.setting); assertEquals(26f, closed.px, 0.001f); assertEquals(9.5f - 0.3f * 26f, closed.gap, 0.001f)
-        assertEquals(QuoteSetting.INLINE, quoteFit(0.3f, 8f, 26f, 60f, 1.5f).setting)
+        assertEquals(21f / (0.3f + OPENER_GAP_EM), shrunk.px, 0.01f)
+        assertEquals(21f, 0.3f * shrunk.px + shrunk.gap, 0.01f)
+        // Too small to hang: inline at full size, still 4px clear of the letter (or 0.08em, if more).
+        assertEquals(QuoteFit(60f, OPENER_GAP_EM * 60f, QuoteSetting.INLINE), quoteFit(0.3f, 20f, 60f, 54f, 4f))
+        assertEquals(QuoteFit(20f, 4f, QuoteSetting.INLINE), quoteFit(0.3f, 7f, 20f, 18f, 4f))
+        // A small quote whose em gap is under the least gap: the least gap is kept, hanging or inline.
+        val small = quoteFit(0.3f, 12f, 20f, 18f, 4f)
+        assertEquals(QuoteSetting.HANGING, small.setting); assertEquals(4f, small.gap, 0.001f); assertTrue(0.3f * small.px + small.gap <= 12.001f)
+    }
+
+    /** A raised initial's quote hangs into a margin that can take it at the initial's size; the letter keeps the text edge. */
+    @Test fun aRaisedInitialsQuoteHangsWhereTheMarginTakesIt() {
+        val d = density(2f)
+        for (font in FontChoice.entries) {
+            val body = reading(font)
+            val capFamily = dropCapFamily(body.fontFamily)
+            val text = AnnotatedString("\u201C" + paragraph.text)
+            val bodyPx = with(d) { body.fontSize.toPx() }
+            val px = RAISED_SCALE * bodyPx
+            val room = ink(capFamily, "\u201C", px).width() + quoteGap(px, MIN_OPENER_GAP_DP * d.density) + 1f
+            val g = raisedInitialGeometry(text, body, capFamily, width(d, 360), d, resolver, hangRoomPx = room)!!
+            val label = "$font"
+            assertEquals(label, QuoteSetting.HANGING, g.quote)
+            assertEquals(label, px, g.quoteFontSizePx, 0.5f)
+            val letter = ink(capFamily, "H", g.fontSizePx)
+            val q = ink(capFamily, "\u201C", g.quoteFontSizePx)
+            val letterLeft = g.origin.x + letter.left
+            val quoteLeft = g.openerOrigin.x + q.left
+            val quoteRight = g.openerOrigin.x + q.right
+            println("$label: hanging quote ink $quoteLeft..$quoteRight, letter from $letterLeft, room $room")
+            assertTrue("$label: letter ink left $letterLeft", abs(letterLeft) <= 1f)
+            assertTrue("$label: quote left $quoteLeft vs room $room", quoteLeft >= -room - 1f)
+            assertTrue("$label: ink gap ${letterLeft - quoteRight}", letterLeft - quoteRight >= MIN_OPENER_GAP_DP * d.density - 0.5f)
+            val baseline = g.origin.y + g.layout.firstBaseline
+            val quoteTop = g.openerOrigin.y + g.openerLayout!!.firstBaseline + q.top
+            assertTrue("$label: quote top $quoteTop", abs(quoteTop - (baseline - capHeight(capFamily, g.fontSizePx))) <= 1f)
+            // Line 1 still starts after the letter.
+            val rest = TextMeasurer(resolver, d, LayoutDirection.Ltr, 0).measure(g.rest, g.restStyle, constraints = Constraints(maxWidth = width(d, 360)))
+            assertTrue(label, rest.getBoundingBox(0).left + 0.5f >= g.origin.x + letter.right)
+            // One pixel less: inline at the initial's size, its ink on the text edge, the letter after it.
+            val inline = raisedInitialGeometry(text, body, capFamily, width(d, 360), d, resolver, hangRoomPx = room - 2f - (px - px * MIN_HANG_SCALE / OPENER_SCALE))!!
+            assertEquals(label, QuoteSetting.INLINE, inline.quote)
+            assertTrue(label, abs(inline.openerOrigin.x + ink(capFamily, "\u201C", inline.quoteFontSizePx).left) <= 1f)
+        }
     }
 
     @Test fun aParagraphNotOpeningWithALetterIsSetPlainly() {

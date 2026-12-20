@@ -125,7 +125,7 @@ pill, Save, Add) **or the current selection** (a selected chip's wash, today in 
 selected theme). Everything else speaks in ink:
 - Secondary actions (Restore, Empty trash, Clear, Move to today, Scan text, Change, a dialog's Cancel)
   are `ink`; destructive ones are `danger`. Status lines ("Saved …") are `inkSoft`; a Settings card's
-  action icons are `ink`. Switches that are on are `gilt`, not the accent. `RhyTextButton` is accent by default, so secondary uses pass
+  action icons are `ink`. Switches that are on are `ink`, not the accent (nor near it: gilt sat too close to Lamplight's amber). `RhyTextButton` is accent by default, so secondary uses pass
   `contentColor = ink`; in a dialog's dismiss slot it is ink by itself.
 - Metadata is `inkSoft`: dates are `inkSoft` small caps (`Rhy.type.meta`), `danger` only when overdue.
   Priority flags: high `danger`, medium `inkSoft`, low `inkFaint`. Activity icons and calendar dots
@@ -235,10 +235,11 @@ All live in `core:designsystem` and are the only versions used.
   buttons right-aligned, destructive action in `danger`.
 - **Checkbox:** a rounded square drawn in ink; ticking draws an **ink tick** stroke (path trim
   0 → 1 over a spring) with a tiny blot at the end, plus a light haptic.
-- **Switch:** a brass-and-ivory toggle: track `sunken`, thumb `raised` with shadow; on, the track
-  fills with `gilt` (the brass) from the thumb outward: a setting, not the screen's primary action, so
-  never the accent. Gilt reaches 3:1 against the off track and the card in every theme; on the dark
-  themes the thumb turns to the page's dark when on, so it stands out from the pale brass.
+- **Switch:** an ink-and-ivory toggle: track `sunken`, thumb `raised` with shadow; on, the track
+  fills with `ink` from the thumb outward: a setting, not the screen's primary action, so never the
+  accent, and far from it in every theme (RGB distance 80 or more; Lamplight's gilt was 39 from its
+  amber). Ink reaches 3:1 against the off track and the card in every theme; on the dark themes the
+  thumb turns to the page's dark when on, so it stands out from the pale ink track.
 - **Text fields:** no outlined boxes. A `sunken` well with 12 dp radius; label above in small caps;
   placeholder in `inkSoft` italics; focused: the well brightens and a 2 dp accent underline grows
   from the centre.
