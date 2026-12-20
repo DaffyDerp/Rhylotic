@@ -52,6 +52,28 @@ class ManuscriptsRepositoryTest : RepoTestBase() {
         assertEquals(listOf(two, one, three), m.state(book).first()!!.planned.chapters.map { it.id })
     }
 
+    @Test fun aSceneMovesIntoAnotherChapterFolder() = runBlocking {
+        val book = repo.createFolder("Book", null)
+        m.make(book)
+        val one = m.newChapter(book, "One")
+        val two = m.newChapter(book, "Two")
+        val a = repo.createNote(folderId = one, title = "A", body = "a a", now = 10)
+        val b = repo.createNote(folderId = one, title = "B", body = "b", now = 20)
+        val c = repo.createNote(folderId = two, title = "C", body = "c", now = 30)
+        m.moveSceneTo(book, one, a, two, 1)
+        assertEquals("the note is in the other chapter's folder now", two, repo.getNote(a)!!.folderId)
+        val s = m.state(book).first()!!
+        assertEquals(listOf(b), s.planned.chapters.first { it.id == one }.scenes.map { it.id })
+        assertEquals(listOf(c, a), s.planned.chapters.first { it.id == two }.scenes.map { it.id })
+        assertEquals(mapOf(one to listOf(b), two to listOf(c, a)), m.plan(book)!!.scenes)
+        assertEquals("words follow the scene", 3, s.planned.chapters.first { it.id == two }.words)
+        // To the front of its old chapter again, and a move within a chapter keeps its folder.
+        m.moveSceneTo(book, two, a, one, 0)
+        m.moveSceneTo(book, one, b, one, 0)
+        assertEquals(one, repo.getNote(a)!!.folderId)
+        assertEquals(listOf(b, a), m.state(book).first()!!.planned.chapters.first { it.id == one }.scenes.map { it.id })
+    }
+
     @Test fun researchIsKeptOutOfTheDraft() = runBlocking {
         val book = repo.createFolder("Book", null)
         m.make(book)

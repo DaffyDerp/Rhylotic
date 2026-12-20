@@ -17,6 +17,48 @@ data class Manuscript(val title: String, val author: String, val chapters: List<
 data class ManuscriptChapter(val title: String, val scenes: List<ManuscriptScene>)
 data class ManuscriptScene(val title: String, val body: String)
 
+/**
+ * A picture as EPUB and Word carry it: the file's bytes, its type (PNG, JPEG or GIF, which every
+ * reader and Word open) and its size in pixels (Word sets the picture's height from it).
+ */
+class ExportImage(val bytes: ByteArray, val mime: String, val width: Int, val height: Int) {
+    val extension: String get() = when (mime) { "image/png" -> "png"; "image/gif" -> "gif"; else -> "jpeg" }
+
+    companion object {
+        /** PNG, JPEG or GIF bytes with their type and size read from the file's header; null for anything else. */
+        fun sniff(bytes: ByteArray): ExportImage? {
+            fun u(i: Int) = bytes[i].toInt() and 0xFF
+            fun be(i: Int) = (u(i) shl 8) or u(i + 1)
+            if (bytes.size >= 24 && u(0) == 0x89 && u(1) == 0x50 && u(2) == 0x4E && u(3) == 0x47) {
+                val w = (be(16) shl 16) or be(18); val h = (be(20) shl 16) or be(22)
+                return if (w > 0 && h > 0) ExportImage(bytes, "image/png", w, h) else null
+            }
+            if (bytes.size >= 10 && u(0) == 'G'.code && u(1) == 'I'.code && u(2) == 'F'.code) {
+                val w = u(6) or (u(7) shl 8); val h = u(8) or (u(9) shl 8)
+                return if (w > 0 && h > 0) ExportImage(bytes, "image/gif", w, h) else null
+            }
+            if (bytes.size >= 4 && u(0) == 0xFF && u(1) == 0xD8) {
+                var i = 2
+                while (i + 3 < bytes.size) {
+                    if (u(i) != 0xFF) { i++; continue }
+                    val m = u(i + 1)
+                    when {
+                        m == 0xFF -> i++ // fill byte
+                        m == 0xD8 || m == 0x01 || m in 0xD0..0xD7 -> i += 2 // no length
+                        m in 0xC0..0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC -> {
+                            if (i + 8 >= bytes.size) return null
+                            val h = be(i + 5); val w = be(i + 7)
+                            return if (w > 0 && h > 0) ExportImage(bytes, "image/jpeg", w, h) else null
+                        }
+                        else -> i += 2 + be(i + 2)
+                    }
+                }
+            }
+            return null
+        }
+    }
+}
+
 /** How a manuscript compiles. */
 data class CompileOptions(
     /** Scene titles printed as subheadings (a draft for editing) or left out (a reading copy). */
@@ -64,15 +106,18 @@ object ManuscriptExport {
 
     /**
      * An EPUB 3 book: `mimetype` first and stored (as readers require), the container, a package
-     * document, a navigation document and one XHTML page per chapter. Pictures are not carried yet
-     * (they show as their caption in brackets).
+     * document, a navigation document and one XHTML page per chapter. Pictures (`att:` images,
+     * read through [images]) go in `OEBPS/images/`, each once however often it is used, listed in
+     * the manifest and set as a figure with the caption as its alt text and under it; one that
+     * can't be read leaves its caption in brackets.
      */
-    fun epub(m: Manuscript, o: CompileOptions = CompileOptions(), id: String, modified: String): ByteArray {
+    fun epub(m: Manuscript, o: CompileOptions = CompileOptions(), id: String, modified: String, images: (String) -> ExportImage? = { null }): ByteArray {
         val files = linkedMapOf<String, String>()
+        val pictures = Pictures(images, "images/pic")
         files["META-INF/container.xml"] = """<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
         val pages = buildList {
             if (o.titlePage) add("title" to xhtml(m.title, titlePageHtml(m)))
-            m.chapters.forEachIndexed { i, c -> add("ch${i + 1}" to xhtml(c.title, chapterHtml(c, o))) }
+            m.chapters.forEachIndexed { i, c -> add("ch${i + 1}" to xhtml(c.title, chapterHtml(c, o, pictures::name))) }
         }
         pages.forEach { (name, body) -> files["OEBPS/$name.xhtml"] = body }
         files["OEBPS/book.css"] = BOOK_CSS
@@ -85,11 +130,29 @@ object ManuscriptExport {
             append("<meta property=\"dcterms:modified\">${x(modified)}</meta></metadata><manifest>")
             append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"css\" href=\"book.css\" media-type=\"text/css\"/>")
             pages.forEach { (name, _) -> append("<item id=\"$name\" href=\"$name.xhtml\" media-type=\"application/xhtml+xml\"/>") }
+            pictures.all.forEachIndexed { i, (href, img) -> append("<item id=\"pic${i + 1}\" href=\"$href\" media-type=\"${img.mime}\"/>") }
             append("</manifest><spine>")
             pages.forEach { (name, _) -> append("<itemref idref=\"$name\"/>") }
             append("</spine></package>")
         }
-        return zip(files, storedFirst = "mimetype" to "application/epub+zip")
+        return zip(files, pictures.all.associate { (href, img) -> "OEBPS/$href" to img.bytes }, storedFirst = "mimetype" to "application/epub+zip")
+    }
+
+    /** The pictures a book uses, each read once and named in order of first use ("images/pic1.png"). */
+    private class Pictures(private val read: (String) -> ExportImage?, private val prefix: String) {
+        private val byId = linkedMapOf<String, Pair<String, ExportImage>?>()
+        val all: List<Pair<String, ExportImage>> get() = byId.values.filterNotNull()
+
+        /** The picture's file name in the book, or null when it can't be read. */
+        fun name(id: String): String? {
+            if (id !in byId) byId[id] = runCatching { read(id) }.getOrNull()?.let { img -> "$prefix${all.size + 1}.${img.extension}" to img }
+            return byId[id]?.first
+        }
+
+        fun image(id: String): ExportImage? { name(id); return byId[id]?.second }
+
+        /** 1 for the first picture used, 2 for the next… (0 when [id] can't be read). */
+        fun number(id: String): Int { val n = name(id) ?: return 0; return all.indexOfFirst { it.first == n } + 1 }
     }
 
     private fun xhtml(title: String, body: String) =
@@ -100,9 +163,17 @@ object ManuscriptExport {
 
     // ---------- Word (.docx) ----------
 
-    /** A Word document: title page, chapters on new pages (Heading 1), scenes split by the break. */
-    fun docx(m: Manuscript, o: CompileOptions = CompileOptions()): ByteArray {
+    /**
+     * A Word document: title page, chapters on new pages (Heading 1), scenes split by the break.
+     * Pictures (`att:` images, read through [images]) go in `word/media`, each once, as inline
+     * drawings the width of the text block (or the share of it the image line asks for, `|60`),
+     * with the caption as their description and as an italic paragraph under them; one that can't
+     * be read leaves its caption in brackets.
+     */
+    fun docx(m: Manuscript, o: CompileOptions = CompileOptions(), images: (String) -> ExportImage? = { null }): ByteArray {
         val body = StringBuilder()
+        val pictures = Pictures(images, "media/image")
+        var drawings = 0
         if (o.titlePage) {
             body.append(para("Title", m.title))
             if (m.author.isNotBlank()) body.append(para("Subtitle", m.author))
@@ -114,20 +185,59 @@ object ManuscriptExport {
                 if (o.sceneTitles && scene.title.isNotBlank()) body.append(para("Heading2", scene.title))
                 var first = true
                 for (b in parseBlocks(withoutFrontMatter(scene.body))) {
-                    body.append(blockXml(b, first))
+                    val att = (b as? MdBlock.Image)?.target?.takeIf { it.startsWith("att:") }?.removePrefix("att:")
+                    val img = att?.let(pictures::image)
+                    if (img != null) {
+                        val (caption, width) = com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt((b as MdBlock.Image).alt)
+                        drawings++
+                        body.append(drawingXml(img, "rIdImg${pictures.number(att)}", drawings, caption, width))
+                        if (caption.isNotBlank()) body.append(para("Caption", run(caption, italic = true)))
+                    } else body.append(blockXml(b, first))
                     first = b is MdBlock.Heading || b is MdBlock.Rule
                 }
             }
         }
+        val media = pictures.all
+        val imageTypes = media.map { it.second }.distinctBy { it.extension }.joinToString("") { "<Default Extension=\"${it.extension}\" ContentType=\"${it.mime}\"/>" }
+        val imageRels = media.mapIndexed { i, (name, _) -> "<Relationship Id=\"rIdImg${i + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"$name\"/>" }.joinToString("")
         val files = linkedMapOf(
-            "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>""",
+            "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>$imageTypes<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>""",
             "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
-            "word/_rels/document.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
+            "word/_rels/document.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>$imageRels</Relationships>""",
             "word/styles.xml" to DOCX_STYLES,
-            "word/document.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>$body<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>""",
+            "word/document.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="$NS_R" xmlns:wp="$NS_WP" xmlns:a="$NS_A" xmlns:pic="$NS_PIC"><w:body>$body<w:sectPr><w:pgSz w:w="$PAGE_W" w:h="$PAGE_H"/><w:pgMar w:top="$MARGIN" w:right="$MARGIN" w:bottom="$MARGIN" w:left="$MARGIN" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>""",
         )
-        return zip(files)
+        return zip(files, media.associate { (name, img) -> "word/$name" to img.bytes })
     }
+
+    /**
+     * A picture as its own centred paragraph: an inline drawing as wide as the text block times
+     * [widthPercent] (full width without one), as tall as its proportions make it, but never
+     * taller than the text block.
+     */
+    private fun drawingXml(img: ExportImage, rel: String, n: Int, caption: String, widthPercent: Int?): String {
+        val textW = (PAGE_W - 2 * MARGIN).toLong() * EMU_PER_TWIP
+        val textH = (PAGE_H - 2 * MARGIN).toLong() * EMU_PER_TWIP
+        var cx = textW * (widthPercent ?: 100) / 100
+        var cy = cx * img.height / img.width
+        if (cy > textH) { cx = cx * textH / cy; cy = textH }
+        val d = x(caption)
+        return "<w:p><w:pPr><w:pStyle w:val=\"Figure\"/></w:pPr><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"$cx\" cy=\"$cy\"/>" +
+            "<wp:docPr id=\"$n\" name=\"Picture $n\" descr=\"$d\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>" +
+            "<a:graphic><a:graphicData uri=\"$NS_PIC\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"$n\" name=\"Picture $n\" descr=\"$d\"/><pic:cNvPicPr/></pic:nvPicPr>" +
+            "<pic:blipFill><a:blip r:embed=\"$rel\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
+            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$cx\" cy=\"$cy\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+    }
+
+    // A4 with inch margins, in twips; Word's drawings are measured in EMUs (635 to a twip).
+    private const val PAGE_W = 11906
+    private const val PAGE_H = 16838
+    private const val MARGIN = 1440
+    private const val EMU_PER_TWIP = 635L
+    private const val NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    private const val NS_WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+    private const val NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    private const val NS_PIC = "http://schemas.openxmlformats.org/drawingml/2006/picture"
 
     private fun blockXml(b: MdBlock, first: Boolean): String = when (b) {
         is MdBlock.Heading -> para(if (b.level <= 1) "Heading2" else "Heading3", runs(b.text))
@@ -139,7 +249,7 @@ object ManuscriptExport {
         is MdBlock.Table -> table(b.rows)
         is MdBlock.Footnotes -> para("Heading3", "Notes".let(::run)) + b.notes.joinToString("") { (n, _, t) -> para("FootnoteText", run("$n. ") + runs(t)) }
         is MdBlock.Embed -> para("BodyText", run("↳ " + b.title + (b.heading?.let { " › $it" } ?: ""), italic = true))
-        is MdBlock.Image -> para("Caption", run("[" + b.alt.ifBlank { "Picture" } + "]", italic = true))
+        is MdBlock.Image -> para("Caption", run("[" + com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt(b.alt).first.ifBlank { "Picture" } + "]", italic = true))
         MdBlock.Rule -> para("SceneBreak", run("⁂"))
     }
 
@@ -201,7 +311,7 @@ object ManuscriptExport {
 
     private fun x(s: String) = NoteHtml.escape(s).replace("'", "&apos;")
 
-    private fun zip(files: Map<String, String>, storedFirst: Pair<String, String>? = null): ByteArray {
+    private fun zip(files: Map<String, String>, binary: Map<String, ByteArray> = emptyMap(), storedFirst: Pair<String, String>? = null): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { z ->
             storedFirst?.let { (name, text) ->
@@ -210,6 +320,7 @@ object ManuscriptExport {
                 z.putNextEntry(e); z.write(data); z.closeEntry()
             }
             for ((name, text) in files) { z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray(Charsets.UTF_8)); z.closeEntry() }
+            for ((name, data) in binary) { z.putNextEntry(ZipEntry(name)); z.write(data); z.closeEntry() }
         }
         return bytes.toByteArray()
     }
@@ -230,6 +341,8 @@ blockquote{margin:1em 2em;font-style:italic}
 pre{font-family:'Courier New',monospace;font-size:10pt;white-space:pre-wrap}
 table{border-collapse:collapse;margin:1em 0}td,th{border-bottom:1px solid #999;padding:.2em .6em;text-align:left}
 sup.fn{font-size:.7em}mark{background:#fff3a0}ol.notes{font-size:10pt}hr.fn{width:30%;margin:2em 0 .5em 0}
+figure{margin:1.5em 0;text-align:center;page-break-inside:avoid}figure img{max-width:100%}
+figcaption{font-style:italic;font-size:10pt;margin-top:.4em}p.missing{font-style:italic;text-align:center;text-indent:0;margin:1em 0}
 """
 
     private val DOCX_STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">""" +
@@ -246,7 +359,8 @@ sup.fn{font-size:.7em}mark{background:#fff3a0}ol.notes{font-size:10pt}hr.fn{widt
         style("Quote", "Quote", "<w:ind w:left=\"720\" w:right=\"720\"/><w:spacing w:before=\"120\" w:after=\"120\"/>", "<w:i/>") +
         style("ListParagraph", "List Paragraph", "") +
         style("Code", "Code", "", "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/><w:sz w:val=\"20\"/>") +
-        style("Caption", "Caption", "<w:jc w:val=\"center\"/>", "<w:i/>") +
+        style("Caption", "Caption", "<w:jc w:val=\"center\"/><w:spacing w:after=\"240\"/>", "<w:i/>") +
+        style("Figure", "Figure", "<w:keepNext/><w:jc w:val=\"center\"/><w:spacing w:before=\"240\" w:after=\"120\"/>") +
         style("FootnoteText", "Footnote Text", "", "<w:sz w:val=\"20\"/>") +
         style("TableText", "Table Text", "") +
         """<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders><w:bottom w:val="single" w:sz="4" w:space="0" w:color="999999"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="999999"/></w:tblBorders></w:tblPr></w:style>""" +
@@ -263,3 +377,30 @@ fun com.daffyderp.rhylotic.core.data.ManuscriptState.toManuscript(): Manuscript 
     folder.name, plan.author,
     planned.chapters.map { c -> ManuscriptChapter(c.title, c.scenes.map { n -> ManuscriptScene(n.title, bodies[n.id].orEmpty()) }) },
 )
+
+/**
+ * A note's picture for EPUB and Word, read off the main thread: the file as it is when it is a
+ * PNG, JPEG or GIF of a sensible size (at most 2400 px a side, 4 MB), else decoded and written
+ * again at most [EXPORT_MAX_PX] on its long edge (PNG when it has transparency, JPEG otherwise),
+ * so a WebP or HEIC photo still opens in every reader and in Word. Null when it can't be read.
+ */
+internal fun exportImage(file: java.io.File?): ExportImage? {
+    if (file == null || !file.isFile) return null
+    if (file.length() <= 4_000_000) ExportImage.sniff(file.readBytes())?.let { if (maxOf(it.width, it.height) <= 2400) return it }
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= EXPORT_MAX_PX) sample *= 2
+    val decoded = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val long = maxOf(decoded.width, decoded.height)
+    val bmp = if (long > EXPORT_MAX_PX) android.graphics.Bitmap.createScaledBitmap(decoded, decoded.width * EXPORT_MAX_PX / long, decoded.height * EXPORT_MAX_PX / long, true) else decoded
+    val out = ByteArrayOutputStream()
+    bmp.compress(if (bmp.hasAlpha()) android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+    if (bmp !== decoded) bmp.recycle()
+    decoded.recycle()
+    return ExportImage.sniff(out.toByteArray())
+}
+
+/** The long edge a re-encoded export picture gets: sharp across an A4 page, not a full-size photo. */
+internal const val EXPORT_MAX_PX = 1800

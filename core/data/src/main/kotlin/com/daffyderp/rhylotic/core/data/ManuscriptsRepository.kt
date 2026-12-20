@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.core.data
 
+import androidx.room.withTransaction
 import com.daffyderp.rhylotic.core.database.RhyloticDatabase
 import com.daffyderp.rhylotic.core.model.Folder
 import com.daffyderp.rhylotic.core.model.Manuscripts
@@ -95,6 +96,21 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
     suspend fun moveScene(folderId: String, chapterId: String, sceneId: String, to: Int) {
         val s = state(folderId).first() ?: return
         savePlan(folderId, Manuscripts.moveScene(s.plan, s.planned, chapterId, sceneId, to))
+    }
+
+    /**
+     * Scene [sceneId] from chapter folder [from] to position [to] of chapter folder [into]: the note
+     * moves into that folder and both chapters' orders are saved, in one transaction, so the binder
+     * never shows the scene in two places or none.
+     */
+    suspend fun moveSceneTo(folderId: String, from: String, sceneId: String, into: String, to: Int) {
+        val s = state(folderId).first() ?: return
+        val plan = Manuscripts.moveSceneAcross(s.plan, s.planned, from, into, sceneId, to)
+        if (plan == s.plan) return
+        db.withTransaction {
+            if (from != into) notes.moveToFolder(sceneId, into)
+            savePlan(folderId, plan)
+        }
     }
 
     /** A new chapter folder at the end. */

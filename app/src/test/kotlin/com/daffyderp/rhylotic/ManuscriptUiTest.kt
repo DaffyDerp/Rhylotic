@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.feature.notes.ManuscriptActions
 import com.daffyderp.rhylotic.feature.notes.ManuscriptContent
@@ -116,5 +117,100 @@ class ManuscriptUiTest {
         assertTrue("research isn't compiled", m.chapters.flatMap { it.scenes }.none { it.title == "Tide tables" })
         val html = com.daffyderp.rhylotic.feature.notes.ManuscriptExport.html(m)
         assertTrue("front matter left out of the book", !html.contains("synopsis:") && html.contains("The ferry left late"))
+    }
+
+    // ---------- dragging ----------
+
+    private fun bounds(tag: String) = compose.onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private val board get() = bounds("manuscript-board").topLeft
+    /** A point on [tag] in the board's coordinates; [fx], [fy] are fractions of its width and height. */
+    private fun on(tag: String, fx: Float = 0.5f, fy: Float = 0.5f) = bounds(tag).let { androidx.compose.ui.geometry.Offset(it.left + it.width * fx, it.top + it.height * fy) } - board
+    private fun touch(block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) { compose.onNode(hasTestTag("manuscript-board")).performTouchInput(block); compose.waitForIdle() }
+    private fun longPress(tag: String) { val at = on(tag); touch { down(at) }; compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle() }
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private class Moves { val log = mutableListOf<String>() }
+    private fun recording(m: Moves) = ManuscriptActions(
+        onOpenNote = { m.log += "open:$it" },
+        onMoveChapter = { id, to -> m.log += "chapter:$id>$to" },
+        onMoveScene = { c, id, to -> m.log += "scene:$c/$id>$to" },
+        onMoveSceneTo = { from, id, into, to -> m.log += "across:$from/$id>$into@$to" },
+    )
+
+    @Test fun aCardDraggedIntoAnotherChapterLandsWhereItIsDropped() {
+        val m = Moves()
+        show(recording(m), ManuscriptMode.Corkboard)
+        longPress("card-s1")
+        assertTrue("lifted: the card rides under the finger", exists("manuscript-lifted") && exists("lifted-card-s1"))
+        assertTrue("and its place is a gap", exists("manuscript-gap"))
+        // Over the right half of "Ada's bowl", the second card of chapter two: after it.
+        touch { moveTo(on("card-s3")) }
+        touch { moveTo(on("card-s4", fx = 0.8f)) }
+        val gap = bounds("manuscript-gap"); val s4 = bounds("card-s4")
+        assertTrue("the gap opens after the card it passed ($gap, $s4)", gap.left > s4.left || gap.top > s4.top)
+        assertTrue("nothing saved while dragging", m.log.isEmpty())
+        touch { up() }
+        assertEquals(listOf("across:c1/s1>c2@2"), m.log)
+        assertTrue("dropped: no lifted card, no gap", !exists("manuscript-lifted") && !exists("manuscript-gap"))
+        // The new order shows at once, before the database answers.
+        assertTrue("the card sits in chapter two now", bounds("card-s1").top > bounds("chapter-c2").bottom)
+    }
+
+    @Test fun aCardDraggedWithinItsChapterReordersIt() {
+        val m = Moves()
+        show(recording(m), ManuscriptMode.Corkboard)
+        longPress("card-s2")
+        touch { moveTo(on("card-s1", fx = 0.2f)) }
+        touch { up() }
+        assertEquals(listOf("scene:c1/s2>0"), m.log)
+        assertTrue(bounds("card-s2").left < bounds("card-s1").left || bounds("card-s2").top < bounds("card-s1").top)
+    }
+
+    @Test fun tappingACardStillOpensItAndALongPressWithoutAMoveChangesNothing() {
+        val m = Moves()
+        show(recording(m), ManuscriptMode.Corkboard)
+        compose.onNode(hasTestTag("card-s1"), useUnmergedTree = true).performClick()
+        assertEquals(listOf("open:s1"), m.log)
+        m.log.clear()
+        longPress("card-s1")
+        touch { up() }
+        assertEquals("lifted and put back: no move, and the card doesn't open", emptyList<String>(), m.log)
+    }
+
+    @Test fun binderGripDragsASceneIntoAnotherChapter() {
+        val m = Moves()
+        show(recording(m))
+        val from = on("grip-scene-s3")
+        // The grip lifts at once, no long press.
+        touch { down(from); moveBy(androidx.compose.ui.geometry.Offset(0f, -30f)) }
+        assertTrue(exists("lifted-scene-s3"))
+        touch { moveTo(on("chapter-c1", fy = 0.4f)) }
+        touch { up() }
+        assertEquals("over a chapter's heading: first in that chapter", listOf("across:c2/s3>c1@0"), m.log)
+    }
+
+    @Test fun binderChapterLiftsWithItsScenesAndMoves() {
+        val m = Moves()
+        show(recording(m))
+        longPress("chapter-c2")
+        assertTrue(exists("lifted-chapter-c2"))
+        assertTrue("its scenes go with it", !exists("scene-s3") && !exists("scene-s4"))
+        touch { moveTo(on("chapter-c1", fy = 0.1f)) }
+        touch { up() }
+        assertEquals(listOf("chapter:c2>1"), m.log)
+        assertTrue(bounds("chapter-c2").top < bounds("chapter-c1").top)
+    }
+
+    @Test fun talkBackMovesAScene_toTheNeighbouringChapters() {
+        val m = Moves()
+        show(recording(m))
+        fun act(tag: String, label: String) = compose.runOnUiThread {
+            compose.onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }.action()
+        }
+        act("scene-s2", "Move scene to the next chapter")
+        act("scene-s3", "Move scene to the previous chapter")
+        assertEquals(listOf("across:c1/s2>c2@0", "across:c2/s3>c1@2"), m.log)
+        val first = compose.onNode(hasTestTag("scene-s1"), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+        assertTrue("the first chapter folder has none before it: $first", "Move scene to the previous chapter" !in first)
     }
 }

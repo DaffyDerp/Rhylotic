@@ -78,6 +78,22 @@ object Manuscripts {
         return plan.copy(scenes = plan.scenes + (chapter to ids))
     }
 
+    /**
+     * The plan with scene [id] taken out of chapter folder [from] and put at position [to] of
+     * chapter folder [into], both chapters' orders written out (the note itself must also move
+     * into [into]'s folder: ManuscriptsRepository.moveSceneTo does both). Within one chapter it is
+     * [moveScene]. Unchanged when either chapter isn't a folder or the scene isn't in [from].
+     */
+    fun moveSceneAcross(plan: ManuscriptPlan, current: PlannedManuscript, from: String, into: String, id: String, to: Int): ManuscriptPlan {
+        if (from == into) return moveScene(plan, current, from, id, to)
+        val src = current.chapters.firstOrNull { it.id == from && it.isFolder } ?: return plan
+        val dst = current.chapters.firstOrNull { it.id == into && it.isFolder } ?: return plan
+        if (src.scenes.none { it.id == id }) return plan
+        val left = src.scenes.map { it.id }.filter { it != id }
+        val joined = dst.scenes.map { it.id }.filter { it != id }.toMutableList().apply { add(to.coerceIn(0, size), id) }
+        return plan.copy(scenes = plan.scenes + (from to left) + (into to joined))
+    }
+
     /** Words → a reading line for the binder: "84,200 words · 60% of 140,000". */
     fun progress(words: Int, target: Int): String =
         "%,d words".format(words) + if (target > 0) " · ${(words * 100L / target).coerceAtMost(999)}% of ${"%,d".format(target)}" else ""

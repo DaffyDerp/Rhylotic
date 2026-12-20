@@ -433,17 +433,29 @@ All live in `core:designsystem` and are the only versions used.
 - **Binder:** the folder's name in the bar, the author in italic, then one small-caps line: words,
   share of the target, chapters, scenes; a hairline fills with the accent toward the target. A
   Binder | Corkboard switch. Chapters are headings in Display 22 sp with their word count; scenes are
-  rows (title, synopsis or opening words in italic, words in tabular figures). Rows stay quiet:
-  "Rearrange chapters and scenes" (More) shows accent up/down buttons on every row until Done;
-  TalkBack offers Move up / Move down on each row at all times. Research is listed last under a
+  rows (title, synopsis or opening words in italic, words in tabular figures), each chapter and scene
+  ending in the outline's six-dot grip in `inkFaint`. "Rearrange chapters and scenes" (More) puts
+  accent up/down buttons in the grip's place until Done; TalkBack offers Move up / Move down on each
+  row at all times, and on scenes Move to the previous / next chapter (the grip is hidden from it). Research is listed last under a
   small-caps heading, in `inkSoft`. On wide screens the column stays 880 dp at most, centred.
 - **Corkboard:** each chapter's scenes as index cards: the title, a red rule under it (wherever it
   ends), the synopsis (front matter `synopsis:`, else the opening words) on faint ruling, a status
   from `status:` in accent small caps and the words. Cards are at least 150 dp (scaled with the text
   size, so one a row at 2.0) and share the width evenly.
+- **Dragging (binder and corkboard):** a long press on a scene row, card or chapter heading lifts it
+  (dragging a grip lifts at once): it rides under the finger at 1.03× on a deeper shadow (the card's
+  `raisedSurface(lifted)`, the row's 6 dp shadow on `raised`), while the rows or cards it passes step
+  aside on the settle spring to open its gap: in the binder the outline's accent rule with a dot, on
+  the corkboard a card-sized slot with a dashed accent outline on a 6% accent wash. Scenes move within
+  and between chapter folders (the note moves into the other chapter's folder); a lifted chapter takes
+  its scenes with it. Near the top or bottom edge the list scrolls under it. Release saves the order,
+  which shows at once; a tick of haptics as the gap moves, a long-press thump on lift.
 - **New chapter / New scene:** in a bar under the content (the dock's paper), never floating.
 - **Compile:** a sheet: PDF (the system print dialog: Save as PDF or a printer; pictures included),
-  EPUB or Word (saved where you choose; pictures left out for now, and the sheet says so); a title
+  EPUB or Word (saved where you choose, pictures included: in EPUB each picture once in
+  `OEBPS/images/`, a figure with the caption as alt text and under it; in Word an inline drawing the
+  width of the text block, or the share `|60` asks for, never taller than the page, with the caption
+  in italic under it; a picture that can't be read leaves its caption in brackets); a title
   page, scene titles (a working draft) or none (a reading copy), and the mark between scenes
   (⁂, * * *, #, §). Books are set as books: chapters on new pages, first paragraphs flush and the
   rest indented, front matter left out.
