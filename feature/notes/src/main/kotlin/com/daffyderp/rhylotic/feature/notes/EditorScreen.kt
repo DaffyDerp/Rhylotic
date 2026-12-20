@@ -105,6 +105,13 @@ import java.util.Date
 
 class EditorActions(
     val onBack: () -> Unit = {},
+    /** Depth (NoteDepthSlips.kt): star, archive, a named snapshot, naming a kept version, an appearance shown while chosen, statuses in use. */
+    val onFavorite: (Boolean) -> Unit = {},
+    val onArchive: (Boolean) -> Unit = {},
+    val onSnapshot: (String) -> Unit = {},
+    val onNameVersion: (Long, String) -> Unit = { _, _ -> },
+    val onAppearancePreview: (com.daffyderp.rhylotic.core.model.NoteAppearance?) -> Unit = {},
+    val statuses: suspend () -> List<String> = { emptyList() },
     /** Margin comments: add (quote, where, text), edit, resolve or reopen, delete, and note where its words moved. */
     val onAddComment: (quote: String, start: Int, body: String) -> Unit = { _, _, _ -> },
     val onEditComment: (id: Long, body: String) -> Unit = { _, _ -> },
@@ -305,9 +312,14 @@ fun EditorScreen(
         // A locked note embeds as a locked card: its text stays sealed even when shown inside another note.
         NoteLookup { title -> data.notes.idForTitle(title)?.let { data.notes.getNote(it) }?.let { EmbeddedNoteText(it.title, if (it.locked) "🔒 This note is locked." else it.body) } }
     }
+    // The note's own font, size and width (More → Appearance), or the one being chosen.
+    var appearancePreview by remember { mutableStateOf<com.daffyderp.rhylotic.core.model.NoteAppearance?>(null) }
+    val noteFrontMatter = remember(state.body) { Markdown.frontMatterBlock(state.body) }
+    val appearance = remember(noteFrontMatter) { com.daffyderp.rhylotic.core.model.NoteLooks.appearance(noteFrontMatter + "\n") }
     androidx.compose.runtime.CompositionLocalProvider(LocalAttachments provides resolver, LocalNoteLookup provides lookup) {
     // The page the tapped note card grows into (DESIGN.md §7).
     androidx.compose.foundation.layout.Box(Modifier.sharedElement(com.daffyderp.rhylotic.core.designsystem.SharedKeys.note(noteId))) {
+      com.daffyderp.rhylotic.core.designsystem.NoteAppearanceScope(appearancePreview ?: appearance) {
         EditorContent(
             state = state,
             backlinks = backlinks,
@@ -326,6 +338,21 @@ fun EditorScreen(
                 scope.launch { onOpenNote(data.notes.dailyNote(d)) }
             },
             actions = EditorActions(
+                onFavorite = { on -> scope.launch { vm.setFavorite(on) } },
+                onArchive = { on ->
+                    scope.launch {
+                        vm.setArchived(on)
+                        if (on) {
+                            val title = vm.state.value.title.ifBlank { "Untitled" }
+                            DepthUndo.post("Archived “$title”") { data.notes.unarchive(listOf(noteId)) }
+                            leave()
+                        }
+                    }
+                },
+                onSnapshot = { name -> scope.launch { val s = vm.state.value; data.notes.snapshot(noteId, name, title = s.title, body = s.body) } },
+                onNameVersion = { id, name -> scope.launch { data.notes.nameVersion(id, name) } },
+                onAppearancePreview = { appearancePreview = it },
+                statuses = { data.notes.statusCounts.first().map { it.tag } },
                 onLeave = { writing, cursor ->
                     if (writing && !vm.state.value.isLocked) NotePlaces.leftWriting(placeContext, noteId, cursor) else NotePlaces.leftReading(placeContext, noteId)
                 },
@@ -402,6 +429,7 @@ fun EditorScreen(
                 },
             ),
         )
+      }
     }
     }
 
@@ -477,7 +505,12 @@ fun EditorContent(
     initialFormatSlip: Boolean = false,
     /** For previews/screenshots: the sketch sheet open on these strokes. */
     initialSketch: com.daffyderp.rhylotic.core.model.Sketch? = null,
+    /** For previews/screenshots: one of the depth slips (icon and colour, status, appearance, snapshot) open. */
+    initialDepthSlip: DepthSlip? = null,
 ) {
+    /** The open depth slip (More → Icon and colour…, Status…, Appearance…, Keep a snapshot…), and a kept version being named. */
+    var depthSlip by remember { mutableStateOf(initialDepthSlip) }
+    var namingVersion by remember { mutableStateOf<NoteVersion?>(null) }
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(initialFind != null) }
@@ -985,6 +1018,7 @@ fun EditorContent(
                                 onClick = { menu = false; actions.onTogglePin() },
                             )
                             if (!state.isLocked && !state.lockedClosed) RhyMenuItem("Remind me…", onClick = { menu = false; reminderOpen = true })
+                            DepthMenuItems(state, onSlip = { menu = false; namingVersion = null; depthSlip = it }, onFavorite = { menu = false; actions.onFavorite(it) }, onArchive = { menu = false; actions.onArchive(it) })
                             val hasCover = cover != null
                             RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
                             if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
@@ -1039,6 +1073,15 @@ fun EditorContent(
                         reminderOpen = false
                         if (r != null) askToNotify()
                     },
+                )
+            }
+            depthSlip?.takeIf { state.note != null && !state.lockedClosed }?.let { slip ->
+                val knownStatuses by produceState(emptyList<String>(), slip) { if (slip == DepthSlip.STATUS) value = actions.statuses() }
+                DepthSlipHost(
+                    slip, field.text, namingVersion, knownStatuses,
+                    onText = { b -> applyEdit(Edit(b, shiftedCaret(field.text, b, field.selection.start), shiftedCaret(field.text, b, field.selection.end))) },
+                    onClose = { depthSlip = null; namingVersion = null },
+                    onPreview = actions.onAppearancePreview, onSnapshot = actions.onSnapshot, onNameVersion = actions.onNameVersion,
                 )
             }
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
@@ -1556,6 +1599,8 @@ fun EditorContent(
                 // note opens for writing first and the text is put back once the editor is there.
                 onRestoreWhole = { v -> historyOpen = false; if (liveView.value != null) actions.onRestoreVersion(v) else { restoreLater = { actions.onRestoreVersion(v) }; actions.onFormatted(false) } },
                 onRestoreParagraph = { r -> if (liveView.value != null) applyEdit(Edit(r.text, r.at, r.at)) else { historyOpen = false; restoreLater = { applyEdit(Edit(r.text, r.at, r.at)) }; actions.onFormatted(false) } },
+                onName = if (state.isLocked) null else ({ v -> historyOpen = false; namingVersion = v; depthSlip = DepthSlip.SNAPSHOT }),
+                onSnapshot = if (state.isLocked) null else ({ historyOpen = false; namingVersion = null; depthSlip = DepthSlip.SNAPSHOT }),
             )
         }
     }

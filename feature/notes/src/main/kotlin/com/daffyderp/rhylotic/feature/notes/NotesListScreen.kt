@@ -170,6 +170,10 @@ data class NotesListActions(
     val onToday: () -> Unit = {},
     /** The menu's Statistics. */
     val onOpenStatistics: () -> Unit = {},
+    /** Depth: star or archive a note from its card; a folder's icon and colour (0: none). */
+    val onFavorite: (NoteSummary, Boolean) -> Unit = { _, _ -> },
+    val onArchive: (NoteSummary) -> Unit = {},
+    val onFolderLook: (String, String?, Int) -> Unit = { _, _, _ -> },
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -280,8 +284,13 @@ fun NotesListScreen(
             onOpenDay = { d -> scope.launch { onOpenNote(data.notes.dailyNote(d)) } },
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
             onOpenStatistics = onOpenStatistics,
+            onFavorite = { n, on -> scope.launch { data.notes.setFavorite(n.id, on) } },
+            onArchive = { n -> scope.launch { archiveWithUndo(data.notes, listOf(n.id), "Archived “${n.displayTitle}”", snackbar) } },
+            onFolderLook = { id, icon, color -> scope.launch { data.notes.setFolderLook(id, icon, color) } },
         )
     }
+    // An Undo from a screen that has gone (a note archived from inside it) is offered here.
+    DepthUndoHost(snackbar)
     val manuscripts by data.manuscripts.manuscripts.collectAsState(initial = emptyList())
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
@@ -547,6 +556,7 @@ fun NotesListContent(
                         onRenameFolder = actions.onRenameFolder,
                         onDeleteFolder = actions.onDeleteFolder,
                         onRememberSearch = actions.onRememberSearch,
+                        depth = actions,
                         selection = selection,
                         onToggleSelect = toggle,
                     )
@@ -829,9 +839,12 @@ private fun NoteList(
     onOpenSearchResult: ((String, String) -> Unit)? = null,
     selection: List<String> = emptyList(),
     onToggleSelect: (String) -> Unit = {},
+    /** Depth's actions (favourite, archive, a folder's looks). */
+    depth: NotesListActions = NotesListActions(),
 ) {
     val s = Rhy.spacing
     var renaming by remember { mutableStateOf<Folder?>(null) }
+    var lookingFolder by remember { mutableStateOf<Folder?>(null) }
     val stagger = com.daffyderp.rhylotic.core.designsystem.rememberStagger()
     LazyColumn(
         state = listState,
@@ -871,6 +884,7 @@ private fun NoteList(
                         onOpen = { onOpenFolder(folder.id) },
                         onRename = { renaming = folder },
                         onDelete = { onDeleteFolder(folder.id) },
+                        onLooks = { lookingFolder = folder },
                     )
                 }
                 // One scrolling row at every text size (wrapping them at large text pushed the notes
@@ -937,6 +951,8 @@ private fun NoteList(
                 onDuplicate = { onDuplicate(note) },
                 onTrash = { onTrash(note) },
                 onMove = { onMove(note, it) },
+                onFavorite = { depth.onFavorite(note, !note.favorite) },
+                onArchive = { depth.onArchive(note) },
                 selecting = selection.isNotEmpty(),
                 selected = note.id in selection,
                 onSelect = { onToggleSelect(note.id) },
@@ -953,6 +969,7 @@ private fun NoteList(
             onConfirm = { onRenameFolder(folder.id, it); renaming = null },
         )
     }
+    lookingFolder?.let { f -> FolderLooksSheet(f, onDismiss = { lookingFolder = null }) { icon, color -> depth.onFolderLook(f.id, icon, color); lookingFolder = null } }
 }
 
 /**
@@ -987,7 +1004,7 @@ private fun SortControl(sort: NoteSort, onSort: (NoteSort) -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onLooks: () -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
     val s = Rhy.spacing
     Box {
@@ -1009,11 +1026,12 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                     customActions = listOf(
                         CustomAccessibilityAction("Rename folder") { onRename(); true },
                         CustomAccessibilityAction("Delete folder") { onDelete(); true },
+                        CustomAccessibilityAction("Icon and colour") { onLooks(); true },
                     )
                 }
                 .padding(start = s.md, end = s.lg, top = s.md, bottom = s.md),
         ) {
-            Icon(RhyIcons.Folder, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
+            com.daffyderp.rhylotic.core.designsystem.LookMark(folder.icon, com.daffyderp.rhylotic.core.model.NoteTint.ofIndex(folder.color)?.key, fallback = RhyIcons.Folder)
             // The whole name: on one line in the scrolling row, wrapping inside the chip only when
             // it is longer than the row is wide.
             Text(
@@ -1025,6 +1043,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
         }
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             RhyMenuItem("Rename", onClick = { menu = false; onRename() })
+            RhyMenuItem("Icon and colour…", onClick = { menu = false; onLooks() })
             RhyMenuItem("Delete folder (keeps its notes)", onClick = { menu = false; onDelete() })
         }
     }
@@ -1041,6 +1060,8 @@ private fun NoteRow(
     onDuplicate: () -> Unit,
     onTrash: () -> Unit,
     onMove: (String?) -> Unit,
+    onFavorite: () -> Unit = {},
+    onArchive: () -> Unit = {},
     selecting: Boolean = false,
     selected: Boolean = false,
     onSelect: () -> Unit = {},
@@ -1120,6 +1141,8 @@ private fun NoteRow(
                         tint = if (selected) p.accent else p.inkSoft, modifier = Modifier.padding(top = 1.dp, end = s.sm).size(22.dp),
                     )
                 }
+                // The note's own mark (its icon in its colour), as a folder's chip carries one.
+                com.daffyderp.rhylotic.core.designsystem.LookMark(note.icon, note.color, size = 20.dp, modifier = Modifier.padding(top = 2.dp, end = s.sm))
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
@@ -1144,6 +1167,8 @@ private fun NoteRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.padding(top = 2.dp),
             ) {
+                if (note.favorite) Icon(RhyIcons.StarFilled, contentDescription = "Favourite", tint = p.gilt, modifier = Modifier.size(14.dp).align(Alignment.CenterVertically))
+                note.status?.let { com.daffyderp.rhylotic.core.designsystem.StatusPill(it) }
                 Text(relativeTime(note.updatedAt).let { if (it == "now" || it.first().isLetter()) it else if (it.last().isLetter() && it.length <= 4) "$it ago" else it }, style = Rhy.type.meta, color = p.inkSoft)
                 NoteReminderMeta(note.id)
                 if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
@@ -1163,8 +1188,10 @@ private fun NoteRow(
         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             RhyMenuItem("Select", onClick = { menu = false; onSelect() })
             RhyMenuItem(if (note.pinned) "Unpin" else "Pin to top", onClick = { menu = false; onPin() })
+            RhyMenuItem(if (note.favorite) "Remove from favourites" else "Add to favourites", onClick = { menu = false; onFavorite() })
             RhyMenuItem("Duplicate", onClick = { menu = false; onDuplicate() })
             RhyMenuItem("Move to folder…", onClick = { menu = false; moveMenu = true })
+            RhyMenuItem("Archive", onClick = { menu = false; onArchive() })
             RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; onTrash() })
         }
         RhyDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {

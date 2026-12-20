@@ -52,6 +52,18 @@ class DepthRepositoryTest : RepoTestBase() {
         assertEquals(0, repo.archivedCount.first())
     }
 
+    @Test fun anEditFromAnOlderCopyKeepsTheStarAndTheArchive() = runBlocking {
+        val id = repo.createNote(title = "Moorings", body = "first")
+        val stale = repo.getNote(id)!!
+        // Starred and archived from the list while the note is open in the editor (a wide screen)…
+        repo.setFavorite(id, true); repo.archive(listOf(id), now = 5); repo.setPinned(id, true)
+        // …then the editor saves its older copy.
+        repo.saveEdit(stale.copy(body = "first, then more"))
+        val n = repo.getNote(id)!!
+        assertEquals("first, then more", n.body)
+        assertTrue(n.favorite); assertEquals(5L, n.archivedAt); assertTrue(n.pinned)
+    }
+
     @Test fun favouritesAndStatusAreSearchOperators() = runBlocking {
         val a = repo.createNote(title = "Chapter one", body = "---\nstatus: Revising\n---\nwords")
         val b = repo.createNote(title = "Chapter two", body = "---\nstatus: done\n---\nwords")

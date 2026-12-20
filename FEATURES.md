@@ -361,6 +361,17 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | More → Note info | Dates, folder, tags, length, reading time, links both ways, attachments, versions | Works | **app:** `NoteInfoThroughAppTest`; flow 43 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
+## Depth (section 4b, branch `depth`)
+
+Each row is driven through the real app (`MainActivity`, its real database) by the named test, and
+has a device flow (numbered from 50, written and syntax-checked, never run: no emulator here).
+
+| Control | What it does | Status | Evidence |
+|---|---|---|---|
+| Note More → Icon and colour… | A slip under the bar: 30 icons, 9 curated colours (each shaded per theme to 3:1), a preview; Done writes `icon:`/`color:` into the front matter (one Undo step) | Works | **app:** `IconsAndColoursThroughAppTest.aNoteGetsAnIconAndColourShownOnItsCard`; unit: `DepthRepositoryTest.looksAndStatusComeFromTheFrontMatterAndReachTheList`, `NoteTintContrastTest`; flow 50 |
+| Note card: icon and colour mark, star, status pill | The mark before the title; a gilt star and the status in the colophon | Works | **app:** as above (`look:lightbulb:sage` on the card); screen: `DepthScreenshotTest` `depth-cards` |
+| Folder chip (long press) → Icon and colour… | A sheet with the same chooser; the chip wears the folder's icon in its colour | Works | **app:** `IconsAndColoursThroughAppTest.aFolderGetsAnIconAndColourShownOnItsChip`; flow 50 |
+
 ## Counts
 
 | Status | Rows |

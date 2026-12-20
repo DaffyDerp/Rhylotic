@@ -74,6 +74,7 @@ Status for all: **written, never run on CI** (see above).
 | 41 | `41-insert-menu` | "/" opens the Insert menu and "/tog" filters it; Back puts it away; a toggle section, maths and (from +) a sketch drawn with one swipe, Done, the picture line and its Edit sketch; a link card from an address; in Read the toggle folds and opens, the maths is set, the card shows. | The link card's title depends on the emulator's network: offline it is titled from the address, which the flow accepts. The swipe on the canvas is Maestro's, so pressure is not exercised (Robolectric tests cover stylus-free drawing; pressure needs a real stylus). |
 | 42 | `42-selection-menu` | A long press selects a word: Format (its slip; Underline; Undo), Make it a task, Search for it (the notes list searching). | The floating toolbar hides items behind its own overflow on narrow screens; the flow opens it when an item isn't showing, and its look differs across Android versions. |
 | 43 | `43-note-info` | More → Note info: Created, Edited, folder, tags, length and reading time, links out (tapping one opens its note). | — |
+| 50 | `50-icons-colours` | A note's More → Icon and colour…: Lightbulb and Sage, the preview says so, Done; its card in the list wears the mark (`look:lightbulb:sage`). A folder made with New folder, its chip's long press → Icon and colour… (Quill, Plum) → its chip wears it. Also driven through the app by `IconsAndColoursThroughAppTest`. | The colour swatches sit below the icon grid: reached with `scrollUntilVisible`. |
 
 ## Bugs found while writing the flows
 

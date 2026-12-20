@@ -145,10 +145,12 @@ class NotesRepository(private val db: RhyloticDatabase) {
      * Keeps the note as it is now as a named snapshot ("before the big rewrite"): named versions are
      * never pruned. Returns the version's id, or null when the note is gone, locked or empty.
      */
-    suspend fun snapshot(noteId: String, name: String, now: Long = System.currentTimeMillis()): Long? {
-        val n = getNote(noteId)?.takeIf { !it.locked && (it.title.isNotBlank() || it.body.isNotBlank()) } ?: return null
+    suspend fun snapshot(noteId: String, name: String, now: Long = System.currentTimeMillis(), title: String? = null, body: String? = null): Long? {
+        val n = getNote(noteId)?.takeIf { !it.locked } ?: return null
+        val t = title ?: n.title; val b = body ?: n.body
+        if (t.isBlank() && b.isBlank()) return null
         val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_SNAPSHOT_NAME).ifBlank { return null }
-        return notes.insertVersion(NoteVersionEntity(noteId = n.id, title = n.title, body = n.body, savedAt = now, name = clean))
+        return notes.insertVersion(NoteVersionEntity(noteId = n.id, title = t, body = b, savedAt = now, name = clean))
     }
 
     /** Names (or with a blank name, un-names) a kept version; an un-named one is pruned like the rest again. */
@@ -389,7 +391,10 @@ class NotesRepository(private val db: RhyloticDatabase) {
                 }
             }
             faultAfterSnapshot?.invoke()
-            save(note.copy(updatedAt = now))
+            // Pinned, starred and archived are changed only by their own actions (never by an edit):
+            // an editor holding an older copy of the note must not undo them when it saves.
+            val flags = before?.let { note.copy(pinned = it.pinned, favorite = it.favorite, archivedAt = it.archivedAt) } ?: note
+            save(flags.copy(updatedAt = now))
             if (before != null && (before.title != note.title || before.body != note.body)) activity.record(ActivityKind.EDITED, note.title, note.id, now = now)
         }
     }

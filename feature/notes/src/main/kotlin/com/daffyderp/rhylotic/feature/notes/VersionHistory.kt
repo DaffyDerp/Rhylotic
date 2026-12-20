@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -60,6 +61,10 @@ fun VersionHistoryPanel(
     onRestoreWhole: (NoteVersion) -> Unit,
     onRestoreParagraph: (VersionDiff.Restored) -> Unit,
     initiallyOpen: Long? = null,
+    /** Names a kept version (a named one is never pruned); null where versions can't be named. */
+    onName: ((NoteVersion) -> Unit)? = null,
+    /** Keeps the note as it is now as a named snapshot. */
+    onSnapshot: (() -> Unit)? = null,
 ) {
     val s = Rhy.spacing
     var openId by rememberSaveable { mutableStateOf(initiallyOpen) }
@@ -70,8 +75,8 @@ fun VersionHistoryPanel(
     // The list (or the compare's cards) takes the room left between the header and the button, so
     // the button stays on screen at any text size and a tall screen is used to its foot.
     Column(Modifier.padding(bottom = s.xl)) {
-        if (open == null) VersionList(versions, current, diffs) { openId = it.id }
-        else VersionCompare(open, current, diffs, onBack = { openId = null }, onRestoreWhole = { onRestoreWhole(open) }, onRestoreParagraph = onRestoreParagraph)
+        if (open == null) VersionList(versions, current, diffs, onSnapshot) { openId = it.id }
+        else VersionCompare(open, current, diffs, onBack = { openId = null }, onRestoreWhole = { onRestoreWhole(open) }, onRestoreParagraph = onRestoreParagraph, onName = onName?.let { f -> { f(open) } })
     }
 }
 
@@ -171,15 +176,20 @@ private fun VersionMeta(parts: List<String>, color: Color, modifier: Modifier = 
 }
 
 @Composable
-private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String, diffs: MutableMap<NoteVersion, Diffed>, onOpen: (NoteVersion) -> Unit) {
+private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String, diffs: MutableMap<NoteVersion, Diffed>, onSnapshot: (() -> Unit)?, onOpen: (NoteVersion) -> Unit) {
     val pal = Rhy.palette
     val s = Rhy.spacing
     Text("Version history", style = Rhy.type.display.copy(fontSize = 26.sp), color = pal.ink, modifier = Modifier.padding(horizontal = s.gutter).semantics { heading() })
     Text(
         if (versions.isEmpty()) "Earlier versions appear here as you write. One is kept every ten minutes of writing."
         else "Open a version to see what changed and put back a paragraph, or all of it.",
-        style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(horizontal = s.gutter).padding(top = s.xxs, bottom = s.md),
+        style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(horizontal = s.gutter).padding(top = s.xxs, bottom = if (onSnapshot != null) 0.dp else s.md),
     )
+    // A snapshot of the note as it is now, named: kept for good (the ten-minute ones are pruned past fifty).
+    if (onSnapshot != null) RhyTextButton(onClick = onSnapshot, contentColor = pal.ink, modifier = Modifier.padding(horizontal = s.gutter - 14.dp).padding(bottom = s.xs).testTag("version-snapshot")) {
+        Icon(RhyIcons.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text("Keep a snapshot of now…", modifier = Modifier.padding(start = s.xs))
+    }
     if (versions.isEmpty()) return
     LazyColumn(Modifier.weight(1f, fill = false)) {
         items(versions, key = { it.id }) { v ->
@@ -192,9 +202,12 @@ private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String
                 verticalArrangement = Arrangement.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(versionStamp(v.savedAt), style = Rhy.type.reading.copy(fontSize = 16.sp), color = pal.ink, modifier = Modifier.weight(1f))
+                    // A named snapshot leads with its name (a small flag beside it), the date under it.
+                    if (v.name != null) Icon(RhyIcons.Flag, contentDescription = "Named snapshot", tint = pal.gilt, modifier = Modifier.padding(end = s.xs).size(16.dp))
+                    Text(v.name ?: versionStamp(v.savedAt), style = Rhy.type.reading.copy(fontSize = 16.sp, fontWeight = if (v.name != null) androidx.compose.ui.text.font.FontWeight.Medium else null), color = pal.ink, modifier = Modifier.weight(1f))
                     Icon(RhyIcons.ChevronRight, contentDescription = null, tint = pal.inkFaint)
                 }
+                if (v.name != null) Text(versionStamp(v.savedAt) + " · kept for good", style = Rhy.type.meta, color = pal.inkSoft)
                 // Until it's worked out, a quiet line holds the row's height.
                 if (d == null) Text("Comparing\u2026", style = Rhy.type.meta, color = pal.inkSoft)
                 else VersionMeta(describeParts(d.summary), pal.inkSoft, tag = "version-summary-${v.id}")
@@ -208,6 +221,7 @@ private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String
 private fun ColumnScope.VersionCompare(
     v: NoteVersion, current: String, diffs: MutableMap<NoteVersion, Diffed>,
     onBack: () -> Unit, onRestoreWhole: () -> Unit, onRestoreParagraph: (VersionDiff.Restored) -> Unit,
+    onName: (() -> Unit)? = null,
 ) {
     val pal = Rhy.palette
     val s = Rhy.spacing
@@ -219,8 +233,12 @@ private fun ColumnScope.VersionCompare(
     Row(Modifier.fillMaxWidth().padding(start = s.sm, end = s.gutter), verticalAlignment = Alignment.Top) {
         IconButton(onClick = onBack) { Icon(RhyIcons.Back, contentDescription = "All versions") }
         Column(Modifier.weight(1f).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, style = Rhy.type.display.copy(fontSize = 22.sp), color = pal.ink, modifier = Modifier.semantics { heading() })
+            Text(v.name ?: title, style = Rhy.type.display.copy(fontSize = 22.sp), color = pal.ink, modifier = Modifier.semantics { heading() })
         }
+    }
+    if (onName != null) RhyTextButton(onClick = onName, contentColor = pal.ink, modifier = Modifier.padding(start = s.gutter - 14.dp).testTag("version-name")) {
+        Icon(RhyIcons.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(if (v.name != null) "Rename this version…" else "Name this version…", modifier = Modifier.padding(start = s.xs))
     }
     // Unchanged runs fold into one quiet line, so the eye goes straight to what changed.
     val rows = remember(d) { d?.let { fold(it.chunks) } }
@@ -234,7 +252,7 @@ private fun ColumnScope.VersionCompare(
     ) {
         item(key = "head") {
             Column(Modifier.padding(horizontal = s.gutter)) {
-                val parts = listOfNotNull(time?.replace(' ', NBSP)) + (d?.let { describeParts(it.summary) } ?: listOf("Comparing\u00A0with\u00A0now\u2026"))
+                val parts = listOfNotNull(if (v.name != null) title.replace(' ', NBSP) else null, time?.replace(' ', NBSP)) + (d?.let { describeParts(it.summary) } ?: listOf("Comparing\u00A0with\u00A0now\u2026"))
                 VersionMeta(parts, pal.inkSoft, tag = "version-summary")
                 Text(
                     "Struck through: only in this version. Underlined: written since.",

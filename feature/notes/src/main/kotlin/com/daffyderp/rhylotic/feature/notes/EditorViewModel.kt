@@ -318,6 +318,22 @@ class EditorViewModel(
 
     suspend fun trash() { notes.trash(noteId) }
 
+    /** Stars or un-stars the note (Favourites). */
+    suspend fun setFavorite(on: Boolean) {
+        val n = _state.value.note ?: return
+        notes.setFavorite(n.id, on)
+        _state.value = _state.value.copy(note = (_state.value.note ?: n).copy(favorite = on))
+    }
+
+    /** Archives (out of lists and search) or brings back the note; its text is saved first. */
+    suspend fun setArchived(on: Boolean) {
+        val n = _state.value.note ?: return
+        saveNow()
+        val at = if (on) System.currentTimeMillis() else null
+        if (on) notes.archive(listOf(n.id), at!!) else notes.unarchive(listOf(n.id))
+        _state.value = _state.value.copy(note = (_state.value.note ?: n).copy(archivedAt = at))
+    }
+
     companion object {
         const val SAVE_DELAY_MS = 600L
     }
