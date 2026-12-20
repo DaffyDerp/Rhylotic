@@ -3,6 +3,7 @@ package com.daffyderp.rhylotic.core.data.importer
 import com.daffyderp.rhylotic.core.data.backup.BackupException
 import com.daffyderp.rhylotic.core.model.PropValue
 import com.daffyderp.rhylotic.core.model.Props
+import com.daffyderp.rhylotic.core.model.scan
 import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -240,7 +241,7 @@ class VaultLinks(notePaths: Collection<String>, attachmentIds: Map<String, Strin
 
     fun rewrite(md: String, notePath: String): String {
         val dir = notePath.substringBeforeLast('/', "")
-        val code = (fence.findAll(md).map { it.range } + inlineCode.findAll(md).map { it.range }).toList()
+        val code = (fence.scan(md).map { it.range } + inlineCode.scan(md).map { it.range }).toList()
         fun inCode(r: IntRange) = code.any { r.first in it }
         val step1 = wiki.replace(md) { m ->
             if (inCode(m.range)) return@replace m.value
@@ -259,7 +260,7 @@ class VaultLinks(notePaths: Collection<String>, attachmentIds: Map<String, Strin
                 }
             }
         }
-        val code2 = (fence.findAll(step1).map { it.range } + inlineCode.findAll(step1).map { it.range }).toList()
+        val code2 = (fence.scan(step1).map { it.range } + inlineCode.scan(step1).map { it.range }).toList()
         return mdLink.replace(step1) { m ->
             if (code2.any { m.range.first in it }) return@replace m.value
             val raw = m.groupValues[3].removePrefix("<").removeSuffix(">")
