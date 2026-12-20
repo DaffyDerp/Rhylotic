@@ -91,6 +91,18 @@ class LargeTextFitTest {
         assertTrue("the button ($button) is on the screen ($screen)", screen.holds(button))
     }
 
+    /** Not recording: "Scan text" and "Scan code" were cut to "Scan"; now each is whole (the row wraps instead). */
+    @Test fun scanLabelsAreWhole() {
+        show { com.daffyderp.rhylotic.feature.notes.CaptureContent("", false, emptyList(), null, null, com.daffyderp.rhylotic.feature.notes.CaptureActions()) }
+        for (label in listOf("Scan\u00A0text", "Scan\u00A0code")) {
+            val node = compose.onNode(androidx.compose.ui.test.hasText(label), useUnmergedTree = true)
+            val l = node.layout()
+            assertEquals("$label is on one line", 1, l.lineCount)
+            assertTrue("$label isn't cut (drawn ${l.size.width}px, needs ${l.getLineRight(0) - l.getLineLeft(0)}px)", l.getLineRight(0) - l.getLineLeft(0) <= l.size.width + 1f)
+            assertTrue("$label isn't cut by its button", node.fetchSemanticsNode().boundsInRoot.width >= l.getLineRight(0) - l.getLineLeft(0) - 1f)
+        }
+    }
+
     // ------------------------------------------------------------------ 3. Settings, Libraries 2 import
 
     /** "Import from Libraries 2…" wrapped with "2…" alone and spilled out of its button. */

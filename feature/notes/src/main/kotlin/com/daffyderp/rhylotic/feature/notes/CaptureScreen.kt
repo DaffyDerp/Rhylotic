@@ -277,8 +277,8 @@ fun CaptureContent(text: String, asTask: Boolean, items: List<CaptureItemUi>, re
                 }
                 if (recordingMs == null) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     for ((icon, label, action) in listOf(
-                        Triple(RhyIcons.Scan, "Scan text", actions.onScanText),
-                        Triple(RhyIcons.QrScan, "Scan code", actions.onScanCode),
+                        Triple(RhyIcons.Scan, "Scan\u00A0text", actions.onScanText), // no-break: whole words, so the row wraps instead of cutting
+                        Triple(RhyIcons.QrScan, "Scan\u00A0code", actions.onScanCode),
                     )) RhyTextButton(onClick = action, enabled = busy == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentColor = Rhy.palette.ink) {
                         Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(s.xs)); Text(label, maxLines = 1)
                     }
