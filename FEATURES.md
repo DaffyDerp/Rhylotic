@@ -316,7 +316,7 @@ Status counts are at the end.
 | Storage: with locked notes closed → Enter the lock password | | Works (**fixed**: told you to "enter the password" under Locks, where there is no such control) | app: SE `storage`; the password prompt is the Locks one (read only) |
 | Activity: the link, a row (opens its note), Clear → Clear list | | Works | app: SE `activity` |
 | About → Send feedback | Shares a report (app, phone, screen, recent log, last crash) | Works | screen: `SendFeedbackUiTest`; `CrashPrivacyTest`; flow 15 |
-| Accent colour, more themes, app icon variants | | Missing (section 4b) | read only |
+| Themes (Paper, Ink, Lamplight, Sepia, Slate, Forest, Midnight, High contrast), accent per theme, app icon | Live miniatures; the icon switches launcher aliases | Works | **app:** `ThemesThroughAppTest`; unit: `ThemesTest`, `PaletteContrastTest`; flow 20 |
 
 ## App lock
 
@@ -344,7 +344,6 @@ dead control (none of these has a button today).
 - Editor: per-note appearance, named snapshots.
 - Writing: sessions with a timer, dictionary and thesaurus, word frequency, readability, status labels.
 - Share a note out, split view.
-- Help.
 
 Added on `next` after the audit, each with through-app tests (rows below): the attachments manager, statistics, Markdown/Obsidian import, reminders on any note, the crash catcher and Send feedback.
 
@@ -359,6 +358,9 @@ Added on `next` after the audit, each with through-app tests (rows below): the a
 | Sketch sheet: pen, pencil, highlighter, eraser, five inks, pressure, undo/redo; Edit sketch | Saved as a picture plus strokes | Works | **app:** `InsertMenuThroughAppTest`; unit: `SketchTest`; flow 41 (no stylus pressure in Maestro) |
 | Selection menu: Format, Link to a note, Make it a task, Comment, Copy as Markdown, Search for it | Keeps the selection | Works | **app:** `SelectionMenuThroughAppTest`; flow 42 |
 | More → Note info | Dates, folder, tags, length, reading time, links both ways, attachments, versions | Works | **app:** `NoteInfoThroughAppTest`; flow 43 |
+| Settings → Help and customising → Customise: swipes, dock order, format bar order and hidden tools | Each with a live preview and a reset | Works | **app:** `CustomiseThroughAppTest`, `FormatBarThroughAppTest`; flow 21 |
+| Settings → Help: searchable guides with Try it; first-time hints; Show tips again | 45 guides written from the app | Works | **app:** `FeelThroughAppTest`; unit: `HelpGuidesTest` (every place a guide names exists); flow 22 |
+| Empty states with a tip (blank page with Try a sample note, empty folder, search, Tasks, Trash, Activity, Attachments, Statistics, collection, manuscript, research, Web) | Teach the next step | Works | **app:** `FeelThroughAppTest` (blank page, folder, Trash); the rest screen-level: `MakeItYoursScreenshotTest`; flow 22 |
 | Crash notice on the next launch | "Something went wrong last time", with Send report | Works | screen: `CrashNoticeUiTest`; unit: `CrashCatcherTest`; flow 14 |
 
 ## Counts
