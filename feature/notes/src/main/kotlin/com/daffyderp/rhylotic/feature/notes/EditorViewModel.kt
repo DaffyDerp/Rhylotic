@@ -54,6 +54,8 @@ class EditorViewModel(
     private val appScope: CoroutineScope,
     /** Locked notes; null in tests that don't use them. */
     private val locks: com.daffyderp.rhylotic.core.data.LockRepository? = null,
+    /** The note was left while writing: open it for writing again rather than reading. */
+    private val openWriting: Boolean = false,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
@@ -88,7 +90,8 @@ class EditorViewModel(
                 body = note?.body.orEmpty(),
                 tags = note?.tags.orEmpty(),
                 // Existing notes with text open in reading view; new, empty notes open ready to type.
-                formatted = note != null && note.body.isNotBlank(),
+                // (unless it was left while writing: then it opens for writing again, where it was left).
+                formatted = note != null && note.body.isNotBlank() && !openWriting,
             )
         }
     }
@@ -108,6 +111,20 @@ class EditorViewModel(
         val s = _state.value
         _state.value = s.copy(tags = s.tags.filterNot { it.equals(tag, ignoreCase = true) }, saved = false)
         scheduleSave()
+    }
+
+    /**
+     * A change made all at once (Replace all, a section moved): saved straight away, and the text
+     * as it was just before kept as a version, so it can be put back from the history whenever the
+     * last version was taken (they are otherwise kept at most every ten minutes).
+     */
+    fun setBodyKeepingVersion(value: String) {
+        val before = _state.value
+        if (value == before.body) return
+        saveJob?.cancel()
+        if (before.title.isNotBlank() || value.isNotBlank()) hadContent = true
+        _state.value = before.copy(body = value, saved = false)
+        viewModelScope.launch { persist(keepVersion = before.title to before.body) }
     }
 
     fun setFormatted(value: Boolean) { _state.value = _state.value.copy(formatted = value) }
@@ -137,9 +154,11 @@ class EditorViewModel(
      */
     fun restoreVersion(version: NoteVersion) {
         saveJob?.cancel()
-        if (version.body == _state.value.body) return
-        _state.value = _state.value.copy(body = version.body, saved = false)
-        viewModelScope.launch { persist() }
+        val before = _state.value
+        if (version.body == before.body) return
+        _state.value = before.copy(body = version.body, saved = false)
+        // The text being replaced becomes a version itself, so putting a version back never loses words.
+        viewModelScope.launch { persist(keepVersion = before.title to before.body) }
     }
 
     /** Shows a locked note: its text if the vault is open, otherwise the unlock screen. */
@@ -196,9 +215,9 @@ class EditorViewModel(
         }
     }
 
-    private suspend fun persist() = persistLock.withLock { persistLocked() }
+    private suspend fun persist(keepVersion: Pair<String, String>? = null) = persistLock.withLock { persistLocked(keepVersion) }
 
-    private suspend fun persistLocked() {
+    private suspend fun persistLocked(keepVersion: Pair<String, String>? = null) {
         val s = _state.value
         val base = s.note ?: return
         if (s.lockedClosed) return
@@ -219,7 +238,7 @@ class EditorViewModel(
             _state.value = s.copy(saved = true); return
         }
         val updated = base.copy(title = s.title, body = s.body, tags = s.tags)
-        notes.saveEdit(updated)
+        notes.saveEdit(updated, keepVersion = keepVersion)
         // Note the rename right away, so it isn't lost if the app is stopped or killed before Back.
         if (base.title != s.title && titleAtOpen.isNotBlank()) notes.recordPendingRename(noteId, titleAtOpen, s.title)
         _state.value = _state.value.copy(note = updated.copy(updatedAt = System.currentTimeMillis()), saved = true)

@@ -307,9 +307,33 @@ class LiveEditText(context: Context) : EditText(context) {
                     lastEdit = net?.let { Triple(it.start, it.removed, it.inserted) }
                 }
                 reparse()
-                report()
+                if (!replacing) report()
+                growWithText()
             }
         })
+    }
+
+    /** The height the text last asked its scroll host for (its lines and padding). */
+    private var askedHeight = -1
+    /** The text grew past the view's bottom while being typed: once laid out taller, bring the cursor into view. */
+    private var revealCaretAfterLayout = false
+
+    /**
+     * In a scroll host the text must be as tall as its lines. The platform only re-measures an
+     * edited text view whose height was measured to fit it; a note started empty is stretched to
+     * fill the window (an exact height), and then never asked to grow, so the line being written ran
+     * on below the screen and outline jumps had nothing to scroll. So ask whenever the lines' height
+     * changes (only when a line is added or removed, not at every keystroke).
+     */
+    private fun growWithText() {
+        if (scrollHost == null) return
+        val l = layout ?: return
+        val want = l.height + totalPaddingTop + totalPaddingBottom
+        if (want == askedHeight) return
+        askedHeight = want
+        if (want == height) return
+        if (want > height && hasFocus()) revealCaretAfterLayout = true
+        requestLayout()
     }
 
     private fun applyTheme(t: LiveTheme) {
@@ -396,9 +420,17 @@ class LiveEditText(context: Context) : EditText(context) {
         while (p < cur.length && p < target.length && cur[p] == target[p]) p++
         var q = 0
         while (q < cur.length - p && q < target.length - p && cur[cur.length - 1 - q] == target[target.length - 1 - q]) q++
-        editableText.replace(p, cur.length - q, target.substring(p, target.length - q))
+        // Reported once, with the cursor where it is asked to go: the replacement alone leaves it
+        // wherever the replaced stretch pushed it, and that place, reported, came back as the
+        // screen's cursor after the right one (a Replace all left it a letter or more off).
+        replacing = true
+        try { editableText.replace(p, cur.length - q, target.substring(p, target.length - q)) } finally { replacing = false }
         setSelection(selStart.coerceIn(0, target.length), selEnd.coerceIn(0, target.length))
+        if (reportedVersion != textVersion || reportedStart != selectionStart || reportedEnd != selectionEnd) report()
     }
+
+    /** A replacement from outside is under way: its change is reported once the cursor is placed. */
+    private var replacing = false
 
     fun undo(): Boolean = applyHistory(history.undo(textString(), System.currentTimeMillis()))
     fun redo(): Boolean = applyHistory(history.redo(textString(), System.currentTimeMillis()))
@@ -709,7 +741,7 @@ class LiveEditText(context: Context) : EditText(context) {
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
-        if (internal > 0 || pending != null) return
+        if (internal > 0 || pending != null || replacing) return
         if (theme == null) return
         // A keystroke moves the cursor along with the text: the change was just reported, with this
         // selection, and its cursor lines and focus paragraph redone. Don't do it all a second time.
@@ -903,6 +935,11 @@ class LiveEditText(context: Context) : EditText(context) {
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
+        if (revealCaretAfterLayout) {
+            revealCaretAfterLayout = false
+            // The cursor's line was past the old bottom, where the host couldn't scroll to it.
+            if (hasFocus()) post { if (selectionStart >= 0) bringPointIntoView(selectionStart) }
+        }
         val place = readingPlace ?: return
         // Measured for a width it didn't take: nothing moved. Else once laid out (after any pictures are refitted).
         if (pageWidth() == place.third) readingPlace = null else post { keepReadingPlace() }
@@ -956,6 +993,33 @@ class LiveEditText(context: Context) : EditText(context) {
                 addUpdateListener { scrollViewportTo(it.animatedValue as Int) }
                 start()
             }
+        }
+    }
+
+    /**
+     * Where the writer is on the page: the cursor if its line is showing, else the first line
+     * showing; as (offset, how far its line's top is below the top of the visible page, in px).
+     */
+    fun placeOnScreen(): Pair<Int, Int>? {
+        val l = layout ?: return null
+        val top = viewportTop
+        val caret = selectionStart
+        if (caret >= 0) {
+            val y = l.getLineTop(l.getLineForOffset(caret)) + totalPaddingTop - top
+            if (y in 0 until viewportHeight) return caret to y
+        }
+        val line = l.getLineForVertical((top - totalPaddingTop).coerceAtLeast(0))
+        return l.getLineStart(line) to (l.getLineTop(line) + totalPaddingTop - top)
+    }
+
+    /** Scrolls (at once) so the line holding [offset] sits [y] px below the top of the visible page. */
+    fun showLineAt(offset: Int, y: Int) {
+        post {
+            val l = layout ?: return@post
+            val line = l.getLineForOffset(offset.coerceIn(0, text.length))
+            scroller?.cancel()
+            scrollViewportTo((l.getLineTop(line) + totalPaddingTop - y).coerceAtLeast(if (scrollHost != null) -offsetInHost() else 0))
+            if (scrollHost != null) onViewportScrolled()
         }
     }
 

@@ -19,7 +19,7 @@ object Typing {
         if (inCode || cursor <= 0 || cursor > text.length || text[cursor - 1] != typed) return null
         val before = if (cursor >= 2) text[cursor - 2] else '\n'
         return when (typed) {
-            '"' -> Change(cursor - 1, cursor, if (opens(before)) "\u201C" else "\u201D", cursor)
+            '"' -> Change(cursor - 1, cursor, if (opens(before) && !closesBrokenSpeech(text, cursor - 1, before)) "\u201C" else "\u201D", cursor)
             '\'' -> Change(cursor - 1, cursor, if (opens(before)) "\u2018" else "\u2019", cursor)
             '-' -> {
                 // "--" becomes an em dash, except at the start of a line (lists, rules, front matter).
@@ -47,6 +47,18 @@ object Typing {
 
     /** A quote opens after the start of a line, whitespace, or an opening bracket or dash. */
     private fun opens(before: Char) = before.isWhitespace() || before in "([{\u2014\u2013/" || before == '\u201C' || before == '\u2018'
+
+    /**
+     * Speech broken off with a dash (“The coastguard, or—”): a quote straight after a dash closes
+     * when the line has a quote open, rather than opening a new one. It always opened, so the
+     * novelist's commonest dash could only end with the wrong mark (and Backspace gave a straight one).
+     */
+    private fun closesBrokenSpeech(text: CharSequence, at: Int, before: Char): Boolean {
+        if (before != '\u2014' && before != '\u2013') return false
+        var open = 0
+        for (i in lineStart(text, at) until at) when (text[i]) { '\u201C' -> open++; '\u201D' -> if (open > 0) open-- }
+        return open > 0
+    }
 
     private fun lineStart(text: CharSequence, at: Int): Int {
         var i = at

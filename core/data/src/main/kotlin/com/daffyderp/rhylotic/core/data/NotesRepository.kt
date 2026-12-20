@@ -315,12 +315,23 @@ class NotesRepository(private val db: RhyloticDatabase) {
      * Saves an edit and, at most every [VERSION_INTERVAL_MS], a version-history
      * snapshot of the previous text. Snapshot and save are one transaction: a
      * failed save leaves neither a half-written note nor an orphan snapshot.
+     *
+     * [keepVersion] (title, text) is the text as it stood just before a change made all at once
+     * (Replace all, moving a section, putting a version back): it is kept as a version whatever the
+     * interval, unless the newest version already is that text. An empty note is never kept: a
+     * version with nothing in it has nothing to put back.
      */
-    suspend fun saveEdit(note: Note, now: Long = System.currentTimeMillis()) {
+    suspend fun saveEdit(note: Note, now: Long = System.currentTimeMillis(), keepVersion: Pair<String, String>? = null) {
         db.withTransaction {
             val before = notes.get(note.id)?.note
-            if (before != null && (before.title != note.title || before.body != note.body)) {
-                val last = notes.latestVersion(note.id)
+            val last = notes.latestVersion(note.id)
+            val keep = keepVersion?.takeIf { (t, b) -> (t.isNotBlank() || b.isNotBlank()) && (t != note.title || b != note.body) }
+            if (keep != null) {
+                if (last == null || last.title != keep.first || last.body != keep.second) {
+                    notes.insertVersion(NoteVersionEntity(noteId = note.id, title = keep.first, body = keep.second, savedAt = now))
+                    notes.pruneVersions(note.id, MAX_VERSIONS)
+                }
+            } else if (before != null && (before.title != note.title || before.body != note.body) && (before.title.isNotBlank() || before.body.isNotBlank())) {
                 if (last == null || now - last.savedAt >= VERSION_INTERVAL_MS) {
                     notes.insertVersion(NoteVersionEntity(noteId = note.id, title = before.title, body = before.body, savedAt = now))
                     notes.pruneVersions(note.id, MAX_VERSIONS)

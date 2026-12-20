@@ -83,6 +83,7 @@ class ScreenshotTest {
         "search-no-results" to { NotesListContent(SampleData.searchNoResults, SampleData.paged(emptyList()), NotesListActions(), initialSearchOpen = true) },
         "editor-find" to { EditorContent(SampleData.editorFormatted.copy(formatted = false), SampleData.backlinks, emptyList(), EditorActions(), initialFind = "the") },
         "editor-paste-link" to { androidx.compose.foundation.layout.Column { com.daffyderp.rhylotic.feature.notes.PasteLinkBar("example.com/tides/harbour-1962", {}, {}) } },
+        "editor-goal-slip" to { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = "---\ngoal: 3000\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions(), initialGoalOpen = true) },
         "editor-goal" to { EditorContent(SampleData.editorFormatted.copy(body = "---\ngoal: 100\n---\n" + SampleData.editorFormatted.body), SampleData.backlinks, emptyList(), EditorActions()) },
         "daily-folder" to { NotesListContent(SampleData.dailyFolderList, SampleData.paged(SampleData.dailySummaries), NotesListActions(), dailyNotes = SampleData.dailyDays, today = SampleData.dailyToday) },
         "editor-daily" to { EditorContent(SampleData.editorDaily, emptyList(), emptyList(), EditorActions(), daily = com.daffyderp.rhylotic.feature.notes.DailyInfo(SampleData.dailyToday, SampleData.dailyDays.keys) {}) },

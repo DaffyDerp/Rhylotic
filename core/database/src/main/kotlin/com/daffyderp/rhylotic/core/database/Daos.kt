@@ -249,10 +249,10 @@ interface NoteDao {
     // Versions
     @Insert suspend fun insertVersion(version: NoteVersionEntity)
 
-    @Query("SELECT * FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC")
+    @Query("SELECT * FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC, id DESC")
     fun observeVersions(noteId: String): Flow<List<NoteVersionEntity>>
 
-    @Query("SELECT * FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC LIMIT 1")
+    @Query("SELECT * FROM note_versions WHERE noteId = :noteId ORDER BY savedAt DESC, id DESC LIMIT 1")
     suspend fun latestVersion(noteId: String): NoteVersionEntity?
 
     /** Keeps the newest [keep] versions of a note. */
