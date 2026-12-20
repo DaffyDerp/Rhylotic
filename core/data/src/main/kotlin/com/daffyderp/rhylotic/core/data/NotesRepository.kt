@@ -127,7 +127,7 @@ class NotesRepository(private val db: RhyloticDatabase) {
     suspend fun idForTitle(title: String): String? = notes.idForTitle(title.trim())
 
     /** The Web: linked notes and their links, at most [maxNodes] of the most-linked notes. */
-    suspend fun webGraph(maxNodes: Int = WEB_MAX_NODES): WebGraph = WebGraphBuilder.build(db, maxNodes)
+    suspend fun webGraph(maxNodes: Int = WEB_MAX_NODES, maxLonely: Int = WEB_MAX_LONELY): WebGraph = WebGraphBuilder.build(db, maxNodes, maxLonely)
 
     /** Days that have a daily note, each with the note's id. */
     val dailyNotes: Flow<Map<java.time.LocalDate, String>> = notes.observeDated().map { rows ->
@@ -448,6 +448,9 @@ class NotesRepository(private val db: RhyloticDatabase) {
 
         /** Beyond this the map is a blur of dots on a phone; the most-linked notes are shown instead. */
         const val WEB_MAX_NODES = 2000
+
+        /** Unlinked notes the Web keeps (newest first) for its ring of lonely notes; they don't count toward [WEB_MAX_NODES]. */
+        const val WEB_MAX_LONELY = 300
 
         /** Rows per page: about three screens of the list, so scrolling rarely waits. */
         const val PAGE_SIZE = 40

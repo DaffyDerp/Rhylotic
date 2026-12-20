@@ -270,6 +270,16 @@ All live in `core:designsystem` and are the only versions used.
   A row that must stay one line (link suggestions and template placeholders in the editor's dock)
   scrolls instead: its chips are whole (never ellipsized) and its end fades into the surface behind
   it (`MoreEdge`, the same 40 dp fade as a collection's table) while more lies past the edge.
+- **The Web's controls** sit over the chart's top left, each keeping star names out from under it:
+  the mode chips ("Around this note" / "Whole Web") and a raised "Filter" action chip ("Filter · 2"
+  while a filter is on); around a note, a 1 hop · 2 hops · 3 hops segmented control (2 by default);
+  then the filter in force as chosen chips, "in Novel drafts" and "#research", each with a × that
+  takes it away. The filter sheet lists folders as a tree (a folder takes its subfolders; checkbox,
+  folder glyph, name, note count) and tags as chips; any number of each, folders and tags combined
+  (research notes in Novel drafts). Choices apply at once, with "Showing 12 notes" under the title
+  and "Clear" beside it. A filtered chart starts from the stars' places in the whole Web, so it
+  thins rather than reshuffles. When nothing matches, the empty state says so and offers "Clear
+  filter", with the controls still above it.
 - **Task rows:** the checkbox (and priority flag) is centred on the title's first line, halfway up
   its capitals, so a wrapped title keeps its box beside line 1.
 - **Tables (book style):** no grid or boxes. Header in small caps over a single 1 dp `inkFaint`
@@ -532,9 +542,20 @@ Springs everywhere; durations only for fades.
 - **Staggered entrances:** list items rise 12 dp and fade in, 22 ms apart, capped at 10 items.
 - **Shared elements:** note card → editor (title and card surface morph),
   Web node → its note. Run on `Spring.gentle`.
+- **Web camera flight:** picking a note (the list, Go in its field, Centre) flies the chart there in
+  450 ms, `FastOutSlowIn`: the point under the target glides straight while the zoom eases
+  geometrically, rising (zooming out) midway on a far flight. Reduced motion jumps. A touch stops it.
+- **Web lonely notes:** a "Lonely notes · N" chip shows the notes with no links as small dim stars
+  (the loose-notes hue) on a dashed orbit just outside the chart's box, newest at the top; showing
+  it flies out to take the ring in. They are named once zoomed in (~1.7× the fit); one selected says
+  "Not linked yet" and offers "Link from…" (opens it). Opened from a lonely note, the ring is up.
+  No other name covers the selected star.
+- **Web preview:** long-press a star for a lifted card beside it (above when there is room): links
+  count, name, first lines in Read's serif at 15/23. Lifting or dragging past the touch slop puts it
+  away; the selection doesn't change. The list's rows carry a "Preview" accessibility action.
 - **Predictive back:** enabled app-wide; screens scale to 0.94 and round their corners as the
   back gesture progresses.
-- **Haptics:** `TextHandleMove`-light on ticks and chip selection; `LongPress` on drag start;
+- **Haptics:** `TextHandleMove`-light on ticks and chip selection; `LongPress` on drag start and a Web preview;
   `Confirm` on save of a goal reached; never on scroll.
 - **Reduced motion:** when animator scale is 0, springs snap, staggers and ambient drift stop.
 

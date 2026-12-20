@@ -125,9 +125,28 @@ object SampleData {
         val deg = IntArray(titles.size).also { d -> e.forEach { (a, b) -> d[a]++; d[b]++ } }
         // Folders, as the Web colours them: the novel drafts, reading, letters and the shop.
         val folder = { i: Int -> when (i) { in 0..11, in 21..23 -> "novel"; in 12..16 -> "reading"; 17, 18 -> "letters"; else -> "shop" } }
-        com.daffyderp.rhylotic.core.data.WebGraph(titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i], folder(i)) }, e)
+        val folders = listOf("novel" to "Novel drafts", "reading" to "Reading", "letters" to "Letters", "shop" to "Shop")
+            .map { (id, name) -> com.daffyderp.rhylotic.core.data.WebFolder(id, name, null) }
+        // Tags, for the Web's filter: research for the novel, characters, myths.
+        val tags = { i: Int -> when (i) { 2, 3, 6, 8, 19 -> listOf("research"); 1, 4 -> listOf("characters"); 10, 11 -> listOf("myths"); else -> emptyList() } }
+        com.daffyderp.rhylotic.core.data.WebGraph(
+            titles.mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("w$i", t, deg[i], folder(i), tags(i), folders.first { it.id == folder(i) }.name) },
+            e, folders = folders,
+        )
     }
+    /** Research notes in Novel drafts: the Web's filter in force. */
+    val webFilter = com.daffyderp.rhylotic.core.data.WebFilter(folderIds = setOf("novel"), tags = setOf("research"))
     fun webLoaded() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() })
+
+    /** Notes with no links yet, newest first: the lonely-notes ring. */
+    val webLonely = listOf("Packing list", "A dream about the sea", "Overheard on the bus", "Gift ideas", "Recipe: fish stew")
+        .mapIndexed { i, t -> com.daffyderp.rhylotic.core.data.WebNode("lone$i", t, 0) }
+    fun webLoadedLonely() = com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(web, com.daffyderp.rhylotic.feature.web.layoutFor(web).apply { settle() }, webLonely)
+    /** First lines for the long-press preview, as the repository would give them. */
+    val webPreviews = mapOf(
+        "w3" to "The morning boat leaves at seven, the evening one at six. In winter only the morning boat runs, and not in a gale.",
+        "lone1" to "Woke with the sound of the sea still in my ears.",
+    )
 
     val yourTemplates = listOf(
         com.daffyderp.rhylotic.core.model.NoteTemplate("t1", "Scene card", "Setting, point of view and what changes", "{{ask:Scene}}", "## {{ask:Scene}}\n"),

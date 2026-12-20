@@ -6,6 +6,8 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -56,7 +58,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Text
 import com.daffyderp.rhylotic.core.data.WebGraph
+import com.daffyderp.rhylotic.core.data.WebNode
+import com.daffyderp.rhylotic.core.designsystem.RhyCard
+import kotlinx.coroutines.Job
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyPalette
 import com.daffyderp.rhylotic.core.designsystem.SharedKeys
@@ -87,6 +98,10 @@ import kotlin.math.sqrt
 @androidx.annotation.VisibleForTesting
 var webLabelProbe: ((plates: List<androidx.compose.ui.geometry.Rect>, names: List<String>) -> Unit)? = null
 
+/** For tests: when set, each frame reports where a note's star is (canvas px), or null when it isn't drawn. */
+@androidx.annotation.VisibleForTesting
+var webStarProbe: ((positionOf: (String) -> Offset?) -> Unit)? = null
+
 @Composable
 internal fun WebChart(
     graph: WebGraph,
@@ -104,6 +119,15 @@ internal fun WebChart(
     topRoom: Float = 0f,
     /** When this changes the whole-Web fit is worked out again (a measurement it depends on arrived). */
     fitKey: Any? = null,
+    /** Notes with no links, drawn as dim stars on a ring outside the chart while [showRing]. */
+    lonely: List<WebNode> = emptyList(),
+    showRing: Boolean = false,
+    /** Each increase flies the camera out to show the chart and its ring. */
+    ringFitRequest: Int = 0,
+    /** The first lines of a note for the long-press preview (null: none to show). */
+    notePreview: suspend (String) -> String? = { null },
+    /** For screenshots: the note whose preview is open, as if long-pressed. */
+    initialPreview: String? = null,
 ) {
     val p = Rhy.palette
     val density = LocalDensity.current
@@ -112,15 +136,29 @@ internal fun WebChart(
     val px = with(density) { 1.dp.toPx() }
     val measurer = rememberTextMeasurer(cacheSize = 160)
     val labelStyle = Rhy.type.caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp, color = p.ink)  // full ink: ≥ 4.5:1 on its plate
-    val labels = remember(graph, labelStyle) { HashMap<Int, TextLayoutResult>() }
     val onSelectNow by rememberUpdatedState(onSelect)
     val onOpenNow by rememberUpdatedState(onOpen)
+    val haptics = LocalHapticFeedback.current
 
     // Folders → colours: the largest folders get the strongest hues.
     val groupIndex = remember(graph) { groupIndexOf(graph) }
     val style = remember(p) { webStyle(p) }
     val colours = style.stars
-    val paints = remember(style) { WebPaints(style) }
+    val paints = remember(style, px) { WebPaints(style, px) }
+
+    // Linked notes first (layout order), then the lonely ones (ring order).
+    val scene = remember(layout, graph, lonely) { WebScene(layout, graph.edges, lonely.size) }
+    val n = scene.n
+    // Text measured once per name; an array, not a map, so a frame boxes no Int keys.
+    val labels = remember(scene, labelStyle) { arrayOfNulls<TextLayoutResult>(scene.total) }
+    fun idOf(i: Int) = if (i < n) graph.nodes[i].id else lonely[i - n].id
+    fun titleOf(i: Int) = if (i < n) graph.nodes[i].title else lonely[i - n].title
+    fun degreeOf(i: Int) = if (i < n) graph.nodes[i].degree else 0
+    fun indexOfId(id: String): Int? = graph.indexOf(id).takeIf { it >= 0 }
+        ?: if (scene.ringShown) lonely.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.plus(n) else null
+
+    // The ring sits outside the chart as laid out when it is shown; it doesn't follow the physics.
+    remember(scene, showRing) { if (showRing && scene.ringCount > 0) scene.placeRing(); scene.ringShown = showRing && scene.ringCount > 0 }
 
     var frame by remember { mutableIntStateOf(0) }
     var clock by remember { mutableLongStateOf(0L) }
@@ -131,11 +169,20 @@ internal fun WebChart(
             if (inspection) layout.settle()
             initialFocus?.takeIf { graph.nodes.size > SHOW_WHOLE_UP_TO }?.let(graph::indexOf)?.takeIf { it >= 0 }
                 ?.let { centredOn(layout, it, size, 1.4f) }
-                ?: fitAll(layout, size, labelRoom = 36 * px, topRoom = top, bottomRoom = bottomRoom)
+                // Opening with the ring shown takes it in too; opened from a lonely note, at the
+                // same zoom that note's star sits in the room left between the controls and the card.
+                ?: if (scene.ringShown) fitCircle(scene.ringCx, scene.ringCy, scene.ringR, size, 36 * px, top, bottomRoom).let { (k, o) ->
+                    initialFocus?.let(::indexOfId)?.takeIf { it >= n }
+                        ?.let { i -> k to Offset(size.width / 2f - scene.worldX(i) * k, (top + size.height - bottomRoom) / 2f - scene.worldY(i) * k) } ?: (k to o)
+                }
+                else fitAll(layout, size, labelRoom = 36 * px, topRoom = top, bottomRoom = bottomRoom)
         }
         var scale by remember(initial) { mutableFloatStateOf(if (still) initial.first else initial.first * 0.82f) }
         var offset by remember(initial) { mutableStateOf(initial.second) }
         val reveal = remember(initial) { Animatable(if (still) 1f else 0f) }
+        val scope = rememberCoroutineScope()
+        // The one camera motion running (a flight or a fling): a new one, or a touch, stops it.
+        val motion = remember { arrayOfNulls<Job>(1) }
         LaunchedEffect(initial) {
             if (still) return@LaunchedEffect
             // Fit to the screen on open: the chart settles in from a little farther away.
@@ -151,6 +198,21 @@ internal fun WebChart(
             }
         }
 
+        /** Flies the camera so the layout point under ([ax], [ay]) ends at that target; reduced motion jumps. */
+        fun flyTo(toScale: Float, toOffset: Offset, ax: Float, ay: Float) {
+            motion[0]?.cancel()
+            if (still) { scale = toScale; offset = toOffset; return }
+            val s0 = scale; val o0 = offset
+            motion[0] = scope.launch {
+                val cam = Camera()
+                androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(FLY_MS, easing = LinearEasing)) { t, _ ->
+                    flyCamera(cam, s0, o0.x, o0.y, toScale, toOffset.x, toOffset.y, ax, ay, size.width.toFloat(), size.height.toFloat(), t)
+                    scale = cam.scale; offset = Offset(cam.x, cam.y)
+                }
+                scale = toScale; offset = toOffset
+            }
+        }
+
         val neighbours = remember(graph) {
             Array(graph.nodes.size) { IntArray(0) }.also { adj ->
                 val lists = Array(graph.nodes.size) { ArrayList<Int>() }
@@ -162,8 +224,11 @@ internal fun WebChart(
             IntArray(graph.nodes.size).also { r -> (0 until graph.nodes.size).sortedByDescending { graph.nodes[it].degree }.forEachIndexed { k, i -> r[i] = k } }
         }
         val byDegree = remember(graph) { (0 until graph.nodes.size).sortedByDescending { graph.nodes[it].degree }.toIntArray() }
-        val selectedIndex = selectedId?.let(graph::indexOf)?.takeIf { it >= 0 }
-        val highlighted = remember(selectedIndex, graph) { selectedIndex?.let { BooleanArray(graph.nodes.size).also { h -> h[it] = true; neighbours[it].forEach { n -> h[n] = true } } } }
+        val selectedIndex = selectedId?.let(::indexOfId)
+        // A lonely note's selection dims every linked star: it has no neighbours to light.
+        val highlighted = remember(selectedIndex, graph, scene) {
+            selectedIndex?.let { BooleanArray(n).also { h -> if (it < n) { h[it] = true; neighbours[it].forEach { nb -> h[nb] = true } } } }
+        }
         val focus = remember { Animatable(0f) }
         LaunchedEffect(selectedIndex) { focus.animateTo(if (selectedIndex != null) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 260f)) }
 
@@ -183,56 +248,35 @@ internal fun WebChart(
             }
         }
 
-        // Draw positions: layout plus drift, shared by drawing and hit-testing.
-        val sx = remember(layout) { FloatArray(layout.size) }
-        val sy = remember(layout) { FloatArray(layout.size) }
-        // Each node's drift phase, kept as sines and cosines: with the angle-addition identities a
-        // frame needs four trig calls in all instead of two per node (benchmark traces, Phase 4).
-        val phaseSin = remember(layout) { FloatArray(layout.size) { sin((it * 2.3999632f) % (2f * PI.toFloat())) } }
-        val phaseCos = remember(layout) { FloatArray(layout.size) { cos((it * 2.3999632f) % (2f * PI.toFloat())) } }
-        val phase2Sin = remember(layout) { FloatArray(layout.size) { sin(((it * 2.3999632f) % (2f * PI.toFloat())) * 1.7f) } }
-        val phase2Cos = remember(layout) { FloatArray(layout.size) { cos(((it * 2.3999632f) % (2f * PI.toFloat())) * 1.7f) } }
-        fun place() {
-            val t = clock / 1e9f
-            val amp = if (still) 0f else DRIFT * (1f - layout.alpha).coerceIn(0f, 1f)
-            val k = scale; val ox = offset.x; val oy = offset.y
-            val x = layout.x; val y = layout.y
-            if (amp > 0f) {
-                // sin(a + p) = sin a cos p + cos a sin p;  cos(b + q) = cos b cos q - sin b sin q
-                val sa = sin(t * 0.31f) * amp; val ca = cos(t * 0.31f) * amp
-                val sb = sin(t * 0.27f) * amp; val cb = cos(t * 0.27f) * amp
-                for (i in 0 until layout.size) {
-                    sx[i] = (x[i] + sa * phaseCos[i] + ca * phaseSin[i]) * k + ox
-                    sy[i] = (y[i] + cb * phase2Cos[i] - sb * phase2Sin[i]) * k + oy
-                }
-            } else for (i in 0 until layout.size) {
-                sx[i] = x[i] * k + ox
-                sy[i] = y[i] * k + oy
-            }
-        }
-        fun radius(i: Int) = (2.6f + sqrt(graph.nodes[i].degree.toFloat()) * 1.5f).coerceAtMost(11f) * px
-        val radii = remember(graph, px) { FloatArray(graph.nodes.size) { radius(it) } }
+        val sx = scene.sx
+        val sy = scene.sy
+        fun radius(i: Int) = if (i >= n) LONELY_RADIUS_DP * px else (2.6f + sqrt(graph.nodes[i].degree.toFloat()) * 1.5f).coerceAtMost(11f) * px
+        val radii = remember(scene, px) { FloatArray(scene.total) { radius(it) } }
+        val levels = remember(scene, px) { IntArray(n) { NodeBuckets.level(radii[it] / px) } }
 
-        LaunchedEffect(centreRequest, graph) {
-            val target = centreRequest?.let(graph::indexOf)?.takeIf { it >= 0 } ?: return@LaunchedEffect
-            val (toScale, toOffset) = centredOn(layout, target, size, maxOf(scale, 1.4f))
+        /** The camera that puts layout point ([wx], [wy]) a little above the middle (the selection card sits below). */
+        fun centreOn(wx: Float, wy: Float) {
+            val toScale = maxOf(scale, 1.4f)
+            val ax = size.width / 2f; val ay = size.height * 0.38f
+            flyTo(toScale, Offset(ax - wx * toScale, ay - wy * toScale), ax, ay)
+        }
+        LaunchedEffect(centreRequest, graph, scene) {
+            val target = centreRequest?.let(::indexOfId) ?: return@LaunchedEffect
             onCentred()
-            val fromScale = scale; val fromOffset = offset
-            androidx.compose.animation.core.animate(0f, 1f, animationSpec = spring(dampingRatio = 0.9f, stiffness = 200f)) { t, _ ->
-                scale = fromScale + (toScale - fromScale) * t
-                offset = androidx.compose.ui.geometry.lerp(fromOffset, toOffset, t)
-            }
+            centreOn(scene.worldX(target), scene.worldY(target))
+        }
+        // Showing the ring flies out to take it in.
+        LaunchedEffect(ringFitRequest) {
+            if (ringFitRequest == 0 || !scene.ringShown) return@LaunchedEffect
+            val (toScale, toOffset) = fitCircle(scene.ringCx, scene.ringCy, scene.ringR, size, 36 * px, top, bottomRoom)
+            flyTo(toScale, toOffset, size.width / 2f, (top + size.height - bottomRoom) / 2f)
         }
 
-        val scope = rememberCoroutineScope()
+        // The long-press preview: the star, and where it was when the press began.
+        var preview by remember(scene) { mutableStateOf(initialPreview?.let(::indexOfId)) }
+        var previewAt by remember { mutableStateOf<Offset?>(null) }
+
         val background = remember(p) { WebBackground(style) }
-        // Threads as batched line segments, two per thread through its bow's midpoint: one
-        // drawLines call for thousands of threads, where stroking one long path was the most
-        // expensive thing on the render thread (benchmark traces, Phase 4).
-        val edgeA = remember(graph) { IntArray(graph.edges.size) { graph.edges[it].first } }
-        val edgeB = remember(graph) { IntArray(graph.edges.size) { graph.edges[it].second } }
-        val edgeLines = remember(graph) { FloatArray(graph.edges.size * 8) }
-        val litLines = remember(graph) { FloatArray(graph.edges.size * 8) }
         val buckets = remember(layout) { NodeBuckets(layout.size) }
         val placer = remember { LabelPlacer(MAX_LABELS) }
 
@@ -244,8 +288,10 @@ internal fun WebChart(
                     val tracker = VelocityTracker()
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        motion[0]?.cancel()
                         tracker.resetTracking()
                         var moved = false
+                        var travelled = 0f
                         do {
                             val event = awaitPointerEvent()
                             val zoom = event.calculateZoom()
@@ -253,6 +299,12 @@ internal fun WebChart(
                             val centroid = event.calculateCentroid(useCurrent = true)
                             if (zoom != 1f || pan != Offset.Zero) {
                                 if (!moved && hypot(pan.x, pan.y) < viewConfiguration.touchSlop / 4 && zoom == 1f) continue
+                                // A preview stays through a trembling finger; a real drag puts it away and pans.
+                                if (preview != null) {
+                                    travelled += hypot(pan.x, pan.y)
+                                    if (travelled < viewConfiguration.touchSlop && zoom == 1f) continue
+                                    preview = null
+                                }
                                 moved = true
                                 val newScale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
                                 offset = centroid - (centroid - offset) * (newScale / scale) + pan
@@ -263,7 +315,7 @@ internal fun WebChart(
                         } while (event.changes.any { it.pressed })
                         if (moved && !still) {
                             val v = tracker.calculateVelocity()
-                            scope.launch {
+                            motion[0] = scope.launch {
                                 coroutineScope {
                                     launch { animateDecay(offset.x, v.x, androidx.compose.animation.core.FloatExponentialDecaySpec(frictionMultiplier = 1.6f)) { x, _ -> offset = Offset(x, offset.y) } }
                                     launch { animateDecay(offset.y, v.y, androidx.compose.animation.core.FloatExponentialDecaySpec(frictionMultiplier = 1.6f)) { y, _ -> offset = Offset(offset.x, y) } }
@@ -272,25 +324,33 @@ internal fun WebChart(
                         }
                     }
                 }
-                .pointerInput(graph) {
+                .pointerInput(graph, scene) {
                     fun hit(at: Offset): Int? {
                         var best: Int? = null; var bestD = 28.dp.toPx()
-                        for (i in 0 until layout.size) {
+                        for (i in 0 until scene.visible) {
                             val d = hypot(sx[i] - at.x, sy[i] - at.y)
                             if (d < bestD) { bestD = d; best = i }
                         }
                         return best
                     }
                     detectTapGestures(
-                        onTap = { at -> onSelectNow(hit(at)?.let { graph.nodes[it].id }) },
-                        onDoubleTap = { at -> hit(at)?.let { onOpenNow(graph.nodes[it].id) } },
+                        // Lifting the finger (or the press being taken over by a pan) ends a preview.
+                        onPress = { tryAwaitRelease(); preview = null; previewAt = null },
+                        onTap = { at -> onSelectNow(hit(at)?.let(::idOf)) },
+                        onDoubleTap = { at -> hit(at)?.let { onOpenNow(idOf(it)) } },
+                        onLongPress = { at ->
+                            hit(at)?.let { i ->
+                                previewAt = Offset(sx[i], sy[i]); preview = i
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
                     )
                 },
         ) {
             frame // each tick redraws
             android.os.Trace.beginSection("web.frame")
             android.os.Trace.beginSection("web.place")
-            place()
+            scene.place(clock / 1e9f, if (still) 0f else DRIFT * (1f - layout.alpha).coerceIn(0f, 1f), scale, offset.x, offset.y)
             android.os.Trace.endSection()
             val f = focus.value
             val shown = reveal.value
@@ -300,40 +360,34 @@ internal fun WebChart(
 
             // ---- threads
             android.os.Trace.beginSection("web.threads")
-            val n = layout.size
             val w = this.size.width; val h = this.size.height
-            var ne = 0; var nl = 0
-            for (k in edgeA.indices) {
-                val a = edgeA[k]; val b = edgeB[k]
-                val ax = sx[a]; val ay = sy[a]; val bx = sx[b]; val by = sy[b]
-                if ((ax < 0 && bx < 0) || (ay < 0 && by < 0) || (ax > w && bx > w) || (ay > h && by > h)) continue
-                // A gentle bow, always to the same side, like threads pinned between pins: the
-                // midpoint of the quadratic bow, (a + 2m + b) / 4, with m offset sideways.
-                val qx = (ax + bx) / 2 - (by - ay) * 0.06f
-                val qy = (ay + by) / 2 + (bx - ax) * 0.06f
-                val lit = highlighted != null && (a == selectedIndex || b == selectedIndex)
-                val arr = if (lit) litLines else edgeLines
-                var o = if (lit) nl else ne
-                arr[o++] = ax; arr[o++] = ay; arr[o++] = qx; arr[o++] = qy
-                arr[o++] = qx; arr[o++] = qy; arr[o++] = bx; arr[o++] = by
-                if (lit) nl = o else ne = o
-            }
+            scene.threads(w, h, if (selectedIndex != null && selectedIndex < n) selectedIndex else -1)
+            val ne = scene.edgeFloats; val nl = scene.litFloats
             val zoomFade = ((scale - MIN_SCALE) / 1.2f).coerceIn(0.35f, 1f)
             drawIntoCanvas { c ->
                 paints.edge.alpha = (255 * paints.edgeAlpha * zoomFade * shown * (1f - 0.82f * f)).toInt()
                 paints.edge.strokeWidth = (0.8f + 0.4f * zoomFade) * px
-                if (ne > 0) c.nativeCanvas.drawLines(edgeLines, 0, ne, paints.edge)
+                if (ne > 0) c.nativeCanvas.drawLines(scene.edgeLines, 0, ne, paints.edge)
                 if (f > 0f && nl > 0) {
                     paints.edgeLit.alpha = (255 * f * shown).toInt()
                     paints.edgeLit.strokeWidth = 1.8f * px
-                    c.nativeCanvas.drawLines(litLines, 0, nl, paints.edgeLit)
+                    c.nativeCanvas.drawLines(scene.litLines, 0, nl, paints.edgeLit)
                 }
             }
             android.os.Trace.endSection()
 
+            // ---- the lonely notes: a faint orbit and small dim stars, nothing at all while hidden
+            if (scene.ringShown) {
+                android.os.Trace.beginSection("web.ring")
+                val count = scene.ringPoints(w, h, 20f * px)
+                val fade = shown * (1f - 0.6f * f)
+                drawIntoCanvas { c -> paints.drawRing(c.nativeCanvas, scene.ringCx * scale + offset.x, scene.ringCy * scale + offset.y, scene.ringR * scale, scene.ringPts, count, fade) }
+                android.os.Trace.endSection()
+            }
+
             // ---- stars, batched by colour, size and dimming
             android.os.Trace.beginSection("web.stars")
-            buckets.fill(n, groupIndex, colours.size, highlighted, sx, sy, w, h) { i -> radius(i) / px }
+            buckets.fill(n, groupIndex, colours.size, highlighted, sx, sy, w, h, levels)
             drawIntoCanvas { c ->
                 val canvas = c.nativeCanvas
                 buckets.forEach { colour, sizeLevel, dim, pts, start, count ->
@@ -347,10 +401,10 @@ internal fun WebChart(
             // ---- the selection: a lamplit ring that breathes
             if (selectedIndex != null) {
                 val cpos = Offset(sx[selectedIndex], sy[selectedIndex])
-                val r = radius(selectedIndex)
+                val r = radii[selectedIndex]
                 val breathe = if (still) 0f else (sin(clock / 1e9f * 2.2f) + 1f) / 2f
                 drawCircle(p.accent.copy(alpha = 0.16f * f), r * (3.2f + 0.5f * breathe), cpos)
-                drawCircle(p.accent.copy(alpha = f), r + 4.5f * px, cpos, style = Stroke(1.6f * px))
+                drawCircle(p.accent.copy(alpha = f), r + 4.5f * px, cpos, style = paints.selectionStroke)
             }
 
             // ---- labels: more appear as you zoom in; the selection's neighbours first when focused
@@ -360,18 +414,31 @@ internal fun WebChart(
             // A dimmed or fading name never drops below 3:1 on its plate (style.labelDimAlpha).
             placer.clear()
             placer.clearKept()
-            for (r in keepClear) placer.keepClear(r.left, r.top, r.right, r.bottom)
+            // The selected and previewed stars first, so no other name ever covers them.
+            selectedIndex?.let { i -> val r = radii[i] + 6f * px; placer.keepClear(sx[i] - r, sy[i] - r, sx[i] + r, sy[i] + r) }
+            preview?.let { i -> if (i < sx.size) { val r = radii[i] + 6f * px; placer.keepClear(sx[i] - r, sy[i] - r, sx[i] + r, sy[i] + r) } }
+            for (k in keepClear.indices) { val r = keepClear[k]; placer.keepClear(r.left, r.top, r.right, r.bottom) }
+            // Lonely stars on the ring are not names' obstacles otherwise (they're not in byDegree):
+            // keep linked notes' names off the ones on screen.
+            if (scene.ringShown) for (i in n until n + scene.ringCount) {
+                if (i >= sx.size) break
+                val x = sx[i]; val y = sy[i]
+                if (x < 0 || y < 0 || x > w || y > h) continue
+                // Within its own name's gap (2 px), so its own name still fits beside it.
+                val r = radii[i] + 1f * px
+                placer.keepClear(x - r, y - r, x + r, y + r)
+            }
             val budget = labelBudget(scale, initial.first)
             val probe = webLabelProbe
             val probed = if (probe != null) ArrayList<String>() else null
             fun label(i: Int, fade: Float) {
                 val x = sx[i]; val y = sy[i]
                 if (x < 0 || y < 0 || x > w || y > h) return
-                val t = labels.getOrPut(i) { measurer.measure(graph.nodes[i].title.take(40), labelStyle) }
-                val brighter = minOf(rank[i], LABEL_OBSTACLES)
+                val t = labels[i] ?: measurer.measure(titleOf(i).take(40), labelStyle).also { labels[i] = it }
+                val brighter = if (i < n) minOf(rank[i], LABEL_OBSTACLES) else minOf(n, LABEL_OBSTACLES)
                 if (!placer.place(x, y, radii[i], t.size.width.toFloat(), t.size.height.toFloat(), i, byDegree, brighter, sx, sy, radii, w, h, LABEL_MARGIN_DP * px, (if (i == selectedIndex) 7f else 2f) * px, 3f * px)) return
                 val k = placer.count - 1
-                probed?.add(graph.nodes[i].title)
+                probed?.add(titleOf(i))
                 drawRoundRect(
                     paints.labelBack.copy(alpha = paints.labelBack.alpha * shown),
                     Offset(placer.left(k), placer.top(k)), Size(placer.right(k) - placer.left(k), placer.bottom(k) - placer.top(k)),
@@ -379,9 +446,11 @@ internal fun WebChart(
                 )
                 drawText(t, topLeft = Offset(placer.x, placer.y), alpha = shown * maxOf(fade, paints.labelDimAlpha))
             }
-            if (selectedIndex != null && f > 0.05f) {
-                label(selectedIndex, 1f)
-                for (nb in neighbours[selectedIndex]) label(nb, f)
+            if (selectedIndex != null) {
+                if (f > 0.05f) label(selectedIndex, 1f)
+                // No other name covers the selected star and its ring (at 2.0x a lonely note's
+                // star sat under "Character notes").
+                if (f > 0.05f && selectedIndex < n) for (nb in neighbours[selectedIndex]) label(nb, f)
             }
             for (k in byDegree.indices) {
                 val i = byDegree[k]
@@ -392,23 +461,106 @@ internal fun WebChart(
                 val dim = if (highlighted != null) 1f - 0.8f * f else 1f
                 label(i, edge * dim)
             }
+            // Lonely notes are named once you lean in, like the quieter linked ones.
+            if (scene.ringShown && budget >= LONELY_LABEL_BUDGET) {
+                val dim = if (highlighted != null) 1f - 0.8f * f else 1f
+                for (j in 0 until scene.ringCount) if (n + j != selectedIndex) label(n + j, dim)
+            }
             if (probe != null && probed != null) probe(List(placer.count) { k -> androidx.compose.ui.geometry.Rect(placer.left(k), placer.top(k), placer.right(k), placer.bottom(k)) }, probed)
+            webStarProbe?.let { sp ->
+                val drawn = scene.visible
+                sp { id -> indexOfId(id)?.takeIf { it < drawn }?.let { Offset(sx[it], sy[it]) } }
+            }
             android.os.Trace.endSection()
             android.os.Trace.endSection() // web.frame
         }
 
         // The selected star as a shared element: opening the note grows its page out of the star.
         if (selectedIndex != null && !inspection) {
-            val r = radius(selectedIndex)
+            val r = radii[selectedIndex]
             val d = with(density) { (r * 2.4f).toDp() }
             Box(
                 Modifier
                     .offset { IntOffset((sx[selectedIndex] - r * 1.2f).roundToInt(), (sy[selectedIndex] - r * 1.2f).roundToInt()) }
                     .size(d)
-                    .sharedElement(SharedKeys.note(graph.nodes[selectedIndex].id)),
+                    .sharedElement(SharedKeys.note(idOf(selectedIndex))),
+            )
+        }
+
+        preview?.takeIf { it < scene.total }?.let { i ->
+            WebPreviewCard(
+                id = idOf(i), title = titleOf(i), links = degreeOf(i), lonely = i >= n,
+                // Where the star was when pressed; an opening preview (screenshots) follows the camera.
+                anchor = previewAt ?: Offset(scene.worldX(i) * scale + offset.x, scene.worldY(i) * scale + offset.y),
+                starRadius = radii[i], load = notePreview,
             )
         }
     }
+}
+
+/** Lonely stars' radius (dp): smaller than the least-linked note's. */
+private const val LONELY_RADIUS_DP = 2.8f
+/** Lonely notes are named from this label budget on (about 1.7× the fitted zoom). */
+private const val LONELY_LABEL_BUDGET = 24
+
+/**
+ * The long-press preview: the note's name, its first lines in Read's face and how many links it
+ * has, floating beside its star (above it when there is room) without touching the selection.
+ */
+@Composable
+private fun WebPreviewCard(id: String, title: String, links: Int, lonely: Boolean, anchor: Offset, starRadius: Float, load: suspend (String) -> String?) {
+    val p = Rhy.palette
+    val s = Rhy.spacing
+    val large = LocalDensity.current.fontScale >= 1.5f
+    val text by androidx.compose.runtime.produceState<String?>(null, id) { value = runCatching { load(id) }.getOrNull() }
+    RhyCard(
+        Modifier
+            .layout { m, c ->
+                val margin = 16.dp.roundToPx()
+                val maxW = minOf(320.dp.roundToPx(), c.maxWidth - 2 * margin).coerceAtLeast(0)
+                val pl = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = maxW, maxHeight = (c.maxHeight - 2 * margin).coerceAtLeast(0)))
+                val x = (anchor.x - pl.width / 2f).roundToInt().coerceIn(margin, maxOf(margin, c.maxWidth - margin - pl.width))
+                val gap = (starRadius + 14.dp.toPx()).roundToInt()
+                val above = anchor.y.roundToInt() - gap - pl.height
+                val y = if (above >= margin) above else (anchor.y.roundToInt() + gap).coerceAtMost(maxOf(margin, c.maxHeight - margin - pl.height))
+                layout(c.maxWidth, c.maxHeight) { pl.place(x, y) }
+            }
+            .testTag("web-preview")
+            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        lifted = true,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(s.md),
+    ) {
+        Text(
+            when { lonely -> "Not linked yet"; links == 1 -> "Linked with 1\u00A0note"; else -> "Linked with $links\u00A0notes" },
+            style = Rhy.type.meta, color = p.inkSoft,
+        )
+        Spacer(Modifier.size(s.xs))
+        Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = p.ink, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        text?.trim()?.takeIf { it.isNotBlank() }?.let { lines ->
+            Spacer(Modifier.size(s.xs))
+            Text(
+                previewCut(lines, if (large) 48 else 170),
+                style = Rhy.type.reading.copy(fontSize = 15.sp, lineHeight = 23.sp), color = p.ink,
+                maxLines = if (large) 3 else 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("web-preview-text"),
+            )
+        }
+    }
+}
+
+/** [text] cut to at most [max] characters at a word boundary, with an ellipsis when cut. */
+internal fun previewCut(text: String, max: Int): String {
+    if (text.length <= max) return text
+    val cut = text.lastIndexOf(' ', max - 1).takeIf { it > max / 2 } ?: (max - 1)
+    return text.take(cut).trimEnd(' ', ',', ';', ':', '—', '–') + "…"
+}
+
+/** Scale and offset that show a circle (the ring) whole between [topRoom] and [bottomRoom]. */
+internal fun fitCircle(cx: Float, cy: Float, r: Float, size: IntSize, labelRoom: Float, topRoom: Float, bottomRoom: Float): Pair<Float, Offset> {
+    val availW = (size.width - 2 * labelRoom).coerceAtLeast(size.width * 0.5f)
+    val availH = (size.height - topRoom - bottomRoom).coerceAtLeast(size.height * 0.2f)
+    val scale = (minOf(availW, availH) / (2 * r).coerceAtLeast(1f)).coerceIn(MIN_SCALE, 2.5f)
+    return scale to Offset(size.width / 2f - cx * scale, (topRoom + size.height - bottomRoom) / 2f - cy * scale)
 }
 
 // ------------------------------------------------------------------ colour
@@ -427,7 +579,25 @@ private const val WEB_HUES = 9
 private const val SPIKE_LEVEL = 3
 
 /** Paints for one theme's stars and threads, made once per palette (see [WebStyle]). */
-private class WebPaints(private val st: WebStyle) {
+private class WebPaints(private val st: WebStyle, px: Float) {
+    /** The selection's ring: made once, not per frame. */
+    val selectionStroke = Stroke(1.6f * px)
+    private val lonelyStar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = st.stars.last().toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeWidth = 2 * 2.8f * px }
+    private val lonelyHeart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = st.heart.toArgb(); strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeWidth = 1.6f * px }
+    private val orbit = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; color = st.thread.toArgb(); strokeWidth = 0.8f * px
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f * px, 5f * px), 0f)
+    }
+
+    /** The lonely notes: a dashed orbit at radius [r] round ([cx], [cy]) and small, dim stars on it. */
+    fun drawRing(canvas: android.graphics.Canvas, cx: Float, cy: Float, r: Float, pts: FloatArray, floats: Int, fade: Float) {
+        orbit.alpha = (255 * edgeAlpha * 0.7f * fade).toInt()
+        canvas.drawCircle(cx, cy, r, orbit)
+        if (floats == 0) return
+        lonelyStar.alpha = (255 * 0.8f * fade).toInt(); canvas.drawPoints(pts, 0, floats, lonelyStar)
+        lonelyHeart.alpha = (255 * st.heartAlpha * 0.5f * fade).toInt(); canvas.drawPoints(pts, 0, floats, lonelyHeart)
+    }
+
     val edgeAlpha = st.threadAlpha
     val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.thread.toArgb(); strokeCap = Paint.Cap.BUTT }
     val edgeLit = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = st.accent.toArgb(); strokeCap = Paint.Cap.ROUND }
@@ -476,14 +646,15 @@ private class WebPaints(private val st: WebStyle) {
  * Sorts on-screen nodes into buckets of (colour, size level, dimmed) inside one flat array, by
  * counting sort, so each bucket is one drawPoints call. Reused every frame: no allocation.
  */
-private class NodeBuckets(capacity: Int) {
+internal class NodeBuckets(capacity: Int) {
     private val pts = FloatArray(capacity * 2)
     private var counts = IntArray(0)
     private var starts = IntArray(0)
     private val key = IntArray(capacity)
     private var colours = 0
 
-    fun fill(n: Int, group: IntArray, colourCount: Int, highlighted: BooleanArray?, sx: FloatArray, sy: FloatArray, w: Float, h: Float, radius: (Int) -> Float) {
+    /** [level] is each node's size level ([level] of its radius), worked out once: no lambda per frame. */
+    fun fill(n: Int, group: IntArray, colourCount: Int, highlighted: BooleanArray?, sx: FloatArray, sy: FloatArray, w: Float, h: Float, level: IntArray) {
         colours = colourCount
         val buckets = colourCount * LEVELS * 2
         if (counts.size != buckets) { counts = IntArray(buckets); starts = IntArray(buckets + 1) } else counts.fill(0)
@@ -491,7 +662,7 @@ private class NodeBuckets(capacity: Int) {
         for (i in 0 until n) {
             if (sx[i] < -margin || sy[i] < -margin || sx[i] > w + margin || sy[i] > h + margin) { key[i] = -1; continue }
             val dim = highlighted != null && !highlighted[i]
-            val k = ((group[i] * LEVELS) + level(radius(i))) * 2 + if (dim) 1 else 0
+            val k = ((group[i] * LEVELS) + level[i]) * 2 + if (dim) 1 else 0
             key[i] = k; counts[k]++
         }
         starts[0] = 0
@@ -506,7 +677,8 @@ private class NodeBuckets(capacity: Int) {
 
     /** Dimmed buckets first, so the lit constellation draws on top. */
     inline fun forEach(block: (colour: Int, level: Int, dim: Boolean, pts: FloatArray, start: Int, count: Int) -> Unit) {
-        for (dimPass in intArrayOf(1, 0)) for (c in 0 until colours) for (l in 0 until LEVELS) {
+        for (pass in 0..1) for (c in 0 until colours) for (l in 0 until LEVELS) {
+            val dimPass = 1 - pass
             val k = (c * LEVELS + l) * 2 + dimPass
             block(c, l, dimPass == 1, pts, starts[k], starts[k + 1] - starts[k])
         }
@@ -533,12 +705,14 @@ private class NodeBuckets(capacity: Int) {
  */
 private class WebBackground(private val st: WebStyle) {
     private val shader: Any? = if (Build.VERSION.SDK_INT >= 33) runCatching { Agsl.make(st) }.getOrNull() else null
+    /** The shader's brush, made once: a new ShaderBrush each frame was the sky's one allocation. */
+    private val brush: ShaderBrush? = if (Build.VERSION.SDK_INT >= 33) (shader as? RuntimeShader)?.let(::ShaderBrush) else null
 
     fun draw(scope: DrawScope, origin: Offset, scale: Float, time: Float, inspection: Boolean, px: Float) {
         val s = shader
         if (!inspection && s != null && Build.VERSION.SDK_INT >= 33) {
             Agsl.update(s, scope.size, origin, scale, time, px)
-            scope.drawRect(ShaderBrush(s as RuntimeShader))
+            scope.drawRect(brush!!)
         } else scope.drawIntoCanvas { fallback(it.nativeCanvas, scope.size, origin, scale, px) }
     }
 

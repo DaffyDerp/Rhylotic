@@ -94,6 +94,21 @@ class LabelPlacerTest {
         assertTrue("under its star again", p.top(0) > 300f)
     }
 
+    /**
+     * Every control over the chart reports its own box (chips, active filters, hops) and lonely ring
+     * stars are kept clear too: far more than 8. With room for 8, the ninth was silently dropped and
+     * names drew under it (and over the selected star, kept clear last).
+     */
+    @Test fun manyKeptAreasAreAllKeptClear() {
+        val p = placer()
+        val sx = floatArrayOf(200f); val sy = floatArrayOf(300f); val r = floatArrayOf(5f)
+        // Twelve small boxes far away, then the one under the star: it must still count.
+        repeat(12) { k -> p.keepClear(10f + k * 30f, 700f, 30f + k * 30f, 720f) }
+        p.keepClear(100f, 305f, 300f, 340f)
+        assertTrue(p.place(200f, 300f, 5f, 80f, 16f, 0, intArrayOf(0), 1, sx, sy, r, areaW, areaH, margin, 2f, 3f))
+        assertTrue("the 13th kept box moved the name above its star (${p.top(0)}..${p.bottom(0)})", p.bottom(0) <= 305f)
+    }
+
     @Test fun aNameWithEverySpotUnderAKeptAreaIsSkipped() {
         val p = placer()
         val sx = floatArrayOf(200f); val sy = floatArrayOf(300f); val r = floatArrayOf(5f)
