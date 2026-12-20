@@ -33,6 +33,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-normal-long-notround-port-hdpi")
 class WritingSessionThroughAppTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    /** The list's own cards, not the home's copies above them. */
+    @org.junit.Before fun listFirst() { foldHome(compose.activity) }
     private val app by lazy { ThroughTheApp(compose) }
     private val context get() = compose.activity.applicationContext
 
