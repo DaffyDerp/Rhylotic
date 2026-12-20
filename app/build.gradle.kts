@@ -76,7 +76,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Each test class in its own JVM. Robolectric's native graphics (screenshots, real text
+            // metrics) and its legacy mode can't share one JVM, and Compose test rules leak state between
+            // classes; with ~150 classes sharing JVMs, failures came and went with the order of classes.
+            it.forkEvery = 1
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
