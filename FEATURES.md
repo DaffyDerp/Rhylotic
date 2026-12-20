@@ -391,7 +391,7 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 
 | Status | Rows |
 |---|---|
-| Works | 198 at the audit (7 rows fixed in it: six faults, the task sheet's covering two rows), plus 2 rows moved from Missing and 4 added after it |
+| Works | 198 at the audit (7 rows fixed in it: six faults, the task sheet's covering two rows), plus 2 rows moved from Missing and 4 added after it, plus 18 Depth rows (branch `depth`, each driven through the app) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
 | Missing | 4 rows above, plus the list just above |

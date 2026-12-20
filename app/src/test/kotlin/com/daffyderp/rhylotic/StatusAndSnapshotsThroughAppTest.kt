@@ -58,6 +58,7 @@ class StatusAndSnapshotsThroughAppTest {
     }
 
     @Test fun aStatusShowsOnTheCardAndFiltersTheList() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val (id, other) = runBlocking {
             app.data.settings.setOnboarded(true)
             app.data.notes.createNote(title = "Chapter one", body = "The quay at dawn.") to app.data.notes.createNote(title = "Shopping", body = "Rope and tar.")
@@ -91,6 +92,7 @@ class StatusAndSnapshotsThroughAppTest {
     }
 
     @Test fun aNamedSnapshotIsKeptAndAVersionCanBeNamed() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val id = runBlocking {
             app.data.settings.setOnboarded(true)
             val id = app.data.notes.createNote(title = "The crossing", body = "First words.", now = 1_000)

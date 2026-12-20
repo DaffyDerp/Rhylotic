@@ -45,6 +45,7 @@ class NoteAppearanceThroughAppTest {
     }
 
     @Test fun aNoteCarriesItsOwnFontSizeAndWidthInWriteAndRead() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val id = runBlocking { app.data.settings.setOnboarded(true); app.data.notes.createNote(title = "Harbour lights", body = "The lamps along the quay went out one by one.") }
         app.settle("the list") { app.hasMerged(hasText("Harbour lights", substring = true) and hasClickAction()) }
         app.tap(hasText("Harbour lights", substring = true) and hasClickAction())

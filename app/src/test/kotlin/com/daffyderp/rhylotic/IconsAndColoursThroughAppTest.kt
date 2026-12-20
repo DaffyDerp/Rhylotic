@@ -46,6 +46,7 @@ class IconsAndColoursThroughAppTest {
     }
 
     @Test fun aNoteGetsAnIconAndColourShownOnItsCard() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val id = runBlocking { app.data.settings.setOnboarded(true); app.data.notes.createNote(title = "Harbour lights", body = "The lamps along the quay.") }
         app.settle("the list") { app.hasMerged(hasText("Harbour lights", substring = true) and hasClickAction()) }
         app.tap(hasText("Harbour lights", substring = true) and hasClickAction())
@@ -66,6 +67,7 @@ class IconsAndColoursThroughAppTest {
     }
 
     @Test fun aFolderGetsAnIconAndColourShownOnItsChip() {
+        foldHome(compose.activity) // the list's own cards, not the home's
         val folder = runBlocking { app.data.settings.setOnboarded(true); app.data.notes.createNote(title = "Loose note"); app.data.notes.createFolder("Letters", null) }
         app.settle("the folder chip") { app.hasMerged(hasText("Letters") and hasClickAction()) }
         compose.onAllNodes(hasText("Letters") and hasClickAction())[0].performTouchInput { longClick() }
