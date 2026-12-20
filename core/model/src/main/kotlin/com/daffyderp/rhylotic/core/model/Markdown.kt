@@ -14,7 +14,7 @@ object Markdown {
 
     /** Titles referenced with `[[Title]]`, `[[Title|alias]]` or `[[Title#heading]]`, in order, without duplicates. */
     fun wikiLinks(md: String): List<String> =
-        wikiLink.findAll(withoutCode(md)).map { it.groupValues[1].trim() }
+        wikiLink.scan(withoutCode(md)).map { it.groupValues[1].trim() }
             .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.toList()
 
     /**
@@ -26,7 +26,7 @@ object Markdown {
         if (o.isEmpty() || n.isEmpty()) return md
         val sb = StringBuilder(md)
         var shift = 0
-        for (m in inlineTag.findAll(withoutCode(md))) {
+        for (m in inlineTag.scan(withoutCode(md))) {
             val g = m.groups[1] ?: continue
             val tag = g.value.trimEnd('/', '-')
             val replacement = when {
@@ -42,7 +42,7 @@ object Markdown {
 
     /** Inline `#tags`; pure numbers (like `#1`) are not tags. */
     fun inlineTags(md: String): List<String> =
-        inlineTag.findAll(withoutCode(md)).map { it.groupValues[1].trimEnd('/', '-') }
+        inlineTag.scan(withoutCode(md)).map { it.groupValues[1].trimEnd('/', '-') }
             .filter { it.isNotEmpty() && !it.all(Char::isDigit) }
             .distinctBy { it.lowercase() }.toList()
 
@@ -73,7 +73,7 @@ object Markdown {
 
     /** Character ranges of fenced code blocks and inline code, where links are just text. */
     private fun codeRanges(md: String): List<IntRange> =
-        (fence.findAll(md).map { it.range } + inlineCode.findAll(md).map { it.range }).toList()
+        (fence.scan(md).map { it.range } + inlineCode.scan(md).map { it.range }).toList()
 
     /**
      * Points every link to [oldTitle] at [newTitle]: `[[Old]]`, `[[Old|alias]]`,
@@ -131,6 +131,7 @@ object Markdown {
     }
 
     /** Word count that ignores Markdown punctuation and front matter. */
-    fun wordCount(md: String): Int =
-        Regex("""[\p{L}\p{N}'’]+""").findAll(md.replaceFirst(frontMatter, "")).count()
+    fun wordCount(md: String): Int = WORD.countIn(md.replaceFirst(frontMatter, ""))
+
+    private val WORD = Regex("""[\p{L}\p{N}'’]+""")
 }

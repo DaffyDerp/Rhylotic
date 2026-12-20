@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.scan
+
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
@@ -288,7 +290,7 @@ object ManuscriptExport {
         val out = StringBuilder()
         var b = 0; var i = 0; var c = 0; var s = 0; var h = 0; var sup = 0
         var last = 0
-        for (t in Regex("<(/?)(strong|em|code|s|mark|sup|span|a)\\b[^>]*>").findAll(html)) {
+        for (t in Regex("<(/?)(strong|em|code|s|mark|sup|span|a)\\b[^>]*>").scan(html)) {
             out.append(run(unescape(html.substring(last, t.range.first)), b > 0, i > 0, c > 0, s > 0, h > 0, sup > 0))
             val d = if (t.groupValues[1] == "/") -1 else 1
             when (t.groupValues[2]) { "strong" -> b += d; "em" -> i += d; "code" -> c += d; "s" -> s += d; "mark" -> h += d; "sup" -> sup += d }

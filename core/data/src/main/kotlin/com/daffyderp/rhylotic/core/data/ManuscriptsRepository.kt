@@ -9,6 +9,7 @@ import com.daffyderp.rhylotic.core.model.Markdown
 import com.daffyderp.rhylotic.core.model.PlanFolder
 import com.daffyderp.rhylotic.core.model.PlanNote
 import com.daffyderp.rhylotic.core.model.PlannedManuscript
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -34,12 +35,24 @@ data class ManuscriptState(val folder: Folder, val plan: ManuscriptPlan, val pla
 class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes: NotesRepository) {
     val manuscripts: Flow<List<Folder>> = db.folders().observeManuscripts().map { rows -> rows.map { Folder(it.id, it.name, it.parentId, it.color, it.createdAt) } }
 
+    /** Makes the folder a manuscript; one that was a manuscript before gets its old plan back (its order, research, settings). */
     suspend fun make(folderId: String, author: String = "") {
-        if (db.folders().get(folderId)?.manuscript == null) db.folders().setManuscript(folderId, ManuscriptJson.encode(ManuscriptPlan(author = author.trim())))
+        val old = db.folders().get(folderId)?.manuscript
+        when {
+            old == null || ManuscriptJson.parseAny(old) == null -> db.folders().setManuscript(folderId, ManuscriptJson.encode(ManuscriptPlan(author = author.trim())))
+            ManuscriptJson.retired(old) -> db.folders().setManuscript(folderId, ManuscriptJson.revived(old))
+        }
     }
 
-    /** Back to an ordinary folder; every chapter and scene stays where it is. */
-    suspend fun unmake(folderId: String) = db.folders().setManuscript(folderId, null)
+    /**
+     * Back to an ordinary folder; every chapter and scene stays where it is. The plan (chapter and
+     * scene order, research folder, settings) is kept, switched off, so making it a manuscript
+     * again brings the order back: arranging a book is work, and one tap must not throw it away.
+     */
+    suspend fun unmake(folderId: String) {
+        val old = db.folders().get(folderId)?.manuscript ?: return
+        db.folders().setManuscript(folderId, ManuscriptJson.retiredCopy(old))
+    }
 
     suspend fun plan(folderId: String): ManuscriptPlan? = db.folders().get(folderId)?.manuscript?.let(ManuscriptJson::parse)
 
@@ -65,7 +78,9 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
                     bodies,
                 )
             }
-        }
+        // Word counts and the arrangement read the whole manuscript: never on the main thread (the
+        // binder collects this on Main, and each move reads it again).
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default)
 
     /**
      * The research notes beside a note in folder [folderId], oldest first: when that folder is a
@@ -78,14 +93,15 @@ class ManuscriptsRepository(private val db: RhyloticDatabase, private val notes:
         return db.folders().observeActive().map { folders ->
             val byId = folders.associateBy { it.id }
             val here = byId[folderId] ?: return@map null
-            val book = if (here.manuscript != null) here else here.parentId?.let(byId::get)?.takeIf { it.manuscript != null } ?: return@map null
+            fun isBook(f: com.daffyderp.rhylotic.core.database.FolderEntity) = ManuscriptJson.parse(f.manuscript) != null
+            val book = if (isBook(here)) here else here.parentId?.let(byId::get)?.takeIf(::isBook) ?: return@map null
             ManuscriptJson.parse(book.manuscript)?.research?.takeIf { byId[it]?.parentId == book.id }
         }.distinctUntilChanged().flatMapLatest { research ->
             if (research == null) flowOf(null)
             else db.notes().observeInFolders(listOf(research)).map { rows ->
                 rows.sortedBy { it.note.createdAt }.map { ResearchNote(it.note.id, it.note.title, it.note.lockPayload != null, it.note.updatedAt) }
             }
-        }
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default)
     }
 
     suspend fun moveChapter(folderId: String, chapterId: String, to: Int) {
@@ -146,8 +162,23 @@ object ManuscriptJson {
         if (p.sceneBreak != ManuscriptPlan().sceneBreak) put("sceneBreak", p.sceneBreak)
     }.toString()
 
-    /** Null when [json] isn't a plan; unknown fields are ignored, missing ones take defaults. */
-    fun parse(json: String?): ManuscriptPlan? {
+    /** The field marking a plan kept for a folder that stopped being a manuscript. */
+    const val RETIRED = "off"
+
+    /** Whether [json] is a plan kept for a folder that is no longer a manuscript. */
+    fun retired(json: String?): Boolean = runCatching { JSONObject(json ?: return false).optBoolean(RETIRED) }.getOrDefault(false)
+
+    /** [json] kept, switched off. */
+    fun retiredCopy(json: String): String = runCatching { JSONObject(json).put(RETIRED, true).toString() }.getOrDefault(json)
+
+    /** [json] switched back on. */
+    fun revived(json: String): String = runCatching { JSONObject(json).apply { remove(RETIRED) }.toString() }.getOrDefault(json)
+
+    /** Null when [json] isn't a plan or is one kept for a folder no longer a manuscript; unknown fields are ignored, missing ones take defaults. */
+    fun parse(json: String?): ManuscriptPlan? = if (retired(json)) null else parseAny(json)
+
+    /** The plan in [json], switched on or not. */
+    fun parseAny(json: String?): ManuscriptPlan? {
         val o = runCatching { JSONObject(json ?: return null) }.getOrNull() ?: return null
         fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optString(it).takeIf(String::isNotEmpty) }
         val scenes = o.optJSONObject("scenes")?.let { s -> s.keys().asSequence().associateWith { strings(s.optJSONArray(it)) } } ?: emptyMap()

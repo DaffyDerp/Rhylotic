@@ -314,7 +314,7 @@ interface FolderDao {
     @Query("UPDATE folders SET manuscript = :json WHERE id = :id")
     suspend fun setManuscript(id: String, json: String?)
 
-    @Query("SELECT * FROM folders WHERE trashedAt IS NULL AND manuscript IS NOT NULL ORDER BY lower(name)")
+    @Query("SELECT * FROM folders WHERE trashedAt IS NULL AND manuscript IS NOT NULL AND manuscript NOT LIKE '%\"off\":true%' ORDER BY lower(name)")
     fun observeManuscripts(): kotlinx.coroutines.flow.Flow<List<FolderEntity>>
 
     @Query("SELECT * FROM folders WHERE id = :id")

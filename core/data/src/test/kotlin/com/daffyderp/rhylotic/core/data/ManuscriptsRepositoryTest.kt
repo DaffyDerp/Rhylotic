@@ -36,6 +36,32 @@ class ManuscriptsRepositoryTest : RepoTestBase() {
         assertTrue(prologue.isNotEmpty())
     }
 
+    @Test fun stoppingBeingAManuscriptKeepsTheArrangedOrderForNextTime() = runBlocking {
+        val book = repo.createFolder("The Crossing", null)
+        val one = repo.createFolder("One", book)
+        val two = repo.createFolder("Two", book)
+        val research = repo.createFolder("Research", book)
+        val a = repo.createNote(folderId = one, title = "Departure", body = "The ferry left late.", now = 10)
+        val b = repo.createNote(folderId = one, title = "On deck", body = "Wind and spray.", now = 20)
+        repo.createNote(folderId = research, title = "Tide tables", body = "High water at six.", now = 30)
+        m.make(book, "Jade")
+        m.moveChapter(book, two, 0)
+        m.moveScene(book, one, b, 0)
+        m.setResearch(book, research)
+        val arranged = m.state(book).first()!!
+        assertEquals(listOf(b, a), arranged.planned.chapters.first { it.id == one }.scenes.map { it.id })
+        m.unmake(book)
+        assertNull("not a manuscript now", m.state(book).first())
+        assertTrue("not listed as a manuscript", m.manuscripts.first().none { it.id == book })
+        assertNull("no research pane for a folder that stopped being a manuscript", m.research(one).first())
+        m.make(book)
+        val back = m.state(book).first()!!
+        assertEquals("chapter order back", arranged.planned.chapters.map { it.id }, back.planned.chapters.map { it.id })
+        assertEquals("scene order back", listOf(b, a), back.planned.chapters.first { it.id == one }.scenes.map { it.id })
+        assertEquals("author and research back", "Jade" to research, back.plan.author to back.plan.research)
+        assertEquals(listOf(book), m.manuscripts.first().map { it.id })
+    }
+
     @Test fun orderIsKeptAndNewPiecesGoAtTheEnd() = runBlocking {
         val book = repo.createFolder("Book", null)
         m.make(book)

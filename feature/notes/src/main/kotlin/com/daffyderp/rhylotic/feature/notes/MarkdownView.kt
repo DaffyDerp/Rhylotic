@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.scan
+
 import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
@@ -90,7 +92,7 @@ private val footRefRe = Regex("""\[\^([^\]\s]+)](?!:)""")
 /** Footnote labels numbered 1, 2, 3… in the order they are first referred to in [md]. */
 internal fun footnoteNumbers(md: String): Map<String, Int> {
     val out = LinkedHashMap<String, Int>()
-    for (m in footRefRe.findAll(md)) out.getOrPut(m.groupValues[1]) { out.size + 1 }
+    for (m in footRefRe.scan(md)) out.getOrPut(m.groupValues[1]) { out.size + 1 }
     return out
 }
 
@@ -217,7 +219,7 @@ private val blockRefRe = Regex("""\[\[([^\]|\n#]+#\^[A-Za-z0-9-]+)]]""")
 internal suspend fun blockRefLabels(md: String, lookup: NoteLookup?): Map<String, String> {
     lookup ?: return emptyMap()
     val out = HashMap<String, String>()
-    for (m in blockRefRe.findAll(md)) {
+    for (m in blockRefRe.scan(md)) {
         val target = m.groupValues[1].trim()
         if (target in out) continue
         val title = target.substringBefore("#^").trim()
@@ -254,7 +256,7 @@ internal fun inline(
 ): AnnotatedString = buildAnnotatedString {
     var last = 0
     val linkStyle = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-    for (m in inlineRe.findAll(text)) {
+    for (m in inlineRe.scan(text)) {
         append(text.substring(last, m.range.first))
         val g = m.groupValues
         when {
@@ -815,7 +817,7 @@ private fun BookTable(rows: List<List<String>>, ann: (String) -> AnnotatedString
                 val text = ann(cell)
                 val style = if (r == 0) headStyle else bodyStyles[c]
                 wide = maxOf(wide, measurer.measure(text, style = style, maxLines = 1, softWrap = false).size.width)
-                for (m in TABLE_WORD.findAll(text.text)) {
+                for (m in TABLE_WORD.scan(text.text)) {
                     longest = maxOf(longest, measurer.measure(text.subSequence(m.range.first, m.range.last + 1), style = style, maxLines = 1, softWrap = false).size.width)
                 }
             }

@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.core.data
 
+import com.daffyderp.rhylotic.core.model.scan
+
 import android.content.Context
 import com.daffyderp.rhylotic.core.database.RhyloticDatabase
 import kotlinx.coroutines.Dispatchers
@@ -29,14 +31,14 @@ class StorageRepository(private val context: Context, private val db: RhyloticDa
         val used = HashSet<String>()
         var lockedUnchecked = 0
         for (n in notes) {
-            ref.findAll(n.body).forEach { used += it.groupValues[1] }
+            ref.scan(n.body).forEach { used += it.groupValues[1] }
             if (n.lockPayload != null) {
                 val open = locks.read(n.id)
-                if (open == null) lockedUnchecked++ else ref.findAll(open.body).forEach { used += it.groupValues[1] }
+                if (open == null) lockedUnchecked++ else ref.scan(open.body).forEach { used += it.groupValues[1] }
             }
         }
         // Saved versions too, so restoring an old version never loses its pictures.
-        db.notes().allVersions().forEach { v -> ref.findAll(v.body).forEach { used += it.groupValues[1] } }
+        db.notes().allVersions().forEach { v -> ref.scan(v.body).forEach { used += it.groupValues[1] } }
         StorageReport(
             notes = notes.count { it.trashedAt == null }, trashed = notes.count { it.trashedAt != null },
             attachments = all.size, attachmentBytes = all.sumOf { it.size },

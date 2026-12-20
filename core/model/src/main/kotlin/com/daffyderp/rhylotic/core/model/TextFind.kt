@@ -83,7 +83,7 @@ object TextFind {
                 val re = try { pattern(query, options) } catch (e: Exception) { return emptyList() }
                 val input: CharSequence = if (deadline == Long.MAX_VALUE) text else Budgeted(text, deadline)
                 try {
-                    re.findAll(input).filter { !it.range.isEmpty() }.map { it.range }.take(limit).toList()
+                    re.scan(input).filter { !it.range.isEmpty() }.map { it.range }.take(limit).toList()
                 } catch (e: StackOverflowError) { throw TooSlow("Pattern too complex") }
             }
             options.matchCase -> {
@@ -184,7 +184,7 @@ object TextFind {
             val re = try { pattern(query, options) } catch (e: Exception) { return text to 0 }
             val input: CharSequence = if (deadline == Long.MAX_VALUE) text else Budgeted(text, deadline)
             try {
-                for (m in re.findAll(input)) {
+                for (m in re.scan(input)) {
                     if (m.range.isEmpty()) continue
                     sb.append(text, last, m.range.first).append(buildReplacement(m, replacement)); last = m.range.last + 1; n++
                 }

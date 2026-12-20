@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -114,17 +116,29 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
         data.manuscripts.state(folderId).collect { value = if (it == null) ManuscriptUi.NotAManuscript else ManuscriptUi.Ready(it) }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
-    var pending by remember { mutableStateOf<Pair<CompileFormat, CompileOptions>?>(null) }
+    // The compile waiting on the system's file picker: saved, because the activity may be recreated
+    // behind the picker (a rotation, or the system reclaiming it), and then the file must still be written.
+    var pendingSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    fun pending(): Pair<CompileFormat, CompileOptions>? = pendingSaved?.let(::decodePending)
+    fun setPending(f: CompileFormat?, o: CompileOptions?) { pendingSaved = if (f == null || o == null) null else encodePending(f, o) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
     // EPUB and Word are written to a file the system's picker names; nothing leaves the phone otherwise.
     // Pictures are read from the attachment store and the book is built off the main thread.
     fun write(uri: android.net.Uri?) {
-        val st = (ui as? ManuscriptUi.Ready)?.state
-        val (format, options) = pending ?: return
-        pending = null
-        if (uri == null || st == null) return
+        val chosen = pending()
+        setPending(null, null)
+        if (uri == null) return
+        if (chosen == null) {
+            // The picker made a file but what to write is gone: take the empty file away again.
+            runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            savedMessage = "Couldn't save the file"
+            return
+        }
+        val (format, options) = chosen
         scope.launch {
-            val ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            // From the repository, not the screen: after a recreation the screen may still be loading.
+            val st = kotlinx.coroutines.withTimeoutOrNull(10_000) { data.manuscripts.state(folderId).filterNotNull().first() }
+            val ok = st != null && kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching {
                     val m = st.toManuscript()
                     val pictures = { id: String -> exportImage(data.attachments.file(id)) }
@@ -133,7 +147,9 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
                     context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
                 }.isSuccess
             }
-            savedMessage = if (ok) "Saved ${st.folder.name}.${format.extension}" else "Couldn't save the ${format.label} file"
+            // A failed compile leaves no empty file behind where the user chose to save.
+            if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            savedMessage = if (ok) "Saved ${st!!.folder.name}.${format.extension}" else "Couldn't save the ${format.label} file"
         }
     }
     val saveEpub = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(CompileFormat.Epub.mime)) { write(it) }
@@ -162,7 +178,7 @@ fun ManuscriptScreen(folderId: String, onBack: () -> Unit, onOpenNote: (String) 
                         NotePrinter.printHtml(activity, st.folder.name, html)
                     }
                 } else {
-                    pending = format to options
+                    setPending(format, options)
                     (if (format == CompileFormat.Epub) saveEpub else saveDocx).launch("${st.folder.name}.${format.extension}")
                 }
             },
@@ -862,4 +878,14 @@ private fun DragGrip(board: DragBoard?, lift: ManuscriptLift, tag: String) {
         val cx = size.width / 2; val cy = size.height / 2
         for (col in listOf(-1, 1)) for (row in -1..1) drawCircle(ink, radius = r, center = Offset(cx + col * dx, cy + row * dy))
     }
+}
+
+/** The pending compile as a saved string: format, scene titles, title page, then the scene break (which may hold anything). */
+internal fun encodePending(f: CompileFormat, o: CompileOptions): String = "${f.name}|${o.sceneTitles}|${o.titlePage}|${o.sceneBreak}"
+
+internal fun decodePending(s: String): Pair<CompileFormat, CompileOptions>? {
+    val parts = s.split('|', limit = 4)
+    if (parts.size < 4) return null
+    val f = CompileFormat.entries.firstOrNull { it.name == parts[0] } ?: return null
+    return f to CompileOptions(sceneTitles = parts[1].toBoolean(), titlePage = parts[2].toBoolean(), sceneBreak = parts[3])
 }

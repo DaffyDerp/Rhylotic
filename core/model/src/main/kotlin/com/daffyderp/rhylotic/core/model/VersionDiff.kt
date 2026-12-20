@@ -119,7 +119,7 @@ object VersionDiff {
 
     private fun wordTokens(s: String): WordTokens {
         val words = ArrayList<String>(); val after = ArrayList<String>()
-        val found = Regex("\\S+").findAll(s).toList()
+        val found = Regex("\\S+").scan(s).toList()
         for ((k, m) in found.withIndex()) {
             words += m.value
             after += s.substring(m.range.last + 1, found.getOrNull(k + 1)?.range?.first ?: s.length)
@@ -185,7 +185,7 @@ object VersionDiff {
     }
 
     /** A paragraph's words, lower-cased, without punctuation, for telling whether two are alike. */
-    private fun wordsOf(s: String): List<String> = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*").findAll(s.lowercase()).map { it.value }.toList()
+    private fun wordsOf(s: String): List<String> = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*").scan(s.lowercase()).map { it.value }.toList()
 
     /** How alike two paragraphs' words are: 2 × the longest common subsequence ÷ both lengths (0..1). */
     internal fun similarity(a: List<String>, b: List<String>): Double {

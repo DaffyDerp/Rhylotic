@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.model.scan
+
 /**
  * A note as a printable HTML page, from the same block parser the editor uses, so a printout
  * or PDF shows what the note shows. Pictures come in through [image] as data URIs.
@@ -10,7 +12,7 @@ object NoteHtml {
     fun inline(text: String, footnotes: Map<String, Int> = emptyMap()): String {
         val sb = StringBuilder()
         var last = 0
-        for (m in inlineRe.findAll(text)) {
+        for (m in inlineRe.scan(text)) {
             sb.append(escape(text.substring(last, m.range.first)))
             val g = m.groupValues
             sb.append(when {

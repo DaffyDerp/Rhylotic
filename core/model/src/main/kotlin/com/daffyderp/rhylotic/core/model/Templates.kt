@@ -47,7 +47,7 @@ object TemplateEngine {
 
     fun questions(vararg texts: String): List<String> {
         val out = mutableListOf<String>()
-        for (t in texts) for (m in token.findAll(t)) {
+        for (t in texts) for (m in token.scan(t)) {
             if (!m.groupValues[1].equals("ask", true)) continue
             val q = m.groupValues[3].trim()
             if (q.isNotEmpty() && out.none { it.equals(q, true) }) out += q
@@ -62,7 +62,7 @@ object TemplateEngine {
         val sb = StringBuilder()
         var last = 0
         var cursorPlaced = false
-        for (m in token.findAll(text)) {
+        for (m in token.scan(text)) {
             sb.append(text, last, m.range.first)
             last = m.range.last + 1
             val kind = m.groupValues[1].lowercase()

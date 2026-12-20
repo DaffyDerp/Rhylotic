@@ -1,5 +1,7 @@
 package com.daffyderp.rhylotic.core.data
 
+import com.daffyderp.rhylotic.core.model.scan
+
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -56,7 +58,7 @@ data class ParsedSearch(
     /** The FTS MATCH for the free text and title words; null when there are none. */
     fun match(): String? {
         val parts = listOfNotNull(SearchQuery.toMatch(text)) +
-            titleWords.flatMap { w -> Regex("""[\p{L}\p{N}_]+""").findAll(w).map { "title:${it.value}*" }.toList() }
+            titleWords.flatMap { w -> Regex("""[\p{L}\p{N}_]+""").scan(w).map { "title:${it.value}*" }.toList() }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
     }
 
@@ -100,7 +102,7 @@ object SearchOperators {
 
         fun keepText(s: String) { if (text.isNotEmpty()) text.append(' '); text.append(s) }
 
-        for (m in piece.findAll(input)) {
+        for (m in piece.scan(input)) {
             val before0 = listOf(tags.size, notTags.size, folders.size, title.size, exclude.size, has.size, if (pinned) 1 else 0, if (locked) 1 else 0, after, before)
             val neg = m.groupValues[1] == "-"
             val key = m.groupValues[2].lowercase()
