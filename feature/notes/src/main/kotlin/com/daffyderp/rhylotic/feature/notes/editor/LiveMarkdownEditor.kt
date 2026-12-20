@@ -88,6 +88,8 @@ fun LiveMarkdownEditor(
     onView: (LiveEditText) -> Unit = {},
     /** Esc on a hardware keyboard: true if it put something away. */
     onEscape: (() -> Boolean)? = null,
+    /** The selection menu's writing tools; null leaves the menu as the platform's (and Comment). */
+    onSelectionAction: ((action: SelectionAction, start: Int, end: Int) -> Unit)? = null,
 ) {
     val theme = rememberLiveTheme()
     val latestChange = rememberUpdatedState(onValueChange)
@@ -100,6 +102,7 @@ fun LiveMarkdownEditor(
     val latestSave = rememberUpdatedState(saveHistory)
     val latestHistoryState = rememberUpdatedState(onHistoryState)
     val latestEscape = rememberUpdatedState(onEscape)
+    val latestSelectionAction = rememberUpdatedState(onSelectionAction)
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
@@ -140,6 +143,7 @@ fun LiveMarkdownEditor(
                 v.onCommentTap = { id -> latestCommentTap.value?.invoke(id) }
                 v.onHistoryState = { u, r -> latestHistoryState.value?.invoke(u, r) }
                 v.onEscape = { latestEscape.value?.invoke() == true }
+                if (onSelectionAction != null) v.onSelectionAction = { a, s, e -> latestSelectionAction.value?.invoke(a, s, e) }
                 onView(v)
             }
             if (header == null) return@traced v

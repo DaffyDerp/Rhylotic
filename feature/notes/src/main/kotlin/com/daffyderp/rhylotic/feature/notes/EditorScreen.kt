@@ -459,6 +459,8 @@ fun EditorContent(
     initialHighlightOpen: Boolean = false,
     /** For previews/screenshots: the Insert menu open (from +). */
     initialInsertOpen: Boolean = false,
+    /** For previews/screenshots: the selection menu's Format slip showing. */
+    initialFormatSlip: Boolean = false,
     /** For previews/screenshots: the sketch sheet open on these strokes. */
     initialSketch: com.daffyderp.rhylotic.core.model.Sketch? = null,
 ) {
@@ -641,6 +643,8 @@ fun EditorContent(
     // (Not state: it is set again at every composition, and Read reads it through a stable lambda.)
     val openSketchHolder = remember { arrayOfNulls<(String) -> Unit>(1) }
     val openSketch = remember { androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>({ id: String -> openSketchHolder[0]?.invoke(id); Unit }) }
+    /** The selection menu's Format: its slip of emphasis shows over the format bar. */
+    var formatSlip by remember { mutableStateOf(initialFormatSlip) }
     /** The format bar's highlight colours are showing. */
     var highlightOpen by remember { mutableStateOf(initialHighlightOpen) }
     // Research beside the writing (or over it on a phone). The editor stays where it is under it:
@@ -1047,7 +1051,8 @@ fun EditorContent(
           }
         },
         bottomBar = {
-            if (state.note != null && !state.formatted && !inFullScreen) {
+            // (Not while a sketch is drawn over the page: its own controls are the only ones then.)
+            if (state.note != null && !state.formatted && !inFullScreen && sketching == null) {
                 // Docked, not floating: one opaque paper strip under a hairline, from the text's end
                 // down through the gesture bar (or to the keyboard), so no line shows around it.
                 val dockRule = Rhy.palette.inkFaint.copy(alpha = if (Rhy.palette.dark) 0.30f else 0.26f)
@@ -1058,6 +1063,17 @@ fun EditorContent(
                 ) {
                     if (state.note.folderId == com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID) {
                         TemplateBar(onInsert = { p -> applyEdit(MarkdownEditing.insert(currentEdit, p.text, p.caretFromEnd)) })
+                    }
+                    if (formatSlip) {
+                        androidx.activity.compose.BackHandler { formatSlip = false }
+                        FormatSlip(
+                            onAction = { a ->
+                                if (a == ToolbarAction.HIGHLIGHT) { formatSlip = false; highlightOpen = true }
+                                else a.apply(editNow())?.let { applyEdit(it) }
+                            },
+                            onClose = { formatSlip = false },
+                        )
+                        com.daffyderp.rhylotic.core.designsystem.RhyRule()
                     }
                     if (insertShowing) {
                         androidx.activity.compose.BackHandler { closeInsert() }
@@ -1313,7 +1329,19 @@ fun EditorContent(
                                         else -> runCatching { uri.openUri(target) }
                                     }
                                 },
-                                onEscape = { if (insertShowing) { closeInsert(); true } else if (highlightOpen) { highlightOpen = false; true } else false },
+                                onEscape = { if (insertShowing) { closeInsert(); true } else if (highlightOpen || formatSlip) { highlightOpen = false; formatSlip = false; true } else false },
+                                onSelectionAction = { action, a, b ->
+                                    val e = Edit(field.text, a.coerceIn(0, field.text.length), b.coerceIn(0, field.text.length))
+                                    when (action) {
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.FORMAT -> { formatSlip = true; insertOpen = false; highlightOpen = false }
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.LINK -> applyEdit(MarkdownEditing.link(e))
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.TASK -> applyEdit(MarkdownEditing.makeTasks(e))
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.COPY_MARKDOWN ->
+                                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(MarkdownEditing.markdownOf(e.text, e.start, e.end)))
+                                        com.daffyderp.rhylotic.feature.notes.editor.SelectionAction.SEARCH ->
+                                            e.text.substring(e.start, e.end).replace(Regex("\\s+"), " ").trim().take(100).takeIf { it.isNotEmpty() }?.let(actions.onSearchFor)
+                                    }
+                                },
                                 // Room after the last line: with typewriter scrolling, enough (58% of what is visible,
                                 // so it follows the keyboard opening and closing) for the line being written at the end
                                 // of a note to sit where every other line does, 42% down, rather than low on the page.

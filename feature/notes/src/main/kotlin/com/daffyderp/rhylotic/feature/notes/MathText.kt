@@ -127,7 +127,11 @@ object MathText {
                     // The delimiter after it stands as it is (a dot is no delimiter).
                     if (i < s.length && s[i] == '.') i++
                 }
-                name in functions -> { b.append(name); b.append("\u2009") }
+                name in functions -> {
+                    // An operator name stands apart from what comes before it ("A cos", not "Acos").
+                    if (b.length > 0 && b.toAnnotatedString().text.last().isLetterOrDigit()) b.append("\u2009")
+                    b.append(name); b.append("\u2009")
+                }
                 name in spaces -> b.append(spaces.getValue(name))
                 name in symbols -> {
                     val sym = symbols.getValue(name)

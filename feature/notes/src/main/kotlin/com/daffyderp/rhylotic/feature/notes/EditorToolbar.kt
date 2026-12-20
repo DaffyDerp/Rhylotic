@@ -194,6 +194,36 @@ private fun HighlightRow(onPick: (String?) -> Unit) {
     }
 }
 
+/**
+ * The selection menu's Format, in the dock over the format bar: FORMAT in small caps, then the
+ * emphasis tools by name (Bold, Italic, Underline, Strikethrough, Highlight, Code) as chips that
+ * act on the words still selected; the row scrolls, its end fading, rather than wrap.
+ */
+@Composable
+internal fun FormatSlip(onAction: (ToolbarAction) -> Unit, onClose: () -> Unit) {
+    val p = Rhy.palette
+    val scroll = rememberScrollState()
+    val tools = listOf(ToolbarAction.BOLD, ToolbarAction.ITALIC, ToolbarAction.UNDERLINE, ToolbarAction.STRIKE, ToolbarAction.HIGHLIGHT, ToolbarAction.CODE)
+    Row(Modifier.readingColumn().testTag("format-slip"), verticalAlignment = Alignment.CenterVertically) {
+        MoreEdge(scroll, p.page, Modifier.weight(1f), tag = "format-slip-more") {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(scroll).padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("FORMAT", style = Rhy.type.overline, color = p.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 4.dp))
+                for (a in tools) RhyActionChip(
+                    onClick = { onAction(a) },
+                    label = { Text(if (a == ToolbarAction.CODE) "Code" else a.label, maxLines = 1, softWrap = false) },
+                    leadingIcon = a.icon?.let { icon -> { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) } },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+        }
+        IconButton(onClick = onClose) { Icon(RhyIcons.Close, contentDescription = "Close Format", tint = p.ink) }
+    }
+}
+
 /** The format bar's groups, in order. */
 enum class ToolbarGroup { TEXT, BLOCKS, INSERT }
 

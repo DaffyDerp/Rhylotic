@@ -126,6 +126,7 @@ class ScreenshotTest {
         "editor-insert-menu" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(onPick = { _, _ -> }, storeAttachment = { _, _, _, _ -> }), initialCursor = SampleWriting.formatted.length, initialInsertOpen = true) },
         "editor-insert-read" to { EditorContent(SampleData.editorFormatted.copy(title = "Harbour notes", body = SampleWriting.inserted), emptyList(), emptyList(), EditorActions()) },
         "editor-sketch" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(storeAttachment = { _, _, _, _ -> }), initialSketch = SampleWriting.sketch) },
+        "editor-format-slip" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.formatted.indexOf("Lamps"), initialFormatSlip = true) },
         "editor-footnotes" to { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.footnoted), emptyList(), emptyList(), EditorActions()) },
         // Section 2 evidence: the switcher, the shortcuts card, focus, full screen, the session line,
         // mentions and block references in Read, the outline mid-drag, a table and a daily note in Read.

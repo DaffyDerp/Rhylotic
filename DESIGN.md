@@ -553,6 +553,16 @@ All live in `core:designsystem` and are the only versions used.
   fetched once when made (never again; offline, titled from its address). In Read a raised card:
   a globe in `inkSoft`, the title in the accent (two lines at most), the description in body
   `inkSoft` (three lines), the site in small caps; the whole card opens the page.
+- **Selection menu:** with words selected, the platform's floating menu (Cut, Copy, Paste,
+  Select all) gains the writing tools, in this order: Format, Link to a note, Make it a task,
+  Comment, Copy as Markdown, Search for it (what doesn't fit goes behind the menu's own overflow).
+  The selection is kept through each: Format opens a slip over the format bar (FORMAT in small
+  caps, then Bold, Italic, Underline, Strikethrough, Highlight and Code as named action chips that
+  act on the words still selected, a close × at its end; the row scrolls with a fading end rather
+  than wrap); Link to a note makes the words `[[words]]`; Make it a task makes each touched line
+  an open task (a bullet becomes one); Copy as Markdown copies the words with the whole of any
+  element they cut into (selecting the visible "fresh bread" of `**fresh** bread` copies the
+  marks too); Search for it opens Notes searching every note for the words. Each edit is one Undo step.
 - **The writing column on wide windows:** Write sets its text in the same 620 dp reading column as
   Read, centred (equal margins), while the whole width still scrolls. The find slip, a comment being
   written, the picture size control and the format bar's tools stand over or under that column

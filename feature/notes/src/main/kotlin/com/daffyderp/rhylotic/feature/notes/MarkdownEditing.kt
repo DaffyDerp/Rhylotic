@@ -287,6 +287,30 @@ object MarkdownEditing {
     fun todaysDate(e: Edit, today: java.time.LocalDate = java.time.LocalDate.now()): Edit =
         insert(e, com.daffyderp.rhylotic.core.model.DailyNotes.heading(today))
 
+    /**
+     * The Markdown of the words at [start, end): widened at either end to take in the whole of an
+     * inline element it cuts into (the selection shows the words; their `**`, `[[ ]]` or `<u>` are
+     * folded away beside them), so what is copied is Markdown that means what was seen.
+     */
+    fun markdownOf(text: String, start: Int, end: Int): String {
+        fun widen(pos: Int, toStart: Boolean): Int {
+            val ls = text.lastIndexOf('\n', (pos - 1).coerceAtLeast(0)).let { if (pos == 0) 0 else it + 1 }
+            val le = text.indexOf('\n', pos).let { if (it < 0) text.length else it }
+            if (ls > le) return pos
+            val line = com.daffyderp.rhylotic.core.model.LiveMarkdown.parseLine(text.substring(ls, le), false)
+            for (el in com.daffyderp.rhylotic.feature.notes.editor.LiveStyler.elements(line)) {
+                val es = ls + el.start; val ee = ls + el.end
+                // Touching the words from inside the marks (or the marks alone): the whole element.
+                if (toStart && pos > es && pos < ee) return es
+                if (!toStart && pos > es && pos < ee) return ee
+            }
+            return pos
+        }
+        val a = widen(start.coerceIn(0, text.length), true)
+        val b = widen(end.coerceIn(0, text.length), false)
+        return text.substring(minOf(a, b), maxOf(a, b))
+    }
+
     /** Each touched line becomes an open task (`- [ ] `), keeping any indent; a bullet becomes a task. */
     fun makeTasks(e: Edit): Edit = perLine(e) { line ->
         if (line.isBlank()) return@perLine line

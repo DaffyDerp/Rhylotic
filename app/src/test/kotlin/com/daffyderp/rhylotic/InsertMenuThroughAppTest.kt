@@ -106,9 +106,17 @@ class InsertMenuThroughAppTest {
         assertTrue(app.text().endsWith("![[]]"))
         app.settle("the note suggestions for the embed") { app.has(hasTestTag("link-suggestions")) }
 
-        // Read: the toggle is folded until tapped; the maths is typeset.
-        app.read()
-        assertTrue(app.has(hasTestTag("read-toggle")))
+    }
+
+    /** What the menu writes reads as it should: the toggle folded until tapped, the maths typeset. */
+    @Test fun readFoldsTheToggleAndSetsTheMaths() {
+        runBlocking {
+            app.data.settings.setOnboarded(true)
+            app.data.notes.createNote(title = "Blocks", body = "> [!toggle]- Section\n> Hidden words.\n\n\$\$\nx^2\n\$\$")
+        }
+        app.settle("the note") { app.shows("Blocks") }
+        app.tap(hasText("Blocks", substring = true) and androidx.compose.ui.test.hasClickAction())
+        app.settle("Read") { app.has(hasTestTag("read-toggle")) }
         assertFalse("folded at first", app.shows("Hidden words."))
         app.tap(hasText("Section"))
         app.settle("unfolded") { app.shows("Hidden words.") }

@@ -100,6 +100,8 @@ class LiveEditText(context: Context) : EditText(context) {
         linesMoved()
     }
 
+    /** One of the writing tools in the selection menu was chosen, for the words at [start, end) of the note. */
+    var onSelectionAction: ((action: SelectionAction, start: Int, end: Int) -> Unit)? = null
     /** Esc was pressed (a hardware keyboard): true if it put something away (the Insert menu). */
     var onEscape: (() -> Boolean)? = null
     /** "Comment" was chosen in the selection menu. */
@@ -265,16 +267,33 @@ class LiveEditText(context: Context) : EditText(context) {
         if (android.os.Build.VERSION.SDK_INT >= 26) importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
         // The text the view edits spares the layout redundant work (see LiveEditable).
         setEditableFactory(LiveEditable.Factory)
-        // "Comment" joins Cut, Copy and Paste when words are selected.
+        // The writing tools join Cut, Copy and Paste when words are selected: Format, Link to a note,
+        // Make it a task, Comment, Copy as Markdown, Search for it.
         customSelectionActionModeCallback = object : android.view.ActionMode.Callback {
             override fun onCreateActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
-                if (onCommentRequest != null) menu.add(android.view.Menu.NONE, COMMENT_ITEM, 200, "Comment")
+                if (onSelectionAction != null) {
+                    menu.add(android.view.Menu.NONE, SelectionAction.FORMAT.id, 201, SelectionAction.FORMAT.label)
+                    menu.add(android.view.Menu.NONE, SelectionAction.LINK.id, 202, SelectionAction.LINK.label)
+                    menu.add(android.view.Menu.NONE, SelectionAction.TASK.id, 203, SelectionAction.TASK.label)
+                }
+                if (onCommentRequest != null) menu.add(android.view.Menu.NONE, COMMENT_ITEM, 204, "Comment")
+                if (onSelectionAction != null) {
+                    menu.add(android.view.Menu.NONE, SelectionAction.COPY_MARKDOWN.id, 205, SelectionAction.COPY_MARKDOWN.label)
+                    menu.add(android.view.Menu.NONE, SelectionAction.SEARCH.id, 206, SelectionAction.SEARCH.label)
+                }
                 return true
             }
             override fun onPrepareActionMode(mode: android.view.ActionMode, menu: android.view.Menu) = false
             override fun onActionItemClicked(mode: android.view.ActionMode, item: android.view.MenuItem): Boolean {
-                if (item.itemId != COMMENT_ITEM) return false
-                onCommentRequest?.invoke(); mode.finish(); return true
+                if (item.itemId == COMMENT_ITEM) { onCommentRequest?.invoke(); mode.finish(); return true }
+                val action = SelectionAction.entries.firstOrNull { it.id == item.itemId } ?: return false
+                // The selection in the note, taken before the menu closes (closing it collapses the selection),
+                // and put back after, so the action (and a format chosen next) acts on the words chosen.
+                val a = docSelectionStart; val b = docSelectionEnd
+                mode.finish()
+                if (a >= 0 && b >= 0) setDocSelection(minOf(a, b), maxOf(a, b))
+                onSelectionAction?.invoke(action, minOf(a, b), maxOf(a, b))
+                return true
             }
             override fun onDestroyActionMode(mode: android.view.ActionMode) {}
         }
@@ -1765,3 +1784,12 @@ class LiveEditText(context: Context) : EditText(context) {
 
 /** One change to the text: [removed] characters at [at] replaced by [inserted] ones. */
 data class TextEdit(val at: Int, val removed: Int, val inserted: Int)
+
+/** The writing tools in the text selection menu (beside Cut, Copy, Paste and Comment). */
+enum class SelectionAction(val id: Int, val label: String) {
+    FORMAT(0x53_01, "Format"),
+    LINK(0x53_02, "Link to a note"),
+    TASK(0x53_03, "Make it a task"),
+    COPY_MARKDOWN(0x53_04, "Copy as Markdown"),
+    SEARCH(0x53_05, "Search for it"),
+}
