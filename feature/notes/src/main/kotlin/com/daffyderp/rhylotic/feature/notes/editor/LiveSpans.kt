@@ -146,7 +146,11 @@ internal class MatchSpan(color: Int) : BackgroundColorSpan(color), OverlayMark
 /**
  * An image line drawn as the picture: scaled to [widthFraction] of the page and centred, with its
  * caption in italic under it. The Markdown is still the text underneath (shown when the cursor is on
- * the line); this only reserves the picture's height and draws it.
+ * the line); this only reserves the picture's height and draws it, from the line's top.
+ *
+ * The layout multiplies every line's height by its line spacing ([spacing]); the picture's line
+ * asks for its height divided by it, so it ends up as tall as the picture and caption, not a third
+ * taller with a gap under the caption. Under Lamplight the picture is drawn at [brightness].
  */
 internal class ImageBlockSpan(
     private val bitmap: android.graphics.Bitmap?,
@@ -157,27 +161,35 @@ internal class ImageBlockSpan(
     private val faint: Int,
     private val captionFace: android.graphics.Typeface?,
     private val textSize: Float,
+    private val spacing: Float = 1f,
+    private val brightness: Float = 1f,
 ) : android.text.style.ReplacementSpan(), LiveMark {
     private val w: Int get() = (pageWidth * widthFraction).toInt().coerceAtLeast(1)
     private val h: Int get() = bitmap?.let { (w.toFloat() * it.height / it.width).toInt() } ?: (textSize * 3).toInt()
-    private val captionH: Int get() = if (caption.isBlank()) 0 else (textSize * 1.9f).toInt()
+    private val captionH: Int get() = if (caption.isBlank()) 0 else (textSize * 1.6f).toInt()
     private val gap: Int get() = (textSize * 0.6f).toInt()
+    private val gapBelow: Int get() = (textSize * 0.3f).toInt()
+    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        if (brightness < 1f) colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(brightness, brightness, brightness, 1f) })
+    }
 
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         if (fm != null) {
-            val total = gap + h + captionH + gap
+            val total = ((gap + h + captionH + gapBelow) / spacing.coerceAtLeast(0.5f)).toInt()
             fm.ascent = -total; fm.top = -total; fm.descent = 0; fm.bottom = 0
         }
-        return pageWidth
+        // A pixel short of the page, so the line's newline still fits beside it: at the full width
+        // it wrapped onto a line of its own, an empty line's height of gap under every picture.
+        return (pageWidth - 1).coerceAtLeast(1)
     }
 
     override fun draw(c: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
         val left = x + (pageWidth - w) / 2f
-        val t = (y - (gap + h + captionH)).toFloat()
+        val t = (top + gap).toFloat()
         if (bitmap != null) {
             val dst = RectF(left, t, left + w, t + h)
             val path = android.graphics.Path().apply { addRoundRect(dst, textSize * 0.5f, textSize * 0.5f, android.graphics.Path.Direction.CW) }
-            c.save(); c.clipPath(path); c.drawBitmap(bitmap, null, dst, Paint(Paint.FILTER_BITMAP_FLAG)); c.restore()
+            c.save(); c.clipPath(path); c.drawBitmap(bitmap, null, dst, bitmapPaint); c.restore()
         } else {
             val p = Paint(paint); p.color = faint; p.style = Paint.Style.STROKE; p.strokeWidth = textSize * 0.06f
             c.drawRoundRect(RectF(left, t, left + w, t + h), textSize * 0.5f, textSize * 0.5f, p)
@@ -186,8 +198,24 @@ internal class ImageBlockSpan(
             val p = android.text.TextPaint(paint); p.color = ink; p.textSize = textSize * 0.82f
             p.typeface = captionFace ?: android.graphics.Typeface.create(paint.typeface, android.graphics.Typeface.ITALIC)
             val shown = android.text.TextUtils.ellipsize(caption, p, pageWidth.toFloat(), android.text.TextUtils.TruncateAt.END).toString()
-            c.drawText(shown, x + (pageWidth - p.measureText(shown)) / 2f, t + h + captionH * 0.72f, p)
+            c.drawText(shown, x + (pageWidth - p.measureText(shown)) / 2f, t + h + captionH * 0.8f, p)
         }
+    }
+}
+
+/**
+ * Room under one paragraph's last line for a row of controls attached to it (the picture size
+ * picker under an image line). The line grows by [px] in all, the line spacing undone as for a
+ * picture, so the row covers no text; the row itself is drawn by the editor's parent.
+ */
+internal class RoomBelowSpan(val px: Int, private val spacing: Float) : android.text.style.LineHeightSpan, android.text.style.UpdateLayout {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        // Only the visual line holding the paragraph's last character.
+        val last = (text as? android.text.Spanned)?.getSpanEnd(this)?.minus(1) ?: return
+        if (last !in start until end) return
+        // The text's last line gets no line spacing, so it takes the room as it is.
+        val add = if (end >= text.length) px else (px / spacing.coerceAtLeast(0.5f)).toInt()
+        fm.descent += add; fm.bottom += add
     }
 }
 

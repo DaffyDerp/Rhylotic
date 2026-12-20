@@ -286,9 +286,12 @@ All live in `core:designsystem` and are the only versions used.
   figures, a short accent mark on the section under the cursor, and a three-rule grip. Dragging
   lifts the row with a shadow (its subsections follow, dimmed) and an accent rule with a dot
   shows where it will land.
-- **Find and replace:** the find slip opens further (More) into a replacement field with Replace
-  and All as quiet buttons, and Match case, Whole words and Regex as ink-dot chips; a bad pattern
-  says so in danger under them.
+- **Find and replace:** the query has a row of its own (the field takes the width, never under
+  120 dp, Close at its end); "1 of 8" / "No matches" sits under the field with the arrows and More,
+  so it never squeezes or covers the query (one row only on a window 600 dp wide at up to 1.3×).
+  More opens a replacement field with Replace and All as quiet buttons (under the field above
+  1.3×), and Match case, Whole words and Regex as ink-dot chips; placeholders stay one line with an
+  ellipsis, labels never wrap; a bad pattern says so in danger under them.
 - **Version history:** a sheet listing saved versions newest first with their time and a one-line
   summary in small caps of how they differ from now by paragraph ("2 changed · 1 cut since", or
   "Same as now"). Compare shows the version against now paragraph by paragraph: words that are
@@ -297,18 +300,29 @@ All live in `core:designsystem` and are the only versions used.
   takes the whole text back; either is one undo step.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
   margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
-  is written in an in-window slip (not a dialog) under the selection; resolved comments fold away
-  under "Resolved". Locking a note deletes its comments.
+  is written in an in-window slip (not a dialog) under the selection, its words washed in gilt in
+  the text while the slip is open, its placeholder on the cursor's baseline; resolved comments
+  fold away under "Resolved". A card's Edit, Resolve and Delete sit beside its date when they fit
+  whole, else they fold into one More button (never a label broken mid-word). Locking a note
+  deletes its comments.
 - **Footnotes, highlights and callouts:** `==highlight==` reads as a marker wash; footnote
   references are raised figures numbered by first use, their definitions gathered under a "Notes"
   rule at the end; `> [!note]` callouts are a tinted slip with a small-caps label.
 - **Table editor:** drawn over the editor (the text stays underneath so its undo history
-  survives): cells as sunken wells in a scrolling grid, aligned as their column is; chips under it
-  add a row below or a column right, delete the row or column (never the header or the last
-  column) and set the column's alignment; it writes the Markdown table back as one edit.
+  survives): cells as wells in a grid that scrolls sideways edge to edge with the gutter as its
+  margin, each column as wide as its longest cell (88–300 dp), aligned as the column is; while
+  columns lie past the edge it fades as a collection's table does. Header wells are sunken on
+  Paper and a step lighter than the cells on the dark themes. Under it, sections named by what
+  they act on (the row's first cell, the column's header: "CHAPTER"): add a row below or a column
+  right, move it with both arrows in one well, delete it; what can't apply isn't shown (the header
+  row never moves or goes); then the column's alignment. It writes the table back as one edit.
 - **Images:** an image line reads as the picture once the cursor leaves it, at Small, Medium,
-  Large or Full width (33/50/75/100%) chosen from a slip on the line, with its alt text as an
-  italic caption below; the same in Read.
+  Large or Full (33/50/75/100%) chosen from one row of chips attached under the line (the text
+  makes room, so it covers nothing; at large text two and two, never one alone), with its alt
+  text as an italic caption close below; the same in Read. Under Lamplight pictures are drawn at
+  0.85 brightness, in Write and Read, so a white page doesn't glare.
+- **Format bar:** docked, not floating: the tools on one opaque paper strip under a hairline,
+  the full width, flush with the gesture bar or the keyboard; the page ends at its top.
 - **Quick switcher (Ctrl+P):** a raised card near the top over a dim scrim: a field, then notes
   matched by fuzzy title (matched letters in the accent), newest first; "Create “…”" when nothing
   matches; `>` turns it into commands, each with its shortcut in small caps. Saved searches and

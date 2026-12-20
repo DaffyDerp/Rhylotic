@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,11 +110,53 @@ private fun CommentCard(
         }
         if (at == null) Text("These words have changed; the comment is kept.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(top = s.xxs))
         Text(c.body, style = Rhy.type.reading.copy(fontSize = 16.sp), color = if (done) pal.inkSoft else pal.ink, modifier = Modifier.padding(top = s.xs, end = s.sm))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(relativeTime(c.createdAt), style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.weight(1f))
-            RhyTextButton(onClick = { onEdit(c) }, contentColor = pal.ink) { Text("Edit") }
-            RhyTextButton(onClick = { onResolve(c, !done) }, contentColor = pal.ink) { Text(if (done) "Reopen" else "Resolve") }
-            RhyTextButton(onClick = { onDelete(c) }, contentColor = pal.danger, modifier = Modifier.semantics { contentDescription = "Delete comment" }) { Text("Delete") }
+        CommentActions(
+            date = { Text(relativeTime(c.createdAt), style = Rhy.type.meta, color = pal.inkSoft, maxLines = 1, softWrap = false) },
+            buttons = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RhyTextButton(onClick = { onEdit(c) }, contentColor = pal.ink) { Text("Edit", maxLines = 1, softWrap = false) }
+                    RhyTextButton(onClick = { onResolve(c, !done) }, contentColor = pal.ink) { Text(if (done) "Reopen" else "Resolve", maxLines = 1, softWrap = false) }
+                    RhyTextButton(onClick = { onDelete(c) }, contentColor = pal.danger, modifier = Modifier.semantics { contentDescription = "Delete comment" }) { Text("Delete", maxLines = 1, softWrap = false) }
+                }
+            },
+            folded = {
+                var open by androidx.compose.runtime.remember { mutableStateOf(false) }
+                Box {
+                    androidx.compose.material3.IconButton(onClick = { open = true }, modifier = Modifier.testTag("comment-actions-${c.id}")) {
+                        androidx.compose.material3.Icon(com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.More, contentDescription = "Comment actions", tint = pal.ink)
+                    }
+                    com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; onEdit(c) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(if (done) "Reopen" else "Resolve") }, onClick = { open = false; onResolve(c, !done) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Delete", color = pal.danger) }, onClick = { open = false; onDelete(c) }, modifier = Modifier.semantics { contentDescription = "Delete comment" })
+                    }
+                }
+            },
+        )
+    }
+}
+
+/**
+ * A comment's date and its actions on one row: Edit, Resolve and Delete as words when they fit
+ * whole beside the date; otherwise (large text, a narrow sheet) they fold into one More button, so
+ * no label breaks mid-word and the card stays one action row tall.
+ */
+@Composable
+private fun CommentActions(date: @Composable () -> Unit, buttons: @Composable () -> Unit, folded: @Composable () -> Unit) {
+    androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth().testTag("comment-actions")) { constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val d = subcompose("date", date).single()
+        // Measured from a silent copy, so the words never sit unplaced in the tree for TalkBack.
+        val probe = subcompose("probe") { Box(Modifier.clearAndSetSemantics { }) { buttons() } }.single()
+        val gap = 8.dp.roundToPx()
+        val oneRow = d.maxIntrinsicWidth(Int.MAX_VALUE) + gap + probe.maxIntrinsicWidth(Int.MAX_VALUE) <= width
+        val end = subcompose(if (oneRow) "buttons" else "folded", if (oneRow) buttons else folded).single().measure(loose)
+        val dm = d.measure(androidx.compose.ui.unit.Constraints(maxWidth = (width - gap - end.width).coerceAtLeast(0)))
+        val h = maxOf(dm.height, end.height)
+        layout(width, h) {
+            dm.place(0, (h - dm.height) / 2)
+            end.place(width - end.width, (h - end.height) / 2)
         }
     }
 }

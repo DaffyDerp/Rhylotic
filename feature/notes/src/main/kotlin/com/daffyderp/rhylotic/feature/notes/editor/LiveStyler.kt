@@ -24,6 +24,8 @@ data class LiveTheme(
     /** Margin comments: the wash over their words and the mark beside their line. */
     val comment: Int = 0,
     val commentMark: Int = 0,
+    /** Pictures are drawn at this brightness (0.85 under Lamplight, so they don't glare). */
+    val imageBrightness: Float = 1f,
 ) {
     enum class Role { Body, Heading, Mono }
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import com.daffyderp.rhylotic.core.designsystem.imageFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -521,6 +522,8 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
                 bitmap = state.bitmap,
                 contentDescription = caption.ifBlank { "Image" },
                 contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                // Under Lamplight, a little dimmer, as in Write, so a white page doesn't glare.
+                colorFilter = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.imageFilter(),
                 modifier = Modifier.fillMaxWidth((width ?: 100) / 100f).clip(MaterialTheme.shapes.medium),
             )
             if (caption.isNotBlank()) Text(

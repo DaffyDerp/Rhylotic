@@ -57,6 +57,13 @@ fun LiveMarkdownEditor(
      * scroll container as the text, so the two move together in the same frame.
      */
     header: (@Composable () -> Unit)? = null,
+    /**
+     * A row of controls attached under the line holding this offset (the picture size picker on an
+     * image line), null for none. The text makes room for it, so it covers no words, and it scrolls
+     * with the text in the same frame. Needs a [header] (the shared scroll container).
+     */
+    accessoryAt: Int? = null,
+    accessory: (@Composable () -> Unit)? = null,
     onView: (LiveEditText) -> Unit = {},
 ) {
     val theme = rememberLiveTheme()
@@ -69,6 +76,8 @@ fun LiveMarkdownEditor(
     val latestSave = rememberUpdatedState(saveHistory)
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
+    val latestAccessory = rememberUpdatedState(accessory)
+    val accessoryHolder = remember { arrayOfNulls<android.view.View>(1) }
     val parentComposition = androidx.compose.runtime.rememberCompositionContext()
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -107,7 +116,33 @@ fun LiveMarkdownEditor(
                 setContent { latestHeader.value?.invoke() }
             }
             column.addView(headerView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-            column.addView(v, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            // The text, with the attached row (if any) laid over the room it keeps under its line.
+            val page = android.widget.FrameLayout(ctx)
+            page.addView(v, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            val accessoryView = androidx.compose.ui.platform.ComposeView(ctx).apply {
+                setParentCompositionContext(parentComposition)
+                setContent { latestAccessory.value?.invoke() }
+                visibility = android.view.View.GONE
+            }
+            page.addView(accessoryView, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
+            accessoryHolder[0] = accessoryView
+            // Its height is the room the text keeps; where the line is decides where it sits.
+            fun place() {
+                if (accessoryView.visibility != android.view.View.VISIBLE) return
+                val top = v.roomTop() ?: return
+                if (accessoryView.translationY != top.toFloat()) accessoryView.translationY = top.toFloat()
+            }
+            accessoryView.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                if (accessoryView.visibility == android.view.View.VISIBLE) {
+                    val at = accessoryView.tag as? Int
+                    v.setRoomBelow(at, bottom - top)
+                    place()
+                }
+            }
+            v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+            v.viewTreeObserver.addOnPreDrawListener { place(); true }
+            v.onLinesMoved = { place() }
+            column.addView(page, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             scroll.addView(column, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             v.scrollHost = scroll
             scroll.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> v.onViewportScrolled() })
@@ -130,6 +165,18 @@ fun LiveMarkdownEditor(
             v.setMatches(matches, currentMatch)
             v.onCommentRequest = latestCommentRequest.value?.let { { latestCommentRequest.value?.invoke() } }
             v.setComments(comments)
+            accessoryHolder[0]?.let { av ->
+                val at = if (accessory != null) accessoryAt?.takeIf { it in 0..v.text.length } else null
+                av.tag = at
+                if (at == null) {
+                    av.visibility = android.view.View.GONE
+                    v.setRoomBelow(null, 0)
+                } else {
+                    av.visibility = android.view.View.VISIBLE
+                    if (av.height > 0) v.setRoomBelow(at, av.height)
+                    v.roomTop()?.let { av.translationY = it.toFloat() }
+                }
+            }
         },
     )
     LaunchedEffect(historyKey) {
@@ -175,6 +222,7 @@ fun rememberLiveTheme(): LiveTheme {
             textSize = textPx, lineHeight = lineHeight,
             face = ::face,
             fontFeatures = RhyFeatures.READING,
+            imageBrightness = p.imageBrightness,
         )
     }
 }
