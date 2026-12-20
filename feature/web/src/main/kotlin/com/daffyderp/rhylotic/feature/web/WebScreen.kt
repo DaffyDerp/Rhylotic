@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.data.DataContainerOwner
 import com.daffyderp.rhylotic.core.data.NotesRepository
+import com.daffyderp.rhylotic.core.data.WebFilter
 import com.daffyderp.rhylotic.core.data.WebGraph
 import com.daffyderp.rhylotic.core.designsystem.EngravingArt
 import com.daffyderp.rhylotic.core.designsystem.Engraving
@@ -56,7 +57,6 @@ import com.daffyderp.rhylotic.core.designsystem.MessageState
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyButton
 import com.daffyderp.rhylotic.core.designsystem.RhyCard
-import com.daffyderp.rhylotic.core.designsystem.RhyChip
 import com.daffyderp.rhylotic.core.designsystem.RhyInkDots
 import com.daffyderp.rhylotic.core.designsystem.RhyMotion
 import com.daffyderp.rhylotic.core.designsystem.RhyScaffold
@@ -86,6 +86,26 @@ fun clusterGroups(graph: WebGraph): IntArray {
 
 fun layoutFor(graph: WebGraph) = ForceLayout(graph.nodes.size, graph.edges, clusterGroups(graph))
 
+/**
+ * A layout for [sub] (a filtered part of [full]) that starts where its stars already sat in the
+ * whole Web, so a filter thins the chart instead of reshuffling it. Warmed up like the whole Web;
+ * the chart animates the rest. Built once per filter, never per frame.
+ */
+fun layoutWithin(full: WebGraph, fullLayout: ForceLayout, sub: WebGraph): ForceLayout {
+    val at = HashMap<String, Int>(full.nodes.size * 2)
+    full.nodes.forEachIndexed { i, n -> at[n.id] = i }
+    return layoutFor(sub).apply {
+        sub.nodes.forEachIndexed { i, n -> at[n.id]?.let { j -> x[i] = fullLayout.x[j]; y[i] = fullLayout.y[j] } }
+        repeat(WARM_UP_TICKS) { step() }
+    }
+}
+
+/** The filter survives rotation and process death as a flat list ("f:" folder ids, "t:" tags). */
+val WebFilterSaver = androidx.compose.runtime.saveable.listSaver<WebFilter, String>(
+    save = { f -> f.folderIds.map { "f:$it" } + f.tags.map { "t:$it" } },
+    restore = { l -> WebFilter(l.filter { it.startsWith("f:") }.map { it.drop(2) }.toSet(), l.filter { it.startsWith("t:") }.map { it.drop(2) }.toSet()) },
+)
+
 @Composable
 fun WebScreen(focusId: String?, onOpenNote: (String) -> Unit, onBack: (() -> Unit)?, onNotes: () -> Unit = { onBack?.invoke() }) {
     val data = (LocalContext.current.applicationContext as DataContainerOwner).data
@@ -105,20 +125,35 @@ fun WebScreen(focusId: String?, onOpenNote: (String) -> Unit, onBack: (() -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 /** [onBack] null: the Web is a place in the dock, so no back arrow; [onNotes] is where "Back to notes" goes. */
-fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {}, onBack: (() -> Unit)? = {}, onNotes: () -> Unit = { onBack?.invoke() }) {
+fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {}, onBack: (() -> Unit)? = {}, onNotes: () -> Unit = { onBack?.invoke() }, initialFilter: WebFilter = WebFilter()) {
     val s = Rhy.spacing
     val p = Rhy.palette
     var aroundOnly by rememberSaveable { mutableStateOf(focusId != null) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
     var centreRequest by remember { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf(focusId) }
+    var filterOpen by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable(stateSaver = WebFilterSaver) { mutableStateOf(initialFilter) }
+    var depth by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(2) }
 
     val loaded = load as? WebLoad.Loaded
     val focusInGraph = focusId != null && loaded != null && loaded.graph.indexOf(focusId) >= 0
-    val shown: Pair<WebGraph, ForceLayout>? = remember(loaded, aroundOnly, focusInGraph) {
+    // The sheet's choices come from the whole Web, so they don't vanish as the filter narrows it.
+    val folderRows = remember(loaded) { loaded?.graph?.folderTree().orEmpty() }
+    val tagRows = remember(loaded) { loaded?.graph?.tagCounts().orEmpty() }
+    // A saved filter naming a folder or tag the Web no longer has would quietly hide everything.
+    val active = remember(loaded, filter) {
+        if (loaded == null) filter else WebFilter(
+            filter.folderIds.filterTo(HashSet()) { id -> folderRows.any { it.folder.id == id } },
+            filter.tags.filterTo(HashSet()) { t -> tagRows.any { it.first.equals(t, ignoreCase = true) } },
+        )
+    }
+    // Filtered once per change of filter or reach, never per frame.
+    val shown: Pair<WebGraph, ForceLayout>? = remember(loaded, aroundOnly, focusInGraph, depth, active) {
         when {
             loaded == null -> null
-            aroundOnly && focusInGraph -> loaded.graph.neighbourhood(focusId!!).let { g -> g to layoutFor(g).apply { settle(400) } }
+            aroundOnly && focusInGraph -> loaded.graph.neighbourhood(focusId!!, depth).filtered(active, keep = focusId).let { g -> g to layoutFor(g).apply { settle(400) } }
+            active.isActive -> loaded.graph.filtered(active).let { g -> g to layoutWithin(loaded.graph, loaded.layout, g) }
             else -> loaded.graph to loaded.layout
         }
     }
@@ -132,7 +167,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                 title = { Text(if (aroundOnly && focusTitle != null) focusTitle else "Web", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { onBack?.let { b -> IconButton(onClick = b) { Icon(RhyIcons.Back, contentDescription = "Back") } } },
                 actions = {
-                    if (shown != null && !shown.first.isEmpty) {
+                    if (shown != null && shown.first.nodes.isNotEmpty() && loaded?.graph?.isEmpty == false) {
                         IconButton(onClick = { listOpen = true }) { Icon(RhyIcons.Search, contentDescription = "Find a note in the Web (as a list)") }
                     }
                 },
@@ -150,6 +185,17 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
             androidx.compose.runtime.DisposableEffect(key) { onDispose { kept.remove(key) } }
             return Modifier.onGloballyPositioned { c -> kept[key] = c.boundsInRoot() }
         }
+        // The chips over the chart: Around / Whole Web, Filter, the reach around a note, the filter in force.
+        @Composable
+        fun androidx.compose.foundation.layout.BoxScope.controls(count: Int) = WebControls(
+            focusId = focusId, focusInGraph = focusInGraph, aroundOnly = aroundOnly, onAroundOnly = { aroundOnly = it },
+            depth = depth, onDepth = { depth = it },
+            filter = active, folders = folderRows, canFilter = folderRows.isNotEmpty() || tagRows.isNotEmpty(),
+            onOpenFilter = { filterOpen = true }, onFilter = { filter = it },
+            capped = !aroundOnly && count >= NotesRepository.WEB_MAX_NODES, count = count,
+            keptClear = { keptClear(it) },
+            modifier = Modifier.align(Alignment.TopStart),
+        )
         Box(Modifier.padding(padding).fillMaxSize().onGloballyPositioned { chartAt = it.positionInRoot() }) {
             when {
                 load is WebLoad.Loading -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(s.md, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -158,11 +204,20 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                     RhyInkDots()
                 }
                 load is WebLoad.Failed -> MessageState(RhyIcons.Error, "The Web didn't load", load.message, actionLabel = "Back to notes", onAction = onNotes)
-                shown == null || shown.first.isEmpty -> MessageState(
+                loaded == null || shown == null || loaded.graph.isEmpty -> MessageState(
                     RhyIcons.Web, "No links yet",
                     "The Web grows as you link notes with [[double brackets]]. Each linked note becomes a star, each link a thread.",
                     actionLabel = "Back to notes", onAction = onNotes,
                 )
+                // The filter left nothing: say so, and keep the controls to change it.
+                shown.first.nodes.isEmpty() -> {
+                    MessageState(
+                        RhyIcons.FilterOff, "Nothing matches",
+                        "No note in the Web is in those folders with those tags.",
+                        actionLabel = "Clear filter", onAction = { filter = WebFilter() },
+                    )
+                    controls(0)
+                }
                 else -> {
                     val (graph, layout) = shown
                     val density = LocalDensity.current
@@ -184,21 +239,7 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
                         topRoom = kept.values.maxOfOrNull { it.bottom - chartAt.y }?.let { b -> kotlin.math.ceil(b + with(density) { 24.dp.toPx() }) } ?: 0f,
                         fitKey = openingCard,
                     )
-                    Column(
-                        Modifier.align(Alignment.TopStart).padding(horizontal = s.gutter, vertical = s.sm).testTag("web-overlay"),
-                        verticalArrangement = Arrangement.spacedBy(s.xs),
-                    ) {
-                        if (focusId != null) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                                if (focusInGraph) RhyChip(selected = aroundOnly, onClick = { aroundOnly = true }, label = { Text("Around this note") }, modifier = keptClear("around"))
-                                RhyChip(selected = !aroundOnly || !focusInGraph, onClick = { aroundOnly = false }, label = { Text("Whole Web") }, modifier = keptClear("whole"))
-                            }
-                            if (!focusInGraph) Text("This note has no links yet, so it isn't in the Web.", style = Rhy.type.caption, color = p.inkSoft, modifier = keptClear("unlinked"))
-                        }
-                        if (!aroundOnly && graph.nodes.size >= NotesRepository.WEB_MAX_NODES) {
-                            Text("The ${"%,d".format(graph.nodes.size)} most-linked notes", style = Rhy.type.meta, color = p.inkSoft, modifier = keptClear("count"))
-                        }
-                    }
+                    controls(graph.nodes.size)
                     val sel = selectedId?.let { id -> graph.nodes.firstOrNull { it.id == id } }
                     // Keeps showing the last selection while it slides away.
                     var lastSel by remember { mutableStateOf(sel) }
@@ -221,6 +262,12 @@ fun WebContent(load: WebLoad, focusId: String?, onOpenNote: (String) -> Unit = {
         }
     }
 
+    if (filterOpen && loaded != null) {
+        WebFilterSheet(
+            folders = folderRows, tags = tagRows, filter = active, onFilter = { filter = it },
+            showing = shown?.first?.nodes?.size ?: 0, onDismiss = { filterOpen = false },
+        )
+    }
     if (listOpen && shown != null) {
         NodeListSheet(shown.first, onPick = { id -> selectedId = id; centreRequest = id; listOpen = false }, onDismiss = { listOpen = false })
     }

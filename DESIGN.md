@@ -270,6 +270,16 @@ All live in `core:designsystem` and are the only versions used.
   A row that must stay one line (link suggestions and template placeholders in the editor's dock)
   scrolls instead: its chips are whole (never ellipsized) and its end fades into the surface behind
   it (`MoreEdge`, the same 40 dp fade as a collection's table) while more lies past the edge.
+- **The Web's controls** sit over the chart's top left, each keeping star names out from under it:
+  the mode chips ("Around this note" / "Whole Web") and a raised "Filter" action chip ("Filter · 2"
+  while a filter is on); around a note, a 1 hop · 2 hops · 3 hops segmented control (2 by default);
+  then the filter in force as chosen chips, "in Novel drafts" and "#research", each with a × that
+  takes it away. The filter sheet lists folders as a tree (a folder takes its subfolders; checkbox,
+  folder glyph, name, note count) and tags as chips; any number of each, folders and tags combined
+  (research notes in Novel drafts). Choices apply at once, with "Showing 12 notes" under the title
+  and "Clear" beside it. A filtered chart starts from the stars' places in the whole Web, so it
+  thins rather than reshuffles. When nothing matches, the empty state says so and offers "Clear
+  filter", with the controls still above it.
 - **Task rows:** the checkbox (and priority flag) is centred on the title's first line, halfway up
   its capitals, so a wrapped title keeps its box beside line 1.
 - **Tables (book style):** no grid or boxes. Header in small caps over a single 1 dp `inkFaint`

@@ -80,9 +80,13 @@ interface NoteDao {
     @Query("SELECT id FROM notes WHERE trashedAt IS NULL AND title = :title ORDER BY createdAt LIMIT 1")
     suspend fun idByTitle(title: String): String?
 
-    /** For the Web: each live note's title and folder (the folder colours and clusters it). */
-    @Query("SELECT id, title, folderId FROM notes WHERE trashedAt IS NULL")
+    /** For the Web: each live note's title and folder (the folder colours and clusters it), newest first. */
+    @Query("SELECT id, title, folderId, updatedAt FROM notes WHERE trashedAt IS NULL ORDER BY updatedAt DESC, id")
     suspend fun allTitlesWithFolder(): List<IdTitleFolder>
+
+    /** For the Web's filters: every live note's tags (explicit and inline). */
+    @Query("SELECT t.noteId AS noteId, t.tag AS tag FROM note_tags t JOIN notes n ON n.id = t.noteId WHERE n.trashedAt IS NULL ORDER BY t.isInline, t.tag")
+    suspend fun liveTags(): List<NoteTagRow>
 
     /** For the home-screen widget: pinned first, then the most recently edited. */
     @Query("SELECT id, title, preview, pinned, updatedAt FROM notes WHERE trashedAt IS NULL ORDER BY pinned DESC, updatedAt DESC LIMIT :limit")
@@ -268,7 +272,8 @@ interface NoteDao {
 data class TagCount(val tag: String, val count: Int)
 data class LinkRow(val fromId: String, val toTitleKey: String)
 data class IdTitle(val id: String, val title: String)
-data class IdTitleFolder(val id: String, val title: String, val folderId: String?)
+data class IdTitleFolder(val id: String, val title: String, val folderId: String?, val updatedAt: Long = 0)
+data class NoteTagRow(val noteId: String, val tag: String)
 data class WidgetRow(val id: String, val title: String, val preview: String, val pinned: Boolean, val updatedAt: Long)
 
 private const val TAGGED = "SELECT noteId FROM note_tags WHERE lower(tag) = lower(:tag)"
