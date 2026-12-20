@@ -76,6 +76,12 @@ class ScreenshotTest {
         "search-scoped" to { NotesListContent(SampleData.scoped, SampleData.paged(SampleData.searchResults.take(1)), NotesListActions(), initialSearchOpen = true) },
         "web" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null) } },
         "web-around-note" to { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = "w1") },
+        "web-filtered" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null, initialFilter = SampleData.webFilter) } },
+        "web-filter-sheet" to {
+            sheetOver({ asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(SampleData.webLoaded(), focusId = null, onBack = null, initialFilter = SampleData.webFilter) } }) {
+                com.daffyderp.rhylotic.feature.web.WebFilterSheetContent(SampleData.web.folderTree(), SampleData.web.tagCounts(), SampleData.webFilter, onFilter = {}, showing = SampleData.web.filtered(SampleData.webFilter).nodes.size, onDone = {})
+            }
+        },
         "web-empty" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loaded(com.daffyderp.rhylotic.core.data.WebGraph(emptyList(), emptyList()), com.daffyderp.rhylotic.feature.web.ForceLayout(0, emptyList())), focusId = null, onBack = null) } },
         "web-loading" to { asPlace(Place.Web) { com.daffyderp.rhylotic.feature.web.WebContent(com.daffyderp.rhylotic.feature.web.WebLoad.Loading, focusId = null, onBack = null) } },
         "notes-loading" to { NotesListContent(SampleData.listLoading, SampleData.paged(emptyList()), NotesListActions()) },
