@@ -84,6 +84,13 @@ class NotesBarsScreenshotTest {
     @Config(qualifiers = TABLET)
     @Test fun tablet() = shoot("Tablet", listOf(twoPane, twoPaneFan, twoPaneSelecting), themes)
 
+    /** The dock alone, full width across a 1280dp window, as every place draws it on a big screen: its contents a centred group. */
+    private val wideDock: Pair<String, @Composable () -> Unit> = "dock-1280" to { DockAtFoot(fanOpen = false) }
+    private val wideDockFan: Pair<String, @Composable () -> Unit> = "dock-1280-fan" to { DockAtFoot(fanOpen = true) }
+
+    @Config(qualifiers = WIDE)
+    @Test fun wide() = shoot("Tablet", listOf(wideDock, wideDockFan), themes)
+
     private fun shoot(dir: String, which: List<Pair<String, @Composable () -> Unit>>, themes: List<ThemeChoice>) {
         var theme by mutableStateOf(themes.first())
         var index by mutableIntStateOf(0)
@@ -108,6 +115,7 @@ class NotesBarsScreenshotTest {
         const val PHONE = "w411dp-h891dp-normal-long-notround-port-hdpi"
         const val SMALL_PHONE = "w360dp-h640dp-normal-notlong-notround-port-hdpi"
         const val TABLET = "w1024dp-h768dp-large-notlong-notround-land-mdpi"
+        const val WIDE = "w1280dp-h800dp-xlarge-notlong-notround-land-mdpi"
     }
 }
 
@@ -120,4 +128,25 @@ private fun ScrolledTo(target: (Int) -> Int, content: @Composable (LazyListState
         state.scrollToItem(target(state.layoutInfo.totalItemsCount))
     }
     content(state)
+}
+
+/** The places dock at the foot of an empty window, with New note and its ways, as on every place. */
+@Composable
+private fun DockAtFoot(fanOpen: Boolean) {
+    val primary = com.daffyderp.rhylotic.feature.notes.DockPrimary(
+        "New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Note, onClick = {},
+        ways = listOf(
+            com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {}),
+            com.daffyderp.rhylotic.feature.notes.DockWay("Photo", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Camera, start = {}),
+        ),
+    )
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        com.daffyderp.rhylotic.feature.notes.PlacesDock(
+            current = com.daffyderp.rhylotic.feature.notes.Place.Tasks,
+            onPlace = {},
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+            primary = primary,
+            initialFanOpen = fanOpen,
+        )
+    }
 }

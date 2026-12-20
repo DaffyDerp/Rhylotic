@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -104,9 +106,13 @@ class DockPrimary(
  * push a screen). If a screen ever shows the dock while acting as a pushed screen, it must not
  * mark a place current.
  *
+ * The strip runs the full width of the window; its contents sit in a centred group at most
+ * [DockMaxGroupWidth] wide, symmetric about the centre line, with the primary on that line.
+ *
  * Labels grow with the font scale up to 1.3x, then stop (like display type), so at the largest
- * text the dock stays one compact row. Only if even normal-size labels can't share one row does it
- * stack: the primary across the width, then the places two to a row. Nothing clips.
+ * text the dock stays one compact row; from 1.5x the primary drops its visible label to make room.
+ * Only if even normal-size labels can't share one row does it stack: the primary across the
+ * width, then the places two to a row. Nothing clips.
  */
 @Composable
 fun PlacesDock(
@@ -122,7 +128,7 @@ fun PlacesDock(
         val places = Place.entries
         DockLayout(
             labels = places.map { it.label },
-            centre = primary?.let { pr -> { m, stacked, style -> DockPrimaryButton(pr, fan, stacked, style, m) } },
+            centre = primary?.let { pr -> { m, stacked, style, showLabel -> DockPrimaryButton(pr, fan, stacked, style, m, showLabel) } },
             centreLabel = primary?.label,
             centreMinWidth = if (primary != null && primary.ways.isNotEmpty()) CentreWithMoreMinWidth else 64.dp,
             group = Modifier.selectableGroup(),
@@ -171,9 +177,23 @@ internal fun DockSurface(modifier: Modifier = Modifier, content: @Composable Col
 @Composable
 internal fun dockLabelStyle(): TextStyle = Rhy.type.meta
 
+/** Between cells in the stacked looks. In one row the cells touch: each cell's own [CellPad] keeps labels apart. */
 internal val DockCellGap = 2.dp
-private val DockSidePad = 6.dp
+private val DockSidePad = 4.dp
 internal val CellPad = 3.dp
+
+/**
+ * The widest the dock's contents get. The paper strip always runs the full width of the window,
+ * but its cells sit in a centred group no wider than this, so on a tablet (or a phone in
+ * landscape) the places stay a compact set instead of drifting ~200 dp apart.
+ *
+ * Why 480 dp: at the tablet label scale (1.2x, up to the 1.3x cap) the five cells need about
+ * 380-420 dp at their natural widths, so 480 dp still gives every label air; and neighbours sit
+ * about 96 dp apart, close to a large phone's ~85 dp, so the eye and thumb travel people know from
+ * a phone carry over and the dock reads as one object. Every place draws the same group, so given
+ * the same primary its places sit at the same x on every place at any window width.
+ */
+internal val DockMaxGroupWidth = 480.dp
 
 /**
  * Dock labels grow with the font scale up to this, like display type: past it the dock would eat
@@ -184,6 +204,12 @@ internal const val DockLabelMaxScale = 1.3f
 
 /** On a tablet the dock's labels start a little larger: at the default 12.5sp they read as a whisper on a big screen. */
 internal const val DockTabletLabelScale = 1.2f
+
+/**
+ * From this font scale the primary drops its visible label (its icon, its content description and
+ * its 48 dp target stay), so the room goes to the places' labels, which keep growing with the text.
+ */
+internal const val DockCompactCentreFontScale = 1.5f
 
 /** How a dock's cells are drawn. */
 internal enum class DockLook {
@@ -196,22 +222,30 @@ internal enum class DockLook {
 }
 
 /**
- * Lays out a dock's cells: one row when every label fits (with [centre], labelled [centreLabel],
- * at least [centreMinWidth] wide, in the middle), otherwise the centre across the width and the
- * cells two to a row. In one row the cells share the width equally when they can; when a long
- * label (Settings, New note) needs more, each cell takes its label's width plus an equal share of
- * what is left. [cell] gets its index, its modifier, its [DockLook] and the label style to use.
+ * Lays out a dock's cells, in a group at most [DockMaxGroupWidth] wide centred in the dock: one
+ * row when every label fits (with [centre], labelled [centreLabel], at least [centreMinWidth]
+ * wide, in the middle), otherwise the centre across the width and the cells two to a row. [cell]
+ * gets its index, its modifier, its [DockLook] and the label style to use; [centre] gets its
+ * modifier, whether it is stacked, the label style and whether to show its label.
+ *
+ * With a centre, the row is symmetric about the dock's centre line, so the centre sits on it:
+ * - Mirrored: the cells pair up from the outside in (first with last, second with second-last),
+ *   each pair as wide as its wider label needs. This is the look at normal text sizes.
+ * - Balanced: when mirrored pairs don't fit (large text), each half is as wide as the wider half
+ *   needs, the cells within a half taking their labels' widths. The centre stays on the axis.
+ * Spare width is shared equally. Without a centre, cells share the width equally when they can,
+ * otherwise take their labels' widths plus an equal share of the rest.
  *
  * Labels follow the font scale but stop growing at [DockLabelMaxScale]; if even that doesn't fit
- * one row, they step down (never below the normal size) until it does. So at the largest text the
- * dock stays one compact row instead of stacking into a quarter of the screen. On a tablet they
- * start at [DockTabletLabelScale]. The chosen scale is provided as the dock's font scale, so text
- * styles stay in sp and measure the same way everywhere inside it.
+ * one row, they step down (never below the normal size) until it does. From
+ * [DockCompactCentreFontScale] the centre drops its label, so its width goes to the places. On a
+ * tablet labels start at [DockTabletLabelScale]. The chosen scale is provided as the dock's font
+ * scale, so text styles stay in sp and measure the same way everywhere inside it.
  */
 @Composable
 internal fun DockLayout(
     labels: List<String>,
-    centre: (@Composable (Modifier, stacked: Boolean, style: TextStyle) -> Unit)? = null,
+    centre: (@Composable (Modifier, stacked: Boolean, style: TextStyle, showLabel: Boolean) -> Unit)? = null,
     centreLabel: String? = null,
     centreMinWidth: Dp = CentreMinWidth,
     group: Modifier = Modifier,
@@ -221,34 +255,37 @@ internal fun DockLayout(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = DockSidePad)) {
+    val compactCentre = density.fontScale >= DockCompactCentreFontScale - 0.001f
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = DockSidePad), contentAlignment = Alignment.TopCenter) {
+        val groupWidth = minOf(maxWidth, DockMaxGroupWidth)
         val hasCentre = centre != null
         val half = labels.size / 2
-        // The row's labels in order, the centre's in the middle.
-        val rowLabels = if (hasCentre) labels.take(half) + (centreLabel ?: "") + labels.drop(half) else labels
         val centreMin = with(density) { centreMinWidth.roundToPx() }
         val pad = with(density) { (CellPad * 2).roundToPx() }
-        val total = with(density) { (maxWidth - DockCellGap * (rowLabels.size - 1)).roundToPx() }
-        val gridCell = (maxWidth - DockCellGap) / 2
+        val total = with(density) { groupWidth.roundToPx() }
+        val gridCell = (groupWidth - DockCellGap) / 2
         val besideAvail = with(density) { (gridCell - BesideStart - CellPad - 22.dp - BesideGap).roundToPx() }
         val overAvail = with(density) { (gridCell - CellPad * 2).roundToPx() }
-        val plan = remember(rowLabels, base, total, besideAvail, overAvail, density, tablet, centreMin) {
-            planDock(measurer, density, tablet, base, labels, rowLabels, if (hasCentre) half else -1, centreMin, pad, total, besideAvail, overAvail)
+        val shownCentreLabel = if (hasCentre && !compactCentre) centreLabel else null
+        val plan = remember(labels, shownCentreLabel, hasCentre, base, total, besideAvail, overAvail, density, tablet, centreMin) {
+            planDock(measurer, density, tablet, base, labels, hasCentre, shownCentreLabel, centreMin, pad, total, besideAvail, overAvail)
         }
         val style = plan.style
         CompositionLocalProvider(LocalDensity provides Density(density.density, plan.scale)) {
             if (plan.look == DockLook.Row) {
                 val w = plan.widths.map { with(density) { it.toDp() } }
-                Row(Modifier.fillMaxWidth().then(group), horizontalArrangement = Arrangement.spacedBy(DockCellGap)) {
+                Row(
+                    Modifier.width(groupWidth).height(IntrinsicSize.Min).testTag("dock-group").then(group),
+                ) {
                     var k = 0
                     for (i in labels.indices) {
-                        if (centre != null && i == half) centre(Modifier.width(w[k++]), false, style)
+                        if (centre != null && i == half) centre(Modifier.width(w[k++]).fillMaxHeight(), false, style, !compactCentre)
                         cell(i, Modifier.width(w[k++]), plan.look, style)
                     }
                 }
             } else {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-                    if (centre != null) centre(Modifier.fillMaxWidth().padding(bottom = 4.dp), true, style)
+                Column(Modifier.width(groupWidth).padding(top = 8.dp, bottom = 4.dp).testTag("dock-group")) {
+                    if (centre != null) centre(Modifier.fillMaxWidth().padding(bottom = 4.dp), true, style, true)
                     Column(group) {
                         for (row in labels.indices.chunked(2)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DockCellGap)) {
@@ -270,8 +307,8 @@ private fun planDock(
     tablet: Boolean,
     base: TextStyle,
     labels: List<String>,
-    rowLabels: List<String>,
-    centreIndex: Int,
+    hasCentre: Boolean,
+    centreLabel: String?,
     centreMin: Int,
     pad: Int,
     total: Int,
@@ -289,18 +326,72 @@ private fun planDock(
     }
     fun width(l: String, st: TextStyle, s: Float) =
         measurer.measure(l, st, maxLines = 1, softWrap = false, density = Density(density.density, s)).size.width
-    fun row(st: TextStyle, s: Float): List<Int>? {
-        val need = rowLabels.mapIndexed { i, l -> (width(l, st, s) + pad).let { if (i == centreIndex) maxOf(it, centreMin) else it } }
-        val equal = total / rowLabels.size
-        if (need.all { it <= equal }) return List(rowLabels.size) { equal }
-        val spare = total - need.sum()
-        return if (spare >= 0) need.map { it + spare / rowLabels.size } else null
+    // Largest labels first; at each scale mirrored pairs, then balanced halves, before stepping down.
+    for (s in scales) {
+        for (balanced in listOf(false, true)) for (st in listOf(base, tight)) {
+            if (balanced && !hasCentre) continue
+            val need = labels.map { width(it, st, s) + pad }
+            val widths = if (!hasCentre) plainRow(need, total) else {
+                val c = maxOf(centreMin, centreLabel?.let { width(it, st, s) + pad } ?: 0)
+                if (balanced) balancedRow(need, c, total) else mirroredRow(need, c, total)
+            }
+            if (widths != null) return DockPlan(DockLook.Row, st, s, widths)
+        }
     }
-    for (s in scales) row(base, s)?.let { return DockPlan(DockLook.Row, base, s, it) }
-    row(tight, floor)?.let { return DockPlan(DockLook.Row, tight, floor, it) }
     fun grid(st: TextStyle, avail: Int) = labels.all { width(it, st, want) <= avail }
     listOf(base, tight).firstOrNull { grid(it, besideAvail) }?.let { return DockPlan(DockLook.Beside, it, want) }
     return DockPlan(DockLook.Over, listOf(base, tight).firstOrNull { grid(it, overAvail) } ?: tight, want)
+}
+
+/** Cells without a centre: equal widths when every label fits that, else each its need plus an equal share of the rest. */
+internal fun plainRow(need: List<Int>, total: Int): List<Int>? {
+    val equal = total / need.size
+    if (need.all { it <= equal }) return List(need.size) { equal }
+    val spare = total - need.sum()
+    return if (spare >= 0) need.map { it + spare / need.size } else null
+}
+
+/**
+ * The row with a centre of width [c] in the middle of [need] (the places' least widths, in
+ * order), cells mirrored in pairs (first and last as wide as the wider of them, and so on). The
+ * result has the centre in the middle; the centre takes any odd pixel, so both halves are equal.
+ */
+internal fun mirroredRow(need: List<Int>, c: Int, total: Int): List<Int>? {
+    val n = need.size
+    val half = n / 2
+    val pairs = List(half) { k -> maxOf(need[k], need[n - 1 - k]) }
+    val count = n + 1
+    val equal = total / count
+    val side: List<Int> = if (pairs.all { it <= equal } && c <= equal) List(half) { equal } else {
+        val spare = total - 2 * pairs.sum() - c
+        if (spare < 0) return null
+        pairs.map { it + spare / count }
+    }
+    return side + (total - 2 * side.sum()) + side.reversed()
+}
+
+/**
+ * The row with a centre of width [c] in the middle, each half as wide as the wider half's labels
+ * need: the centre stays on the axis though the cells are not mirrored (large text).
+ */
+internal fun balancedRow(need: List<Int>, c: Int, total: Int): List<Int>? {
+    val n = need.size
+    val half = n / 2
+    val left = need.take(half)
+    val right = need.drop(half)
+    val h = maxOf(left.sum(), right.sum())
+    val spare = total - 2 * h - c
+    if (spare < 0) return null
+    val count = n + 1
+    fun fill(cells: List<Int>): List<Int> {
+        val extra = h - cells.sum()
+        val each = cells.map { it + extra / cells.size + spare / count }.toMutableList()
+        each[each.lastIndex] += extra - (extra / cells.size) * cells.size
+        return each
+    }
+    val l = fill(left)
+    val r = fill(right)
+    return l + (total - l.sum() - r.sum()) + r
 }
 
 private class DockPlan(val look: DockLook, val style: TextStyle, val scale: Float, val widths: List<Int> = emptyList())
@@ -308,8 +399,11 @@ private class DockPlan(val look: DockLook, val style: TextStyle, val scale: Floa
 /** The primary's lozenge and its cell padding: the least the centre cell can be. */
 private val CentreMinWidth = 64.dp
 
-/** A primary with more ways: the lozenge and, beside it, the 48dp "more" target. */
-internal val CentreWithMoreMinWidth = 104.dp
+/**
+ * A primary with more ways: two 48 dp targets side by side (the split button's main part left of
+ * the centre line, its chevron right of it).
+ */
+internal val CentreWithMoreMinWidth = 96.dp
 
 private val BesideStart = 14.dp
 private val BesideGap = 8.dp

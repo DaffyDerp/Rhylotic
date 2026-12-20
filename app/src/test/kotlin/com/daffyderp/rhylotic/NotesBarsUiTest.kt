@@ -29,6 +29,8 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.daffyderp.rhylotic.core.designsystem.RhyloticTheme
 import com.daffyderp.rhylotic.core.model.NoteSummary
 import com.daffyderp.rhylotic.feature.notes.NotesListActions
@@ -184,17 +186,65 @@ class NotesBarsUiTest {
         assertTrue("main keeps 48dp beside the chevron", node.touchBoundsInRoot.left - button.left >= min)
     }
 
-    @Test fun theFanIsAHandOfSeparateIndexCards() {
+    /** The fan's cards, nearest the button first. */
+    private fun fanCards(): List<SemanticsNode> = listOf("Voice note", "Photo", "From template", "Quick capture")
+        .map { compose.onNode(hasTestTag("dock-fan-card") and hasText(it)).fetchSemanticsNode() }
+
+    /** The split pill's halves meet on the centre line; under the chevron's target, the label's right half still starts a note. */
+    @Test fun theLabelUnderTheChevronStillStartsANote() {
+        show()
+        val d = dock
+        val chevron = more.fetchSemanticsNode().touchBoundsInRoot
+        assertEquals("the chevron's target starts on the centre line", d.center.x, chevron.left, with(compose.density) { 1.dp.toPx() })
+        val y = d.bottom - with(compose.density) { 14.dp.toPx() } // on the label, below the chevron's 48dp
+        assertTrue(y > chevron.bottom)
+        compose.onRoot().performTouchInput { click(Offset(d.center.x + with(compose.density) { 20.dp.toPx() }, y)) }
+        assertEquals(listOf("new"), calls)
+        assertFalse(fanIsOpen())
+    }
+
+    @Test fun theFanIsAHandOfIndexCardsThatTouchAllAlong() {
         show()
         more.performClick()
-        val cards = compose.onAllNodes(hasTestTag("dock-fan-card")).fetchSemanticsNodes().map { it.boundsInWindow }
-        assertEquals(4, cards.size)
-        // Separate slips of paper, not rows on one sheet: none overlaps the next.
-        for (i in cards.indices) for (j in cards.indices) if (i < j) assertFalse("cards $i and $j overlap", cards[i].overlaps(cards[j]))
+        assertEquals(4, compose.onAllNodes(hasTestTag("dock-fan-card")).fetchSemanticsNodes().size)
+        val nodes = fanCards()
+        val cards = nodes.map { it.boundsInWindow }
+        val overlap = with(compose.density) { 12.dp.toPx() }
+        for (i in 1 until cards.size) {
+            // Each card's foot tucks under the card below it: one continuous backing, no list text between.
+            assertTrue("card $i (${cards[i]}) tucks under card ${i - 1} (${cards[i - 1]})", cards[i].bottom - cards[i - 1].top >= overlap - 1f)
+            // A tucked card is taller by the overlap, so its face and own touch area keep 56dp.
+            assertTrue("card $i keeps a 56dp face", nodes[i].size.height - overlap >= with(compose.density) { 56.dp.toPx() } - 1f)
+        }
         // Fanned: not all on one straight edge.
         assertTrue("the cards are nudged off one line", cards.map { it.center.x.toInt() }.toSet().size > 1)
         // Quick capture keeps the hint that says what it adds.
         compose.onNode(hasText("Scan text or a code, or jot a task"), useUnmergedTree = true).assertIsDisplayed()
+        // Where two cards overlap, a tap starts the one on top (the nearer the button).
+        compose.onNodeWithTag("dock-fan-scrim").performTouchInput { click(Offset(cards[0].center.x, cards[0].top + overlap * 2f / 3f)) }
+        assertEquals(listOf("voice"), calls)
+    }
+
+    private fun fanIconSizes(): List<Float> =
+        compose.onAllNodes(hasTestTag("dock-fan-icon"), useUnmergedTree = true).fetchSemanticsNodes().map { with(compose.density) { it.size.width.toDp().value } }
+
+    @Test fun theFanIconsAreTheirNormalSizeAtNormalText() {
+        show()
+        more.performClick()
+        val sizes = fanIconSizes()
+        assertEquals(4, sizes.size)
+        for (s in sizes) assertEquals(22f, s, 0.5f)
+    }
+
+    /** At double text size the fan's icons grow with their labels, up to 1.5x: no 1x icon beside a 2x label. */
+    @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun theFanIconsGrowWithTheTextUpTo1point5x() {
+        show()
+        more.performClick()
+        val sizes = fanIconSizes()
+        assertEquals(4, sizes.size)
+        for (s in sizes) assertEquals(33f, s, 0.5f)
     }
 
     @Test fun holdSlideOntoAWayAndLetGoStartsIt() {
@@ -461,8 +511,10 @@ class NotesBarsUiTest {
     }
 
     /**
-     * At double text size the dock's labels grow (up to 1.3x, like display type) and stay whole,
-     * and the dock stays one compact row: at most 14% of a 640dp-tall phone, so the list keeps the screen.
+     * At double text size the places' labels grow to at least 1.25x (stopping at 1.3x, like display
+     * type) and stay whole. To make that room, New note drops its visible label: it keeps its icon,
+     * its name for TalkBack and its 48dp targets. The dock stays one compact row: at most 14% of a
+     * 640dp-tall phone, so the list keeps the screen; and New note stays on the centre line.
      */
     @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 2f)
     @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text metrics: the legacy mode measures a letter as a pixel
@@ -470,21 +522,114 @@ class NotesBarsUiTest {
         show()
         assertEquals(2f, compose.density.fontScale)
         val tops = mutableListOf<Float>()
-        for (label in listOf("Notes", "Tasks", "Web", "Settings", "New note")) {
+        for (label in listOf("Notes", "Tasks", "Web", "Settings")) {
             val node = compose.onNode(hasText(label) and (hasAnyAncestor(hasTestTag("places-dock"))), useUnmergedTree = true)
             val layout = node.layout()
             assertEquals("$label keeps the meta size in sp", 12.5.sp, layout.layoutInput.style.fontSize)
             val scale = layout.layoutInput.density.fontScale
-            assertTrue("$label grows past normal size but stops at 1.3x (is ${scale}x)", scale > 1.05f && scale <= 1.3f + 1e-3f)
+            assertTrue("$label grows to at least 1.25x and stops at 1.3x (is ${scale}x)", scale >= 1.25f - 1e-3f && scale <= 1.3f + 1e-3f)
             assertEquals("$label on one line", 1, layout.lineCount)
             assertWhole(label, layout)
             tops += node.fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue("every label on one row ($tops)", tops.max() - tops.min() < 2f)
+        // New note: no visible label, but still named, still a 48dp target beside the chevron's own.
+        val inDock = hasAnyAncestor(hasTestTag("places-dock"))
+        assertTrue("no visible NEW NOTE", compose.onAllNodes(hasText("New note") and inDock, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        val main = newNote.fetchSemanticsNode()
+        val min = with(compose.density) { 48.dp.toPx() } - 0.5f
+        assertTrue("New note is a 48dp target (${main.touchBoundsInRoot})", main.touchBoundsInRoot.width >= min && main.touchBoundsInRoot.height >= min)
+        val chevron = more.fetchSemanticsNode().touchBoundsInRoot
+        assertTrue("the chevron keeps 48dp", chevron.width >= min && chevron.height >= min)
+        assertTrue("main keeps 48dp left of the chevron", chevron.left - main.boundsInRoot.left >= min)
+        assertCentred("2.0x")
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         assertTrue("the dock is ${dock.height / screen * 100}% of the screen", dock.height <= screen * 0.14f)
         val enough = with(compose.density) { 48.dp.toPx() }
         assertTrue("two or more cards show above it", cards().count { it.boundsInRoot.height >= enough && it.boundsInRoot.bottom <= dock.top + 0.5f } >= 2)
+    }
+
+    /** Below 1.5x New note keeps its visible label. */
+    @Config(qualifiers = "w360dp-h640dp-hdpi", fontScale = 1.3f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun newNoteKeepsItsLabelBelowOnePointFiveX() {
+        show()
+        val inDock = hasAnyAncestor(hasTestTag("places-dock"))
+        val l = compose.onNode(hasText("New note") and inDock, useUnmergedTree = true).layout()
+        assertEquals(1, l.lineCount)
+        assertWhole("New note", l)
+        assertCentred("1.3x")
+    }
+
+    // ------------------------------------------------------------------ Dock geometry
+
+    private fun cell(label: String) = place(label).fetchSemanticsNode().boundsInRoot
+
+    /** New note's pill is on the dock's centre line (within 2dp), and the places mirror each other in pairs. */
+    private fun assertCentred(where: String, mirrored: Boolean = false) {
+        val face = compose.onNodeWithTag("dock-primary-face", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val d = dock
+        val off = with(compose.density) { (face.center.x - d.center.x).toDp().value }
+        assertTrue("$where: New note's pill ($face) is ${off}dp off the dock's centre (${d.center.x})", kotlin.math.abs(off) <= 2f)
+        // Balanced at least: the two halves of places are as wide as each other.
+        val left = cell("Notes").width + cell("Tasks").width
+        val right = cell("Web").width + cell("Settings").width
+        assertEquals("$where: the halves", left, right, 1.5f)
+        if (mirrored) {
+            assertEquals("$where: Notes and Settings are as wide", cell("Notes").width, cell("Settings").width, 1f)
+            assertEquals("$where: Tasks and Web are as wide", cell("Tasks").width, cell("Web").width, 1f)
+            // And mirrored in place, not just in width.
+            assertEquals("$where: Notes and Settings mirror", d.center.x - cell("Notes").center.x, cell("Settings").center.x - d.center.x, 1.5f)
+            assertEquals("$where: Tasks and Web mirror", d.center.x - cell("Tasks").center.x, cell("Web").center.x - d.center.x, 1.5f)
+        }
+    }
+
+    @Test fun newNoteIsOnTheCentreLineAndThePlacesMirrorOnAPhone() { show(); assertCentred("411dp", mirrored = true) }
+
+    @Config(qualifiers = "w360dp-h640dp-hdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun newNoteIsOnTheCentreLineAndThePlacesMirrorOnASmallPhone() { show(); assertCentred("360dp", mirrored = true) }
+
+    private val newTask = com.daffyderp.rhylotic.feature.notes.DockPrimary(
+        "New note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Note, onClick = {},
+        ways = listOf(com.daffyderp.rhylotic.feature.notes.DockWay("Voice note", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Mic, start = {})),
+        waysLabel = "More ways to start a note",
+    )
+
+    /**
+     * On a 1280dp-wide window the dock's paper runs the full width, but its contents sit in a
+     * centred group of at most 480dp: every place cell lies inside it, the group is centred on the
+     * window, and New note is on the centre line.
+     */
+    @Config(qualifiers = "w1280dp-h800dp-xlarge-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun onAWideWindowTheDockKeepsACentredGroup() {
+        compose.setContent { RhyloticTheme { PlacesDock(current = Place.Notes, onPlace = {}, primary = newTask) } }
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals("the paper runs the full width", window.width, dock.width, 1f)
+        val group = compose.onNodeWithTag("dock-group", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("the group is 480dp", with(compose.density) { 480.dp.toPx() }, group.width, 1f)
+        assertEquals("the group is centred on the window", window.center.x, group.center.x, 1f)
+        for (label in listOf("Notes", "Tasks", "Web", "Settings")) {
+            val c = cell(label)
+            assertTrue("$label's centre (${c.center.x}) lies within the group ($group)", c.center.x > group.left && c.center.x < group.right)
+            assertTrue("$label's cell lies within the group", c.left >= group.left - 0.5f && c.right <= group.right + 0.5f)
+        }
+        assertCentred("1280dp", mirrored = true)
+    }
+
+    /** Given the same primary, the places sit at the same x on every place: switching never shifts them. */
+    @Config(qualifiers = "w1280dp-h800dp-xlarge-land-mdpi")
+    @Test fun thePlacesKeepTheirPositionsOnEveryPlace() {
+        var current by androidx.compose.runtime.mutableStateOf(Place.Notes)
+        compose.setContent { RhyloticTheme { PlacesDock(current = current, onPlace = {}, primary = newTask) } }
+        fun positions() = listOf("Notes", "Tasks", "Web", "Settings").map { cell(it) } + compose.onNodeWithTag("dock-primary-face", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val first = positions()
+        for (p in Place.entries) {
+            current = p
+            compose.waitForIdle()
+            assertEquals("on ${p.label}", first, positions())
+        }
     }
 
     /**
