@@ -122,6 +122,8 @@ class EditorActions(
     val onLinkMention: (noteId: String, range: IntRange) -> Unit = { _, _ -> },
     val onTitle: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
+    /** A change made all at once (Replace all, a section moved): saved now, the text before it kept as a version. */
+    val onBodyKeepingVersion: (String) -> Unit = onBody,
     val onFormatted: (Boolean) -> Unit = {},
     val onTogglePin: () -> Unit = {},
     val onTrash: () -> Unit = {},
@@ -144,6 +146,8 @@ class EditorActions(
     val onRemoveCover: () -> Unit = {},
     /** Titles for `[[` autocomplete. */
     val suggestTitles: suspend (String) -> List<String> = { emptyList() },
+    /** The note is being left (or the app stopped): whether it was being written, and where its cursor was. */
+    val onLeave: (writing: Boolean, cursor: Int) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -166,7 +170,10 @@ fun EditorScreen(
     onOpenNoteAt: (id: String, find: String) -> Unit = { id, _ -> onOpenNote(id) },
 ) {
     val data = dataContainer()
-    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks) }
+    val placeContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // Left while writing last time: open for writing, the cursor where it was (not when a search or a template says where).
+    val leftAt = remember(noteId) { if (find == null && startCursor == null && !isNew) NotePlaces.writingAt(placeContext, noteId) else null }
+    val vm: EditorViewModel = viewModel(key = "editor-$noteId") { EditorViewModel(noteId, isNew, data.notes, data.appScope, data.locks, openWriting = leftAt != null) }
     val state by vm.state.collectAsStateWithLifecycle()
     val backlinks by vm.backlinks.collectAsState(initial = emptyList())
     val versions by vm.versions.collectAsState(initial = emptyList())
@@ -257,10 +264,12 @@ fun EditorScreen(
             backlinks = backlinks,
             versions = versions,
             knownTags = knownTags.map { it.tag },
-            initialCursor = startCursor,
+            initialCursor = startCursor ?: leftAt,
             collection = collection,
             research = research,
             initialFind = find,
+            // A note just made with New note opens with its title ready to type in (keyboard up).
+            focusTitle = isNew && startCursor == null,
             comments = comments,
             mentions = mentions,
             daily = DailyInfo(java.time.LocalDate.now(), dailyDays.keys) { d ->
@@ -268,6 +277,9 @@ fun EditorScreen(
                 scope.launch { onOpenNote(data.notes.dailyNote(d)) }
             },
             actions = EditorActions(
+                onLeave = { writing, cursor ->
+                    if (writing && !vm.state.value.isLocked) NotePlaces.leftWriting(placeContext, noteId, cursor) else NotePlaces.leftReading(placeContext, noteId)
+                },
                 onLinkMention = { id, r -> scope.launch { data.notes.linkMention(id, r, state.title); mentionsVersion++ } },
                 onAddComment = { q, at, body -> scope.launch { data.comments.add(noteId, q, at, body) } },
                 onEditComment = { id, body -> scope.launch { data.comments.edit(id, body) } },
@@ -278,6 +290,7 @@ fun EditorScreen(
                 onBack = leave,
                 onTitle = vm::setTitle,
                 onBody = vm::setBody,
+                onBodyKeepingVersion = vm::setBodyKeepingVersion,
                 onFormatted = vm::setFormatted,
                 onTogglePin = { scope.launch { vm.togglePin() } },
                 onTrash = { scope.launch { vm.trash(); onBack() } },
@@ -379,22 +392,49 @@ fun EditorContent(
     research: ResearchShelf? = null,
     /** For previews/screenshots: open with research showing this note. */
     initialResearch: String? = null,
+    /** A note just made: the title takes the focus (and the keyboard) as it opens, ready to type. */
+    focusTitle: Boolean = false,
+    /** For previews/screenshots: open setting the word goal. */
+    initialGoalOpen: Boolean = false,
 ) {
     val reading = rememberReadingPrefs()
     var menu by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(initialFind != null) }
+    /** Find was opened from Find and replace: the replacement shows at once. */
+    var replaceOpen by remember { mutableStateOf(initialReplaceOpen) }
     var query by remember { mutableStateOf(initialFind.orEmpty()) }
     var current by remember { mutableStateOf(0) }
     var scrollTo by remember { mutableStateOf<IntRange?>(null) }
     /** A bare web address just pasted, offered as a Markdown link until the next edit. */
     var pastedLink by remember { mutableStateOf<IntRange?>(null) }
-    var goalDialog by remember { mutableStateOf(false) }
+    var goalDialog by remember { mutableStateOf(initialGoalOpen) }
     var shortcutsOpen by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
     // The raw editor keeps its own selection; the ViewModel only needs the text.
     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(initialCursor ?: state.body.length))) }
     /** The live editor while writing, for undo/redo and keyboard commands; null while reading. */
     val liveView = remember { mutableStateOf<com.daffyderp.rhylotic.feature.notes.editor.LiveEditText?>(null) }
+    val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var titleFocusedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(focusTitle, state.note != null, state.formatted) {
+        if (!focusTitle || titleFocusedOnce || state.note == null || state.formatted || state.lockedClosed) return@LaunchedEffect
+        titleFocusedOnce = true
+        // The title lives in the header, laid out a frame after the editor.
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { titleFocus.requestFocus() }
+    }
+    /**
+     * Enter at the title: the writer goes on into the text, its cursor at the start of the words
+     * (after any front matter), keyboard up, as a new line would take them in any editor.
+     */
+    fun titleEnter() {
+        val v = liveView.value ?: return
+        val at = Markdown.frontMatterBlock(field.text).length.let { fm -> if (fm == 0) 0 else (fm + 1).coerceAtMost(field.text.length) }
+        v.requestFocus()
+        if (at <= v.length()) v.setSelection(at)
+        field = field.copy(selection = TextRange(at))
+        v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0)
+    }
     /** Whether the live editor's own history has a step to undo or redo (Undo and Redo walk only it). */
     var canUndo by remember { mutableStateOf(false) }
     var canRedo by remember { mutableStateOf(false) }
@@ -413,9 +453,9 @@ fun EditorContent(
             field = TextFieldValue(state.body, TextRange(at))
         }
     }
-    fun applyEdit(e: Edit) {
+    fun applyEdit(e: Edit, keepVersion: Boolean = false) {
         field = TextFieldValue(e.text, TextRange(e.start, e.end))
-        actions.onBody(e.text)
+        if (keepVersion) actions.onBodyKeepingVersion(e.text) else actions.onBody(e.text)
     }
     var findOptions by remember { mutableStateOf(com.daffyderp.rhylotic.core.model.TextFind.Options()) }
     var replacement by remember { mutableStateOf("") }
@@ -459,8 +499,10 @@ fun EditorContent(
     val matches = if (sameSearch) marksFor(field.text) else emptyList()
     val shownCount = if (findOpen) result.found.matches.size else 0
     var replaceError by remember { mutableStateOf<String?>(null) }
+    /** The last Replace all: how many it changed, and the text it made (the count shows only while that text stands). */
+    var replacedAll by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val findScope = rememberCoroutineScope()
-    LaunchedEffect(query, findOptions) { replaceError = null }
+    LaunchedEffect(query, findOptions) { replaceError = null; replacedAll = null }
     val findError = (if (findOptions.regex) com.daffyderp.rhylotic.core.model.TextFind.regexError(query) else null)
         ?: result.found.error?.takeIf { sameSearch } ?: replaceError
     fun showMatch(i: Int) {
@@ -570,6 +612,57 @@ fun EditorContent(
         androidx.compose.runtime.withFrameNanos { }
         liveView.value?.revealNearTop(at)
         revealAt = null
+    }
+    // The writer's place carries between Write and Read: Read opens at the paragraph being written,
+    // and Write comes back where Read was (to the very line, if Read wasn't scrolled meanwhile).
+    val readList = androidx.compose.foundation.lazy.rememberLazyListState()
+    /** Read's blocks as last shown (by item: item 0 is the header), to tell which block the list shows at its top. */
+    val readShown = remember { arrayOf<List<Int>>(emptyList()) }
+    /** Where Read is to open: the writer's place (offset, px below the top of the page). */
+    var readFrom by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    /** Where Read was put (first item, its offset) and the writing place it stood for. */
+    var readAnchor by remember { mutableStateOf<Triple<Int, Int, Pair<Int, Int>>?>(null) }
+    /** Where Write is to come back: an exact place (offset, px), or Read's top block (as -1 - index, px). */
+    var writeFrom by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var readSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(state.formatted) {
+        if (state.formatted) {
+            // The writing view is still on screen (fading out): take its place before it goes.
+            readFrom = liveView.value?.placeOnScreen()
+            readSeen = true
+        } else if (readSeen) {
+            val i = readList.firstVisibleItemIndex; val o = readList.firstVisibleItemScrollOffset
+            val anchor = readAnchor
+            writeFrom = when {
+                anchor != null && anchor.first == i && anchor.second == o -> anchor.third
+                i == 0 -> null
+                else -> readShown[0].getOrNull(i - 1)?.let { block -> (-1 - block) to -o }
+            }
+            readAnchor = null
+        }
+    }
+    LaunchedEffect(writeFrom, liveView.value) {
+        val (at, y) = writeFrom ?: return@LaunchedEffect
+        val v = liveView.value ?: return@LaunchedEffect
+        val md = field.text; val title = state.title
+        val offset = if (at >= 0) at else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ReadPlace.offsetOf(md, title, -1 - at) }
+        androidx.compose.runtime.withFrameNanos { }
+        v.showLineAt(offset, y.coerceAtLeast(0))
+        // Cleared only now: clearing the key earlier would cancel this before it got there.
+        writeFrom = null
+    }
+    // Where the note is left: on leaving and when the app stops (it may be killed in the background).
+    val leaving by androidx.compose.runtime.rememberUpdatedState(Triple(state.note != null && !state.formatted && !state.lockedClosed, field.selection.start, state.note != null))
+    fun reportLeave() { if (leaving.third) actions.onLeave(leaving.first, leaving.second) }
+    DisposableEffect(Unit) { onDispose { reportLeave() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reportLeave() }
+    // Opened at a given place (where it was left, or a template's blank): show that place, not the top.
+    // (Previews and screenshots are taken as laid out.)
+    var initialShown by remember { mutableStateOf(initialCursor == null || inspecting) }
+    LaunchedEffect(liveView.value) {
+        if (initialShown || liveView.value == null) return@LaunchedEffect
+        initialShown = true
+        revealAt = field.selection.start
     }
     val s = Rhy.spacing
 
@@ -681,13 +774,12 @@ fun EditorContent(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(RhyIcons.More, contentDescription = "More options") }
                         RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
-                                onClick = { menu = false; actions.onTogglePin() },
-                            )
-                            val hasCover = cover != null
-                            RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
-                            if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
-                            RhyMenuItem("Find in note", onClick = { menu = false; if (state.formatted) actions.onFormatted(false); findOpen = true })
+                            // The writing tools first, in the order a draft needs them; the note's own
+                            // housekeeping (pin, cover, sharing, lock, trash) after them.
+                            RhyMenuItem("Find and replace", onClick = { menu = false; if (state.formatted) actions.onFormatted(false); replaceOpen = true; findOpen = true })
+                            if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
+                            if (canResearch) RhyMenuItem(if (showResearch) "Hide research" else "Research", onClick = { menu = false; researchOpen = !showResearch })
+                            if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
                             if (state.formatted) RhyMenuItem("Drop cap", leading = { com.daffyderp.rhylotic.core.designsystem.RhyCheckbox(reading.dropCap, null) },
                                 onClick = { menu = false; reading.chooseDropCap(!reading.dropCap) },
                             ) else {
@@ -698,8 +790,15 @@ fun EditorContent(
                                     onClick = { menu = false; reading.chooseTypewriter(!reading.typewriter) },
                                 )
                             }
-                            if (writing) RhyMenuItem("Outline", onClick = { menu = false; outlineOpen = true })
-                            if (canResearch) RhyMenuItem(if (showResearch) "Hide research" else "Research", onClick = { menu = false; researchOpen = !showResearch })
+                            if (writing) RhyMenuItem("Full screen", onClick = { menu = false; fullScreen = true })
+                            RhyMenuItem("Version history", onClick = { menu = false; historyOpen = true })
+                            if (writing && canComment) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
+                            if (canComment) RhyMenuItem(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments",
+                                onClick = { menu = false; commentFocus = null; commentsOpen = true },
+                            )
+                            if (writing) RhyMenuItem(if (tableHere != null) "Edit table" else "Insert table",
+                                onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
+                            )
                             if (writing && state.title.isNotBlank() && !state.isLocked) RhyMenuItem("Copy link to this paragraph",
                                 onClick = {
                                     menu = false
@@ -709,15 +808,12 @@ fun EditorContent(
                                     }
                                 },
                             )
-                            if (writing) RhyMenuItem(if (tableHere != null) "Edit table" else "Insert table",
-                                onClick = { menu = false; tableEditing = tableHere?.let { it.table to (it.start..it.end) } ?: (com.daffyderp.rhylotic.core.model.MarkdownTable.blank() to null) },
+                            RhyMenuItem(if (state.note?.pinned == true) "Unpin" else "Pin to top",
+                                onClick = { menu = false; actions.onTogglePin() },
                             )
-                            if (writing && canComment) RhyMenuItem("Comment on selection", onClick = { menu = false; requestComment() })
-                            if (canComment) RhyMenuItem(if (comments.any { it.resolvedAt == null }) "Comments (${comments.count { it.resolvedAt == null }})" else "Comments",
-                                onClick = { menu = false; commentFocus = null; commentsOpen = true },
-                            )
-                            if (writing) RhyMenuItem("Full screen", onClick = { menu = false; fullScreen = true })
-                            if (!state.isLocked) RhyMenuItem("Word goal…", onClick = { menu = false; goalDialog = true })
+                            val hasCover = cover != null
+                            RhyMenuItem(if (hasCover) "Change cover picture" else "Add cover picture", onClick = { menu = false; actions.onPickCover() })
+                            if (hasCover) RhyMenuItem("Remove cover picture", onClick = { menu = false; actions.onRemoveCover() })
                             RhyMenuItem("Show in Web", onClick = { menu = false; actions.onShowInWeb() })
                             RhyMenuItem("Print or save as PDF", onClick = { menu = false; actions.onPrint() })
                             if (state.isLocked) RhyMenuItem("Remove lock", onClick = { menu = false; actions.onRemoveLock() })
@@ -726,7 +822,6 @@ fun EditorContent(
                             if (state.note?.folderId != com.daffyderp.rhylotic.core.data.TemplatesRepository.FOLDER_ID && !state.isLocked) {
                                 RhyMenuItem("Save as template", onClick = { menu = false; actions.onSaveAsTemplate() })
                             }
-                            RhyMenuItem("Version history", onClick = { menu = false; historyOpen = true })
                             RhyMenuItem("Move to trash", danger = true, onClick = { menu = false; actions.onTrash() })
                         }
                     }
@@ -737,6 +832,24 @@ fun EditorContent(
             }
             commentEditing?.let { c ->
                 CommentSlip(c.quote, initial = c.body, onCancel = { commentEditing = null }, onSave = { body -> actions.onEditComment(c.id, body); commentEditing = null })
+            }
+            // The word goal in a slip under the bar (not a dialog): the page and its cursor stay where they are.
+            if (goalDialog && state.note != null && !state.lockedClosed) {
+                fun backToWriting() {
+                    goalDialog = false
+                    // Back to the words; the new text and its cursor reach the view with the next frame.
+                    liveView.value?.requestFocus()
+                }
+                GoalSlip(
+                    current = com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text),
+                    onCancel = ::backToWriting,
+                    onSet = { n ->
+                        // The goal lives in the front matter, above the words: the cursor moves with the words it was in.
+                        val b = com.daffyderp.rhylotic.core.model.WordGoal.set(field.text, n)
+                        applyEdit(Edit(b, shiftedCaret(field.text, b, field.selection.start), shiftedCaret(field.text, b, field.selection.end)))
+                        backToWriting()
+                    },
+                )
             }
             if (findOpen && state.note != null && !state.lockedClosed) FindBar(
                 query = query, matches = shownCount, current = current.coerceAtMost((shownCount - 1).coerceAtLeast(0)), searching = !sameSearch || result.text != field.text,
@@ -764,20 +877,25 @@ fun EditorContent(
                     }
                 },
                 onReplaceAll = {
-                    val text = field.text; val q = query; val o = findOptions; val with = replacement
+                    val text = field.text; val q = query; val o = findOptions; val with = replacement; val caret = field.selection.start
                     findScope.launch {
                         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            try { com.daffyderp.rhylotic.core.model.TextFind.replaceAll(text, q, with, o, deadline = System.nanoTime() + REPLACE_BUDGET_MS * 1_000_000) }
+                            try { com.daffyderp.rhylotic.core.model.TextFind.replaceAll(text, q, with, o, deadline = System.nanoTime() + REPLACE_BUDGET_MS * 1_000_000, cursor = caret) }
                             catch (e: com.daffyderp.rhylotic.core.model.TextFind.TooSlow) { replaceError = e.message; null }
                         } ?: return@launch
                         // Typing went on meanwhile: this replacement no longer fits the text.
                         if (field.text != text) return@launch
-                        val (t, n) = r
-                        if (n > 0) { applyEdit(Edit(t, minOf(field.selection.start, t.length), minOf(field.selection.start, t.length))); current = 0 }
+                        if (r.count > 0) {
+                            // The cursor stays among the words it was in, and the slip says how many changed.
+                            applyEdit(Edit(r.text, r.cursor, r.cursor), keepVersion = true)
+                            current = 0
+                            replacedAll = r.count to r.text
+                        }
                     }
                 },
+                replaced = replacedAll?.takeIf { (_, t) -> t == field.text && sameSearch }?.first,
                 error = findError,
-                initiallyExpanded = initialReplaceOpen,
+                initiallyExpanded = replaceOpen,
             )
           }
         },
@@ -848,7 +966,7 @@ fun EditorContent(
                         )
                         Text(state.title.trim(), style = Rhy.type.meta.copy(fontFeatureSettings = "lnum, tnum"), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs).testTag("daily-iso"))
                     } else {
-                        TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) })
+                        TitleField(state.title, actions.onTitle, readOnly = state.formatted, onTapReadOnly = { actions.onFormatted(false) }, focus = titleFocus, onEnter = ::titleEnter)
                         titleDay?.let { d ->
                             Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
                         }
@@ -907,9 +1025,22 @@ fun EditorContent(
                             dropCap = reading.dropCap,
                             title = state.title,
                         )
+                        readShown[0] = blocks.visible
+                        LaunchedEffect(readFrom) {
+                            val (at, y) = readFrom ?: return@LaunchedEffect
+                            if (state.body.isBlank()) { readFrom = null; return@LaunchedEffect }
+                            val md = state.body; val title = state.title
+                            val block = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ReadPlace.blockAt(md, title, at) }
+                            val pos = blocks.visible.indexOfLast { it <= block }.coerceAtLeast(0)
+                            readList.scrollToItem(1 + pos)
+                            readList.dispatchRawDelta(-y.toFloat())
+                            readAnchor = Triple(readList.firstVisibleItemIndex, readList.firstVisibleItemScrollOffset, at to y)
+                            readFrom = null
+                        }
                         androidx.compose.runtime.CompositionLocalProvider(LocalReadingMargin provides readingMargin) {
                         LazyColumn(
                             Modifier.widthIn(max = s.readingWidth).fillMaxSize().testTag("read-page"),
+                            state = readList,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = s.gutter, end = s.gutter, bottom = s.xxxl * 2),
                         ) {
                             item(key = "header") { header() }
@@ -1006,7 +1137,7 @@ fun EditorContent(
                                 onShortcut = { key, shift ->
                                     when (key) {
                                         android.view.KeyEvent.KEYCODE_N -> { actions.onNewNote(); true }
-                                        android.view.KeyEvent.KEYCODE_F -> { if (shift) actions.onSearchAll() else findOpen = true; true }
+                                        android.view.KeyEvent.KEYCODE_F -> { if (shift) actions.onSearchAll() else { if (!findOpen) replaceOpen = false; findOpen = true }; true }
                                         android.view.KeyEvent.KEYCODE_SLASH -> { shortcutsOpen = true; true }
                                         android.view.KeyEvent.KEYCODE_E -> { actions.onFormatted(true); true }
                                         android.view.KeyEvent.KEYCODE_O -> { outlineOpen = true; true }
@@ -1075,7 +1206,7 @@ fun EditorContent(
     if (outlineOpen) RhySheet(onDismissRequest = { outlineOpen = false }) {
         fun moved(m: com.daffyderp.rhylotic.core.model.Outline.Moved?) {
             m ?: return
-            applyEdit(Edit(m.text, m.start, m.start))
+            applyEdit(Edit(m.text, m.start, m.start), keepVersion = true)
             revealAt = m.start
         }
         OutlinePanel(
@@ -1084,19 +1215,6 @@ fun EditorContent(
             onMove = { i, before -> moved(com.daffyderp.rhylotic.core.model.Outline.move(field.text, i, before)) },
             onMoveUp = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveUp(field.text, i)) },
             onMoveDown = { i -> moved(com.daffyderp.rhylotic.core.model.Outline.moveDown(field.text, i)) },
-        )
-    }
-    if (goalDialog) {
-        val current = com.daffyderp.rhylotic.core.model.WordGoal.goal(field.text)
-        NameDialog(
-            title = "Word goal", initial = current?.toString().orEmpty(), confirm = "Set goal",
-            onDismiss = { goalDialog = false },
-            onConfirm = { t ->
-                val n = t.filter(Char::isDigit).toIntOrNull()
-                val b = com.daffyderp.rhylotic.core.model.WordGoal.set(field.text, n)
-                applyEdit(Edit(b, minOf(field.selection.start, b.length)))
-                goalDialog = false
-            },
         )
     }
     if (lockDialog) {
@@ -1118,7 +1236,12 @@ fun EditorContent(
 }
 
 @Composable
-private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Boolean, onTapReadOnly: () -> Unit) {
+private fun TitleField(
+    value: String, onChange: (String) -> Unit, readOnly: Boolean, onTapReadOnly: () -> Unit,
+    focus: androidx.compose.ui.focus.FocusRequester? = null,
+    /** Enter (the keyboard's key or a hardware one) at the title: go on into the text. */
+    onEnter: () -> Unit = {},
+) {
     val style = MaterialTheme.typography.displaySmall.copy(color = Rhy.palette.ink)
     if (readOnly) {
         Text(
@@ -1130,11 +1253,18 @@ private fun TitleField(value: String, onChange: (String) -> Unit, readOnly: Bool
     }
     BasicTextField(
         value = value,
-        onValueChange = { onChange(it.replace("\n", " ")) },
+        onValueChange = { v ->
+            // One Enter typed (not a pasted line break): the title stays as it was and the writer
+            // moves on into the text. It used to become a space at the end of the title.
+            val typedEnter = v.length == value.length + 1 && v.count { it == '\n' } == 1 + value.count { it == '\n' } &&
+                v.replaceFirst("\n", "") == value
+            if (typedEnter) onEnter() else onChange(v.replace("\n", " "))
+        },
         textStyle = style,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Title" },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { onEnter() }),
+        modifier = Modifier.fillMaxWidth().let { if (focus != null) it.focusRequester(focus) else it }.semantics { contentDescription = "Title" },
         decorationBox = { inner ->
             Box {
                 // The title field's only label, so inkSoft (4.5:1), not a faint mark.
@@ -1250,10 +1380,14 @@ internal fun FindBar(
     initiallyExpanded: Boolean = false,
     /** A search is under way: the count shown is the last one, and "No matches" waits for the answer. */
     searching: Boolean = false,
+    /** Replace all just changed this many: said in place of "No matches" until the text or the search changes. */
+    replaced: Int? = null,
 ) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     var expanded by remember { mutableStateOf(initiallyExpanded) }
+    // Find and replace chosen while find is already open: the replacement opens out.
+    LaunchedEffect(initiallyExpanded) { if (initiallyExpanded) expanded = true }
     // A slip of paper under the bar: the word, the count in figures, and the way through; opened
     // further, the replacement and how to match.
     val pal = Rhy.palette
@@ -1268,8 +1402,13 @@ internal fun FindBar(
         val replaceInline = fontScale <= FIND_INLINE_MAX_FONT_SCALE
         val count: @Composable (Modifier) -> Unit = { m ->
             Text(
-                when { query.isBlank() -> ""; error != null -> "Pattern?"; matches == 0 -> if (searching) "" else "No matches"; else -> "${current + 1} of $matches" },
-                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0 && !searching) pal.danger else pal.inkSoft,
+                when {
+                    query.isBlank() -> ""; error != null -> "Pattern?"
+                    // Until the search after it lands, the count is the old text's: say what was done instead.
+                    replaced != null && (matches == 0 || searching) -> if (replaced == 1) "Replaced 1" else "Replaced $replaced"
+                    matches == 0 -> if (searching) "" else "No matches"; else -> "${current + 1} of $matches"
+                },
+                style = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum"), color = if (query.isNotBlank() && matches == 0 && !searching && replaced == null) pal.danger else pal.inkSoft,
                 maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = m.testTag("find-count").semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
             )
@@ -1386,6 +1525,58 @@ fun PasteLinkBar(label: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
         actionLabel = "Make it a link", onAction = onAccept, onDismiss = onDismiss, dismissLabel = "Keep as plain address",
         modifier = Modifier.readingColumn().padding(horizontal = Rhy.spacing.md, vertical = Rhy.spacing.xs),
     )
+}
+
+/**
+ * Where a cursor at [caret] in [before] belongs in [after], when one stretch of text changed: a
+ * cursor past the change moves with the words after it, one before it stays.
+ */
+internal fun shiftedCaret(before: String, after: String, caret: Int): Int {
+    var p = 0
+    val n = minOf(before.length, after.length)
+    while (p < n && before[p] == after[p]) p++
+    if (caret <= p) return caret.coerceIn(0, after.length)
+    var q = 0
+    while (q < before.length - p && q < after.length - p && before[before.length - 1 - q] == after[after.length - 1 - q]) q++
+    val oldEnd = before.length - q
+    return if (caret >= oldEnd) (caret + after.length - before.length).coerceIn(0, after.length) else (p + (after.length - before.length).coerceAtLeast(0)).coerceIn(0, after.length)
+}
+
+/**
+ * Setting the note's word goal: a slip under the bar, as a comment is written, labelled WORD GOAL in
+ * small caps; the number in figures, then Remove goal (when there is one), Cancel and Set goal.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun GoalSlip(current: Int?, onCancel: () -> Unit, onSet: (Int?) -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(current?.toString().orEmpty()) }
+    val pal = Rhy.palette
+    val s = Rhy.spacing
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val n = text.filter(Char::isDigit).toIntOrNull()?.takeIf { it > 0 }
+    Column(
+        Modifier.readingColumn().padding(horizontal = s.md, vertical = s.xs)
+            .raisedSurface(pal, com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+            .clip(com.daffyderp.rhylotic.core.designsystem.RhyShapes.control)
+            .padding(start = s.md, end = s.xs, top = s.sm)
+            .testTag("goal-slip"),
+    ) {
+        Text("Word goal", style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.testTag("goal-slip-label"))
+        com.daffyderp.rhylotic.core.designsystem.RhyTextField(
+            value = text, onValueChange = { v -> text = v.filter { it.isDigit() || it == ',' }.take(9) },
+            placeholder = { Text("Words, such as 3000", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (n != null) onSet(n) }),
+            modifier = Modifier.fillMaxWidth().padding(top = s.sm, end = s.sm).focusRequester(focus).semantics { contentDescription = "Words to write" },
+        )
+        androidx.compose.foundation.layout.FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
+            if (current != null) RhyTextButton(onClick = { onSet(null) }, contentColor = pal.ink) { Text("Remove goal", maxLines = 1, softWrap = false) }
+            RhyTextButton(onClick = onCancel, contentColor = pal.ink) { Text("Cancel", maxLines = 1, softWrap = false) }
+            RhyTextButton(onClick = { onSet(n) }, enabled = n != null) { Text("Set goal", maxLines = 1, softWrap = false) }
+        }
+    }
 }
 
 /** The word goal under the title: a hairline of progress and "620 of 1,000 words"; tap to change it. */

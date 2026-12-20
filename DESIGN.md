@@ -307,12 +307,28 @@ All live in `core:designsystem` and are the only versions used.
 ### Writing tools (section 2) and finding things (section 4)
 - **View switch:** "Write | Read" in words in the editor's top bar, a two-segment control as wide
   as its words; its labels hold at 1.3× text so the bar keeps one row on a 360 dp phone at 2.0.
+  The place carries across: Read opens with the paragraph being written where its line was on the
+  page (the cursor's, or the first line showing if the cursor is off screen), and Write comes back
+  to that very line; if Read was scrolled meanwhile, Write opens at the block Read shows at its top.
+- **Opening a note:** a note just made with New note opens with its title focused (keyboard up);
+  Enter (or the keyboard's Next) at the title goes on into the text, the cursor at the start of the
+  words after any front matter, and never puts a space or line break in the title. A note left while
+  writing opens in Write again with the cursor where it was left (kept on the phone, never for a
+  locked note); one left in Read, or opened from a search or a template, opens as before.
+- **The More menu while writing:** the writing tools first, in the order a draft needs them (Find and
+  replace, Outline, Research, Word goal…, Focus mode, Typewriter scrolling, Full screen, Version
+  history, comments, table, Copy link to this paragraph), then the note's housekeeping (pin, cover,
+  Show in Web, print, lock, template, Move to trash).
 - **Undo and Redo:** beside the view switch while writing; they walk the writing view's own
   word-by-word history (kept across sessions), exactly as Ctrl+Z and Ctrl+Shift+Z do, and are drawn
   disabled (as an `IconButton` is) when there is nothing to take back. One keystroke is one step,
   whatever the editor did after it: Enter that continues or ends a list, a smart quote, dash or
   ellipsis all come back in one Undo. Read has no Undo: a version put back from Read opens the note
   for writing first, so Undo can take it out again.
+- **A page that grows:** the writing view is always as tall as its lines, so in a note started empty the
+  line being written follows the keyboard down the page and outline jumps have room to scroll.
+- **Smart punctuation:** a straight quote typed straight after a dash closes when the line has speech
+  open (“The coastguard, or—”) and opens otherwise (he said—“Stop.”).
 - **Typewriter scrolling:** the line being written stays 42% down the visible page (above the
   keyboard when it is open), at the end of a note too: the page keeps room after its last line
   of 58% of what is visible, so the last line rises to the same place instead of sitting low and
@@ -325,7 +341,10 @@ All live in `core:designsystem` and are the only versions used.
   `inkFaint` (three rules read as a menu). Dragging lifts the row with a shadow (its subsections
   follow, dimmed) above the rows it passes; those rows step aside on a settle spring, opening the gap
   it will land in, and an accent rule with a dot marks the gap.
-- **Find and replace:** the query has a row of its own (the field takes the width, never under
+- **Find and replace:** "Find and replace" in More opens the slip with the replacement already out
+  (Ctrl+F opens find alone). After Replace all the count's place says "Replaced 15" in `inkSoft` (not
+  a red "No matches") until the text or the search changes, and the cursor stays among the words it
+  was in (moved by the replacements before it). The query has a row of its own (the field takes the width, never under
   120 dp, Close at its end); "1 of 8" / "No matches" sits under the field with the arrows and More,
   so it never squeezes or covers the query (one row only on a window 600 dp wide at up to 1.3×).
   More opens a replacement field with Replace and Replace all as quiet buttons (beside it only while
@@ -351,7 +370,10 @@ All live in `core:designsystem` and are the only versions used.
   lies below. The differences are worked out off the main thread; until then the summary reads
   "Comparing…" in `inkSoft`. Each changed paragraph has its own Restore, and Restore this version
   takes the whole text back (the title stays as it is); either is one undo step. The sheet opens
-  fully, never half way.
+  fully, never half way. Besides the ten-minute versions, a change made all at once keeps the text as
+  it stood just before it as a version, whenever the last one was taken: Replace all, moving a
+  section in the outline, and restoring a version (so putting one back never loses words). An empty
+  page is never kept as a version.
 - **Margin comments:** the commented words carry a pale gilt wash and a short gilt mark in the
   margin beside their line; tapping the mark opens the comments sheet at that comment. A comment
   is written in an in-window slip (not a dialog) under the selection, labelled COMMENT in small caps,
@@ -362,6 +384,11 @@ All live in `core:designsystem` and are the only versions used.
   fold away under "Resolved". A card's Edit, Resolve and Delete sit beside its date when they fit
   whole, else they fold into one More button (never a label broken mid-word). Locking a note
   deletes its comments.
+- **Word goal:** set from More or by tapping the goal line, in an in-window slip under the bar (as a
+  comment is written, never a dialog over the writing view): WORD GOAL in small caps, the number in a
+  `RhyTextField` (number keyboard), then Remove goal (when there is one) and Cancel in ink and Set goal
+  in the accent, wrapping under each other at large text rather than squeezing. The goal is written
+  into the front matter above the words; the cursor moves with the words it was in.
 - **Session line:** while writing, "312 words today · 4-day streak" in small caps under the meta
   line, set the same way: at large text it breaks between its parts, never after a dot.
 - **Syntax in Write, per element:** Markdown's punctuation is folded (zero width) everywhere but

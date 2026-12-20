@@ -177,24 +177,44 @@ object TextFind {
      * Replaces every match; returns the new text and how many were replaced. A regular expression
      * that runs past [deadline] ([System.nanoTime]) throws [TooSlow] and replaces nothing.
      */
-    fun replaceAll(text: String, query: String, replacement: String, options: Options, deadline: Long = Long.MAX_VALUE): Pair<String, Int> {
-        if (query.isEmpty()) return text to 0
+    fun replaceAll(text: String, query: String, replacement: String, options: Options, deadline: Long = Long.MAX_VALUE): Pair<String, Int> =
+        replaceAll(text, query, replacement, options, deadline, cursor = 0).let { it.text to it.count }
+
+    /** What Replace all made: the new text, how many it replaced, and where a cursor in the old text is now. */
+    data class Replaced(val text: String, val count: Int, val cursor: Int)
+
+    /**
+     * Replace all, keeping track of [cursor]: it moves with the words it was among (replacements
+     * before it shift it by their change in length; one around it puts it after the new words), so
+     * renaming a character doesn't leave the cursor in the middle of a different word.
+     */
+    fun replaceAll(text: String, query: String, replacement: String, options: Options, deadline: Long = Long.MAX_VALUE, cursor: Int): Replaced {
+        if (query.isEmpty()) return Replaced(text, 0, cursor)
         val sb = StringBuilder(text.length); var last = 0; var n = 0
+        var at = cursor.coerceIn(0, text.length)
+        fun replaced(r: IntRange, with: String) {
+            sb.append(text, last, r.first).append(with); last = r.last + 1; n++
+            when {
+                r.last + 1 <= cursor -> at += with.length - (r.last + 1 - r.first)
+                // The cursor was inside this match: it goes after the new words (the builder ends with them).
+                r.first < cursor -> at = sb.length
+            }
+        }
         if (options.regex) {
-            val re = try { pattern(query, options) } catch (e: Exception) { return text to 0 }
+            val re = try { pattern(query, options) } catch (e: Exception) { return Replaced(text, 0, cursor) }
             val input: CharSequence = if (deadline == Long.MAX_VALUE) text else Budgeted(text, deadline)
             try {
                 for (m in re.scan(input)) {
                     if (m.range.isEmpty()) continue
-                    sb.append(text, last, m.range.first).append(buildReplacement(m, replacement)); last = m.range.last + 1; n++
+                    replaced(m.range, buildReplacement(m, replacement))
                 }
             } catch (e: StackOverflowError) { throw TooSlow("Pattern too complex") }
         } else {
-            for (r in matches(text, query, options, limit = Int.MAX_VALUE / 4)) { sb.append(text, last, r.first).append(replacement); last = r.last + 1; n++ }
+            for (r in matches(text, query, options, limit = Int.MAX_VALUE / 4)) replaced(r, replacement)
         }
-        if (n == 0) return text to 0
+        if (n == 0) return Replaced(text, 0, cursor)
         sb.append(text, last, text.length)
-        return sb.toString() to n
+        return Replaced(sb.toString(), n, at.coerceIn(0, sb.length))
     }
 
     /** Replaces [match] (one of [matches]' results for this text) with [replacement]; returns the new text and where the cursor goes. */
