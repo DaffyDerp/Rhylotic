@@ -34,6 +34,8 @@ Run 50478786324 (2026-12-19, with the Baseline Profile and all fixes):
 | Web, 2,000 nodes | 120 fps (8.3 ms) | 1.7 ms average per frame, worst 27 ms (first frames and GC); physics 7 ms a tick on a background core | P90 frame 391 ms | **Met on average**, not on the worst frame. Was 4.9 ms + 10.5 ms of main-thread physics before: threads are one batched drawLines call, drift needs four trig calls a frame instead of 4,000, physics moved off the main thread. |
 | Garden | < 4 ms a frame | (removed in section 0, 2026-12-19) | | |
 
+Run 50571258209 (2026-12-20, with the v0.1.86 release; numbers from its `benchmark-results` artifact): scrolling 5,000 notes, the app's own work about 1.5 ms a frame (measure-and-layout 0.9, recording 0.5, recompose 0.1), but only 4 frames were counted per iteration, so this run's scroll numbers are weak evidence; the Web at 2,000 nodes 1.1 ms a frame on average and 10.6 ms at worst (median of iterations; target 8.3 ms not met on the worst frame), physics 14.2 ms a step on its background thread; cold start: application bind 363 ms and first frame 464 ms (medians), 1,541 ms to first display on the emulator (target 400 ms not met on CI). The 100,000-word typing benchmark is on the editor branch and hasn't run yet.
+
 Still to do for performance: measure on a real phone; bring the worst Web frames (first frames, GC) under target; cut the first frame's text and shader setup further; benchmark typing in a 100,000-word note in the live editor.
 
 ## Safety work
