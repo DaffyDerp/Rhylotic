@@ -43,7 +43,8 @@ class StorageRepository(private val context: Context, private val db: RhyloticDa
             notes = notes.count { it.trashedAt == null }, trashed = notes.count { it.trashedAt != null },
             attachments = all.size, attachmentBytes = all.sumOf { it.size },
             databaseBytes = listOf("rhylotic.db", "rhylotic.db-wal", "rhylotic.db-shm").sumOf { context.getDatabasePath(it).length() },
-            unused = if (lockedUnchecked > 0) emptyList() else all.filter { it.id !in used },
+            // A sketch's strokes (`<picture>.strokes`) are in use while its picture is.
+            unused = if (lockedUnchecked > 0) emptyList() else all.filter { it.id !in used && !(it.id.endsWith(".strokes") && it.id.removeSuffix(".strokes") in used) },
             lockedUnchecked = lockedUnchecked,
         )
     }

@@ -65,6 +65,9 @@ object NoteHtml {
                 is MdBlock.Callout -> out.append("<aside class=\"callout ${b.kind.name.lowercase()}\"><strong>").append(inline(b.title)).append("</strong>")
                     .append(if (b.text.isNotEmpty()) "<p>${inline(b.text)}</p>" else "").append("</aside>")
                 is MdBlock.Code -> out.append("<pre>").append(escape(b.text)).append("</pre>")
+                // Maths as Read sets it (one line, in the text face), or its source where Read can't set it.
+                is MdBlock.Math -> MathText.typeset(b.source)?.let { out.append("<p class=\"math\">").append(escape(it.text)).append("</p>") }
+                    ?: out.append("<pre class=\"math\">").append(escape(b.source)).append("</pre>")
                 is MdBlock.Table -> {
                     out.append("<table>")
                     b.rows.forEachIndexed { i, row ->

@@ -100,6 +100,8 @@ class LiveEditText(context: Context) : EditText(context) {
         linesMoved()
     }
 
+    /** Esc was pressed (a hardware keyboard): true if it put something away (the Insert menu). */
+    var onEscape: (() -> Boolean)? = null
     /** "Comment" was chosen in the selection menu. */
     var onCommentRequest: (() -> Unit)? = null
     /** Undo history; replace it to restore a saved one for this note. */
@@ -1640,6 +1642,7 @@ class LiveEditText(context: Context) : EditText(context) {
      * would take a link's whole `](url)` with one key.
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && onEscape?.invoke() == true) return true
         if ((keyCode == KeyEvent.KEYCODE_DEL || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) && event.hasNoModifiers()) {
             val s = editableText
             val at = selectionStart

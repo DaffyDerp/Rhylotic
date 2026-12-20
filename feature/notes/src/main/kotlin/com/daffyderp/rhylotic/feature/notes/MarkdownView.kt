@@ -4,6 +4,7 @@ import com.daffyderp.rhylotic.core.model.scan
 
 import com.daffyderp.rhylotic.core.designsystem.RhyCheckbox
 import com.daffyderp.rhylotic.core.designsystem.highlightWash
+import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.RhyRule
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +76,9 @@ internal sealed interface MdBlock {
     data class ListItem(val text: String, val depth: Int, val marker: String, val checked: Boolean?, val line: Int) : MdBlock
     data class Quote(val text: String) : MdBlock
     /** `> [!tip] Title` followed by `> body` lines (Obsidian/Libraries 2 callouts). */
-    data class Callout(val kind: CalloutKind, val title: String, val text: String) : MdBlock
+    data class Callout(val kind: CalloutKind, val title: String, val text: String, val fold: String = "") : MdBlock
+    /** A maths block: `$$` lines round LaTeX (or `$$…$$` on one line). */
+    data class Math(val source: String) : MdBlock
     data class Code(val text: String) : MdBlock
     data class Table(val rows: List<List<String>>) : MdBlock
     /** Another note shown inside this one: `![[Title]]` or `![[Title#Heading]]` on its own line. */
@@ -97,15 +100,17 @@ internal fun footnoteNumbers(md: String): Map<String, Int> {
     return out
 }
 
-internal enum class CalloutKind { Note, Tip, Warning, Danger, Quote }
+internal enum class CalloutKind { Note, Tip, Warning, Danger, Quote, Toggle, Link }
 
-private val calloutRe = Regex("""^\[!(\w+)][+-]?\s*(.*)$""")
+private val calloutRe = Regex("""^\[!(\w+)]([+-]?)\s*(.*)$""")
 
 internal fun calloutKind(word: String): CalloutKind = when (word.lowercase()) {
     "tip", "hint", "success", "check", "done", "important" -> CalloutKind.Tip
     "warning", "caution", "attention", "question", "help", "faq", "todo" -> CalloutKind.Warning
     "danger", "error", "bug", "failure", "fail", "missing" -> CalloutKind.Danger
     "quote", "cite" -> CalloutKind.Quote
+    "toggle", "details", "fold" -> CalloutKind.Toggle
+    "link", "bookmark" -> CalloutKind.Link
     else -> CalloutKind.Note
 }
 
@@ -138,6 +143,14 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                 while (i < lines.size && !lines[i].trim().startsWith(fence)) { code.appendLine(lines[i]); i++ }
                 out += MdBlock.Code(code.toString().trimEnd())
             }
+            t == "$$" -> {
+                flush()
+                val math = StringBuilder()
+                i++
+                while (i < lines.size && lines[i].trim() != "$$") { math.appendLine(lines[i]); i++ }
+                out += MdBlock.Math(math.toString().trim())
+            }
+            t.length > 4 && t.startsWith("$$") && t.endsWith("$$") -> { flush(); out += MdBlock.Math(t.substring(2, t.length - 2).trim()) }
             t.isEmpty() -> flush()
             t == "---" || t == "***" || t == "___" -> { flush(); out += MdBlock.Rule }
             headingRe.matches(t) -> {
@@ -178,7 +191,7 @@ internal fun parseBlocks(md: String): List<MdBlock> {
                 val text = parts.drop(if (head != null) 1 else 0)
                     .joinToString("\n").replace(Regex("\n{2,}"), "\u0000").replace("\n", " ").replace("\u0000", "\n\n").trim()
                 out += if (head != null) {
-                    MdBlock.Callout(calloutKind(head.groupValues[1]), head.groupValues[2].trim().ifEmpty { head.groupValues[1].replaceFirstChar { it.uppercase() } }, text)
+                    MdBlock.Callout(calloutKind(head.groupValues[1]), head.groupValues[3].trim().ifEmpty { head.groupValues[1].replaceFirstChar { it.uppercase() } }, text, fold = head.groupValues[2])
                 } else MdBlock.Quote(text)
                 continue
             }
@@ -378,7 +391,12 @@ internal fun rememberMarkdownBlocks(
                     val run = blocks.drop(index).takeWhile { it is MdBlock.ListItem }.filterIsInstance<MdBlock.ListItem>()
                     Column(Modifier.fillMaxWidth()) { for (item in run) ListRow(item, reading, ::ann, onToggleTask) }
                 }
-                is MdBlock.Callout -> CalloutCard(b, ::ann)
+                is MdBlock.Callout -> when {
+                    b.kind == CalloutKind.Link -> LinkCard(b, ::ann)
+                    b.fold.isNotEmpty() -> FoldingCallout(b, ::ann)
+                    else -> CalloutCard(b, ::ann)
+                }
+                is MdBlock.Math -> MathBlock(b)
                 // A block quote set in italic, its opening mark hung in its indent like a book's (Write draws the same).
                 is MdBlock.Quote -> {
                     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -623,17 +641,21 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) = 
         if (value == ImageLoad.Loading) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
     }.value
     val (caption, width) = com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt(block.alt)
+    val opener = LocalSketchOpener.current
+    val sketch = remember(id, attachments) { id != null && attachments?.file(id + com.daffyderp.rhylotic.core.model.Sketch.STROKES) != null }
     when (state) {
         ImageLoad.Loading -> Unit // nothing yet: avoids flashing the "missing" placeholder
         // As wide as asked, centred, with the caption set under it like a plate in a book.
         is ImageLoad.Loaded -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
                 bitmap = state.bitmap,
-                contentDescription = caption.ifBlank { "Image" },
+                contentDescription = caption.ifBlank { if (sketch) "Sketch" else "Image" },
                 contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
                 // Under Lamplight, a little dimmer, as in Write, so a white page doesn't glare.
                 colorFilter = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.imageFilter(),
-                modifier = Modifier.fillMaxWidth((width ?: 100) / 100f).clip(MaterialTheme.shapes.medium),
+                modifier = Modifier.fillMaxWidth((width ?: 100) / 100f).clip(MaterialTheme.shapes.medium)
+                    // A sketch opens again for drawing when tapped.
+                    .then(if (sketch && opener != null && id != null) Modifier.clickable(onClickLabel = "Edit sketch") { opener(id) }.testTag("read-sketch") else Modifier),
             )
             if (caption.isNotBlank()) Text(
                 caption, style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.caption, color = com.daffyderp.rhylotic.core.designsystem.Rhy.palette.inkSoft,
@@ -774,7 +796,7 @@ private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
         CalloutKind.Tip -> Triple(p.giltWash, p.gilt, RhyIcons.Lightbulb)
         CalloutKind.Warning -> Triple(p.accentWash, p.accent, RhyIcons.Warning)
         CalloutKind.Danger -> Triple(p.dangerWash, p.danger, RhyIcons.Error)
-        CalloutKind.Quote -> Triple(p.sunken, p.inkSoft, RhyIcons.Quote)
+        CalloutKind.Quote, CalloutKind.Toggle, CalloutKind.Link -> Triple(p.sunken, p.inkSoft, RhyIcons.Quote)
     }
     // A marginal note: a wash with an inked edge, its kind in small capitals.
     Column(
@@ -788,6 +810,99 @@ private fun CalloutCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
         }
         if (b.text.isNotEmpty()) {
             Text(ann(b.text), style = MaterialTheme.typography.bodyMedium.copy(color = p.ink), modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/**
+ * A collapsible section (`> [!toggle]- Title`, or any callout with `-` or `+` after its kind):
+ * its title on a row with a chevron, the text under it shown or folded by a tap. `-` starts folded
+ * (Obsidian's meaning), `+` open. A toggle is quiet (no wash, a hairline at its left); another kind
+ * keeps its callout colours.
+ */
+@Composable
+private fun FoldingCallout(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    var open by androidx.compose.runtime.saveable.rememberSaveable(b.title, b.text) { androidx.compose.runtime.mutableStateOf(b.fold == "+") }
+    val quiet = b.kind == CalloutKind.Toggle
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (quiet) Color.Transparent else p.sunken.copy(alpha = 0.7f))
+            .drawBehind { drawRect(p.inkFaint.copy(alpha = 0.6f), size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) } // faint-ok: the section's edge, not text
+            .testTag("read-toggle"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(onClickLabel = if (open) "Fold section" else "Unfold section") { open = !open }
+                .padding(start = 12.dp, end = 12.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                if (open) RhyIcons.ChevronDown else RhyIcons.ChevronRight, contentDescription = if (open) "Open" else "Folded",
+                tint = p.inkSoft, modifier = Modifier.size(18.dp),
+            )
+            Text(ann(b.title), style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.reading.copy(color = p.ink, fontWeight = FontWeight.Medium), modifier = Modifier.padding(start = 8.dp).weight(1f))
+        }
+        if (open && b.text.isNotEmpty()) {
+            Text(ann(b.text), style = com.daffyderp.rhylotic.core.designsystem.Rhy.type.reading.copy(color = p.ink), modifier = Modifier.padding(start = 38.dp, end = 12.dp, bottom = 12.dp))
+        }
+    }
+}
+
+/**
+ * A link card (`> [!link] [Title](url)` and a description under it): a raised card with the page's
+ * title in the accent, its description in two lines of body, and its site in small caps; the whole
+ * card opens the page.
+ */
+@Composable
+private fun LinkCard(b: MdBlock.Callout, ann: (String) -> AnnotatedString) {
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val t = com.daffyderp.rhylotic.core.designsystem.Rhy.type
+    val m = Regex("""^\[([^\]]*)]\(([^)\s]+)\)$""").find(b.title.trim())
+    val title = m?.groupValues?.get(1)?.ifBlank { null } ?: b.title
+    val url = m?.groupValues?.get(2)
+    val uri = LocalUriHandler.current
+    val site = url?.substringAfter("://")?.substringBefore('/')?.removePrefix("www.")
+    Row(
+        Modifier.fillMaxWidth()
+            .raisedSurface(p, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .then(if (url != null) Modifier.clickable(onClickLabel = "Open the page") { runCatching { uri.openUri(url) } } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("read-link-card"),
+        verticalAlignment = Alignment.Top,
+    ) {
+        androidx.compose.material3.Icon(RhyIcons.Globe, contentDescription = null, tint = p.inkSoft, modifier = Modifier.padding(top = 3.dp).size(20.dp))
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(title, style = t.reading.copy(color = p.accent, fontWeight = FontWeight.Medium, lineHeight = 24.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (b.text.isNotBlank()) Text(ann(b.text), style = MaterialTheme.typography.bodyMedium.copy(color = p.inkSoft), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            if (site != null) Text(site.uppercase(), style = t.meta.copy(color = p.inkSoft), modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/**
+ * A maths block, typeset on the phone ([MathText]) and centred like a book's displayed equation in
+ * the reading face; what the typesetter can't set is shown as its LaTeX in a code well, labelled.
+ */
+@Composable
+private fun MathBlock(b: MdBlock.Math) {
+    val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val t = com.daffyderp.rhylotic.core.designsystem.Rhy.type
+    val set = remember(b.source) { MathText.typeset(b.source) }
+    if (set != null && b.source.isNotBlank()) {
+        Text(
+            set, style = t.reading.copy(color = p.ink, fontSize = t.reading.fontSize * 1.1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { contentDescription = "Equation: " + b.source }.testTag("read-math"),
+        )
+    } else {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.sunken)
+                .padding(start = 18.dp, end = 16.dp, top = 10.dp, bottom = 14.dp).testTag("read-math-source"),
+        ) {
+            Text("LATEX", style = t.meta.copy(color = p.inkSoft))
+            Text(b.source.ifBlank { " " }, style = t.mono.copy(color = p.ink), modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

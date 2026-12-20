@@ -86,6 +86,8 @@ fun LiveMarkdownEditor(
     /** The note's title: an opening heading that repeats it is folded off the cursor line. */
     title: String? = null,
     onView: (LiveEditText) -> Unit = {},
+    /** Esc on a hardware keyboard: true if it put something away. */
+    onEscape: (() -> Boolean)? = null,
 ) {
     val theme = rememberLiveTheme()
     val latestChange = rememberUpdatedState(onValueChange)
@@ -97,6 +99,7 @@ fun LiveMarkdownEditor(
     val latestCommentRequest = rememberUpdatedState(onCommentRequest)
     val latestSave = rememberUpdatedState(saveHistory)
     val latestHistoryState = rememberUpdatedState(onHistoryState)
+    val latestEscape = rememberUpdatedState(onEscape)
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
@@ -136,6 +139,7 @@ fun LiveMarkdownEditor(
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
                 v.onCommentTap = { id -> latestCommentTap.value?.invoke(id) }
                 v.onHistoryState = { u, r -> latestHistoryState.value?.invoke(u, r) }
+                v.onEscape = { latestEscape.value?.invoke() == true }
                 onView(v)
             }
             if (header == null) return@traced v

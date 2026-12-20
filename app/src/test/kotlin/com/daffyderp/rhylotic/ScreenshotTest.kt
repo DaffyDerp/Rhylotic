@@ -123,6 +123,9 @@ class ScreenshotTest {
         "editor-image-reading" to { androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.feature.notes.LocalAttachments provides SampleAttachments) { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.withImage), emptyList(), emptyList(), EditorActions()) } },
         "editor-format-bar" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(), initialCursor = SampleWriting.formatted.indexOf("Lamps"), initialHighlightOpen = true) },
         "editor-format-read" to { EditorContent(SampleData.editorFormatted.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions()) },
+        "editor-insert-menu" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(onPick = { _, _ -> }, storeAttachment = { _, _, _, _ -> }), initialCursor = SampleWriting.formatted.length, initialInsertOpen = true) },
+        "editor-insert-read" to { EditorContent(SampleData.editorFormatted.copy(title = "Harbour notes", body = SampleWriting.inserted), emptyList(), emptyList(), EditorActions()) },
+        "editor-sketch" to { EditorContent(SampleData.editorRaw.copy(title = "Harbour notes", body = SampleWriting.formatted), emptyList(), emptyList(), EditorActions(storeAttachment = { _, _, _, _ -> }), initialSketch = SampleWriting.sketch) },
         "editor-footnotes" to { EditorContent(SampleData.editorFormatted.copy(formatted = true, body = SampleWriting.footnoted), emptyList(), emptyList(), EditorActions()) },
         // Section 2 evidence: the switcher, the shortcuts card, focus, full screen, the session line,
         // mentions and block references in Read, the outline mid-drag, a table and a daily note in Read.
@@ -561,6 +564,32 @@ object SampleWriting {
         1. Leave on the ebb
         2. Round the point by noon
     """.trimIndent()
+
+    /** The Insert menu's blocks as Read sets them: a folded toggle, a typeset equation, a link card. */
+    val inserted = """
+        # Harbour notes
+
+        The tide table for the week, and what to take.
+
+        > [!toggle]- Packing list
+        > Rope, two lamps, bread for three days.
+
+        $$
+        h(t) = A \cos(\omega t + \varphi)
+        $$
+
+        > [!link] [Tide tables for the south coast](https://example.org/tides)
+        > Times and heights of high and low water for every harbour, a week ahead.
+
+        Leave on the ebb.
+    """.trimIndent()
+
+    /** A few strokes for the sketch sheet's screenshot: a hill, a boat, the sun. */
+    val sketch = com.daffyderp.rhylotic.core.model.Sketch(400f, 300f, listOf(
+        com.daffyderp.rhylotic.core.model.Sketch.Stroke(com.daffyderp.rhylotic.core.model.Sketch.Tool.PEN, 0xFF1D1A15.toInt(), 6f, (0..20).map { i -> com.daffyderp.rhylotic.core.model.Sketch.Point(20f + i * 18f, 220f - kotlin.math.sin(i / 20.0 * Math.PI).toFloat() * 70f, 0.4f + i / 40f) }),
+        com.daffyderp.rhylotic.core.model.Sketch.Stroke(com.daffyderp.rhylotic.core.model.Sketch.Tool.PEN, 0xFF2F5BA8.toInt(), 6f, listOf(com.daffyderp.rhylotic.core.model.Sketch.Point(140f, 250f), com.daffyderp.rhylotic.core.model.Sketch.Point(260f, 250f), com.daffyderp.rhylotic.core.model.Sketch.Point(240f, 272f), com.daffyderp.rhylotic.core.model.Sketch.Point(160f, 272f), com.daffyderp.rhylotic.core.model.Sketch.Point(140f, 250f))),
+        com.daffyderp.rhylotic.core.model.Sketch.Stroke(com.daffyderp.rhylotic.core.model.Sketch.Tool.HIGHLIGHTER, 0xFFC9962E.toInt(), 26f, (0..24).map { i -> com.daffyderp.rhylotic.core.model.Sketch.Point(320f + 30f * kotlin.math.cos(i / 24.0 * 2 * Math.PI).toFloat(), 70f + 30f * kotlin.math.sin(i / 24.0 * 2 * Math.PI).toFloat()) }),
+    ))
 
     val footnoted = """
         The island had no doctor, only a ferry timetable and ==a cupboard of remedies== that Ada kept locked.[^1] Nobody asked where the key was.[^2]

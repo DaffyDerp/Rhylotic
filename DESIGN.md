@@ -507,6 +507,52 @@ All live in `core:designsystem` and are the only versions used.
   Five washes (yellow, green, blue, pink, purple), pale on Paper and deep on Ink and Lamplight,
   each keeping the ink at 7:1 or more (`HighlightContrastTest`); the default `==` wash is the
   yellow (it was the gilt wash, which read as steel-blue on Ink).
+- **Insert menu:** opened by the format bar's + or by typing `/` at the start of a line, in the
+  dock above the format bar (in the window, never a dialog over the text). INSERT in small caps
+  (INSERT · “tab” while a slash command filters it) with a close × at its end; then the items, an
+  icon in ink and its name in the label face, each row at least 48 dp, two to a row on a phone
+  and one at large text, a soft ink wash on press. At most 236 dp tall; when more lies below, its
+  foot fades into the dock's paper. Typing after the slash filters by any word of an item's name
+  or its other names ("/draw" finds Sketch, "/latex" Maths); nothing found says so in caption
+  italics. Esc, Back, × or deleting the slash puts it away (an Esc'd command stays shut on its
+  line). An item chosen from a slash command replaces the command in the same edit (one Undo).
+  Items: Image, Camera, File, Audio recording, Sketch; Table, Callout, Toggle section, Divider,
+  Maths; Link card, Embed a note (`![[` and the link suggestions), Template snippet, Today's date.
+  Three items open a page of the menu in its place, headed by a back arrow and the page's name in
+  small caps: Link card (a `RhyTextField` for the address, "Reading the page…" while it is fetched,
+  Add card in the accent), Template snippet (the templates as menu rows, the category as a
+  small-caps aside), Audio recording (the running time in tabular figures, Cancel in ink, Stop in
+  the accent).
+- **Attachments from Insert:** a picture or photo is a picture line (`![](att:id)`), any other
+  file a link `[📎 name](att:id)` and a recording `[🎙 Voice recording, 0:12](att:id)`, as
+  Capture writes them; tapping such a link in Write or Read opens it in the phone's viewer or player.
+- **Sketch sheet:** over the page in the same window (as the table editor is, so the note's
+  editor and its Undo stay alive under it): "New sketch" in the display cut, a caption line, the
+  tools (Pen, Pencil, Highlighter, Eraser as 40 dp discs, the chosen one in the accent wash), a
+  hairline, Undo stroke and Redo stroke; five inks as 26 dp swatches in 48 dp targets (the chosen
+  one larger, ringed in the accent); then the paper, 4 : 3, Paper's raised ivory in every theme
+  with 14 dp corners and a faint edge; Cancel (ink) and Done (accent) under it. A stylus draws
+  heavier as it presses (a pen from 35% of its width, a pencil from 60%); a finger draws evenly;
+  the highlighter lays one translucent path, the eraser clears. Done keeps the picture as a PNG on
+  the paper's ivory (so it reads the same in every theme and in other apps) and its strokes beside
+  it as `<id>.strokes` (plain text, versioned); the picture line shows it inline in Write and Read
+  like any picture. On its line in Write the size control gains "Edit sketch" (quiet, ink, with
+  the sketch icon); in Read tapping the sketch opens Write with its sheet. Done after editing puts a
+  new picture in the same line (one Undo step).
+- **Toggle sections:** `> [!toggle]- Title` (Obsidian's foldable callout: `-` starts folded, `+`
+  open; any callout kind may fold). In Write it is a callout slip; in Read the title on a 48 dp
+  row with a chevron, the text under it shown or folded by a tap; a toggle has no wash, only a
+  faint 2 dp edge at its left, other kinds keep their colours.
+- **Maths:** `$$` on lines of their own round LaTeX (`$$…$$` on one line too). In Write the
+  block is a code well (as a fence). In Read it is typeset on the phone by a small typesetter
+  (`MathText`): one centred line in the reading face at 1.1×, letters italic, figures and
+  operators upright, scripts raised and lowered, Greek, operators, relations and arrows,
+  `\frac` as a shilling fraction, `\sqrt`, `\text`. What it can't set (matrices, environments,
+  unbalanced braces) is shown as its source in a code well labelled LATEX in small caps.
+- **Link cards:** `> [!link] [Title](url)` with the page's description on the next quoted line,
+  fetched once when made (never again; offline, titled from its address). In Read a raised card:
+  a globe in `inkSoft`, the title in the accent (two lines at most), the description in body
+  `inkSoft` (three lines), the site in small caps; the whole card opens the page.
 - **The writing column on wide windows:** Write sets its text in the same 620 dp reading column as
   Read, centred (equal margins), while the whole width still scrolls. The find slip, a comment being
   written, the picture size control and the format bar's tools stand over or under that column
