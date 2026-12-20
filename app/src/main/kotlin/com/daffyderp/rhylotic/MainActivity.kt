@@ -373,6 +373,7 @@ private fun RhyloticNavHost() {
     var switcherNotes by androidx.compose.runtime.remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     val switcherApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
     val savedSearches by switcherApp.data.settings.savedSearches.collectAsState(initial = emptyList())
+    val smartFolders by switcherApp.data.smartFolders.folders.collectAsState()
     androidx.compose.runtime.LaunchedEffect(switcherOpen) { if (switcherOpen) switcherNotes = switcherApp.data.notes.titlesByRecent() }
     /** A note to open beside the list on wide screens (the Notes destination opens it). */
     var openRequest by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
@@ -441,6 +442,8 @@ private fun RhyloticNavHost() {
                     onSelectingChanged = onSelectingChanged,
                     templateRequest = templateRequest,
                     onOpenStatistics = { nav.navigate(Routes.STATISTICS) },
+                    onOpenPlace = { kind, id -> nav.navigate(Routes.place(kind, id)) },
+                    onNewSmartFolder = { nav.navigate(Routes.smartEdit()) },
                     home = { actions ->
                         com.daffyderp.rhylotic.feature.notes.HomeDashboard(
                             actions, onOpenPlace = { kind, id -> nav.navigate(Routes.place(kind, id)) }, onNewSmartFolder = { nav.navigate(Routes.smartEdit()) },
@@ -672,6 +675,14 @@ private fun RhyloticNavHost() {
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Web", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Web) { nav.goPlace(Place.Web) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Settings", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Settings) { nav.goPlace(Place.Settings) },
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Trash", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Delete) { nav.navigate(Routes.TRASH) },
+        ) + listOf(
+            // The places beyond folders, reachable from anywhere (and with the home hidden).
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Favourites", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Star) { nav.navigate(Routes.place(com.daffyderp.rhylotic.feature.notes.PlaceKind.FAVOURITES)) },
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Archive", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Archive) { nav.navigate(Routes.place(com.daffyderp.rhylotic.feature.notes.PlaceKind.ARCHIVE)) },
+        ) + smartFolders.map { f ->
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("Smart folder: ${f.name}", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.SmartFolder) { nav.navigate(Routes.place(com.daffyderp.rhylotic.feature.notes.PlaceKind.SMART, f.id)) }
+        } + listOf(
+            com.daffyderp.rhylotic.feature.notes.PaletteCommand("New smart folder", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Add) { nav.navigate(Routes.smartEdit()) },
         ) + savedSearches.map { q ->
             // Each saved search is a command: "Saved search: #chapter-3 has:task" runs it in Notes.
             com.daffyderp.rhylotic.feature.notes.PaletteCommand("Saved search: $q", com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons.Star) { searchPreset = q; nav.goPlace(Place.Notes); searchRequest++ }

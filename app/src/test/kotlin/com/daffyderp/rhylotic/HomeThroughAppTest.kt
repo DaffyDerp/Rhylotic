@@ -62,6 +62,9 @@ class HomeThroughAppTest {
         app.settle("the recovery key") { app.hasMerged(hasText("I've kept it somewhere safe") and hasClickAction()) }
         compose.onAllNodes(hasText("I've kept it somewhere safe") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
         app.idle(500)
+        // Recently edited starts folded (the notes stay on the first screen): open it.
+        app.settle("the recent section") { app.has(hasTestTag("home-recent")) }
+        click(hasTestTag("home-recent"))
         // Pinned and recent come from every folder; a locked note shows none of its words.
         app.settle("pinned and recent") { app.hasMerged(inHome(hasText("Seed list", substring = true))) && app.has(inHome(hasTestTag("card-$taskNote"))) }
         assertTrue(app.hasMerged(inHome(hasText("Diary", substring = true))))
@@ -77,16 +80,18 @@ class HomeThroughAppTest {
         app.settle("today's note open") { app.has(hasContentDescription("More options")) && runBlocking { app.data.notes.idForTitle(DailyNotes.title(today)) } != null }
         app.back()
         app.settle("the home again") { app.shows("Nothing written yet.") }
-        // The writing tiles go to Statistics.
+        // The writing line goes to Statistics.
         click(hasTestTag("home-words"))
         app.settle("statistics") { app.has(hasTestTag("statistics")) }
         app.back()
-        // Fold Recent: its cards go, and it stays folded.
+        // Recent was opened above: the choice is kept (only Places, folded by default, stays folded).
+        val prefs = compose.activity.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+        assertEquals(setOf("places"), prefs.getStringSet("collapsed", emptySet()))
+        // Fold Recent again: its cards go, and it stays folded.
         app.settle("the recent section") { app.has(hasTestTag("home-recent")) }
         click(hasTestTag("home-recent"))
         app.settle("recent folded") { !app.has(inHome(hasTestTag("card-$taskNote"))) }
-        val prefs = compose.activity.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
-        assertEquals(setOf("recent"), prefs.getStringSet("collapsed", emptySet()))
+        assertEquals(setOf("places", "recent"), prefs.getStringSet("collapsed", emptySet()))
         // Move Places up (hold its head): the order is kept.
         runCatching { compose.onAllNodes(hasTestTag("notes"))[0].performScrollToNode(hasTestTag("home-places")) }
         app.idle(200)

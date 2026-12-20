@@ -293,7 +293,13 @@ All live in `core:designsystem` and are the only versions used.
 - **Selection dock:** a long press on a note (card, compact row or tile) chooses it at once; while
   choosing, the places dock gives way to labelled actions (Pin, Move, Tag, Trash in danger) and the
   top bar reads "2 selected" in Literata, wrapping rather than truncating, then "Select all" as an
-  ink text button and a More (Duplicate, Export as Markdown…, Lock…, each with its leading glyph).
+  ink text button and a More: Pin and Add to favourites first, side by side, each with a quiet
+  caption line under its name saying what it does (see Pin and Favourite), then Duplicate, Export as
+  Markdown…, Archive, Lock…, each with its leading glyph. Every row reads the chosen notes: Unpin
+  when all are pinned, Remove from favourites when all are starred, Unarchive when all are archived
+  (found with `is:archived`), and no Lock… when all are locked. While choosing, the folder chips,
+  New folder, Make a manuscript / collection and Sort / View rest (45% alpha, not tappable).
+  Move opens the **folder picker** (below).
   Tag opens a raised paper slip above the dock (TAG 2 NOTES in small caps, a TAG field with a `#`
   prefix, the library's matching tags as chips, Cancel in ink and Add tag in the accent), never a
   dialog. Every change made to chosen notes is offered back on the ink slip with Undo.
@@ -872,8 +878,19 @@ All live in `core:designsystem` and are the only versions used.
   page with its own bars: side by side with a hairline gutter at 600 dp and wider, one above the
   other on an upright phone (the upper one stops at the gutter, the lower one has no status-bar
   inset). Back closes the half last opened, leaving the other note open on its own.
-- **Folder chip → Move to folder…:** the folders it can go into by path (never itself or one inside
-  it), Top level first when it isn't there.
+- **Folder picker (every Move):** a sheet, not a dropdown, so it works with hundreds of folders:
+  the question as a headline ("Move 2 notes to", "Move “Seed list” to", "Move the folder “Letters”
+  into"), a "Find a folder" field with a search glyph that narrows the list as letters are typed
+  (fuzzy, as the quick switcher: "dra" finds Projects / Drafts), then 48 dp rows of a glyph and the
+  whole path in the reading face (wrapping, never cut; a note's glyph for No folder), the folder a
+  note is in now in the accent with "Here now" in small caps. Typing a name that isn't a folder adds
+  "New folder “…”" (the chosen notes go straight in). Used by the chosen notes' Move, a home or
+  place card's Move to folder…, a swipe set to Move, and a folder chip's Move to folder… (the
+  folders it can go into by path, never itself or one inside it, Top level first when it isn't there).
+- **Pin and Favourite:** both offered wherever either is (a card's menu, the chosen notes' More),
+  each saying what it does in a caption line under its name: Pin "Keeps it at the top of its folder
+  and on the home", Favourite "Gathers it in Favourites, across folders" (plural when several are
+  chosen). The home's empty Pinned tip and the empty Favourites say the same.
 - **Renaming a chapter:** a quill (inkSoft, 20 dp in a 48 dp target) at the end of each chapter
   heading in the binder; it swaps the heading for a raised slip in place: RENAME CHAPTER in small
   caps, a CHAPTER field, Cancel in ink and Rename in the accent.
@@ -898,7 +915,16 @@ All live in `core:designsystem` and are the only versions used.
   lists them with counts and searches `status:`.
 - **Favourites:** a gilt star (14 dp) leads a starred note's colophon.
 - **Archive:** archived notes leave every list, the home and search (search finds them with
-  `is:archived`); Archive is a place on the home. Archiving offers Undo in an ink-slip snackbar.
+  `is:archived`); Archive is a place on the home and in Notes → More → Places…. Archiving offers Undo in an ink-slip snackbar.
+- **Notes → More → Places…:** a sheet (PLACES headline, one caption on what places are, then the
+  home's places card: Favourites, Archive, each smart folder, New smart folder), so the places are a
+  tap away when the home is hidden or its Places folded. The quick switcher has them as commands
+  too (`>` Favourites, Archive, "Smart folder: …", New smart folder).
+- **Home and place cards' hold:** a menu with an icon on every row: Open, Pin/Unpin and Add to /
+  Remove from favourites (each explained), Move to folder… (the folder picker), Archive or
+  Unarchive, Move to trash (danger). The same actions the list's selection offers for one note; a
+  menu rather than choosing, since the home and places gather notes from every folder. A pinned
+  note wears the gilt ribbon here too.
 - **Places (Favourites, Archive, a smart folder):** a top bar with the name and a back arrow, one
   caption under it saying what the place is (a smart folder its rule in words: "Notes that match:
   #novel · Draft or Revising · edited in the last 7 days"), then raised cards (the mark, title, two
@@ -912,12 +938,22 @@ All live in `core:designsystem` and are the only versions used.
   a 48 dp head of its name in small caps, a quiet hint (today's date, the pinned count) and a faint
   chevron: tap folds or opens it; hold offers Move up / Move down (TalkBack actions too); both kept
   on the phone. TODAY: a raised card for today's note (calendar glyph, "Today's note", its first
-  words or "Not started. Tap to begin the day's page."), three figure tiles (Today, Streak, This week:
-  small-caps label, Title 2 figure in lining figures, unit in caption) that open Statistics, and a
-  card of tasks due today and overdue (overdue in danger), at most four, with All tasks. PINNED (four) and
-  RECENTLY EDITED (three): compact cards (no preview). PLACES: one raised card of 52 dp rows (Favourites and Archive
-  with counts, each smart folder with its mark, New smart folder in ink-soft) and, with no smart
-  folders, a caption saying what one is.
+  words or "Not started. Tap to begin the day's page."), the writing so far as one 48 dp line (a chart
+  glyph, "412 words today · 6-day streak · 2,318 this week" in lining tabular figures, a chevron; with
+  nothing written, how a streak starts) that opens Statistics, and a card of tasks due today and
+  overdue (overdue in danger), at most four, each led by a real tick: a 48 dp checkbox target (the
+  checkbox glyph, 22 dp) that ticks the task off through Tasks (Undo on the ink slip), the rest of the
+  row opening its note; then All tasks. Nothing due is one row that teaches and opens Tasks. PINNED
+  (four, from folders: an unfiled pinned note leads the list just below, so it is never shown twice)
+  and RECENTLY EDITED (three): compact cards (no preview). PLACES: one raised card of 52 dp rows
+  (Favourites and Archive with counts, each smart folder with its mark, New smart folder in ink-soft)
+  and, with no smart folders, a caption saying what one is. RECENTLY EDITED and PLACES start folded,
+  so on a phone the first note is on the first screen; once the person folds or opens any section,
+  their choice is kept. After the home, a NOTES head in the same small capitals ("Not in a folder",
+  a chevron down) marks where the list starts; tapping it brings the notes to the top.
+- **The library's top, empty:** with every note in a folder, one line in ink-soft: "Notes not in a
+  folder appear here. Your 12 notes are in the folders above." Inside a folder, "No notes in this
+  folder yet" and how notes get in. With no notes at all, nothing (the blank page, or the folders).
 - **One note's appearance:** More → Appearance… (a slip): FONT (As the app, Serif, Sans, Mono, each
   chip set in its face), SIZE (two 48 dp "A" steps around the percentage, 85–140%), PAGE WIDTH
   (Narrow, Normal, Wide; Narrow takes the page to 84% of a phone's width, Wide shows on wider
