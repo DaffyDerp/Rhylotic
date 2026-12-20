@@ -132,9 +132,13 @@ class PlacesNavigationTest {
         assertEquals("the actions reach the window's bottom", window.bottom, bar.bottom, 1.5f)
         assertTrue("the actions are within the list pane ($bar)", bar.left <= 0.5f && bar.right < window.width / 2)
         for (action in listOf("Pin", "Move", "Tag", "Trash")) assertTrue("$action offered", has(hasText(action) and hasAnyAncestor(hasTestTag("selection-dock"))))
+        // With New note stepped aside, the empty pane beside the list doesn't offer it.
+        assertTrue("the empty pane says what choosing does", has(hasText("Choosing notes")))
+        assertTrue("and doesn't offer a new note", !has(hasText("Pick a note on the left, or start a new one.")))
         // Leaving the selection (back) brings the dock back.
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle("the dock back") { count("places-dock") == 1 && count("selection-dock") == 0 }
         assertTrue("Notes is current again", current("Notes"))
+        assertTrue("the empty pane offers a new note again", has(hasText("Pick a note on the left, or start a new one.")))
     }
 }

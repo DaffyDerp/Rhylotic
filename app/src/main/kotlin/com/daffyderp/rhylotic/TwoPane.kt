@@ -32,7 +32,7 @@ fun twoPane(): Boolean = LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
  * the rest. With no note open, the right side says so quietly.
  */
 @Composable
-fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?) {
+fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?, choosing: Boolean = false) {
     val listWidth = if (LocalConfiguration.current.screenWidthDp >= 900) 400.dp else 340.dp
     // The list stays on the desk; the open note is a sheet of paper lying beside it.
     val p = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
@@ -47,6 +47,8 @@ fun NotesTwoPane(list: @Composable () -> Unit, detail: (@Composable () -> Unit)?
         ) {
             androidx.compose.runtime.CompositionLocalProvider(com.daffyderp.rhylotic.core.designsystem.LocalRhyPalette provides p.copy(canvas = p.page)) {
                 if (detail != null) detail()
+                // While notes are being chosen New note has stepped aside, so don't offer it.
+                else if (choosing) MessageState(RhyIcons.Book, "Choosing notes", "Tap notes on the left to add them, or press Back when you're done.")
                 else MessageState(RhyIcons.Book, "No note open", "Pick a note on the left, or start a new one.")
             }
         }
@@ -76,7 +78,7 @@ fun NotesWideLayout(
         com.daffyderp.rhylotic.feature.notes.Place.Notes, onPlace, primary,
         initialFanOpen = initialFanOpen, showDock = !selecting,
     ) {
-        NotesTwoPane(list = { list { selecting = it } }, detail = detail)
+        NotesTwoPane(list = { list { selecting = it } }, detail = detail, choosing = selecting)
     }
 }
 
