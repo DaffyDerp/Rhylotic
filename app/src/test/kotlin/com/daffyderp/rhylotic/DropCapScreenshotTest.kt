@@ -92,12 +92,18 @@ class DropCapScreenshotTest {
         shoot("phone-light-serif-2.0", Size.Phone, scale = 2f)
         shoot("phone-ink-serif-2.0", Size.Phone, ThemeChoice.DARK, scale = 2f)
         shoot("phone-night-serif-2.0", Size.Phone, ThemeChoice.NIGHT, scale = 2f)
+        // A raised initial's quote: inline at the initial's size where the margin can't take it.
         shoot("smallphone-night-serif-quote-2.0", Size.SmallPhone, ThemeChoice.NIGHT, scale = 2f, body = quoted)
+        shoot("smallphone-light-mono-quote-2.0", Size.SmallPhone, font = FontChoice.MONO, scale = 2f, body = quoted)
         shoot("tablet-light-serif-2.0", Size.Tablet, scale = 2f)
     }
 
+    /** A chapter opening with an epigraph: its large mark top-aligned with line 1's capitals. */
+    private val epigraph = chapter.replace("# The north bed\n\n", "# The north bed\n\n> Gardens are not made by singing \u201COh, how beautiful,\u201D and sitting in the shade.\n\n")
+
     @Test fun openingQuoteAndShortParagraph() {
-        // The quote hangs in the margin; the letter keeps the text edge.
+        // A phone's margin can't take a quote at a real size beside the cap: it stands inline at the
+        // text edge, sized to the cap, the letter after it with 2dp or more between their inks.
         shoot("phone-light-serif-quote", Size.Phone, body = quoted)
         shoot("phone-ink-serif-quote", Size.Phone, ThemeChoice.DARK, body = quoted)
         shoot("smallphone-light-serif-quote", Size.SmallPhone, body = quoted)
@@ -107,5 +113,9 @@ class DropCapScreenshotTest {
         shoot("phone-light-serif-quote-1.3", Size.Phone, scale = 1.3f, body = quoted)
         shoot("tablet-light-serif-quote", Size.Tablet, body = quoted)
         shoot("phone-light-serif-short", Size.Phone, body = short)
+        shoot("phone-night-mono-quote", Size.Phone, ThemeChoice.NIGHT, font = FontChoice.MONO, body = quoted)
+        shoot("tablet-light-sans-quote", Size.Tablet, font = FontChoice.SANS, body = quoted)
+        shoot("phone-light-serif-epigraph", Size.Phone, body = epigraph)
+        shoot("phone-night-serif-epigraph-2.0", Size.Phone, ThemeChoice.NIGHT, scale = 2f, body = epigraph)
     }
 }

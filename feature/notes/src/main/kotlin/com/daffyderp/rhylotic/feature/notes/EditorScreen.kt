@@ -674,11 +674,19 @@ private fun BodyField(
     )
 }
 
-private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
+/** No-break space: binds a number to its unit ("102\u00A0words") so a line never breaks between them. */
+private const val NBSP = '\u00A0'
+
+/**
+ * The header's meta line: "Edited 2h ago · 102 words · 3 min read". Each part holds together (its
+ * spaces are no-break), and the separator's dot stays with the part before it, so when the line has
+ * to wrap (large text) it breaks after a " · ", never inside "102 words".
+ */
+internal fun metaLine(updatedAt: Long?, body: String, saved: Boolean, now: Long = System.currentTimeMillis()): String {
     val words = Markdown.wordCount(body)
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
-        val r = relativeTime(updatedAt)
+        val r = relativeTime(updatedAt, now)
         parts += when {
             r == "now" -> "Edited just now"
             r.length <= 4 -> "Edited $r ago" // short forms like "5m", "3h", "2d"
@@ -688,7 +696,7 @@ private fun metaLine(updatedAt: Long?, body: String, saved: Boolean): String {
     parts += if (words == 1) "1 word" else "%,d words".format(words)
     com.daffyderp.rhylotic.core.model.TextFind.readingMinutes(words).takeIf { it >= 2 }?.let { parts += "$it min read" }
     if (!saved) parts += "Saving…"
-    return parts.joinToString("  ·  ")
+    return parts.joinToString("$NBSP$NBSP·  ") { it.replace(' ', NBSP) }
 }
 
 /** Find in note: the query, where you are among the matches, previous, next and close. */

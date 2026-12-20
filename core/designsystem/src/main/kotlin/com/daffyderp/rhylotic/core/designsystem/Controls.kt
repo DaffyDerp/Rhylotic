@@ -333,12 +333,17 @@ fun RhySwitch(
     }
 }
 
-/** The colour of a switch's track when on. */
-fun switchOnColor(p: RhyPalette): Color = p.gilt
+/**
+ * The colour of a switch's track when on: ink. A setting is not the screen's primary action, so never
+ * the accent, and it must not look like it either: gilt sat too near the accent in Lamplight (brass
+ * beside amber), so Settings read as all amber. Ink is far from every theme's accent and reaches well
+ * over 3:1 against the off track and the card.
+ */
+fun switchOnColor(p: RhyPalette): Color = p.ink
 
 /**
- * The thumb: ivory, except on a dark theme's lit gilt track, where an ivory thumb would melt into
- * the pale brass; there it turns to the page's dark, so "on" reads at a glance (3:1 or more).
+ * The thumb: ivory, raised on Paper's dark ink track; on a dark theme's pale ink track an ivory thumb
+ * would melt in, so there it turns to the page's dark, and "on" reads at a glance (3:1 or more).
  */
 fun switchThumbColor(p: RhyPalette, on: Boolean): Color = when {
     !p.dark -> p.raised

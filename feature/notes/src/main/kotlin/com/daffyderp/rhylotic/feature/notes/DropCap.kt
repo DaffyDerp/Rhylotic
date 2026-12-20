@@ -62,12 +62,14 @@ import kotlin.math.roundToInt
  * it, with no column to wrap ([raisedInitialGeometry]). So every paragraph of three or more lines
  * keeps its opening at every text size.
  *
- * An opening quote hangs into the margin, as in fine book typography: the letter's ink always sits
- * on the text edge and the quote, top-aligned with it, hangs to its left, never nearer the screen's
- * edge than [MIN_EDGE_CLEARANCE_DP]. The quote shrinks to fit the hang room, down to body size;
- * at body size it may close up to the letter. Only when even that can't hang (a margin narrower
- * than a body-size quote, which no phone or tablet gutter is) is the quote set inline at body
- * size, on line 1 at the text edge, before the letter.
+ * An opening quote is set at a size matched to the cap ([OPENER_SCALE] of it), top-aligned with the
+ * cap, its ink never nearer the letter's than [MIN_OPENER_GAP_DP]. Where the margin has room it hangs
+ * there, as in fine book typography: the letter's ink keeps the text edge and the quote hangs to its
+ * left, never nearer the screen's edge than [MIN_EDGE_CLEARANCE_DP], shrinking to fit down to
+ * [MIN_HANG_SCALE] of the cap. Where it would have to shrink further (a phone's 8dp of hang room
+ * beside a cap of 100px or more) it would be a speck off the cap's corner, so it is set inline
+ * instead, at its full size: its ink on the text edge, the letter after it. A raised initial's quote
+ * follows the same rules at the initial's size.
  */
 
 /** How a paragraph opens: a three-line drop cap, or a raised initial where the column would be too narrow. */
@@ -79,7 +81,7 @@ internal enum class QuoteSetting {
     NONE,
     /** In the margin, left of the letter, which keeps the text edge. */
     HANGING,
-    /** At body size on line 1 at the text edge, the letter after it: only when the margin can't take even that. */
+    /** At the text edge, at its full size beside the cap, the letter after it: where hanging would shrink it to a speck. */
     INLINE,
 }
 
@@ -128,18 +130,31 @@ internal data class DropCapGeometry(
 }
 
 /**
- * A raised initial: the opening letter (with any opening quote) set larger in the cap face, its
- * baseline on line 1's, rising above the paragraph; line 1 starts after it and every other line at
- * the text edge. In pixels from the paragraph's top left.
+ * A raised initial: the opening letter set larger in the cap face, its baseline on line 1's, rising
+ * above the paragraph; line 1 starts after it and every other line at the text edge. An opening
+ * quote, at the initial's size and top-aligned with it, hangs into the margin where it fits (the
+ * letter on the text edge), else stands inline before the letter. In pixels from the paragraph's top left.
  */
 internal data class RaisedInitialGeometry(
     /** The opening quote, if any, and the letter. */
     val initial: String,
+    val letter: String,
+    val opener: String,
     val fontSizePx: Float,
-    /** [initial], laid out at [fontSizePx]; drawn with its top left at [origin]. */
+    /** [letter], laid out at [fontSizePx]; drawn with its top left at [origin]. */
     val layout: TextLayoutResult,
     val origin: Offset,
-    /** The initial's ink: its left on the text edge (0), its top at or below the paragraph's top. */
+    /** The opening quote, laid out at [quoteFontSizePx]; drawn with its top left at [openerOrigin]. */
+    val openerLayout: TextLayoutResult?,
+    val openerOrigin: Offset,
+    val quote: QuoteSetting,
+    val quoteFontSizePx: Float,
+    /** Left and right of the quote's ink; both equal [letterInkLeft] when there is none. */
+    val openerInkLeft: Float,
+    val openerInkRight: Float,
+    /** Left of the letter's ink: the text edge (0), unless the quote stands inline before it. */
+    val letterInkLeft: Float,
+    /** The initial's ink, quote included (its left is negative when the quote hangs); its top at or below the paragraph's top. */
     val inkLeft: Float,
     val inkRight: Float,
     val inkTop: Float,
@@ -173,21 +188,20 @@ private const val MIN_SIDE_FILL = 0.6f
  */
 internal const val AVERAGE_SAMPLE = "and by noon the light had gone round to the gate, so the bed was in shadow again, which is just what they want."
 
-/**
- * An opening quote is set at this fraction of the cap's size where the margin has room; in a narrow
- * margin it shrinks to fit, down to the body's size, so the letter never leaves the text edge.
- */
+/** An opening quote's size beside a drop cap, as a fraction of the cap's: inline, or hanging where the margin has room. */
 internal const val OPENER_SCALE = 0.42f
+
+/**
+ * A hanging quote may shrink to fit the margin down to this fraction of the cap; any smaller and it is
+ * a speck off the cap's corner, so it is set inline at [OPENER_SCALE] instead.
+ */
+internal const val MIN_HANG_SCALE = 0.38f
 
 /** Space between a hanging quote's ink and the letter's, in ems of the quote. */
 internal const val OPENER_GAP_EM = 0.08f
 
-/**
- * The closest a body-size quote may come to the letter when the margin is tight, in dp: enough to
- * keep the two inks apart, and small enough that Plex Mono's wide quote (0.42em) still hangs in a
- * phone's 8dp at normal size.
- */
-internal const val MIN_OPENER_GAP_DP = 0.5f
+/** The least space between an opening quote's ink and the letter's, in dp, so the two never read as one shape. */
+internal const val MIN_OPENER_GAP_DP = 2f
 
 /** A raised initial's size, in multiples of the body's. */
 internal const val RAISED_SCALE = 2.2f
@@ -270,10 +284,10 @@ internal fun dropCapGeometry(
     val spacing = probe.getLineBaseline(2) - probe.getLineBaseline(0)
     var capPx = (spacing + bodyCapHeight) / capRatio
     val scale = capPx / REF_PX
-    // A hanging quote: as large as it should be, smaller if the margin is narrow (down to body
-    // size, closing up to the letter last), and the letter stays on the text edge.
+    // The quote hangs in the margin (the letter on the text edge) if it can stay a real size there,
+    // else it stands inline at full size, the letter after it.
     val room = hangRoomPx.coerceAtLeast(0f)
-    val q = openerInk?.let { quoteFit(it.width() / REF_PX, room, bodyPx, OPENER_SCALE * capPx, MIN_OPENER_GAP_DP * density.density) }
+    val q = openerInk?.let { quoteFit(it.width() / REF_PX, room, OPENER_SCALE * capPx, MIN_HANG_SCALE * capPx, MIN_OPENER_GAP_DP * density.density) }
     val letterLeft = if (openerInk != null && q != null && q.setting == QuoteSetting.INLINE) openerInk.width() / REF_PX * q.px + q.gap else 0f
     val inkRight = letterLeft + letterInk.width() * scale
     // The gap is measured ink to ink: the first letter beside the cap has its own side bearing.
@@ -366,19 +380,22 @@ private fun openingOf(text: AnnotatedString, layoutDirection: LayoutDirection, w
 /** A quote's size, its gap to the letter (both in px) and how it is set. */
 internal data class QuoteFit(val px: Float, val gap: Float, val setting: QuoteSetting)
 
+/** The gap between a quote's ink and the letter's at [px]: [OPENER_GAP_EM] of the quote, never under [minGapPx]. */
+internal fun quoteGap(px: Float, minGapPx: Float): Float = maxOf(OPENER_GAP_EM * px, minGapPx)
+
 /**
- * Fits an opening quote whose ink is [inkPerPx] wide per pixel of font size into [roomPx] of margin:
- * at [largestPx] if it fits with its gap, else as large as fits (never below [bodyPx]); at body
- * size it may close up to [minGapPx] from the letter, its left on the room's edge; failing that it
- * is set inline at body size.
+ * Fits an opening quote whose ink is [inkPerPx] wide per pixel of font size into [roomPx] of margin,
+ * with its gap to the letter ([quoteGap]): hanging at [largestPx] if that fits, else as large as
+ * fits, down to [smallestHangPx]; where even that won't fit, inline at [largestPx].
  */
-internal fun quoteFit(inkPerPx: Float, roomPx: Float, bodyPx: Float, largestPx: Float, minGapPx: Float): QuoteFit {
-    val fits = roomPx / (inkPerPx + OPENER_GAP_EM)
-    return when {
-        fits >= bodyPx -> fits.coerceAtMost(maxOf(largestPx, bodyPx)).let { QuoteFit(it, OPENER_GAP_EM * it, QuoteSetting.HANGING) }
-        inkPerPx * bodyPx + minGapPx <= roomPx -> QuoteFit(bodyPx, roomPx - inkPerPx * bodyPx, QuoteSetting.HANGING)
-        else -> QuoteFit(bodyPx, maxOf(OPENER_GAP_EM * bodyPx, minGapPx), QuoteSetting.INLINE)
-    }
+internal fun quoteFit(inkPerPx: Float, roomPx: Float, largestPx: Float, smallestHangPx: Float, minGapPx: Float): QuoteFit {
+    val byEm = if (inkPerPx + OPENER_GAP_EM > 0f) roomPx / (inkPerPx + OPENER_GAP_EM) else Float.POSITIVE_INFINITY
+    // Where the em gap would be under the least gap, the least gap takes its place.
+    val fits = if (OPENER_GAP_EM * byEm >= minGapPx) byEm
+    else if (inkPerPx > 0f) ((roomPx - minGapPx) / inkPerPx).coerceAtLeast(0f) else Float.POSITIVE_INFINITY
+    val px = minOf(fits, largestPx)
+    return if (px >= smallestHangPx) QuoteFit(px, quoteGap(px, minGapPx), QuoteSetting.HANGING)
+    else QuoteFit(largestPx, quoteGap(largestPx, minGapPx), QuoteSetting.INLINE)
 }
 
 /**
@@ -394,6 +411,7 @@ internal fun raisedInitialGeometry(
     density: Density,
     resolver: FontFamily.Resolver,
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    hangRoomPx: Float = Float.POSITIVE_INFINITY,
 ): RaisedInitialGeometry? {
     val (opener, letter) = openingOf(text, layoutDirection, widthPx) ?: return null
     val measurer = TextMeasurer(resolver, density, layoutDirection, cacheSize = 0)
@@ -404,28 +422,55 @@ internal fun raisedInitialGeometry(
     val px = RAISED_SCALE * bodyPx
     val initial = opener + letter
     val capFace = resolveTypeface(resolver, capFamily, FontWeight.Normal, FontStyle.Normal)
-    val ink = inkBounds(capFace, initial)
+    val letterInk = inkBounds(capFace, letter)
+    val openerInk = if (opener.isEmpty()) null else inkBounds(capFace, opener)
+    val capDensity = Density(density.density, 1f)
+    fun capStyle(size: Float) =
+        TextStyle(fontFamily = capFamily, fontWeight = FontWeight.Normal, fontSize = (size / density.density).sp, letterSpacing = 0.sp, fontFeatureSettings = "kern, lnum")
     val k = px / REF_PX
-    val laid = measurer.measure(
-        AnnotatedString(initial),
-        TextStyle(fontFamily = capFamily, fontWeight = FontWeight.Normal, fontSize = (px / density.density).sp, letterSpacing = 0.sp, fontFeatureSettings = "kern, lnum"),
-        density = Density(density.density, 1f),
-    )
-    // Its ink on the text edge; line 1 picks up where its advance ends, as the next letter of the word would.
-    val originX = -ink.left * k
+    val laid = measurer.measure(AnnotatedString(letter), capStyle(px), density = capDensity)
+    // The quote, at the initial's size, hangs in the margin where it fits (a little smaller at most);
+    // else it stands inline at the text edge and the letter follows it.
+    val q = openerInk?.let {
+        quoteFit(it.width() / REF_PX, hangRoomPx.coerceAtLeast(0f), px, px * MIN_HANG_SCALE / OPENER_SCALE, MIN_OPENER_GAP_DP * density.density)
+    }
+    val letterLeft = if (openerInk != null && q != null && q.setting == QuoteSetting.INLINE) openerInk.width() / REF_PX * q.px + q.gap else 0f
+    // Line 1 picks up where the letter's advance ends, as the next letter of the word would.
+    val originX = letterLeft - letterInk.left * k
     val indentPx = originX + laid.getLineRight(0)
     val rest = text.subSequence(initial.length, text.length)
     val restStyle = bodyStyle.copy(textIndent = TextIndent(firstLine = with(density) { indentPx.toSp() }))
     val restLayout = measure(rest, restStyle)
     val b1 = restLayout.firstBaseline
+    // The quote's top is level with the letter's cap height.
+    val capTopRel = -capHeightRatio(capFace) * px
+    val inkTopRel = minOf(letterInk.top * k, if (openerInk != null) capTopRel else 0f)
     // Shift the paragraph down only if the initial would rise past its top.
-    val restY = ceil((-(b1 + ink.top * k)).coerceAtLeast(0f)).toInt()
+    val restY = ceil((-(b1 + inkTopRel)).coerceAtLeast(0f)).toInt()
     val baseline = restY + b1
-    val height = max(restY + restLayout.size.height, ceil(baseline + ink.bottom * k).toInt())
+    var openerLayout: TextLayoutResult? = null
+    var openerOrigin = Offset.Zero
+    var openerInkLeft = letterLeft
+    var openerInkRight = letterLeft
+    var bottom = letterInk.bottom * k
+    if (openerInk != null && q != null) {
+        val ok = q.px / REF_PX
+        val ol = measurer.measure(AnnotatedString(opener), capStyle(q.px), density = capDensity)
+        openerInkRight = letterLeft - q.gap
+        openerInkLeft = openerInkRight - openerInk.width() * ok
+        val ob = baseline + capTopRel - openerInk.top * ok
+        openerOrigin = Offset(openerInkLeft - openerInk.left * ok, ob - ol.firstBaseline)
+        openerLayout = ol
+        bottom = max(bottom, ob - baseline + openerInk.bottom * ok)
+    }
+    val height = max(restY + restLayout.size.height, ceil(baseline + bottom).toInt())
     return RaisedInitialGeometry(
-        initial = initial, fontSizePx = px, layout = laid,
+        initial = initial, letter = letter, opener = opener, fontSizePx = px, layout = laid,
         origin = Offset(originX, baseline - laid.firstBaseline),
-        inkLeft = 0f, inkRight = ink.width() * k, inkTop = baseline + ink.top * k, baseline = baseline,
+        openerLayout = openerLayout, openerOrigin = openerOrigin,
+        quote = q?.setting ?: QuoteSetting.NONE, quoteFontSizePx = q?.px ?: 0f,
+        openerInkLeft = openerInkLeft, openerInkRight = openerInkRight, letterInkLeft = letterLeft,
+        inkLeft = minOf(openerInkLeft, letterLeft), inkRight = letterLeft + letterInk.width() * k, inkTop = baseline + inkTopRel, baseline = baseline,
         rest = rest, restStyle = restStyle, restY = restY, height = height,
     )
 }
@@ -442,7 +487,7 @@ internal fun paragraphOpening(
     hangRoomPx: Float = Float.POSITIVE_INFINITY,
 ): ParagraphOpening? =
     dropCapGeometry(text, bodyStyle, capFamily, widthPx, density, resolver, layoutDirection, hangRoomPx)
-        ?: raisedInitialGeometry(text, bodyStyle, capFamily, widthPx, density, resolver, layoutDirection)
+        ?: raisedInitialGeometry(text, bodyStyle, capFamily, widthPx, density, resolver, layoutDirection, hangRoomPx)
 
 /**
  * The opening paragraph with a three-line drop cap in the reading family's display cut, in the
@@ -482,7 +527,10 @@ internal fun DropCapParagraph(text: AnnotatedString, style: TextStyle) {
             is RaisedInitialGeometry -> {
                 Layout(
                     content = { BasicText(opening.rest, style = opening.restStyle, modifier = Modifier.clearAndSetSemantics { }) },
-                    modifier = whole.drawBehind { drawText(opening.layout, color = capColor, topLeft = opening.origin) },
+                    modifier = whole.drawBehind {
+                        opening.openerLayout?.let { drawText(it, color = capColor, topLeft = opening.openerOrigin) }
+                        drawText(opening.layout, color = capColor, topLeft = opening.origin)
+                    },
                 ) { measurables, _ ->
                     val rest = measurables[0].measure(Constraints.fixedWidth(width))
                     layout(width, opening.height) { rest.place(0, opening.restY) }

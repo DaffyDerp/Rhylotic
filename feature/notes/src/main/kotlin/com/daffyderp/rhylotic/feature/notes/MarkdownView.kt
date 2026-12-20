@@ -56,6 +56,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.RhyFonts
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 
 /** Block-level pieces of a Markdown document, produced by [parseBlocks]. */
 internal sealed interface MdBlock {
@@ -319,12 +324,13 @@ internal fun MarkdownView(
                 }
                 is MdBlock.Callout -> CalloutCard(b, ::ann)
                 // A block quote set in italic, its opening mark hung in the margin like a book's.
-                is MdBlock.Quote -> Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
-                    Text(
-                        "\u201C", style = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp, color = pal.accent.copy(alpha = 0.55f)),
-                        modifier = Modifier.offset(x = (-24).dp, y = (-6).dp).clearAndSetSemantics { },
+                is MdBlock.Quote -> Box(Modifier.fillMaxWidth().padding(start = QUOTE_INDENT, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                    HangingQuoteText(
+                        ann(b.text), reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft),
+                        markStyle = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp),
+                        markColor = pal.accent.copy(alpha = 0.55f),
+                        roomPx = with(androidx.compose.ui.platform.LocalDensity.current) { (QUOTE_INDENT + com.daffyderp.rhylotic.core.designsystem.Rhy.spacing.gutter).toPx() },
                     )
-                    Text(ann(b.text), style = reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft))
                 }
                 // Code in a recessed well, Plex Mono, with a thin accent margin rule like a ledger.
                 is MdBlock.Code -> Box(
@@ -350,6 +356,61 @@ internal fun MarkdownView(
             }
         }
     }
+}
+
+/** A block quote's indent: its opening mark hangs here, beside the first line. */
+private val QUOTE_INDENT = 22.dp
+
+/** Space between a block quote's mark and its first line's text, in dp. */
+internal const val QUOTE_MARK_GAP_DP = 5f
+
+/**
+ * Where a block quote's opening mark goes, in pixels from the text's top left: its ink top on line
+ * 1's cap height (so it reads as “ hanging beside the first line, not as a low „ dropping below it)
+ * and its ink right [QUOTE_MARK_GAP_DP] short of the text. [markInk] is the mark's ink at [markLayout]'s
+ * size with its origin on the baseline.
+ */
+internal fun quoteMarkOrigin(markLayout: TextLayoutResult, markInk: android.graphics.RectF, firstBaseline: Float, bodyCapHeight: Float, gapPx: Float): Offset {
+    val baseline = firstBaseline - bodyCapHeight - markInk.top
+    return Offset(-gapPx - markInk.right, baseline - markLayout.firstBaseline)
+}
+
+/**
+ * Text with a large opening quotation mark hung to its left, top-aligned with line 1's capitals. The
+ * mark shrinks below [markStyle]'s size if its ink would come nearer than 12dp to the screen's edge
+ * ([roomPx] is the distance from the text to that edge). TalkBack reads the text only.
+ */
+@Composable
+internal fun HangingQuoteText(text: AnnotatedString, style: TextStyle, markStyle: TextStyle, markColor: Color, roomPx: Float) {
+    val measurer = rememberTextMeasurer()
+    val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val gapPx = QUOTE_MARK_GAP_DP * density.density
+    val markFace = remember(markStyle, resolver) { resolveTypeface(resolver, markStyle.fontFamily, markStyle.fontWeight, markStyle.fontStyle) }
+    val bodyCapHeight = remember(style, resolver, density) {
+        capHeightRatio(resolveTypeface(resolver, style.fontFamily, style.fontWeight, style.fontStyle)) * with(density) { style.fontSize.toPx() }
+    }
+    val mark = remember(markStyle, markFace, density, roomPx) {
+        // Ink per pixel of size, measured at 1000px.
+        val unit = inkBounds(markFace, "\u201C")
+        val room = roomPx - gapPx - 12f * density.density
+        val px = with(density) { markStyle.fontSize.toPx() }.let { if (unit.width() > 0f) minOf(it, room / (unit.width() / 1000f)) else it }.coerceAtLeast(1f)
+        val laid = measurer.measure(
+            "\u201C", markStyle.copy(fontSize = (px / density.density).sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+            density = androidx.compose.ui.unit.Density(density.density, 1f),
+        )
+        val k = px / 1000f
+        laid to android.graphics.RectF(unit.left * k, unit.top * k, unit.right * k, unit.bottom * k)
+    }
+    var firstBaseline by remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    Text(
+        text, style = style, onTextLayout = { firstBaseline = it.firstBaseline },
+        modifier = Modifier.drawBehind {
+            val b1 = firstBaseline ?: return@drawBehind
+            val origin = quoteMarkOrigin(mark.first, mark.second, b1, bodyCapHeight, gapPx)
+            drawText(mark.first, color = markColor, topLeft = origin)
+        },
+    )
 }
 
 private val taskLineRe = Regex("""^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(])""")
