@@ -22,6 +22,8 @@ class DataContainer(context: Context) {
     val backups = BackupRepository(database, notes, attachments, vaultStore)
     val capture = CaptureRepository(notes, attachments, tasks)
     val libraries2 = com.daffyderp.rhylotic.core.data.importer.Libraries2Importer(database, notes, attachments)
+    /** Folders of Markdown files and Obsidian vaults, zipped. */
+    val markdownImport = com.daffyderp.rhylotic.core.data.importer.MarkdownVaultImporter(database, notes, attachments)
     val settings = SettingsRepository(SettingsStore(context.applicationContext))
     val comments = CommentsRepository(database)
 

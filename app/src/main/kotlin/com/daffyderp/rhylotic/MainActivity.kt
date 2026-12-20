@@ -271,6 +271,9 @@ private object Routes {
     const val TRASH = "trash"
     const val TASKS = "tasks"
     const val ACTIVITY = "activity"
+    const val STATISTICS = "statistics"
+    const val ATTACHMENTS = "attachments?note={note}"
+    fun attachments(note: String? = null) = if (note == null) "attachments" else "attachments?note=" + android.net.Uri.encode(note)
     const val CAPTURE = "capture?start={start}"
     fun capture(start: String) = "capture?start=$start"
     const val COLLECTION = "collection/{folder}"
@@ -305,11 +308,15 @@ private fun RhyloticNavHost() {
         val key = com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_OPEN
         when (intent.getStringExtra(key)) {
             com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_TASKS -> nav.navigate(Routes.TASKS)
+            // A note's reminder opens that note.
+            com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.OPEN_NOTE ->
+                intent.getStringExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_NOTE)?.let { nav.navigate(Routes.editor(it)) }
             CaptureWidget.OPEN_CAPTURE -> nav.navigate(Routes.capture("TYPE"))
             CaptureWidget.OPEN_CAPTURE_VOICE -> nav.navigate(Routes.capture("VOICE"))
             CaptureWidget.OPEN_CAPTURE_PHOTO -> nav.navigate(Routes.capture("PHOTO"))
         }
         intent.removeExtra(key)
+        intent.removeExtra(com.daffyderp.rhylotic.feature.notes.reminders.ReminderScheduler.EXTRA_NOTE)
         // Benchmark builds only: open a screen directly for measuring.
         if (BuildConfig.BENCHMARK) when (intent.getStringExtra("benchRoute")) {
             "web" -> nav.navigate(Routes.web())
@@ -400,6 +407,7 @@ private fun RhyloticNavHost() {
                     showDock = !wide,
                     onSelectingChanged = onSelectingChanged,
                     templateRequest = templateRequest,
+                    onOpenStatistics = { nav.navigate(Routes.STATISTICS) },
                     banner = { n ->
                         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
                         // After a crash its notice stands in for the backup nudge: one notice at a time.
@@ -432,6 +440,7 @@ private fun RhyloticNavHost() {
                             onOpenNoteAt = { nid, f -> show(nid, find = f) },
                             onQuickSwitch = { switcherOpen = true },
                             onShowInWeb = { nav.navigate(Routes.web(id)) },
+                            onOpenAttachments = { nav.navigate(Routes.attachments(id)) },
                             onCreateNote = { show(it, isNew = true) },
                         )
                       }
@@ -450,6 +459,12 @@ private fun RhyloticNavHost() {
                 onCancel = { nav.popBackStack() },
             )
         }
+        rhyComposable(Routes.ATTACHMENTS, arguments = listOf(navArgument("note") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            com.daffyderp.rhylotic.feature.notes.AttachmentsScreen(
+                onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) }, noteId = entry.arguments?.getString("note"),
+            )
+        }
+        rhyComposable(Routes.STATISTICS) { com.daffyderp.rhylotic.feature.notes.StatisticsScreen(onBack = { nav.popBackStack() }) }
         rhyComposable(Routes.ACTIVITY) {
             com.daffyderp.rhylotic.feature.notes.ActivityScreen(onBack = { nav.popBackStack() }, onOpenNote = { nav.navigate(Routes.editor(it)) })
         }
@@ -501,6 +516,7 @@ private fun RhyloticNavHost() {
                 onQuickSwitch = { switcherOpen = true },
                 onOpenNote = { nav.navigate(Routes.editor(it)) },
                 onShowInWeb = { nav.navigate(Routes.web(id)) },
+                onOpenAttachments = { nav.navigate(Routes.attachments(id)) },
                 onCreateNote = { nav.navigate(Routes.editor(it, isNew = true)) },
             )
         }
@@ -516,9 +532,10 @@ private fun RhyloticNavHost() {
                     extraSections = {
                         BackupSection((context.applicationContext as RhyloticApplication).backupManager)
                         ImportSection((context.applicationContext as RhyloticApplication).data.libraries2)
+                        com.daffyderp.rhylotic.feature.backup.MarkdownImportSection((context.applicationContext as RhyloticApplication).data.markdownImport)
                         UpdateSection(updater)
                         com.daffyderp.rhylotic.feature.notes.LockedNotesSection()
-                        com.daffyderp.rhylotic.feature.notes.StorageSection()
+                        com.daffyderp.rhylotic.feature.notes.StorageSection(onOpenAttachments = { nav.navigate(Routes.attachments()) })
                         com.daffyderp.rhylotic.feature.notes.ActivityLink { nav.navigate(Routes.ACTIVITY) }
                         com.daffyderp.rhylotic.crash.AboutSection((context.applicationContext as RhyloticApplication).crashReports)
                     },

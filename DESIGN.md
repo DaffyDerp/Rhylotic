@@ -599,6 +599,75 @@ All live in `core:designsystem` and are the only versions used.
   pane narrows the text and it rewraps, the line being written keeps its place on screen. TalkBack:
   the pane is titled "Research"; rows are buttons, the one shown selected.
 
+### Filling the gaps (section 4)
+- **Import from Markdown and Obsidian:** Settings has a "Markdown and Obsidian" card under the
+  Libraries 2 one, the same `SettingsCard` with one full-width secondary button ("Import a vault or
+  folder…", the system file picker for a .zip). Settings is not the editor, so its steps are the
+  import's dialogs, as Libraries 2's are: working (ink dots and a line), a preview titled
+  "Import “Garden vault”?" (counts in Title 3, one line on what it is and where it goes, a note on
+  notes brought in before), then the report titled "Imported “Garden vault”": Added, Updated and
+  Skipped as rows (the word in the reading face, its figure in tabular lining figures at the end),
+  a caption saying what skipped means, the attachments copied. Anything read differently from how
+  it was written is listed under READ WITH CARE (small-caps label): the file's path in ink and what
+  was done in caption italic `inkSoft`, at most 12 and then "and 4 more, all kept". The vault comes in
+  as one folder named after it with its own folders inside (never a folder of only pictures, and
+  never `.obsidian`, `.trash` or other hidden folders); front matter stays as written except `tags:`,
+  which become the note's tags; `[[links]]` by path become links by title (headings, block ids and
+  aliases kept), `![[note embeds]]` stay, and pictures and files point at their copies in the app
+  (`![](att:…)`, `[📎 name](att:…)`); code is never rewritten. Importing again updates what changed
+  there unless it was edited here; a note already here word for word is skipped.
+
+- **Attachments manager:** Settings → Storage opens it ("Attachments", the card's first action), and
+  so does a note's More → Attachments (shown only when the note has some; it lists just that note's,
+  under a chosen chip "In “North bed”" whose × shows them all, the name giving way before the ×). A
+  top bar "Attachments" with a back arrow; under it one small-caps line ("4 attachments · 4.4 MB ·
+  1 unused", set as a `DotLine`: parts hold together, a line breaks only between them and the dot
+  gives way to the break), then filter chips (All, Pictures, Recordings, Files, and "Unused · 1" when
+  any are). Each attachment is a raised card: a 56 dp thumbnail (a picture cropped square, under
+  Lamplight's 0.85 brightness; anything else its Rhylotic Line glyph on the sunken well), the name in
+  Title 3 (up to three lines), a `DotLine` of type, size and date in small caps, an "Unused" tag
+  (small caps in ink on a sunken pill: quiet, since nothing is wrong), then USED IN and each note as
+  a 48 dp row (note glyph, the title in ink; a trashed note's in `inkSoft` with "(in the trash)") that
+  opens it. Tapping the card opens the file in another app; its More holds Open, Rename… and Delete
+  (danger). Rename is a slip inside the card (NAME field, Cancel in ink, Rename in the accent), not a
+  dialog. Delete takes the card away at once with an ink-slip snackbar ("Deleted “IMG_2041.jpg” · 1
+  note used it", Undo); the file goes only when the snackbar does (or the screen is left). While
+  locked notes are closed nothing is called unused, and a caption says why. Empty: the inkwell
+  engraving, "No attachments yet" and one caption.
+
+- **Statistics:** the notes list's More → Statistics (a chart glyph, after Today's note). A top bar
+  "Statistics" with a back arrow, then: THIS WEEK over the week's words in Display figures (tabular
+  lining) with "words" in caption italic; three raised tiles in a row (Today, Streak, Longest: a
+  small-caps label, the figure in Title 2, its unit in caption; two and one at large text); WORDS PER
+  DAY: a caption, the chosen day as a `DotLine` in ink small caps ("Today · 312 words"), then the
+  chart: the last 30 days as thin `forest` bars (2 dp apart, 4 dp rounded tops on a square foot) on
+  an `inkFaint` baseline, a day with nothing a short faint tick, the chosen day (today at first) in
+  the accent as the one selection; a faint line at the best day's height; under it the first date,
+  "Most 1,480" and "Today" in small caps. Tap a bar to choose its day; TalkBack reads a summary and
+  steps days with Previous day / Next day. One series, so no legend. Then ALL NOTES (notes · words),
+  FOLDERS ("Each with its subfolders": the name in the reading face, notes in small caps, the words
+  at the end, a 3 dp `forest` share line on a faint track, the biggest folder full), and MANUSCRIPTS
+  (the same rows, "65% of 90,000" and the line toward the target). Words per day are the words added
+  while writing, as the session line counts them; totals are counted off the main thread.
+
+- **Reminders on any note:** "Remind me…" in a note's More (after Pin; not for a locked note), or a
+  tap on the reminder line, opens a slip under the bar in the window (as the word goal's, never a
+  dialog over the writing view): REMIND ME in small caps; one-tap chips ("This evening" while there
+  is still one, "Tomorrow morning", "Next week": 6 PM, 9 AM, the coming Monday at 9, never tomorrow
+  twice); the daily notes' week strip to choose the day (the day chosen filled with the accent, days
+  past not taken); the time in a `RhyTextField` labelled TIME taking it as people type it ("8:30 am",
+  "18:00", "noon"), a quarter of an hour back and on beside it; REPEAT as chips (Once, Daily, Weekly,
+  Monthly, Yearly); then the reminder in words in caption ("Tomorrow 9:00 AM · every week", or in
+  danger "That time has passed"); Remove reminder (when there is one) and Cancel in ink, Set reminder
+  in the accent, wrapping under each other at large text. The slip scrolls within 72% of the window.
+  It is kept in the front matter (`remind: 2026-12-21 09:00`, `remind-repeat: week`). Under the title,
+  beside the word goal, a 48 dp line: a bell (Rhylotic Line, a brass desk bell) by the first line and
+  "Reminder · Tomorrow 9:00 AM · every week" as a `DotLine` in small caps `inkSoft`, "Reminder passed"
+  and the line in danger once its time has gone. On a note card the colophon carries the bell and the
+  time in small caps (danger when passed), wrapping at large text rather than cut. The notification
+  (channel "Reminders", shared with tasks) is titled with the note, opens it, and offers Done: a
+  repeating reminder moves to its next time still to come, a one-off is taken away.
+
 ## 7. Motion
 
 Springs everywhere; durations only for fades.

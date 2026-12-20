@@ -19,12 +19,19 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND folderId = :folderId ORDER BY updatedAt DESC")
     fun observeInFolder(folderId: String): Flow<List<NoteWithTags>>
 
+    @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND lower(trim(title)) = lower(trim(:title))")
+    suspend fun withTitle(title: String): List<NoteEntity>
+
     @Transaction
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND folderId IN (:folderIds) ORDER BY updatedAt DESC")
     fun observeInFolders(folderIds: List<String>): Flow<List<NoteWithTags>>
 
     /** Notes that may hold tasks (a task line always has an inline `[field:: value]`). */
     @Transaction
+    /** Notes whose front matter may hold a reminder (`remind:`): only those, so the list never reads every body. */
+    @Query("SELECT id, title, body FROM notes WHERE trashedAt IS NULL AND lockPayload IS NULL AND body LIKE '---%' AND instr(substr(body, 1, 16384), char(10) || 'remind:') > 0")
+    fun observeWithReminders(): Flow<List<ReminderRow>>
+
     @Query("SELECT * FROM notes WHERE trashedAt IS NULL AND body LIKE '%::%'")
     fun observeWithFields(): Flow<List<NoteWithTags>>
 
@@ -298,6 +305,7 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments ORDER BY createdAt, id") suspend fun all(): List<AttachmentEntity>
     @Query("DELETE FROM attachments") suspend fun deleteAll()
     @Query("DELETE FROM attachments WHERE id = :id") suspend fun delete(id: String)
+    @Query("UPDATE attachments SET name = :name WHERE id = :id") suspend fun rename(id: String, name: String)
 }
 
 @Dao

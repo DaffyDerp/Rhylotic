@@ -168,6 +168,8 @@ data class NotesListActions(
     val onOpenDay: (java.time.LocalDate) -> Unit = {},
     /** Opens today's note (the menu's Today's note). */
     val onToday: () -> Unit = {},
+    /** The menu's Statistics. */
+    val onOpenStatistics: () -> Unit = {},
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -201,6 +203,7 @@ fun NotesListScreen(
     templateRequest: Int = 0,
     /** Whether notes are being chosen: on wide screens the window's dock gives way while they are. */
     onSelectingChanged: (Boolean) -> Unit = {},
+    onOpenStatistics: () -> Unit = {},
 ) {
     val data = dataContainer()
     val vm: NotesListViewModel = viewModel { NotesListViewModel(data.notes, data.settings) }
@@ -276,13 +279,14 @@ fun NotesListScreen(
             onRemoveOperator = { vm.removeOperator(it) },
             onOpenDay = { d -> scope.launch { onOpenNote(data.notes.dailyNote(d)) } },
             onToday = { scope.launch { onOpenNote(data.notes.dailyNote(java.time.LocalDate.now())) } },
+            onOpenStatistics = onOpenStatistics,
         )
     }
     val manuscripts by data.manuscripts.manuscripts.collectAsState(initial = emptyList())
     val folderCollection by remember(state.folderId) { state.folderId?.let { data.collections.collectionOf(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val trashCount by remember { data.notes.trashedNotes.map { it.size } }.collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(templateRequest) { if (templateRequest > 0) actions.onNewFromTemplate() }
-    NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays)
+    NoteRemindersProvider { NotesListContent(state, notes, actions, snackbar, folderCollection = folderCollection, folderIsManuscript = state.folderId != null && manuscripts.any { it.id == state.folderId }, folderManuscript = manuscriptAround(state.folderId, state.folders, manuscripts.map { it.id }.toSet()), banner = banner, trashCount = trashCount, searchRequest = searchRequest, searchPreset = searchPreset, showDock = showDock, onSelectingChanged = onSelectingChanged, dailyNotes = dailyDays) }
     makingCollection?.let { fid ->
         RhySheet(onDismissRequest = { makingCollection = null }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CollectionStarterContent(state.folders.firstOrNull { it.id == fid }?.name ?: "this folder") { starter ->
@@ -461,6 +465,7 @@ fun NotesListContent(
                         onTrash = actions.onOpenTrash,
                         onGoTo = actions.onQuickSwitch,
                         onToday = actions.onToday,
+                        onStatistics = actions.onOpenStatistics,
                     )
                 },
                 scrollBehavior = scroll,
@@ -591,7 +596,7 @@ fun NotesListContent(
  * every state: empty, in a folder, filtered by a tag, while searching.
  */
 @Composable
-private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}) {
+private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Unit, onTrash: () -> Unit, onGoTo: () -> Unit = {}, onToday: () -> Unit = {}, onStatistics: () -> Unit = {}) {
     val p = Rhy.palette
     var open by remember { mutableStateOf(false) }
     Box {
@@ -608,6 +613,10 @@ private fun NotesMoreMenu(showTags: Boolean, trashCount: Int?, onTags: () -> Uni
             if (showTags) RhyMenuItem(
                 "Filter by tag…", onClick = { open = false; onTags() },
                 leading = { Icon(RhyIcons.Tag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
+            )
+            RhyMenuItem(
+                "Statistics", onClick = { open = false; onStatistics() },
+                leading = { Icon(RhyIcons.Chart, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) },
             )
             RhyMenuItem(
                 "Trash", onClick = { open = false; onTrash() }, trailing = trashCount?.takeIf { it > 0 }?.toString(),
@@ -1136,6 +1145,7 @@ private fun NoteRow(
                 modifier = Modifier.padding(top = 2.dp),
             ) {
                 Text(relativeTime(note.updatedAt).let { if (it == "now" || it.first().isLetter()) it else if (it.last().isLetter() && it.length <= 4) "$it ago" else it }, style = Rhy.type.meta, color = p.inkSoft)
+                NoteReminderMeta(note.id)
                 if (folderName != null) Text("· $folderName", style = Rhy.type.meta, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
                 if (note.tags.isNotEmpty()) {
                     // Tags in the same quiet small capitals as the date: the accent stays for the one thing that matters.

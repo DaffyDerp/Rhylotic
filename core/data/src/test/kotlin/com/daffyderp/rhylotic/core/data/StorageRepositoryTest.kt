@@ -43,6 +43,32 @@ class StorageRepositoryTest : RepoTestBase() {
         assertTrue(atts.file("a1") != null)
     }
 
+    /** The attachments manager's list: each attachment with the notes using it, versions counted, renames kept. */
+    @Test fun theLibraryListsEachAttachmentWithTheNotesThatUseIt() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val atts = AttachmentRepository(ctx, db)
+        atts.put("a1", "fern.jpg", "image/jpeg", 10, ByteArray(100))
+        atts.put("a2", "old.jpg", "image/jpeg", 20, ByteArray(50))
+        atts.put("a3", "spare.pdf", "application/pdf", 30, ByteArray(10))
+        val locks = LockRepository(db, repo, VaultStore(tmp.newFile("v3.json").also { it.delete() }), iterations = 1_000)
+        val storage = StorageRepository(ctx, db, atts, locks)
+        val fern = repo.createNote(title = "Fern", body = "![frond](att:a1) and again ![frond](att:a1)")
+        val old = repo.createNote(title = "Old", body = "![x](att:a1)"); repo.trash(old)
+        val v = repo.createNote(title = "Versions", body = "![y](att:a2)", now = 1)
+        repo.saveEdit(repo.getNote(v)!!.copy(body = "picture taken out"), now = 1_000_000_000)
+        atts.rename("a3", "  Spare / copy.pdf \n")
+
+        val lib = storage.library()
+        assertEquals(listOf("a3", "a2", "a1"), lib.items.map { it.attachment.id }) // newest first
+        val a1 = lib.items.single { it.attachment.id == "a1" }
+        assertEquals(listOf(NoteUse(fern, "Fern", false), NoteUse(old, "Old", true)), a1.notes) // once each, trashed last
+        val a2 = lib.items.single { it.attachment.id == "a2" }
+        assertTrue(a2.notes.isEmpty() && a2.inVersions && !a2.unused)
+        assertEquals(listOf("a3"), lib.unused().map { it.attachment.id })
+        assertEquals("Spare   copy.pdf", lib.items.single { it.attachment.id == "a3" }.attachment.name)
+        assertEquals(160L, lib.totalBytes)
+    }
+
     @Test fun fiveThousandNotesAndTwoThousandAttachmentsCheckQuickly() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val atts = AttachmentRepository(ctx, db)

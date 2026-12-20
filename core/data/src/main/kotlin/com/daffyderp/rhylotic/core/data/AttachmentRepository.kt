@@ -21,6 +21,23 @@ class AttachmentRepository(private val context: Context, private val db: Rhyloti
         dao.upsert(AttachmentEntity(id, name, mime, bytes.size.toLong(), createdAt, sourceId))
     }
 
+    /** Stores [source] (moved when it can be, else copied) as attachment [id]; the file is in place before the record. */
+    suspend fun putFile(id: String, name: String, mime: String, createdAt: Long, source: File, sourceId: String? = null) {
+        val size = withContext(Dispatchers.IO) {
+            val dest = AttachmentFiles.file(context, id)
+            dest.delete()
+            if (!source.renameTo(dest)) { source.copyTo(dest, overwrite = true); source.delete() }
+            dest.length()
+        }
+        dao.upsert(AttachmentEntity(id, name, mime, size, createdAt, sourceId))
+    }
+
+    /** Gives an attachment a new name (its file and the notes that use it stay as they are). */
+    suspend fun rename(id: String, name: String) {
+        val clean = name.trim().replace(Regex("[\\/\n\r]"), " ").take(200)
+        if (clean.isNotEmpty()) dao.rename(id, clean)
+    }
+
     suspend fun get(id: String): Attachment? = dao.get(id)?.toModel()
 
     suspend fun all(): List<Attachment> = dao.all().map { it.toModel() }

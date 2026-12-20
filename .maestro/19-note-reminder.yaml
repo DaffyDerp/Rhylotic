@@ -1,0 +1,121 @@
+# Journey 17: a reminder on an ordinary note (not a task). More → Remind me… → a time two minutes
+# from now by the phone's clock, weekly → the reminder in the note's header and on its card; leave
+# the app, the notification arrives, tapping Done moves it on a week; a second reminder's
+# notification, tapped, opens the note.
+appId: com.daffyderp.rhylotic
+name: "17 Remind me on a note: header, card, notification, Done, opens the note"
+tags: [journey]
+---
+- runFlow: common/start-fresh.yaml
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: grant_notifications
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "Call the boatyard"
+      BODY: "Ask about the winter mooring."
+- tapOn: "Call the boatyard.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+
+# Remind me…: two minutes from now by the phone's clock (its day on the week strip, the time typed), weekly.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: device_time
+      ARG: "2"
+- evalScript: ${output.at = output.host.split(' ')[1]; output.day = output.host.split(' ')[0]}
+- tapOn: "More options"
+- tapOn: "Remind me…"
+- extendedWaitUntil:
+    visible:
+      id: "reminder-slip"
+    timeout: 5000
+- tapOn:
+    id: "day-circle-${output.day}"
+- tapOn:
+    id: "reminder-time"
+- eraseText: 12
+- inputText: ${output.at}
+- tapOn: "Weekly"
+- assertVisible: "Today .* · every week"
+- takeScreenshot: 17-slip
+- tapOn:
+    id: "reminder-set"
+- extendedWaitUntil:
+    visible: "Reminder, Today.*every week"
+    timeout: 5000
+- takeScreenshot: 17-header
+- tapOn: "Back to notes"
+- extendedWaitUntil:
+    visible: "Reminder: Today.*"
+    timeout: 5000
+- takeScreenshot: 17-card
+
+# Leave the app; the notification comes; Done moves it on a week.
+- pressKey: Home
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: expand_notifications
+- extendedWaitUntil:
+    visible: "Call the boatyard"
+    timeout: 300000
+- takeScreenshot: 17-notification
+- tapOn: "(?i)done"
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: collapse_notifications
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminder: .*"
+    timeout: 10000
+- assertNotVisible: "Reminder: Today.*"
+
+# A one-off two minutes away: tapping its notification opens the note.
+- tapOn: "Call the boatyard.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: device_time
+      ARG: "2"
+- evalScript: ${output.at = output.host.split(' ')[1]; output.day = output.host.split(' ')[0]}
+- tapOn:
+    id: "editor-reminder"
+- extendedWaitUntil:
+    visible:
+      id: "reminder-slip"
+    timeout: 5000
+- tapOn:
+    id: "day-circle-${output.day}"
+- tapOn:
+    id: "reminder-time"
+- eraseText: 12
+- inputText: ${output.at}
+- tapOn: "Once"
+- tapOn:
+    id: "reminder-set"
+- tapOn: "Back to notes"
+- pressKey: Home
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: expand_notifications
+- extendedWaitUntil:
+    visible: "Call the boatyard"
+    timeout: 300000
+- tapOn: "Call the boatyard"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 15000
+- assertVisible: "Call the boatyard"

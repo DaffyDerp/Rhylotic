@@ -51,4 +51,20 @@ class WritingStatsTest {
         assertEquals(0, back.wordsOn(today.minusDays(400)))
         assertEquals(0, WritingStats.decode("garbage;2026-13-40=5").wordsOn(today))
     }
+
+    /** Statistics: the longest run, the last days for the chart, and this week (Monday on). */
+    @Test fun longestStreakLastDaysAndThisWeek() {
+        val s = WritingStats()
+        for (d in 20L..26L) s.record(0, 100, today.minusDays(d)) // seven days in a row, weeks ago
+        s.record(0, 10, today.minusDays(12)) // too little to count
+        for (d in 0L..2L) s.record(0, 200, today.minusDays(d))
+        assertEquals(7, s.longestStreak())
+        assertEquals(3, s.streak(today))
+        val last = s.lastDays(5, today)
+        assertEquals(listOf(today.minusDays(4) to 0, today.minusDays(3) to 0, today.minusDays(2) to 200, today.minusDays(1) to 200, today to 200), last)
+        // 19 Dec 2026 is a Saturday: Monday the 14th to today.
+        s.record(0, 5, LocalDate.of(2026, 12, 13)) // Sunday before: not this week
+        assertEquals(600, s.thisWeek(today))
+        assertEquals(700 + 10 + 600 + 5, s.total)
+    }
 }

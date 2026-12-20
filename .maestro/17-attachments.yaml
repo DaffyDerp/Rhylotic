@@ -1,0 +1,146 @@
+# Journey 15: the attachments manager. A vault with pictures, a PDF and one unused file comes in
+# (the journey 16 fixture), and a photo is shared into a note; then Settings → Storage →
+# Attachments: every attachment with its thumbnail, type and size, the unused one flagged and
+# filtered, rename in place, "Used in" opens the note, delete with Undo and then for good, and a
+# note's More → Attachments shows just its own.
+appId: com.daffyderp.rhylotic
+name: "15 Attachments: see, open, rename, delete with undo, used in"
+tags: [journey]
+---
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: push_download
+      ARG: "obsidian-vault.zip"
+- runFlow: common/start-fresh.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "import-markdown"
+    direction: DOWN
+- tapOn:
+    id: "import-markdown"
+- runFlow:
+    file: common/open-in-picker.yaml
+    env:
+      FILE: "obsidian-vault.zip"
+- extendedWaitUntil:
+    visible:
+      id: "markdown-import-confirm"
+    timeout: 20000
+- tapOn:
+    id: "markdown-import-confirm"
+- extendedWaitUntil:
+    visible: "Imported “Garden vault”"
+    timeout: 30000
+- tapOn: "Done"
+
+# A photo shared in from another app becomes a note with its picture.
+- runScript:
+    file: scripts/host.js
+    env:
+      ACTION: share_image
+      ARG: "ocr-sample.png"
+- extendedWaitUntil:
+    visible: "ocr-sample.png"
+    timeout: 15000
+- tapOn: "First line is the title"
+- inputText: "Ferry times"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "Back to notes"
+
+# Settings → Storage → Attachments.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "storage-attachments"
+    direction: DOWN
+- tapOn:
+    id: "storage-attachments"
+- extendedWaitUntil:
+    visible: "5 attachments.*1 unused.*"
+    timeout: 10000
+- assertVisible: "ferry sign.png"
+- assertVisible: "PDF"
+- takeScreenshot: 17-attachments
+
+# The unused one, by its filter.
+- tapOn: "Unused · 1"
+- extendedWaitUntil:
+    visible: "Binary.md"
+    timeout: 5000
+- assertNotVisible: "ferry sign.png"
+- tapOn: "All"
+
+# Rename in place.
+- tapOn: "Options for ferry sign.png"
+- tapOn: "Rename…"
+- tapOn:
+    id: "attachment-rename-field"
+- eraseText: 40
+- inputText: "Harbour sign.png"
+- tapOn: "Rename"
+- extendedWaitUntil:
+    visible: "Harbour sign.png"
+    timeout: 5000
+
+# "Used in" opens the note that shows it.
+- tapOn: "Welcome"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: "Harbour sign.png"
+    timeout: 5000
+
+# Delete, Undo; then delete for good (the file goes once the snackbar has gone).
+- scrollUntilVisible:
+    element: "Options for Binary.md"
+    direction: DOWN
+- tapOn: "Options for Binary.md"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Deleted “Binary.md”.*"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Binary.md"
+    timeout: 5000
+- tapOn: "Options for Binary.md"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible: "Deleted “Binary.md”.*"
+    timeout: 20000
+- back
+- tapOn:
+    id: "storage-attachments"
+- extendedWaitUntil:
+    visible: "4 attachments.*"
+    timeout: 10000
+- assertNotVisible: "Binary.md"
+- back
+
+# A note's own attachments, from its More menu.
+- tapOn: "Notes"
+- tapOn: "Garden vault"
+- tapOn: "Beds"
+- tapOn: "North bed.*"
+- extendedWaitUntil:
+    visible:
+      id: "view-switch"
+    timeout: 10000
+- tapOn: "More options"
+- tapOn: "Attachments"
+- extendedWaitUntil:
+    visible: "In “North bed”"
+    timeout: 5000
+- assertVisible: "2 attachments.*"
+- assertVisible: "garden map.jpg"
+- assertVisible: "receipt.pdf"
+- takeScreenshot: 15-note-attachments
