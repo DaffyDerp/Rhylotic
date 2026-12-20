@@ -61,8 +61,13 @@ fun LiveMarkdownEditor(
     onCommentTap: ((Long) -> Unit)? = null,
     /** "Comment" in the selection menu; null hides it (locked notes). */
     onCommentRequest: (() -> Unit)? = null,
-    /** Pictures for image lines, by target (att:id); null shows image lines as text. */
-    loadImage: ((target: String) -> android.graphics.Bitmap?)? = null,
+    /**
+     * The picture file for an image line, by target (att:id); null shows image lines as text.
+     * Pictures are decoded off the main thread for the page's width (see [Pictures]).
+     */
+    imageFile: ((target: String) -> java.io.File?)? = null,
+    /** Told whether the view's own history has anything to undo or redo, whenever that changes. */
+    onHistoryState: ((canUndo: Boolean, canRedo: Boolean) -> Unit)? = null,
     /** Page margins around the text, and room after its last line. */
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
     /**
@@ -90,6 +95,8 @@ fun LiveMarkdownEditor(
     val latestCommentTap = rememberUpdatedState(onCommentTap)
     val latestCommentRequest = rememberUpdatedState(onCommentRequest)
     val latestSave = rememberUpdatedState(saveHistory)
+    val latestHistoryState = rememberUpdatedState(onHistoryState)
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
     val latestHeader = rememberUpdatedState(header)
     val latestAccessory = rememberUpdatedState(accessory)
@@ -108,8 +115,11 @@ fun LiveMarkdownEditor(
                 holder[0] = v
                 v.theme = theme
                 v.hint = hint
-                // Before the first styling pass, so image lines are drawn as pictures from the start.
-                v.imageLoader = loadImage
+                // Before the first styling pass, so image lines are drawn as pictures from the start
+                // (and at the page's real width: the margins are set first).
+                v.imageFile = imageFile
+                v.preview = inspecting
+                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
                 v.title = title
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
@@ -124,7 +134,7 @@ fun LiveMarkdownEditor(
                 v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
                 v.onShortcut = { k, s -> latestShortcut.value?.invoke(k, s) == true }
                 v.onCommentTap = { id -> latestCommentTap.value?.invoke(id) }
-                v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
+                v.onHistoryState = { u, r -> latestHistoryState.value?.invoke(u, r) }
                 onView(v)
             }
             if (header == null) return@AndroidView v
@@ -251,6 +261,8 @@ fun rememberLiveTheme(): LiveTheme {
                 LiveTheme.Role.Mono -> RhyFonts.PlexMono
                 LiveTheme.Role.Heading -> if (family == RhyFonts.Literata) RhyFonts.LiterataTitle else family
                 LiveTheme.Role.Body -> family
+                // A quote's hanging mark, in the display cut Read draws it in.
+                LiveTheme.Role.Display -> RhyFonts.LiterataDisplay
             }
             (resolver.resolve(fam, FontWeight(weight), if (italic) FontStyle.Italic else FontStyle.Normal).value as? Typeface)
                 ?: Typeface.create(Typeface.SERIF, if (weight >= 600) (if (italic) Typeface.BOLD_ITALIC else Typeface.BOLD) else if (italic) Typeface.ITALIC else Typeface.NORMAL)

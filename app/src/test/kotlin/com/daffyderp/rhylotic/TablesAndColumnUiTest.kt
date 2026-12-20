@@ -1,5 +1,8 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -97,15 +100,23 @@ class TablesAndColumnUiTest {
     @Test fun aReadTableFitsThePageAtLargeText() {
         show(2f) { EditorContent(SampleData.editorFromTemplate, emptyList(), emptyList(), EditorActions()) }
         val pageRight = screen().right - px(20f)
-        val all = cells()
-        assertTrue("the template's tables are drawn", all.size >= 10)
-        assertFalse("these tables fit: no scrolling edge; " + all.map { (t, n) -> t + "=" + n.fetchSemanticsNode().let { "${it.positionInWindow.x}+${it.size.width}" } + " " + n.layout().layoutInput.text.text }, exists("table-more-edge"))
-        for ((tag, node) in all) {
-            val n = node.fetchSemanticsNode()
-            val right = n.positionInWindow.x + n.size.width
-            assertTrue("$tag ends at ${right}px, past the page's edge at ${pageRight}px", right <= pageRight + 1f)
-            assertWordsWhole(tag, node.layout())
+        // Read is a lazy list: walk down the page, checking the cells of each table as it comes into view.
+        val page = compose.onNodeWithTag("read-page")
+        val seen = HashSet<String>()
+        repeat(40) {
+            val all = cells()
+            assertFalse("these tables fit: no scrolling edge; " + all.map { (t, n) -> t + "=" + n.fetchSemanticsNode().let { "${it.positionInWindow.x}+${it.size.width}" } + " " + n.layout().layoutInput.text.text }, exists("table-more-edge"))
+            for ((tag, node) in all) {
+                val n = node.fetchSemanticsNode()
+                val right = n.positionInWindow.x + n.size.width
+                assertTrue("$tag ends at ${right}px, past the page's edge at ${pageRight}px", right <= pageRight + 1f)
+                assertWordsWhole(tag, node.layout())
+                seen += n.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] + "@" + node.layout().layoutInput.text.text
+            }
+            page.performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f) }
+            compose.waitForIdle()
         }
+        assertTrue("the template's tables are drawn (${seen.size} cells seen)", seen.size >= 10)
     }
 
     /** A table whose words can't all fit scrolls, and says so with the fading edge; still no word is cut. */

@@ -108,9 +108,14 @@ object Markdown {
      */
     fun frontMatterBlock(md: String): String {
         if (!md.startsWith("---\n")) return ""
-        val close = md.indexOf("\n---", 4)
+        // Front matter that never closes is not front matter: look for its close only so far, so a
+        // note that opens with a stray `---` costs nothing per keystroke however long it is.
+        val close = md.indexOf("\n---", 4).takeIf { it in 0..FRONT_MATTER_REACH } ?: -1
         return if (close < 0) "" else md.substring(0, close + 4)
     }
+
+    /** The furthest into a note front matter's closing `---` is looked for (about 200 lines of properties). */
+    const val FRONT_MATTER_REACH = 16_384
 
     /**
      * Sets or removes the cover in the front matter, creating or dropping the

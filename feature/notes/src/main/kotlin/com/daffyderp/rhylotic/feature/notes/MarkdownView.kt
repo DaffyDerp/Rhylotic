@@ -288,19 +288,18 @@ internal fun inline(
 internal fun sourceLines(md: String): List<String> = md.replace("\r\n", "\n").split("\n")
 
 @Composable
-internal fun MarkdownView(
+internal fun rememberMarkdownBlocks(
     md: String,
     onWikiLink: (String) -> Unit,
     /** Called with the source line of the tapped checkbox. */
     onToggleTask: (Int) -> Unit,
-    modifier: Modifier = Modifier,
     /** How many embeds deep this view is; embeds stop at [MAX_EMBED_DEPTH] so A→B→A can't loop. */
     embedDepth: Int = 0,
     /** Open the first paragraph with a drop cap, as a book chapter does. */
     dropCap: Boolean = false,
     /** The note's title, shown above: an opening heading that repeats it is not drawn again. */
     title: String? = null,
-) {
+): MarkdownBlocks {
     val blocks = remember(md, title) { withoutRepeatedTitle(parseBlocks(md), title) }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -332,12 +331,9 @@ internal fun MarkdownView(
     fun ann(t: String) = inline(t, pal.accent, pal.sunken, onWikiLink, open, markBg = pal.giltWash, footnotes = noteNumbers, blockLabels = blockLabels)
     // Outline: headings in the main note can fold their section (until the next heading of the same or higher level).
     var collapsed by androidx.compose.runtime.saveable.rememberSaveable(md) { androidx.compose.runtime.mutableStateOf(listOf<Int>()) }
-    var hideBelow: Int? = null
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((index, b) in blocks.withIndex()) {
-            if (b is MdBlock.Heading && hideBelow != null && b.level <= hideBelow!!) hideBelow = null
-            if (hideBelow != null) continue
-            when (b) {
+    val visible = remember(blocks, collapsed) { visibleBlocks(blocks, collapsed) }
+    val render: @Composable (Int) -> Unit = { index ->
+            when (val b = blocks[index]) {
                 is MdBlock.Heading -> {
                     val folded = index in collapsed
                     // An editorial scale: two Literata sizes, then small capitals, then italic.
@@ -367,51 +363,38 @@ internal fun MarkdownView(
                             )
                         }
                     }
-                    if (folded) hideBelow = b.level
                 }
                 is MdBlock.Paragraph -> if (index == capIndex) DropCapParagraph(ann(b.text), reading) else Text(ann(b.text), style = reading)
-                is MdBlock.ListItem -> {
-                    Row(Modifier.padding(start = (b.depth * 18).dp), verticalAlignment = if (b.checked != null) Alignment.CenterVertically else Alignment.Top) {
-                        if (b.checked != null) {
-                            // Default Checkbox keeps its 48dp touch target; it is not shrunk.
-                            // TalkBack says the task itself, not just "checkbox, checked".
-                            val spoken = remember(b.text) { spokenText(b.text) }
-                            RhyCheckbox(
-                                checked = b.checked,
-                                onCheckedChange = { onToggleTask(b.line) },
-                                modifier = Modifier.semantics { contentDescription = spoken },
-)
-                        } else {
-                            Text(
-                                if (b.marker.first().isDigit()) b.marker else "–",
-                                style = reading.copy(color = pal.accent, fontFeatureSettings = "onum"),
-                                modifier = Modifier.width(24.dp),
-                            )
-                        }
-                        Text(
-                            ann(b.text),
-                            style = reading.let { if (b.checked == true) it.copy(color = pal.inkSoft, textDecoration = TextDecoration.LineThrough) else it },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                // A run of list items is one list: its rows step at 1.3x the leading (as Write's do), not
+                // at the space between blocks. The run is drawn at its first item.
+                is MdBlock.ListItem -> if (blocks.getOrNull(index - 1) !is MdBlock.ListItem) {
+                    val run = blocks.drop(index).takeWhile { it is MdBlock.ListItem }.filterIsInstance<MdBlock.ListItem>()
+                    Column(Modifier.fillMaxWidth()) { for (item in run) ListRow(item, reading, ::ann, onToggleTask) }
                 }
                 is MdBlock.Callout -> CalloutCard(b, ::ann)
-                // A block quote set in italic, its opening mark hung in the margin like a book's.
-                is MdBlock.Quote -> Box(Modifier.fillMaxWidth().padding(start = QUOTE_INDENT, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                // A block quote set in italic, its opening mark hung in its indent like a book's (Write draws the same).
+                is MdBlock.Quote -> {
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val indent = with(density) { (reading.fontSize * com.daffyderp.rhylotic.feature.notes.editor.QUOTE_INDENT_EM).toDp() }
+                    Box(Modifier.fillMaxWidth().padding(start = indent, end = 8.dp, top = 4.dp, bottom = 4.dp).testTag("read-quote")) {
                     val epigraph = index < firstParagraph && embedDepth == 0
                     val (words, attribution) = if (epigraph) Epigraphs.split(b.text) else b.text to null
                     // An epigraph is set a little smaller than the text, as books set them.
                     val quoteStyle = reading.copy(fontStyle = FontStyle.Italic, color = pal.inkSoft).let { if (epigraph) it.copy(fontSize = it.fontSize * EPIGRAPH_SCALE, lineHeight = it.lineHeight * EPIGRAPH_SCALE) else it }
+                    val markSize = reading.fontSize * com.daffyderp.rhylotic.feature.notes.editor.QUOTE_MARK_EM
                     Column {
                     HangingQuoteText(
                         ann(words), quoteStyle,
-                        markStyle = rhyType.display.copy(fontSize = 58.sp, lineHeight = 58.sp),
+                        markStyle = rhyType.display.copy(fontSize = markSize, lineHeight = markSize),
                         markColor = pal.accent.copy(alpha = 0.55f),
-                        roomPx = with(androidx.compose.ui.platform.LocalDensity.current) { (QUOTE_INDENT + readingMargin()).toPx() },
+                        // The mark hangs within the indent, as Write's does (whose text can't draw in the page margin).
+                        roomPx = with(density) { indent.toPx() + 12.dp.toPx() },
+                        gapPx = with(density) { (reading.fontSize * com.daffyderp.rhylotic.feature.notes.editor.QUOTE_GAP_EM).toPx() },
                     )
                     // The attribution on its own line, ranged right, in small caps.
                     attribution?.let { a ->
                         Text(a, style = rhyType.meta.copy(color = pal.inkSoft), textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("epigraph-attribution"))
+                    }
                     }
                     }
                 }
@@ -438,12 +421,104 @@ internal fun MarkdownView(
                 is MdBlock.Embed -> EmbeddedNote(b, embedDepth, onWikiLink)
                 is MdBlock.Footnotes -> FootnotesBlock(b, ::ann)
             }
-        }
+    }
+    return MarkdownBlocks(visible, render)
+}
+
+/**
+ * A note's blocks ready to draw: which are shown (a folded section's are not, nor the rows of a list
+ * after its first, which draws the whole run) and how to draw one. [MarkdownView] stacks them in a
+ * column; the editor's Read view hands them to a lazy list, so a 100,000-word manuscript composes
+ * only the paragraphs on screen.
+ */
+internal class MarkdownBlocks(val visible: List<Int>, val render: @Composable (Int) -> Unit)
+
+/** The blocks drawn: those outside folded sections, and only the first row of each run of list items. */
+internal fun visibleBlocks(blocks: List<MdBlock>, collapsed: List<Int>): List<Int> {
+    val out = ArrayList<Int>(blocks.size)
+    var hideBelow: Int? = null
+    for ((index, b) in blocks.withIndex()) {
+        if (b is MdBlock.Heading && hideBelow != null && b.level <= hideBelow) hideBelow = null
+        if (hideBelow != null) continue
+        if (b is MdBlock.ListItem && blocks.getOrNull(index - 1) is MdBlock.ListItem) continue
+        out += index
+        if (b is MdBlock.Heading && index in collapsed) hideBelow = b.level
+    }
+    return out
+}
+
+/** A note set as a book page, all its blocks in one column (embeds, the research pane, previews). */
+@Composable
+internal fun MarkdownView(
+    md: String,
+    onWikiLink: (String) -> Unit,
+    onToggleTask: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    embedDepth: Int = 0,
+    dropCap: Boolean = false,
+    title: String? = null,
+) {
+    val blocks = rememberMarkdownBlocks(md, onWikiLink, onToggleTask, embedDepth, dropCap, title)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MARKDOWN_BLOCK_GAP)) {
+        for (i in blocks.visible) blocks.render(i)
     }
 }
 
-/** A block quote's indent: its opening mark hangs here, beside the first line. */
-private val QUOTE_INDENT = 22.dp
+/** The space between a note's blocks in Read. */
+internal val MARKDOWN_BLOCK_GAP = 12.dp
+
+/**
+ * One list row, as Write draws it: half of [com.daffyderp.rhylotic.feature.notes.editor.LIST_ROW_EXTRA]
+ * of the leading above and below, so rows step at 1.3x the leading; a task's box is Write's (the
+ * design system's checkbox at [com.daffyderp.rhylotic.feature.notes.editor.TASK_BOX_EM] of the body)
+ * at the margin, halfway up the first line's capitals, its words
+ * [com.daffyderp.rhylotic.feature.notes.editor.TASK_TEXT_EM] of the body in. The box's touch target
+ * is still 48 dp: Compose widens a small target's touch bounds without taking layout room.
+ */
+@Composable
+private fun ListRow(b: MdBlock.ListItem, readingStyle: TextStyle, ann: (String) -> AnnotatedString, onToggleTask: (Int) -> Unit) {
+    // Every line a full leading tall (not trimmed at the top and foot, as Compose trims by default), as Write's lines are.
+    val reading = readingStyle.copy(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None))
+    val pal = com.daffyderp.rhylotic.core.designsystem.Rhy.palette
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pad = with(density) { (reading.lineHeight * (com.daffyderp.rhylotic.feature.notes.editor.LIST_ROW_EXTRA / 2f)).toDp() }
+    var firstBaseline by remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    Row(Modifier.fillMaxWidth().padding(start = (b.depth * 18).dp, top = pad, bottom = pad).testTag("list-row-${b.line}"), verticalAlignment = Alignment.Top) {
+        if (b.checked != null) {
+            val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+            val fontPx = with(density) { reading.fontSize.toPx() }
+            val capPx = remember(reading, resolver, fontPx) { capHeightRatio(resolveTypeface(resolver, reading.fontFamily, reading.fontWeight, reading.fontStyle)) * fontPx }
+            val boxPx = fontPx * com.daffyderp.rhylotic.feature.notes.editor.TASK_BOX_EM
+            // TalkBack says the task itself, not just "checkbox, checked".
+            val spoken = remember(b.text) { spokenText(b.text) }
+            Box(Modifier.width(with(density) { (fontPx * com.daffyderp.rhylotic.feature.notes.editor.TASK_TEXT_EM).toDp() })) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
+                    RhyCheckbox(
+                        checked = b.checked,
+                        onCheckedChange = { onToggleTask(b.line) },
+                        boxSize = with(density) { boxPx.toDp() },
+                        modifier = Modifier
+                            .offset { androidx.compose.ui.unit.IntOffset(0, kotlin.math.round((firstBaseline ?: (fontPx * 1.2f)) - capPx / 2f - boxPx / 2f).toInt()) }
+                            .semantics { contentDescription = spoken }
+                            .testTag("task-box-${b.line}"),
+                    )
+                }
+            }
+        } else {
+            Text(
+                if (b.marker.first().isDigit()) b.marker else "–",
+                style = reading.copy(color = pal.accent, fontFeatureSettings = "onum"),
+                modifier = Modifier.width(24.dp),
+            )
+        }
+        Text(
+            ann(b.text),
+            style = reading.let { if (b.checked == true) it.copy(color = pal.inkSoft, textDecoration = TextDecoration.LineThrough) else it },
+            onTextLayout = { firstBaseline = it.firstBaseline },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
 
 /** Space between a block quote's mark and its first line's text, in dp. */
 internal const val QUOTE_MARK_GAP_DP = 5f
@@ -465,11 +540,10 @@ internal fun quoteMarkOrigin(markLayout: TextLayoutResult, markInk: android.grap
  * ([roomPx] is the distance from the text to that edge). TalkBack reads the text only.
  */
 @Composable
-internal fun HangingQuoteText(text: AnnotatedString, style: TextStyle, markStyle: TextStyle, markColor: Color, roomPx: Float) {
+internal fun HangingQuoteText(text: AnnotatedString, style: TextStyle, markStyle: TextStyle, markColor: Color, roomPx: Float, gapPx: Float = QUOTE_MARK_GAP_DP * androidx.compose.ui.platform.LocalDensity.current.density) {
     val measurer = rememberTextMeasurer()
     val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val gapPx = QUOTE_MARK_GAP_DP * density.density
     val markFace = remember(markStyle, resolver) { resolveTypeface(resolver, markStyle.fontFamily, markStyle.fontWeight, markStyle.fontStyle) }
     val bodyCapHeight = remember(style, resolver, density) {
         capHeightRatio(resolveTypeface(resolver, style.fontFamily, style.fontWeight, style.fontStyle)) * with(density) { style.fontSize.toPx() }
@@ -521,12 +595,6 @@ interface AttachmentResolver {
 
 val LocalAttachments = androidx.compose.runtime.staticCompositionLocalOf<AttachmentResolver?> { null }
 
-/**
- * Largest edge an attachment image is decoded at: sharp on any phone screen
- * while keeping one decoded picture well under 10 MB of memory.
- */
-private const val IMAGE_MAX_PX = 1600
-
 private sealed interface ImageLoad {
     data object Loading : ImageLoad
     data class Loaded(val bitmap: androidx.compose.ui.graphics.ImageBitmap) : ImageLoad
@@ -534,13 +602,16 @@ private sealed interface ImageLoad {
 }
 
 @Composable
-private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
+private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val colors = MaterialTheme.colorScheme
     val id = block.target.removePrefix("att:").takeIf { block.target.startsWith("att:") }
-    fun load(): ImageLoad = id?.let { attachments?.file(it) }?.let(::decodeSampled)?.let { ImageLoad.Loaded(it) } ?: ImageLoad.Missing
+    // Decoded for the page's width (as in Write, sharing its cache), never larger.
+    val page = constraints.maxWidth.takeIf { it != androidx.compose.ui.unit.Constraints.Infinity && it > 0 } ?: androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels
+    fun cached(): ImageLoad? = id?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.cached(block.target, page) }?.let { ImageLoad.Loaded(it.asImageBitmap()) }
+    fun load(): ImageLoad = id?.let { attachments?.file(it) }?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.load(block.target, it, page) }?.let { ImageLoad.Loaded(it.asImageBitmap()) } ?: ImageLoad.Missing
     // Previews and screenshots decode at once so they show the real picture; the app decodes off the main thread.
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
-    val state = androidx.compose.runtime.produceState(initialValue = if (inspection) load() else ImageLoad.Loading, id) {
+    val state = androidx.compose.runtime.produceState(initialValue = cached() ?: if (inspection) load() else ImageLoad.Loading, id, page) {
         if (value == ImageLoad.Loading) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
     }.value
     val (caption, width) = com.daffyderp.rhylotic.core.model.ImageMarkup.splitAlt(block.alt)
@@ -572,15 +643,9 @@ private fun NoteImage(block: MdBlock.Image, attachments: AttachmentResolver?) {
     }
 }
 
-internal fun decodeSampled(file: java.io.File, maxPx: Int = IMAGE_MAX_PX): androidx.compose.ui.graphics.ImageBitmap? {
-    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    android.graphics.BitmapFactory.decodeFile(file.path, bounds)
-    if (bounds.outWidth <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
-    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-    return android.graphics.BitmapFactory.decodeFile(file.path, opts)?.asImageBitmap()
-}
+/** [file] decoded no wider than [widthPx] (see [com.daffyderp.rhylotic.feature.notes.editor.Pictures.decode]); call off the main thread. */
+internal fun decodeSampled(file: java.io.File, widthPx: Int): androidx.compose.ui.graphics.ImageBitmap? =
+    com.daffyderp.rhylotic.feature.notes.editor.Pictures.decode(file, widthPx)?.asImageBitmap()
 
 
 /** Finds notes by title for embeds; provided by the editor. */
@@ -668,8 +733,10 @@ internal fun CoverImage(target: String, modifier: Modifier = Modifier) {
     val attachments = LocalAttachments.current
     val id = target.removePrefix("att:")
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
-    fun load() = attachments?.file(id)?.let(::decodeSampled)
-    val bitmap = androidx.compose.runtime.produceState(if (inspection) load() else null, id) {
+    // As wide as the screen at most (the cover spans the page), from the cache Write and Read share.
+    val page = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels
+    fun load() = attachments?.file(id)?.let { com.daffyderp.rhylotic.feature.notes.editor.Pictures.load(target, it, page) }?.asImageBitmap()
+    val bitmap = androidx.compose.runtime.produceState(com.daffyderp.rhylotic.feature.notes.editor.Pictures.cached(target, page)?.asImageBitmap() ?: if (inspection) load() else null, id, page) {
         if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }
     }.value ?: return
     androidx.compose.foundation.Image(
