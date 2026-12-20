@@ -418,5 +418,24 @@ internal class HangingMarkSpan(val color: Int) : ReplacementSpan(), LiveMark {
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) = Unit
 }
 
-/** Revealed inline syntax on the cursor's element: the `**`, `[[`, `` ` `` shown faint for editing. */
-internal class GhostSpan(color: Int) : ForegroundColorSpan(color), LiveMark
+/**
+ * Revealed inline syntax on the cursor's element (the `**`, `[[`, `` ` `` of the element being
+ * edited). Like [HiddenSpan] it takes no room, over exactly the same characters, so revealing an
+ * element never re-wraps its paragraph or moves a line below: Write's layout with the marks shown
+ * is the folded layout, which is Read's. The editor draws the marks itself ([LiveEditText.onDraw]),
+ * small, in the bold cut and [color], raised over the words' edges in the leading above the line.
+ * [opening] says the mark comes before its element's words (`**` before, `](url)` after).
+ * [size], [face] and [shift] are the text's where the mark sits, recorded as the line is measured.
+ */
+internal class GhostSpan(val color: Int, val opening: Boolean = true) : ReplacementSpan(), LiveMark {
+    var size = 0f; var face: Typeface? = null; var shift = 0
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        size = paint.textSize; face = paint.typeface; shift = (paint as? TextPaint)?.baselineShift ?: 0
+        return 0
+    }
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) = Unit
+}
+
+/** A block marker shown on the cursor line (a quote's `> `, a list's `- `): faint, in its own room. */
+internal class MarkerSpan(color: Int) : ForegroundColorSpan(color), LiveMark

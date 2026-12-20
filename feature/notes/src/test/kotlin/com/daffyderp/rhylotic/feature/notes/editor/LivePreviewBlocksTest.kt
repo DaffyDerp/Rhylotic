@@ -249,7 +249,8 @@ class LivePreviewBlocksTest {
         v.setMarkdown(text, selStart = text.length)
         v.setSelection(text.indexOf("crossing") + 2)
         // The `> ` shows anywhere on the line; the bold's ** only when the cursor is at it.
-        assertEquals(setOf(0 until 2), ranges(GhostSpan::class.java))
+        assertEquals(setOf(0 until 2), ranges(MarkerSpan::class.java))
+        assertEquals(emptySet<IntRange>(), ranges(GhostSpan::class.java))
         assertEquals(setOf(r(text.indexOf("**night"), 2), r(text.indexOf("** cross"), 2)), ranges(HiddenSpan::class.java))
     }
 

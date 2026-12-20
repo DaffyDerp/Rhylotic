@@ -59,7 +59,10 @@ internal object LiveStyler {
     private var spacingValue = 1f
 
     /** One inline element (bold, a link, code…): its whole extent [start, end) with its marks, and the marks themselves. */
-    class Element(val start: Int, val end: Int, val syntax: List<IntRange>)
+    class Element(val start: Int, val end: Int, val syntax: List<IntRange>) {
+        /** True if mark [r] comes before the element's words (`**`, `[[`, `[^`), false if after (`**`, `](url)`, `]`). */
+        fun opens(r: IntRange): Boolean = r.first + r.last + 1 < start + end
+    }
 
     private val inlineKinds = setOf(Kind.Bold, Kind.Italic, Kind.Strike, Kind.Highlight, Kind.Code, Kind.WikiLink, Kind.Link, Kind.FootnoteRef)
 
@@ -92,9 +95,10 @@ internal object LiveStyler {
 
     /**
      * Styles the line at [o] (document offset) of length [len] using [line]. On the cursor line
-     * ([editing]) the block marker (`# `, `> `, a list's `- `) stays visible but faint, and so does
-     * the inline syntax of the elements the selection [sel] (line-relative) touches; every other
-     * element keeps its marks folded, so moving into a paragraph never re-wraps it. With no [sel]
+     * ([editing]) the block marker (`# `, `> `, a list's `- `) stays visible but faint, and the
+     * inline syntax of the elements the selection [sel] (line-relative) touches is revealed: still
+     * taking no room ([GhostSpan], drawn raised by the editor), so revealing never re-wraps the
+     * paragraph; every other element keeps its marks folded. With no [sel]
      * the whole cursor line's syntax shows. Off the cursor line all syntax is hidden. [prevBlock]/[nextBlock]
      * say what the neighbouring lines are, so blocks (fences, callouts, quotes) round their ends.
      * [echo] marks the note's opening heading when it repeats the title: off the cursor line it is
@@ -221,20 +225,20 @@ internal object LiveStyler {
         val owned = HashSet<IntRange>()
         for (el in elements(line)) {
             val shown = editing && (sel == null || touches(el, sel))
-            for (r in el.syntax) { owned += r; mark(s, o, len, r, shown, t) }
+            for (r in el.syntax) { owned += r; mark(s, o, len, r, if (shown) GhostSpan(t.inkSoft, el.opens(r)) else HiddenSpan()) }
         }
         val heading = line.spans.firstOrNull { it.kind == Kind.Heading }
         for (r in line.syntax) if (r !in owned) {
             // A heading's `#`s hang in the margin on the cursor line, so its words don't move.
             if (editing && heading != null && r.first == 0 && r.last < heading.start) s.setSpan(HangingMarkSpan(t.inkFaint), o, o + minOf(r.last + 1, len), FLAGS) // faint-ok: Markdown syntax ghost
-            else mark(s, o, len, r, editing, t)
+            else mark(s, o, len, r, if (editing) MarkerSpan(t.inkFaint) else HiddenSpan()) // faint-ok: Markdown syntax ghost
         }
     }
 
-    private fun mark(s: Spannable, o: Int, len: Int, r: IntRange, shown: Boolean, t: LiveTheme) {
+    private fun mark(s: Spannable, o: Int, len: Int, r: IntRange, span: Any) {
         val a = r.first.coerceIn(0, len); val b = (r.last + 1).coerceIn(0, len)
         if (b <= a) return
-        s.setSpan(if (shown) GhostSpan(t.inkFaint) else HiddenSpan(), o + a, o + b, FLAGS) // faint-ok: Markdown syntax ghost
+        s.setSpan(span, o + a, o + b, FLAGS)
     }
 
     /**
@@ -252,7 +256,7 @@ internal object LiveStyler {
                 val hidden = s.getSpans(a, b, HiddenSpan::class.java).firstOrNull { s.getSpanStart(it) == a && s.getSpanEnd(it) == b }
                 val ghost = s.getSpans(a, b, GhostSpan::class.java).firstOrNull { s.getSpanStart(it) == a && s.getSpanEnd(it) == b }
                 if (hidden == null && ghost == null) continue // not styled (outside the window) or not this element's
-                if (want && hidden != null) { s.removeSpan(hidden); s.setSpan(GhostSpan(t.inkFaint), a, b, FLAGS); changed = true } // faint-ok: Markdown syntax ghost
+                if (want && hidden != null) { s.removeSpan(hidden); s.setSpan(GhostSpan(t.inkSoft, el.opens(r)), a, b, FLAGS); changed = true }
                 else if (!want && ghost != null) { s.removeSpan(ghost); s.setSpan(HiddenSpan(), a, b, FLAGS); changed = true }
             }
         }

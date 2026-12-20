@@ -1044,6 +1044,125 @@ class LiveEditText(context: Context) : EditText(context) {
     /** For tests: the heading marks hung in the margin on the cursor line, as (text, right edge x). */
     internal val hangingMarksForTest: List<String> get() = editableText?.let { e -> e.getSpans(0, e.length, HangingMarkSpan::class.java).map { e.subSequence(e.getSpanStart(it), e.getSpanEnd(it)).toString() } } ?: emptyList()
 
+    /**
+     * One run of revealed marks (see [GhostSpan]: marks touching end to end on one visual line, such
+     * as `**` or `**==` between two elements) as the editor draws it. The marks take no room, so all
+     * the run's offsets sit at one x, [x]; the run is split there into the text drawn left of it,
+     * [left] (ending at [leftX]), and right of it, [right] (from [rightX]), on [baseline].
+     *
+     * Where it splits follows the caret: with the caret (or a selection's end) in the run, the marks
+     * before it are drawn left of it and the rest right of it, so whether the caret is before a
+     * mark, between its characters or after it can be seen, though the layout gives all of them one
+     * x. Otherwise each mark sits over its own element's edge: an opening mark over the start of
+     * the words, a closing mark over their end.
+     */
+    internal class GhostRun(val start: Int, val end: Int, val x: Float, val left: String, val leftX: Float, val right: String, val rightX: Float, val baseline: Float, val textSize: Float) {
+        internal var line = 0; internal var editing = false; internal var from = 0f; internal var to = 0f
+        internal var color = 0; internal var face: android.graphics.Typeface? = null
+    }
+
+    private val ghostPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val ghostMeasure = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val ghostInk = android.graphics.Rect()
+    private val boldFaces = HashMap<android.graphics.Typeface?, android.graphics.Typeface>()
+    /** Marks are drawn in the bold cut of their words' face: small as they are, a regular `*` or `` ` `` is a speck. */
+    private fun boldOf(face: android.graphics.Typeface?) = boldFaces.getOrPut(face) { android.graphics.Typeface.create(face ?: android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
+
+    /** The cursor lines' revealed marks, laid out for drawing (in the view's content coordinates, as [onDraw] draws). */
+    private fun ghostRuns(l: android.text.Layout, draw: android.graphics.Canvas? = null): List<GhostRun> {
+        val s = editableText ?: return emptyList()
+        val out = ArrayList<GhostRun>()
+        val d = resources.displayMetrics.density
+        // Marks may reach into the page margins, never past the view's edges.
+        val minX = scrollX + 2f * d; val maxX = if (width <= 0) Float.MAX_VALUE else scrollX + width - 2f * d
+        for (k in cursorLines) {
+            if (k !in 0 until parsed.lineCount) continue
+            val o = parsed.lineStart(k); val e = (o + parsed.lineText(k).length).coerceAtMost(s.length)
+            if (o > e) continue
+            val spans = s.getSpans(o, e, GhostSpan::class.java).filter { s.getSpanEnd(it) > s.getSpanStart(it) }.sortedBy { s.getSpanStart(it) }
+            var i = 0
+            while (i < spans.size) {
+                val a = s.getSpanStart(spans[i])
+                val line = l.getLineForOffset(a)
+                var j = i + 1
+                while (j < spans.size && s.getSpanStart(spans[j]) == s.getSpanEnd(spans[j - 1]) && l.getLineForOffset(s.getSpanStart(spans[j])) == line) j++
+                val run = spans.subList(i, j)
+                val b = s.getSpanEnd(run.last())
+                i = j
+                // Where the run splits: at the caret (or a selection's end) if it is in the run, else
+                // after its closing marks, so each mark sits over its own element's edge.
+                val selS = selectionStart; val selE = selectionEnd
+                val editing = selE in a..b || selS in a..b
+                val q = when {
+                    selE in a..b -> selE
+                    selS in a..b -> selS
+                    else -> run.filter { !it.opening }.maxOfOrNull { s.getSpanEnd(it) } ?: a
+                }
+                // Away from the caret a long mark (a link's `](url)`, an alias's `[[Page|`) is drawn
+                // short, `](…)`; with the caret in it, whole, so the place being edited can be seen.
+                fun shown(from: Int, to: Int): String = buildString {
+                    for (sp in run) {
+                        val x0 = maxOf(from, s.getSpanStart(sp)); val x1 = minOf(to, s.getSpanEnd(sp))
+                        if (x1 <= x0) continue
+                        val t = s.subSequence(x0, x1).toString()
+                        append(if (!editing && t.length > GHOST_LONG) t.take(2) + "\u2026" + t.last() else t)
+                    }
+                }
+                var left = shown(a, q); var right = shown(q, b)
+                val first = run.first()
+                val size = if (first.size > 0f) first.size else textSize
+                ghostMeasure.textSize = size; ghostMeasure.typeface = first.face
+                ghostMeasure.getTextBounds("H", 0, 1, ghostInk)
+                val y = l.getLineBaseline(line) + totalPaddingTop + first.shift
+                val cap = -ghostInk.top
+                ghostPaint.textSize = size * GHOST_EM; ghostPaint.typeface = boldOf(first.face); ghostPaint.color = first.color
+                val whole = left + right
+                ghostPaint.getTextBounds(whole, 0, whole.length, ghostInk)
+                // The marks' ink centred in the leading between this line's capitals and the line above.
+                var baseline = y - cap - size * GHOST_RAISE_EM - (ghostInk.top + ghostInk.bottom) / 2f
+                if (baseline + ghostInk.top < 0f) baseline = -ghostInk.top.toFloat()
+                val x = l.getPrimaryHorizontal(a) + totalPaddingLeft
+                val gap = maxOf(1.5f * d, size * 0.05f)
+                // Where a mark would still run off the page it is cut short there, never moved over the caret.
+                left = fitGhost(left, x - gap - minX, keepEnd = true)
+                right = fitGhost(right, maxX - x - gap, keepEnd = false)
+                val leftX = x - gap
+                val rightX = x + gap
+                out += GhostRun(a, b, x, left, leftX, right, rightX, baseline, ghostPaint.textSize).also {
+                    it.line = line; it.editing = editing; it.color = first.color; it.face = ghostPaint.typeface
+                    it.from = if (left.isEmpty()) rightX else leftX - ghostPaint.measureText(left)
+                    it.to = if (right.isEmpty()) leftX else rightX + ghostPaint.measureText(right)
+                }
+            }
+        }
+        // The run the caret is in is drawn whole; any other on its line that it would run into (a
+        // link's `[` while its `(url)` is being edited) waits until the caret leaves.
+        val kept = out.filter { r -> r.editing || out.none { e -> e !== r && e.editing && e.line == r.line && e.from < r.to && r.from < e.to } }
+        if (draw != null) for (r in kept) {
+            ghostPaint.textSize = r.textSize; ghostPaint.typeface = r.face; ghostPaint.color = r.color
+            if (r.left.isNotEmpty()) draw.drawText(r.left, r.leftX - ghostPaint.measureText(r.left), r.baseline, ghostPaint)
+            if (r.right.isNotEmpty()) draw.drawText(r.right, r.rightX, r.baseline, ghostPaint)
+        }
+        return kept
+    }
+
+    /** [t] in [ghostPaint], cut to [room] px with an ellipsis at its far end (keeping its end if [keepEnd]). */
+    private fun fitGhost(t: String, room: Float, keepEnd: Boolean): String {
+        if (t.isEmpty() || ghostPaint.measureText(t) <= room) return t
+        val avail = room - ghostPaint.measureText("\u2026")
+        if (avail <= 0f) return ""
+        val n = ghostPaint.breakText(t, !keepEnd, avail, null)
+        return if (keepEnd) "\u2026" + t.takeLast(n) else t.take(n) + "\u2026"
+    }
+
+    /** The cursor's revealed marks, small and raised over the words' edges (see [GhostSpan], [GhostRun]). */
+    private fun drawGhostMarks(canvas: android.graphics.Canvas, l: android.text.Layout) { ghostRuns(l, canvas) }
+
+    /** For tests: the revealed marks as drawn now. */
+    internal val ghostMarksForTest: List<GhostRun> get() = layout?.let { ghostRuns(it) } ?: emptyList()
+
+    override fun getDefaultMovementMethod(): android.text.method.MovementMethod = MarkStepping
+
     /** Lets tests and previews show the cursor line's syntax without window focus. */
     var isFocusedForStyling = false
         set(value) { if (field != value) { field = value; if (theme != null && editableText != null) refreshCursorLines(force = false) } }
@@ -1243,6 +1362,7 @@ class LiveEditText(context: Context) : EditText(context) {
         val l = layout ?: return
         val t = theme ?: return
         drawHangingMarks(canvas, l)
+        drawGhostMarks(canvas, l)
         if (comments.isEmpty()) return
         // A short gilt rule in the margin beside each commented line, like a pencil mark.
         markPaint.color = t.commentMark
@@ -1507,6 +1627,26 @@ class LiveEditText(context: Context) : EditText(context) {
 
     // ----- keyboard -----
 
+    /**
+     * Backspace and forward delete take a revealed mark's characters one at a time, as the arrow
+     * keys step through them ([MarkStepping]): the platform deletes a zero-width span whole, which
+     * would take a link's whole `](url)` with one key.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if ((keyCode == KeyEvent.KEYCODE_DEL || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) && event.hasNoModifiers()) {
+            val s = editableText
+            val at = selectionStart
+            if (s != null && at >= 0 && at == selectionEnd) {
+                val c = if (keyCode == KeyEvent.KEYCODE_DEL) at - 1 else at // the character deleted
+                if (c in 0 until s.length && s.getSpans(c, c + 1, GhostSpan::class.java).any { s.getSpanStart(it) <= c && s.getSpanEnd(it) > c }) {
+                    s.delete(c, c + 1)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         val shift = event.isShiftPressed
         when (keyCode) {
@@ -1568,8 +1708,36 @@ class LiveEditText(context: Context) : EditText(context) {
     override fun onAttachedToWindow() { traced("live.onAttached") { super.onAttachedToWindow() }; attached += this }
     override fun onDetachedFromWindow() { attached -= this; super.onDetachedFromWindow() }
 
+    /**
+     * The platform's arrow keys, but through revealed marks one character at a time: they take no
+     * room, and the platform jumps over a zero-width span in one step, which would leave no way to
+     * put the caret between `**` and a word, or inside a link's `(url)`, from the keyboard.
+     */
+    private object MarkStepping : android.text.method.ArrowKeyMovementMethod() {
+        override fun left(widget: android.widget.TextView, buffer: Spannable): Boolean = step(buffer, -1) || super.left(widget, buffer)
+        override fun right(widget: android.widget.TextView, buffer: Spannable): Boolean = step(buffer, 1) || super.right(widget, buffer)
+        private fun step(buffer: Spannable, dir: Int): Boolean {
+            val selecting = android.text.method.MetaKeyKeyListener.getMetaState(buffer, KeyEvent.META_SHIFT_ON) == 1 ||
+                android.text.method.MetaKeyKeyListener.getMetaState(buffer, META_SELECTING) != 0
+            val st = android.text.Selection.getSelectionStart(buffer); val en = android.text.Selection.getSelectionEnd(buffer)
+            if (en < 0 || (!selecting && st != en)) return false
+            val c = if (dir > 0) en else en - 1 // the character crossed
+            if (c < 0 || c >= buffer.length) return false
+            if (buffer.getSpans(c, c + 1, GhostSpan::class.java).none { buffer.getSpanStart(it) <= c && buffer.getSpanEnd(it) > c }) return false
+            if (selecting) android.text.Selection.extendSelection(buffer, en + dir) else android.text.Selection.setSelection(buffer, en + dir)
+            return true
+        }
+    }
+
     companion object {
         private const val COMMENT_ITEM = 0x52_43
+        /** The platform's (hidden) meta state for a selection being extended with the arrow keys. */
+        private const val META_SELECTING = 0x800
+        /** Revealed marks are drawn at this fraction of their words' size, their ink centred this far (in that size) above the capitals. */
+        const val GHOST_EM = 0.72f
+        const val GHOST_RAISE_EM = 0.32f
+        /** Marks longer than this are drawn short (`](…)`) while the caret is elsewhere in their element. */
+        const val GHOST_LONG = 4
         /** Lines styled beyond the viewport on each side; a long note carries spans only here. */
         private const val WINDOW_MARGIN = 160
         /** The window grows when the cursor comes within this many characters of its edge. */
