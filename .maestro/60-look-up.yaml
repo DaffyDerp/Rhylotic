@@ -16,8 +16,11 @@ tags: [journey, writing-tools]
     id: "editor"
 - inputText: "Happy"
 - hideKeyboard
+# On the word itself: a press on the empty page below selects nothing.
 - longPressOn:
     id: "editor"
+    point: "8%,3%"
+    point: "8%,3%"
 - runFlow:
     when:
       notVisible: "Look up"
@@ -49,6 +52,7 @@ tags: [journey, writing-tools]
 - hideKeyboard
 - longPressOn:
     id: "editor"
+    point: "8%,3%"
 - runFlow:
     when:
       notVisible: "Look up"
