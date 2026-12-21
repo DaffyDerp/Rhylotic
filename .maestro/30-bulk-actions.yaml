@@ -70,7 +70,11 @@ tags: [journey]
 # Move into Archive, Undo, then for good.
 - longPressOn: "Quay ledger.*"
 - tapOn: "Move"
-- tapOn: "Archive"
+# In the folder picker (a sheet over the list, whose folder chips have the same names).
+- tapOn:
+    text: "Archive"
+    childOf:
+      id: "folder-picker"
 - extendedWaitUntil:
     visible: "Moved 1 note to “Archive”"
     timeout: 5000
@@ -104,7 +108,7 @@ tags: [journey]
 # Lock: the first time it asks for a new lock password (twice); then Undo takes the lock off.
 - longPressOn: "Harbour letters \\(copy\\).*"
 - tapOn: "More for the selected notes"
-- tapOn: "Lock…"
+- tapOn: "Lock note…"
 - extendedWaitUntil:
     visible: "Choose a lock password"
     timeout: 5000

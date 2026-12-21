@@ -36,9 +36,9 @@ import com.daffyderp.rhylotic.core.model.Folder
 /**
  * The top of the list while notes are chosen: a close mark and "2 selected" in Literata, then
  * Select all and the rarer actions under More: Pin and Add to favourites side by side, each
- * saying what it does; Duplicate, Export as Markdown, Archive, Lock…. Each reads the chosen
+ * saying what it does; Duplicate, Export as Markdown, Archive, Lock note… (Lock notes… for several). Each reads the chosen
  * notes: Unpin when all are pinned, Remove from favourites when all are starred, Unarchive when
- * all are archived, and no Lock… when all are locked. It is a plain row rather than a
+ * all are archived, and no Lock note… when all are locked. It is a plain row rather than a
  * fixed-height bar, so at the largest text the words wrap and the row grows instead of
  * shrinking to a bare number.
  */
@@ -101,7 +101,7 @@ internal fun SelectionTopBar(
                     leading = { Icon(RhyIcons.Archive, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
                 else if (onArchive != null) RhyMenuItem("Archive", onClick = { more = false; onArchive() },
                     leading = { Icon(RhyIcons.Archive, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-                if (onLock != null) RhyMenuItem("Lock…", onClick = { more = false; onLock() },
+                if (onLock != null) RhyMenuItem(if (count == 1) "Lock note…" else "Lock notes…", onClick = { more = false; onLock() },
                     leading = { Icon(RhyIcons.Lock, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
             }
         }

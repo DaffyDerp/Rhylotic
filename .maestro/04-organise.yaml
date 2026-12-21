@@ -56,7 +56,11 @@ tags: [journey]
 # A long press chooses the note; Move is in the selection's dock.
 - longPressOn: "Beta ideas.*"
 - tapOn: "Move"
-- tapOn: "Projects / Drafts"
+# In the folder picker (a sheet over the list, whose folder chips have the same names).
+- tapOn:
+    text: "Projects / Drafts"
+    childOf:
+      id: "folder-picker"
 - extendedWaitUntil:
     notVisible: "Beta ideas.*"
     timeout: 5000
@@ -67,7 +71,11 @@ tags: [journey]
     timeout: 5000
 - longPressOn: "Beta ideas.*"
 - tapOn: "Move"
-- tapOn: "Projects"
+# In the folder picker (a sheet over the list, whose folder chips have the same names).
+- tapOn:
+    text: "Projects"
+    childOf:
+      id: "folder-picker"
 - extendedWaitUntil:
     visible: "No notes in this folder yet."
     timeout: 5000

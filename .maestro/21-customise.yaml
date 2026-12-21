@@ -60,7 +60,7 @@ tags: [journey]
 # The dock now reads Notes, Web | New note | Tasks, Settings.
 - takeScreenshot: 21-dock-in-use
 
-# Swipe right: nothing happens. Swipe left: the folder menu, then into Garden.
+# Swipe right: nothing happens. Swipe left: the folder picker, then into Garden.
 - swipe:
     from: "Seed list.*"
     direction: RIGHT
@@ -74,7 +74,8 @@ tags: [journey]
     timeout: 5000
 - tapOn:
     text: "Garden"
-    index: 1
+    childOf:
+      id: "folder-picker"
 - assertNotVisible: "Moved “Seed list” to trash"
 - tapOn: "Garden"
 - extendedWaitUntil:

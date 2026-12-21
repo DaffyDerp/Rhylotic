@@ -99,7 +99,7 @@ Status counts are at the end.
 | Selection dock: Trash, and Undo | Trashes every chosen note; Undo brings them back | Works | app: `BulkActionsThroughAppTest.selectAllDuplicateAndTrash` |
 | Selection bar: More → Duplicate | Copies every chosen note | Works | app: same; flow 30 |
 | Selection bar: More → Export as Markdown… | A zip of `.md` files in their folders, pictures in `attachments/` with links pointing there, through the share sheet; locked notes left out (said on the slip) | Works | app: `BulkActionsThroughAppTest.exportAsMarkdownZip`; flow 30 |
-| Selection bar: More → Lock…, and Undo | Locks every chosen note (asks for the lock password only when needed, or to choose one); Undo takes the locks off (their versions and comments, removed by locking, don't come back). Not offered when every chosen note is locked already (`LibraryThroughAppTest.lockedNotesAreNotOfferedLock`) | Works | app: `BulkActionsThroughAppTest.lockSeveralWithUndo`; flow 30 |
+| Selection bar: More → Lock note… (Lock notes… for several), and Undo | Locks every chosen note (asks for the lock password only when needed, or to choose one); Undo takes the locks off (their versions and comments, removed by locking, don't come back). Not offered when every chosen note is locked already (`LibraryThroughAppTest.lockedNotesAreNotOfferedLock`) | Works | app: `BulkActionsThroughAppTest.lockSeveralWithUndo`; flow 30 |
 | Backup reminder: its action, Dismiss | Goes to Settings; hides the reminder | Works | screen: `DockLooksTest.theBackupNudgeKeepsItsWordsTogether`; unit: `BackupNudgeRuleTest`; action read only |
 | Blank page: N notes in the trash | Opens the trash | Works | read only |
 | Couldn't load notes → Try again | Retries the list | Works | read only |
@@ -411,7 +411,7 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
 | Missing | 2 features from the brief, listed under "Missing" above (no control yet: nothing dead in the app) |
-| On a device | 0 verified (no flow has run yet); 71 of the 231 Works rows name a flow written for the check |
+| On a device | 0 verified (no flow has run yet); 73 of the 237 Works rows name a flow written for the check |
 
 How the 198 are evidenced: 140 driven through the real app (**app:**, often only in part, as the
 row says), 46 at the screen or unit level only, 12 read only.

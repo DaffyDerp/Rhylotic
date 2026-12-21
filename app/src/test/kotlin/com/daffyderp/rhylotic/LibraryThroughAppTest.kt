@@ -36,7 +36,7 @@ import java.time.LocalDate
  * (More → Places… and the quick switcher), what the top says when every note is in a folder, an
  * unfiled pinned note shown once, the notes on the first screen under the home, the home's task
  * tick (with Undo), a home card's hold matching the list's actions, and the selection bars reading
- * the chosen notes (Remove from favourites, Unarchive, no Lock…, a filterable Move, chips at rest).
+ * the chosen notes (Remove from favourites, Unarchive, no Lock note…, a filterable Move, chips at rest).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -255,6 +255,7 @@ class LibraryThroughAppTest {
         click(hasContentDescription("More for the selected notes"))
         app.settle("its More") { popupShows("Remove from favourites") }
         assertFalse(popupShows("Add to favourites"))
+        assertTrue("an unlocked note offers Lock note…", popupShows("Lock note…"))
         assertTrue("Pin offered beside Favourite, each saying what it does", popupShows("Pin") && popupShows("Keeps it at the top of its folder and on the home") && popupShows("Gathers it in Favourites, across folders"))
         menuRow("Remove from favourites")
         app.settle("unstarred") { !note(star).favorite }
@@ -280,7 +281,7 @@ class LibraryThroughAppTest {
         app.settle("unarchived") { !note(old).archived }
     }
 
-    /** Finding 9: when every chosen note is locked, there is no Lock…. */
+    /** Finding 9: when every chosen note is locked, there is no Lock note…. */
     @Test fun lockedNotesAreNotOfferedLock() {
         foldHome(compose.activity)
         val shut = runBlocking {
@@ -294,7 +295,7 @@ class LibraryThroughAppTest {
         hold(card("Diary"))
         click(hasContentDescription("More for the selected notes"))
         app.settle("its More") { popupShows("Duplicate") }
-        assertFalse("no Lock… for a locked note", popupShows("Lock…"))
+        assertFalse("no Lock note… for a locked note", popupShows("Lock note", sub = true))
         assertTrue(shut.isNotEmpty())
     }
 }

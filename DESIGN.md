@@ -295,9 +295,9 @@ All live in `core:designsystem` and are the only versions used.
   top bar reads "2 selected" in Literata, wrapping rather than truncating, then "Select all" as an
   ink text button and a More: Pin and Add to favourites first, side by side, each with a quiet
   caption line under its name saying what it does (see Pin and Favourite), then Duplicate, Export as
-  Markdown…, Archive, Lock…, each with its leading glyph. Every row reads the chosen notes: Unpin
+  Markdown…, Archive, Lock note… (Lock notes… for several), each with its leading glyph. Every row reads the chosen notes: Unpin
   when all are pinned, Remove from favourites when all are starred, Unarchive when all are archived
-  (found with `is:archived`), and no Lock… when all are locked. While choosing, the folder chips,
+  (found with `is:archived`), and no Lock note… when all are locked. While choosing, the folder chips,
   New folder, Make a manuscript / collection and Sort / View rest (45% alpha, not tappable).
   Move opens the **folder picker** (below).
   Tag opens a raised paper slip above the dock (TAG 2 NOTES in small caps, a TAG field with a `#`
