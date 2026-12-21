@@ -957,7 +957,16 @@ fun EditorContent(
     val sessionDoneHeld = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialSessionDone?.encode()) }
     var sessionDone by remember<SlipWith<String>> { SlipWith(openSlip, EditorSlip.SESSION_DONE, sessionDoneHeld) }
     val sessionScope = rememberCoroutineScope()
-    SessionEffects(session.takeIf { initialSession == null }, state.note?.id?.takeIf { !state.isLocked }, metaWords) { r -> sessionDone = r.encode() }
+    // A session that ends while a comment is being written waits for the comment to be put away
+    // (its words would go with the slip); otherwise its summary opens at once.
+    var summaryWaiting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    SessionEffects(session.takeIf { initialSession == null }, state.note?.id?.takeIf { !state.isLocked }, metaWords) { r ->
+        if (openSlip.value == EditorSlip.COMMENT || openSlip.value == EditorSlip.COMMENT_EDIT) { sessionDoneHeld.value = r.encode(); summaryWaiting = true }
+        else sessionDone = r.encode()
+    }
+    LaunchedEffect(openSlip.value) {
+        if (openSlip.value == null && summaryWaiting && sessionDoneHeld.value != null) { summaryWaiting = false; openSlip.value = EditorSlip.SESSION_DONE }
+    }
     /** Starts or ends the session with the note's words counted now (off the main thread), not at the last pause. */
     fun withWordsNow(then: (Int) -> Unit) {
         val text = field.text

@@ -12,6 +12,7 @@ import com.daffyderp.rhylotic.core.model.NoteLooks
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.daffyderp.rhylotic.core.model.NoteReminders
 import com.daffyderp.rhylotic.core.model.WordGoal
+import com.daffyderp.rhylotic.core.model.WritingSession
 import com.daffyderp.rhylotic.feature.notes.editor.WritingSessions
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -136,6 +137,23 @@ class EditorHeaderThroughAppTest {
         assertEquals(3000, WordGoal.goal(body))
         assertTrue(NoteReminders.read(body) != null)
         assertTrue(body.endsWith(words))
+    }
+
+    @Test fun aSessionThatEndsWhileACommentIsWrittenWaitsForIt() {
+        val id = seed("Chapter one", words)
+        openInWrite("Chapter one")
+        app.select("quay")
+        app.menu("Comment on selection")
+        app.settle("the comment slip") { app.has(hasTestTag("comment-slip")) }
+        // A session whose one-minute timer has run out while the comment is being written.
+        WritingSessions.start(compose.activity, WritingSession(id, "Chapter one", 1, null, startWords = 9, startedAt = System.currentTimeMillis() - 2 * 60_000L))
+        app.settle("ended") { WritingSessions.current(compose.activity).value == null }
+        app.idle(300)
+        assertTrue("the comment's slip stays", app.has(hasTestTag("comment-slip")))
+        assertFalse(app.has(hasTestTag("session-summary")))
+        // Put away, the summary takes its place.
+        app.tapText("Cancel")
+        app.settle("the summary") { app.has(hasTestTag("session-summary")) && !app.has(hasTestTag("comment-slip")) }
     }
 
     // ------------------------------------------------------------------ 2.0x on a 360 dp phone

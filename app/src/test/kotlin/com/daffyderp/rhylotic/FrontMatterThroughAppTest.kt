@@ -112,6 +112,7 @@ class FrontMatterThroughAppTest {
         assertTrue("the quiet line is drawn", label != null)
         val l = v.layout
         assertTrue("the words sit under it", l.getLineTop(l.getLineForOffset(v.text.indexOf("The quay"))) > 0)
+        compose.runOnUiThread { v.requestFocus() }
         app.cursorAt(1)
         app.settle("opened") { drawn(v, "aliases: The crossing") }
     }
