@@ -93,7 +93,11 @@ class DepthPlacesThroughAppTest {
             app.data.settings.setOnboarded(true)
             app.data.notes.createNote(title = "Ferry times", body = "the ferry leaves at noon") to app.data.notes.createNote(title = "Old ferry", body = "the ferry of last year")
         }
-        app.settle("the list") { cardShown("Old ferry") && cardShown("Ferry times") }
+        // The newest note is on the first screen under the home (the other may be below the dock).
+        app.settle("the list") { cardShown("Old ferry") }
+        // Recently edited and Places start folded: open both, as a person would to use them.
+        click(hasTestTag("home-recent"))
+        click(hasTestTag("home-places"))
         // Archive from the home's card (its own menu), Undo from the snackbar.
         hold("Old ferry"); menuRow("Archive")
         app.settle("archived, with Undo") { note(old).archived && app.shows("Archived “Old ferry”") }
@@ -140,7 +144,10 @@ class DepthPlacesThroughAppTest {
             app.data.notes.createNote(title = "Chapter two", body = "---\nstatus: Done\n---\nThe crossing. #novel")
             app.data.notes.createNote(title = "Shopping", body = "---\nstatus: Draft\n---\nRope and tar.")
         }
-        app.settle("the home") { app.has(hasTestTag("place-new-smart")) }
+        // Places starts folded: open it.
+        app.settle("the home") { app.has(hasTestTag("home-places")) }
+        click(hasTestTag("home-places"))
+        app.settle("the places") { app.has(hasTestTag("place-new-smart")) }
         click(hasTestTag("place-new-smart"))
         app.settle("the editor") { app.has(hasTestTag("smart-name")) }
         compose.onAllNodes(hasTestTag("smart-name") and hasSetTextAction())[0].performTextReplacement("Novel drafts")

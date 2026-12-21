@@ -39,7 +39,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import com.daffyderp.rhylotic.core.data.DataContainer
 import com.daffyderp.rhylotic.core.data.SmartFolder
+import kotlinx.coroutines.launch
 import com.daffyderp.rhylotic.core.designsystem.LookMark
 import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyDropdownMenu
@@ -76,12 +80,15 @@ data class HomeData(
     val wordsToday: Int,
     val streak: Int,
     val thisWeek: Int,
+    /** Pinned notes from folders (unfiled pinned notes lead the list just below, so they aren't shown twice). */
     val pinned: List<NoteSummary>,
     val recent: List<NoteSummary>,
     val favourites: Int,
     val archived: Int,
     val smart: List<SmartFolder>,
     val folders: List<Folder> = emptyList(),
+    /** Pinned notes not in a folder: they lead the list under the home. */
+    val pinnedUnfiled: Int = 0,
 )
 
 /** What the home can ask for. */
@@ -94,6 +101,11 @@ data class HomeActions(
     val onNewSmartFolder: () -> Unit = {},
     val onFavorite: (NoteSummary, Boolean) -> Unit = { _, _ -> },
     val onArchive: (NoteSummary) -> Unit = {},
+    val onPin: (NoteSummary) -> Unit = {},
+    val onMove: (NoteSummary, String?) -> Unit = { _, _ -> },
+    val onTrash: (NoteSummary) -> Unit = {},
+    /** Ticks a task due today off, with Undo. */
+    val onTick: (TaskItem) -> Unit = {},
 )
 
 /**
@@ -104,7 +116,9 @@ class HomeLayout private constructor(context: Context) {
     private val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     var order by mutableStateOf(read(store.getString(ORDER, null)))
         private set
-    var collapsed by mutableStateOf(store.getStringSet(COLLAPSED, emptySet())!!.mapNotNull(HomeSection::of).toSet())
+    // Recently edited and Places start folded, so the notes themselves are on the first screen;
+    // once the person folds or opens any section, their choice is what's kept.
+    var collapsed by mutableStateOf(store.getStringSet(COLLAPSED, null)?.mapNotNull(HomeSection::of)?.toSet() ?: DEFAULT_COLLAPSED)
         private set
     var hidden by mutableStateOf(store.getBoolean(HIDDEN, false))
         private set
@@ -129,6 +143,8 @@ class HomeLayout private constructor(context: Context) {
         private const val ORDER = "order"
         private const val COLLAPSED = "collapsed"
         const val HIDDEN = "hidden"
+        /** Folded until the person opens them: the home stays short enough for the notes to show. */
+        val DEFAULT_COLLAPSED = setOf(HomeSection.RECENT, HomeSection.PLACES)
         private var shared: Pair<Context, HomeLayout>? = null
 
         /** The app's one layout (made again for a new Application, as in tests). */
@@ -155,13 +171,15 @@ fun HomeDashboard(list: NotesListActions, onOpenPlace: (PlaceKind, String?) -> U
     val data = dataContainer()
     val context = LocalContext.current.applicationContext
     val layout = remember(context) { HomeLayout.of(context) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope { kotlinx.coroutines.Dispatchers.Main.immediate }
     if (layout.hidden) return
     val today = remember { LocalDate.now() }
     val dailyDays by data.notes.dailyNotes.collectAsState(initial = emptyMap())
     val dailyId = dailyDays[today]
     val dailyNote by remember(dailyId) { dailyId?.let { data.notes.note(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)
     val tasks by remember { data.tasks.tasks.map { all -> dueToday(all, today) } }.collectAsState(initial = emptyList())
-    val pinned by remember { data.notes.pinnedRows(PINNED_MAX) }.collectAsState(initial = emptyList())
+    // Enough rows that the folders' pinned notes still fill the section when some pinned notes are unfiled.
+    val allPinned by remember { data.notes.pinnedRows(PINNED_MAX * 4) }.collectAsState(initial = emptyList())
     val recent by remember { data.notes.recentRows(RECENT_MAX + PINNED_MAX) }.collectAsState(initial = emptyList())
     val favourites by data.notes.favoriteCount.collectAsState(initial = 0)
     val archived by data.notes.archivedCount.collectAsState(initial = 0)
@@ -174,7 +192,9 @@ fun HomeDashboard(list: NotesListActions, onOpenPlace: (PlaceKind, String?) -> U
         daily = HomeDaily(dailyId, dailyNote?.let { n -> if (n.locked) "" else Markdown.preview(n.body, 120).lineSequence().firstOrNull().orEmpty() }.orEmpty(), dailyNote?.locked == true),
         tasksDue = tasks,
         wordsToday = stats.wordsOn(today), streak = stats.streak(today), thisWeek = stats.thisWeek(today),
-        pinned = pinned,
+        // An unfiled pinned note leads the list right under the home: shown there only, never twice on one scroll.
+        pinned = allPinned.filter { it.folderId != null }.take(PINNED_MAX),
+        pinnedUnfiled = allPinned.count { it.folderId == null },
         recent = recent.filter { !it.pinned }.take(RECENT_MAX),
         favourites = favourites, archived = archived, smart = smart, folders = folders,
     )
@@ -183,8 +203,24 @@ fun HomeDashboard(list: NotesListActions, onOpenPlace: (PlaceKind, String?) -> U
         actions = HomeActions(
             onToday = list.onToday, onOpenNote = list.onOpenNote, onOpenTasks = list.onOpenTasks, onStatistics = list.onOpenStatistics,
             onOpenPlace = onOpenPlace, onNewSmartFolder = onNewSmartFolder, onFavorite = list.onFavorite, onArchive = list.onArchive,
+            onPin = list.onPin, onMove = list.onMove, onTrash = list.onTrash,
+            onTick = { t -> scope.launch { tickWithUndo(data, t) } },
         ),
     )
+}
+
+/**
+ * Ticks [t] off through the tasks repository (a repeating task moves on to its next date, as in
+ * Tasks), then offers Undo on the list: the note's text goes back as it was, if it hasn't changed since.
+ */
+internal suspend fun tickWithUndo(data: DataContainer, t: TaskItem) {
+    val before = data.notes.getNote(t.noteId) ?: return
+    if (!data.tasks.toggle(t)) return
+    val after = data.notes.getNote(t.noteId)?.body ?: return
+    DepthUndo.post("Ticked off “${t.text.take(60)}”", listOnly = true) {
+        val now = data.notes.getNote(t.noteId) ?: return@post
+        if (now.body == after) data.notes.saveEdit(now.copy(body = before.body))
+    }
 }
 
 /** Open tasks due today or overdue, overdue first, then by time. */
@@ -207,8 +243,21 @@ fun HomeContent(
 ) {
     val s = Rhy.spacing
     Column(Modifier.fillMaxWidth().padding(bottom = s.sm).testTag("home")) {
-        order.forEachIndexed { i, section ->
-            val open = section !in collapsed
+        // Folded sections side by side share one shelf row ("RECENTLY EDITED ⌄   PLACES ⌄"), so a
+        // folded section costs no more than a word: the notes stay near the top.
+        var i = 0
+        while (i < order.size) {
+            if (order[i] in collapsed) {
+                val run = order.drop(i).takeWhile { it in collapsed }
+                val start = i
+                FoldedShelf(run, firstIndex = start, last = order.lastIndex, onToggle = onToggle, onMove = onMove)
+                i += run.size
+                continue
+            }
+            val section = order[i]
+            val index = i
+            i++
+            val open = true
             SectionHeader(
                 section, open, hint = when (section) {
                     HomeSection.TODAY -> DailyNotes.heading(home.today)
@@ -216,18 +265,63 @@ fun HomeContent(
                     HomeSection.RECENT -> null
                     HomeSection.PLACES -> null
                 },
-                first = i == 0, last = i == order.lastIndex, onToggle = { onToggle(section) }, onMove = { onMove(section, it) },
+                first = index == 0, last = index == order.lastIndex, onToggle = { onToggle(section) }, onMove = { onMove(section, it) },
             )
             AnimatedVisibility(open) {
                 Column {
                     when (section) {
                         HomeSection.TODAY -> TodaySection(home, actions)
-                        HomeSection.PINNED -> if (home.pinned.isEmpty()) Tip("Pin a note to keep it here: hold its card in the list, then tap Pin.")
-                            else home.pinned.forEach { n -> DepthNoteCard(n, home.folders, onOpen = { actions.onOpenNote(n.id) }, onFavorite = { actions.onFavorite(n, !n.favorite) }, onArchive = { actions.onArchive(n) }, compact = true) }
+                        HomeSection.PINNED -> if (home.pinned.isEmpty()) Tip(
+                            if (home.pinnedUnfiled > 0) "Your pinned notes that aren't in a folder lead the list below; pinned notes from folders gather here."
+                            else "A pin keeps a note at the top of its folder and here. Hold a note in the list to choose it, then tap Pin; a star (Add to favourites) gathers it in Favourites instead.",
+                        ) else home.pinned.forEach { n -> HomeCard(n, home, actions) }
                         HomeSection.RECENT -> if (home.recent.isEmpty()) Tip("Notes you edit show here, from every folder, newest first.")
-                            else home.recent.forEach { n -> DepthNoteCard(n, home.folders, onOpen = { actions.onOpenNote(n.id) }, onFavorite = { actions.onFavorite(n, !n.favorite) }, onArchive = { actions.onArchive(n) }, compact = true) }
+                            else home.recent.forEach { n -> HomeCard(n, home, actions) }
                         HomeSection.PLACES -> PlacesSection(home, actions)
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Folded sections next to each other: each its name in small capitals and a chevron, a 48 dp
+ * target, side by side (wrapping at large text). Tapping one opens it; holding offers Move up and
+ * Move down, as an open section's head does.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun FoldedShelf(sections: List<HomeSection>, firstIndex: Int, last: Int, onToggle: (HomeSection) -> Unit, onMove: (HomeSection, Int) -> Unit) {
+    val s = Rhy.spacing
+    val p = Rhy.palette
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = s.gutter - 10.dp), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        sections.forEachIndexed { k, section ->
+            val at = firstIndex + k
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier.heightIn(min = 48.dp).clip(RhyShapes.control)
+                        .combinedClickable(onClick = { onToggle(section) }, onClickLabel = "Open", onLongClick = { menu = true }, onLongClickLabel = "Move section")
+                        .semantics {
+                            heading()
+                            stateDescription = "Folded"
+                            customActions = listOfNotNull(
+                                if (at > 0) CustomAccessibilityAction("Move up") { onMove(section, -1); true } else null,
+                                if (at < last) CustomAccessibilityAction("Move down") { onMove(section, 1); true } else null,
+                            )
+                        }
+                        .padding(horizontal = 10.dp)
+                        .testTag("home-${section.key}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(section.label.uppercase(), style = Rhy.type.overline, color = p.inkSoft)
+                    Icon(RhyIcons.ChevronDown, contentDescription = null, tint = p.inkFaint, modifier = Modifier.padding(start = 6.dp).size(18.dp))
+                }
+                RhyDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (at > 0) RhyMenuItem("Move up", onClick = { menu = false; onMove(section, -1) })
+                    if (at < last) RhyMenuItem("Move down", onClick = { menu = false; onMove(section, 1) })
+                    RhyMenuItem("Open", onClick = { menu = false; onToggle(section) })
                 }
             }
         }
@@ -273,6 +367,15 @@ private fun SectionHeader(section: HomeSection, open: Boolean, hint: String?, fi
     }
 }
 
+/** A note's card on the home, holding for the same actions the list's selection offers. */
+@Composable
+private fun HomeCard(n: NoteSummary, home: HomeData, actions: HomeActions) = DepthNoteCard(
+    n, home.folders, onOpen = { actions.onOpenNote(n.id) },
+    onFavorite = { actions.onFavorite(n, !n.favorite) }, onArchive = { actions.onArchive(n) },
+    onPin = { actions.onPin(n) }, onMove = { f -> actions.onMove(n, f) }, onTrash = { actions.onTrash(n) },
+    compact = true,
+)
+
 /** A line that teaches, where a section has nothing yet. */
 @Composable
 private fun Tip(text: String) {
@@ -309,73 +412,94 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
             }
             Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
         }
-        // The writing so far: today, the streak, this week (taps through to Statistics).
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), verticalArrangement = Arrangement.spacedBy(s.sm), maxItemsInEachRow = 3) {
-            val tile = Modifier.weight(1f).widthIn(min = 96.dp)
-            HomeTile("Today", "%,d".format(home.wordsToday), if (home.wordsToday == 1) "word" else "words", actions.onStatistics, tile.testTag("home-words"))
-            HomeTile("Streak", "${home.streak}", if (home.streak == 1) "day" else "days", actions.onStatistics, tile.testTag("home-streak"))
-            HomeTile("This week", "%,d".format(home.thisWeek), if (home.thisWeek == 1) "word" else "words", actions.onStatistics, tile)
+        // The writing so far in one line (taps through to Statistics).
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RhyShapes.control)
+                .clickable(onClickLabel = "Statistics", onClick = actions.onStatistics)
+                .semantics(mergeDescendants = true) {}.testTag("home-words"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(RhyIcons.Chart, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp))
+            Text(
+                writingLine(home.wordsToday, home.streak, home.thisWeek),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum"), color = p.ink,
+                modifier = Modifier.padding(start = s.md).weight(1f),
+            )
+            Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
         }
-        if (home.wordsToday == 0 && home.streak == 0) Text(
-            "Write ${WritingStats.STREAK_MIN} words on a day to keep a streak going.", style = Rhy.type.caption, color = p.inkSoft,
-        )
         // Tasks due today (and overdue ones), the most pressing first.
-        Column(Modifier.fillMaxWidth().raisedSurface(p, RhyShapes.card).clip(RhyShapes.card).padding(vertical = 6.dp).testTag("home-tasks")) {
-            if (home.tasksDue.isEmpty()) Text(
-                "Nothing due today. Add a task in Tasks, or write - [ ] with a due date in any note.",
-                style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            ) else home.tasksDue.take(TASKS_SHOWN).forEach { t ->
+        Column(Modifier.fillMaxWidth().raisedSurface(p, RhyShapes.card).clip(RhyShapes.card).padding(vertical = 4.dp).testTag("home-tasks")) {
+            // Nothing due: one row that teaches and opens Tasks, instead of a note and a second row.
+            if (home.tasksDue.isEmpty()) Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open Tasks", onClick = actions.onOpenTasks).padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Nothing due today. Add a task in Tasks, or write - [ ] with a due date in any note.", style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.weight(1f))
+                Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
+            } else home.tasksDue.take(TASKS_SHOWN).forEach { t ->
                 val overdue = t.bucket(home.today) == TaskBucket.OVERDUE
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open ${t.noteTitle.ifBlank { "the note" }}") { actions.onOpenNote(t.noteId) }.padding(horizontal = 18.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(RhyIcons.Circle, contentDescription = null, tint = if (overdue) p.danger else p.inkSoft, modifier = Modifier.size(18.dp))
-                    Column(Modifier.padding(start = s.md).weight(1f)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // A real tick, its own 48 dp target: ticks the task off (Undo on the list), as in Tasks.
+                    Box(
+                        Modifier.padding(start = 6.dp).size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .toggleable(value = false, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { actions.onTick(t) })
+                            .semantics { contentDescription = "Tick off ${t.text}" }
+                            .testTag("home-tick-${t.line}-${t.noteId}"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(RhyIcons.Checkbox, contentDescription = null, tint = if (overdue) p.danger else p.inkSoft, modifier = Modifier.size(22.dp))
+                    }
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Open ${t.noteTitle.ifBlank { "the note" }}") { actions.onOpenNote(t.noteId) }
+                            .padding(start = 6.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                         Text(t.text, style = Rhy.type.reading.copy(fontSize = 16.sp, lineHeight = 22.sp), color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text((if (overdue) "Overdue · " else "") + t.noteTitle.ifBlank { "Untitled" }, style = Rhy.type.meta, color = if (overdue) p.danger else p.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            Row(
+            // Tasks is always in the dock; here a row to it only when more are due than fit.
+            if (home.tasksDue.size > TASKS_SHOWN) Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open Tasks", onClick = actions.onOpenTasks).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    if (home.tasksDue.size > TASKS_SHOWN) "All tasks · ${home.tasksDue.size - TASKS_SHOWN} more due" else "All tasks",
-                    style = MaterialTheme.typography.labelLarge, color = p.ink, modifier = Modifier.weight(1f),
-                )
+                Text("All tasks · ${home.tasksDue.size - TASKS_SHOWN} more due", style = MaterialTheme.typography.labelLarge, color = p.ink, modifier = Modifier.weight(1f))
                 Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
             }
         }
     }
 }
 
-/** A small figure tile: a small-caps label, the figure, its unit; tapping goes to Statistics. */
-@Composable
-private fun HomeTile(label: String, figure: String, unit: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val p = Rhy.palette
-    Column(
-        modifier.raisedSurface(p, RhyShapes.control).clip(RhyShapes.control).clickable(onClickLabel = "Statistics", onClick = onClick)
-            .semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Text(label.uppercase(), style = Rhy.type.overline, color = p.inkSoft, maxLines = 1)
-        Text(figure, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "lnum, tnum"), color = p.ink, maxLines = 1)
-        Text(unit, style = Rhy.type.caption, color = p.inkSoft, maxLines = 1)
-    }
+/**
+ * The writing so far, said once: "412 words today · 6-day streak · 2,318 this week". With nothing
+ * written yet it teaches how a streak starts instead of reading out three zeros.
+ */
+internal fun writingLine(today: Int, streak: Int, week: Int): String {
+    if (today == 0 && streak == 0 && week == 0) return "No words yet this week. Write ${WritingStats.STREAK_MIN} words on a day to start a streak."
+    // Each figure keeps its words (no-break spaces), so a narrow line breaks only between them.
+    val words = if (today == 1) "1\u00A0word\u00A0today" else "%,d\u00A0words\u00A0today".format(today)
+    val run = if (streak > 0) "$streak-day\u00A0streak" else "no\u00A0streak\u00A0yet"
+    return "$words · $run · " + "%,d".format(week) + "\u00A0this\u00A0week"
 }
+
+/** The places beyond folders, as the home's Places and Notes → More → Places… both list them. */
+data class PlacesSummary(val favourites: Int = 0, val archived: Int = 0, val smart: List<SmartFolder> = emptyList())
+
+@Composable
+private fun PlacesSection(home: HomeData, actions: HomeActions) =
+    PlacesCard(PlacesSummary(home.favourites, home.archived, home.smart), actions.onOpenPlace, actions.onNewSmartFolder, Modifier.padding(horizontal = Rhy.spacing.gutter).testTag("home-places-card"))
 
 /** Favourites, Archive, each smart folder (with its mark), and New smart folder: 48 dp rows on one raised card. */
 @Composable
-private fun PlacesSection(home: HomeData, actions: HomeActions) {
-    val s = Rhy.spacing
+internal fun PlacesCard(places: PlacesSummary, onOpenPlace: (PlaceKind, String?) -> Unit, onNewSmartFolder: () -> Unit, modifier: Modifier = Modifier) {
     val p = Rhy.palette
-    Column(Modifier.padding(horizontal = s.gutter).fillMaxWidth().raisedSurface(p, RhyShapes.card).clip(RhyShapes.card).padding(vertical = 4.dp).testTag("home-places-card")) {
-        PlaceRow(RhyIcons.Star, "Favourites", home.favourites.takeIf { it > 0 }?.toString(), "place-favourites") { actions.onOpenPlace(PlaceKind.FAVOURITES, null) }
-        PlaceRow(RhyIcons.Archive, "Archive", home.archived.takeIf { it > 0 }?.toString(), "place-archive") { actions.onOpenPlace(PlaceKind.ARCHIVE, null) }
-        for (f in home.smart) PlaceRow(null, f.name, null, "place-smart-${f.id}", mark = { LookMark(f.icon, f.color, size = 20.dp, fallback = RhyIcons.SmartFolder) }) { actions.onOpenPlace(PlaceKind.SMART, f.id) }
-        PlaceRow(RhyIcons.Add, "New smart folder", null, "place-new-smart", quiet = true, onClick = actions.onNewSmartFolder)
-        if (home.smart.isEmpty()) Text(
+    Column(modifier.fillMaxWidth().raisedSurface(p, RhyShapes.card).clip(RhyShapes.card).padding(vertical = 4.dp)) {
+        PlaceRow(RhyIcons.Star, "Favourites", places.favourites.takeIf { it > 0 }?.toString(), "place-favourites") { onOpenPlace(PlaceKind.FAVOURITES, null) }
+        PlaceRow(RhyIcons.Archive, "Archive", places.archived.takeIf { it > 0 }?.toString(), "place-archive") { onOpenPlace(PlaceKind.ARCHIVE, null) }
+        for (f in places.smart) PlaceRow(null, f.name, null, "place-smart-${f.id}", mark = { LookMark(f.icon, f.color, size = 20.dp, fallback = RhyIcons.SmartFolder) }) { onOpenPlace(PlaceKind.SMART, f.id) }
+        PlaceRow(RhyIcons.Add, "New smart folder", null, "place-new-smart", quiet = true, onClick = onNewSmartFolder)
+        if (places.smart.isEmpty()) Text(
             "A smart folder keeps a search as a place: say, drafts edited this week, or every note tagged #garden.",
             style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
         )

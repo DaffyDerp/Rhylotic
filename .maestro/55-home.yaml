@@ -1,6 +1,6 @@
-# Depth 6: the home at the library's top. Today's note started from it, a task due today opening
-# its note, pinned and recent notes from a folder, the writing tiles opening Statistics, Recent
-# folded and Places moved up (both kept after a restart).
+# Depth 6: the home at the library's top. Today's note started from it, a task due today ticked
+# off from it (Undo puts it back), the writing line opening Statistics, the Notes head under the
+# home, Recent opened (it starts folded, as Places does) and Places moved up (both kept after a restart).
 appId: com.daffyderp.rhylotic
 name: "55 The home: today, tasks, pinned, recent, writing, places"
 tags: [journey, depth]
@@ -45,6 +45,17 @@ tags: [journey, depth]
     visible: ".*Call the boatyard.*"
     timeout: 10000
 - takeScreenshot: 55-home
+# The task's tick is a real one: ticked off, then Undo.
+- tapOn: "Tick off Call the boatyard"
+- extendedWaitUntil:
+    visible: "Ticked off “Call the boatyard”"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: ".*Call the boatyard.*"
+    timeout: 5000
+- assertVisible:
+    id: "notes-head"
 - tapOn:
     id: "home-words"
 - extendedWaitUntil:

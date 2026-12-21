@@ -147,6 +147,6 @@ class FeelThroughAppTest {
         settle("the menu") { has(hasText("Trash")) }
         compose.onAllNodes(hasText("Trash") and androidx.compose.ui.test.hasClickAction()).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
         settle("the empty Trash") { has(hasText("Trash is empty")) }
-        assertTrue(has(hasText("Swipe a note right in the list to move it here, or hold it and choose Move to trash.")))
+        assertTrue(has(hasText("Swipe a note right in the list to move it here, or hold it to choose it and tap Trash.")))
     }
 }

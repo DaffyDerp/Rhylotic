@@ -1,6 +1,7 @@
-# Depth 4: favourites and the archive. A card's Archive takes the note out of the list and search
-# (Undo brings it back); the home's Archive holds it, Unarchive returns it; a star puts a note in
-# Favourites; a note archived from its own More closes, with Undo on the list.
+# Depth 4: favourites and the archive. Chosen in the list (a long press), More → Archive takes the
+# note out of the list and search (Undo brings it back); Notes → More → Places… → Archive holds it,
+# its card's Unarchive returns it; More → Add to favourites puts a note in Favourites; a note
+# archived from its own More closes, with Undo on the list.
 appId: com.daffyderp.rhylotic
 name: "53 Favourites and the archive, with Undo"
 tags: [journey, depth]
@@ -17,18 +18,20 @@ tags: [journey, depth]
       TITLE: "Old ferry"
       BODY: "the ferry of last year"
 - longPressOn: "Old ferry.*"
+- tapOn: "More for the selected notes"
 - tapOn: "Archive"
 - extendedWaitUntil:
-    visible: "Archived “Old ferry”"
+    visible: "Archived 1 note"
     timeout: 5000
 - tapOn: "Undo"
 - extendedWaitUntil:
     visible: "Old ferry.*"
     timeout: 5000
 - longPressOn: "Old ferry.*"
+- tapOn: "More for the selected notes"
 - tapOn: "Archive"
 - extendedWaitUntil:
-    notVisible: "Archived “Old ferry”"
+    notVisible: "Archived 1 note"
     timeout: 15000
 # Search leaves it out, unless asked.
 - tapOn: "Search notes"
@@ -43,11 +46,9 @@ tags: [journey, depth]
     visible: "Old ferry.*"
     timeout: 5000
 - tapOn: "Close search"
-# The Archive place on the home.
-- scrollUntilVisible:
-    element:
-      id: "place-archive"
-    direction: DOWN
+# The Archive place, from Notes → More → Places… (the home's Places starts folded).
+- tapOn: "More"
+- tapOn: "Places…"
 - tapOn:
     id: "place-archive"
 - extendedWaitUntil:
@@ -65,11 +66,10 @@ tags: [journey, depth]
     element: "Ferry times.*"
     direction: DOWN
 - longPressOn: "Ferry times.*"
+- tapOn: "More for the selected notes"
 - tapOn: "Add to favourites"
-- scrollUntilVisible:
-    element:
-      id: "place-favourites"
-    direction: DOWN
+- tapOn: "More"
+- tapOn: "Places…"
 - tapOn:
     id: "place-favourites"
 - extendedWaitUntil:

@@ -25,7 +25,11 @@ tags: [journey]
 - tapOn: "Create"
 - longPressOn: "Keeper.*"
 - tapOn: "Move"
-- tapOn: "Coast"
+# In the folder picker (a sheet over the list, whose folder chips have the same names).
+- tapOn:
+    text: "Coast"
+    childOf:
+      id: "folder-picker"
 
 # Settings: choose the backup folder (Documents) in the system picker, then back up now.
 - tapOn: "Settings"

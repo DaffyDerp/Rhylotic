@@ -254,8 +254,8 @@ fun trashedWhen(
 internal fun trashTip(sw: SwipeActions): String {
     val t = com.daffyderp.rhylotic.core.model.SwipeAction.TRASH
     return when {
-        sw.left == t -> "Swipe a note left in the list to move it here, or hold it and choose Move to trash."
-        sw.right == t -> "Swipe a note right in the list to move it here, or hold it and choose Move to trash."
-        else -> "Hold a note in the list and choose Move to trash. Undo brings it straight back."
+        sw.left == t -> "Swipe a note left in the list to move it here, or hold it to choose it and tap Trash."
+        sw.right == t -> "Swipe a note right in the list to move it here, or hold it to choose it and tap Trash."
+        else -> "Hold a note in the list to choose it, then tap Trash. Undo brings it straight back."
     }
 }

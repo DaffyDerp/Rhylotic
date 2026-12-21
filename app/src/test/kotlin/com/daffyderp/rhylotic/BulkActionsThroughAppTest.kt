@@ -144,7 +144,7 @@ class BulkActionsThroughAppTest {
         }
     }
 
-    /** Lock…: with the lock open it asks only about titles; the notes are sealed, and Undo takes the locks off. */
+    /** Lock notes…: with the lock open it asks only about titles; the notes are sealed, and Undo takes the locks off. */
     @Test fun lockSeveralWithUndo() {
         app.start {
             data.notes.createNote(title = "Letters", body = "Dear Ada.")
@@ -155,7 +155,7 @@ class BulkActionsThroughAppTest {
         app.settle("the notes") { app.shows("Ledger") }
         choose("Letters", "Ledger")
         app.tapDesc("More for the selected notes")
-        app.choose("Lock…")
+        app.choose("Lock notes…")
         app.settle("the lock dialog") { app.shows("Lock 2 notes") }
         app.tapText("Lock")
         app.settle("both locked, with Undo") { notes("Letters", "Ledger").all { it.locked && it.body.isEmpty() } && app.shows("Locked 2 notes") }
