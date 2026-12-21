@@ -104,6 +104,15 @@ jobs:
         if: always() && env.RUN_ME == 'true'
         run: python3 tools/e2e/summarize.py e2e-out | tee e2e-out/summary.md >> "$GITHUB_STEP_SUMMARY"
 
+      # Maestro names folders after the flows, and an upload refuses : " < > | * ? in a path.
+      - name: Make the report's file names uploadable
+        if: always() && env.RUN_ME == 'true'
+        run: |
+          [ -d e2e-out ] || exit 0
+          find e2e-out -depth -name '*[:"<>|*?]*' | while IFS= read -r f; do
+            mv "$f" "$(dirname "$f")/$(basename "$f" | tr ':"<>|*?' '_')"
+          done
+
       - name: Upload videos
         if: always() && env.RUN_ME == 'true'
         uses: actions/upload-artifact@v4

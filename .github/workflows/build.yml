@@ -16,10 +16,53 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # Each app test class runs in its own JVM (see app/build.gradle.kts), which took one machine over
+  # 75 minutes; the classes are dealt out over six machines, and the other modules get a seventh.
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [modules, 1, 2, 3, 4, 5, 6]
+    name: tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # Each app test class runs in its own JVM (see app/build.gradle.kts), so the suite is slower.
-    timeout-minutes: 75
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit, UI and screenshot tests
+        # One retry: Robolectric fetches its Android jars from Maven on first use, and a dropped
+        # download there once failed a release run with no code at fault.
+        run: |
+          set -f # the filters hold a *, which must reach Gradle as written
+          if [ "${{ matrix.shard }}" = modules ]; then
+            args="testDebugUnitTest :core:model:test -x :app:testDebugUnitTest"
+          else
+            args=":app:testDebugUnitTest $(tools/ci/app-test-shard.sh ${{ matrix.shard }} 6)"
+          fi
+          echo "$args"
+          ./gradlew --no-daemon --continue $args || ./gradlew --no-daemon --continue $args
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.shard }}
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/**/*.xml
+
+  # Signs and publishes only after every share of the tests has passed.
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -37,11 +80,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit, UI and screenshot tests
-        # One retry: Robolectric fetches its Android jars from Maven on first use, and a dropped
-        # download there once failed a release run with no code at fault.
-        run: ./gradlew --no-daemon testDebugUnitTest :core:model:test || ./gradlew --no-daemon testDebugUnitTest :core:model:test
-
       - name: Record screenshots
         run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'
 
@@ -52,13 +90,6 @@ jobs:
           name: screenshots
           path: app/build/outputs/roborazzi/
           if-no-files-found: warn
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports
-          path: "**/build/reports/tests/"
 
       - name: Decode signing key
         id: signing
