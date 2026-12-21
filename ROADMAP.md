@@ -191,6 +191,30 @@ Items 1–6 from the 2026-12-18 review are done; see Done below.
     e. Backups: show the list of backups in the folder with their dates and sizes, and restore one straight from the list.
     f. Settings: export all notes as Markdown files in a zip (folders as directories, attachments alongside), readable without Rhylotic.
 
+## Against other apps (owner's brief, section 4)
+
+Compared with Obsidian, Bear, Apple Notes, Google Keep and Ulysses as they are known (not re-checked against their latest versions). ✓ = in Rhylotic (Robolectric-verified; see FEATURES.md for device status), ✗ = missing.
+
+| Others have | Rhylotic |
+|---|---|
+| Links, backlinks, unlinked mentions, graph (Obsidian) | ✓ links, backlinks, "link it", the Web |
+| Canvas / whiteboard of cards (Obsidian) | ✗ — the Web shows links but can't arrange free cards |
+| Properties shown as fields (Obsidian) | ✗ partly — front matter is kept and (on `fix-editor`) folds to one line, but there's no field editor |
+| Nested tags `#a/b` (Bear, Obsidian) | ✗ — tags are flat; rename exists |
+| Focus and typewriter modes, word count and reading time (Bear, Ulysses) | ✓ |
+| Note encryption (Bear, Apple Notes) | ✓ per-note lock, plus app lock |
+| Search text in pictures (Bear, Apple Notes) | ✓ OCR on capture; not for pictures added in the editor |
+| Sketch, checklists, tables, scanned pages (Apple Notes) | ✓ sketch, checklists, tables; scanning is a photo with OCR, without page edge detection |
+| Shared and collaborative notes (Apple Notes, Keep) | ✗ by design: local-only, no account |
+| Sync between devices (all of them) | ✗ by design; backups to a folder instead |
+| Coloured notes, labels, grid view, reminders (Keep) | ✓ colours, tags, cards view, reminders; ✗ location-based reminders |
+| Sheets in groups, goals, status keywords, compile (Ulysses) | ✓ manuscripts with chapters and scenes, goals, status labels, compile to PDF, EPUB and DOCX |
+| Revision mode / tracked edits (Ulysses) | ✗ — versions, named snapshots and compare instead |
+| Grammar and style checks (Ulysses) | ✗ — readability, long sentences and repeated words only |
+| Plugins (Obsidian) | ✗ by design |
+
+Worth doing next from this list: nested tags, a properties editor (pairs with the folded front matter), and OCR for pictures added in the editor.
+
 ## Known issues / ideas
 - FEATURES.md (section 2 audit, 2026-12-20): every control listed with its evidence; six faults fixed (dead editor menu rows, Read's empty page naming a pencil that isn't there, the task sheet closing on a hand-written task's first change, Storage pointing at a password control that didn't exist, a collection turned back into a folder stranding you on an error page). Not yet confirmed on a device: no emulator on the build machine, so evidence is through-app Robolectric tests (`*ThroughAppTest`) and the unrun Maestro flows.
 - Robolectric can't settle a dialog window holding a text field (a bare `BasicAlertDialog` + `BasicTextField` reproduces it), nor a new collection item's or a new template's editor once it's left; those rows in FEATURES.md rest on reading the code and the device flows.
