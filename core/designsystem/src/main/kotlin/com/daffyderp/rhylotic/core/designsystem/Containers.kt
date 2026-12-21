@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.selected
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import androidx.compose.ui.text.font.FontWeight
@@ -295,6 +296,13 @@ fun RhySectionLabel(text: String, modifier: Modifier = Modifier) {
 // ------------------------------------------------------------------ Dialogs and sheets
 
 /**
+ * Dialogs, sheets and menus are windows of their own, which don't inherit the app root's setting that
+ * shows test tags as resource ids: without it the device journeys can't find anything inside them.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun Modifier.windowTags(): Modifier = semantics { testTagsAsResourceId = true }
+
+/**
  * A dialog: a raised card centred over a warm scrim, Literata title, quiet actions at the end.
  * Same slots as Material's AlertDialog.
  */
@@ -310,7 +318,7 @@ fun RhyAlertDialog(
     text: (@Composable () -> Unit)? = null,
 ) {
     val p = Rhy.palette
-    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier) {
+    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = Modifier.windowTags().then(modifier)) {
         Column(
             Modifier
                 .widthIn(max = 440.dp)
@@ -357,7 +365,7 @@ fun RhySheet(
     val p = Rhy.palette
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = Modifier.windowTags().then(modifier),
         sheetState = sheetState,
         shape = RhyShapes.sheet,
         containerColor = if (p.dark) p.raised else p.page,
@@ -388,7 +396,7 @@ fun RhyDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.widthIn(min = 200.dp),
+        modifier = Modifier.windowTags().then(modifier).widthIn(min = 200.dp),
         offset = offset,
         shape = RhyShapes.control,
         containerColor = p.raised,

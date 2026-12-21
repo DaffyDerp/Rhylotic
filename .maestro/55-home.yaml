@@ -6,6 +6,12 @@ name: "55 The home: today, tasks, pinned, recent, writing, places"
 tags: [journey, depth]
 ---
 - runFlow: common/start-fresh.yaml
+# An empty library shows the blank page; the home comes with the first note.
+- runFlow:
+    file: common/new-note.yaml
+    env:
+      TITLE: "First light"
+      BODY: "Gulls over the slipway."
 - extendedWaitUntil:
     visible:
       id: "home"

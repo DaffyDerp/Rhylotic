@@ -559,9 +559,13 @@ fun EditorContent(
     val lockedId = state.note?.id?.takeIf { state.isLocked }
     if (lockedId != null) remember(lockedId) { undoStore.refuse(lockedId) }
     LaunchedEffect(state.isLocked, state.note?.id) { val id = state.note?.id ?: return@LaunchedEffect; if (state.isLocked) undoStore.refuse(id) else undoStore.allow(id) }
+    /** Texts handed on to be saved and not back yet: a late return of one is not a change from outside. */
+    val sentBodies = remember { com.daffyderp.rhylotic.feature.notes.editor.SentBodies() }
     LaunchedEffect(state.body) {
+        if (sentBodies.isReturn(state.body)) return@LaunchedEffect
         // Undo, redo, restoring a version or ticking a box changes the text from outside.
         if (state.body != field.text) {
+            sentBodies.outside()
             // First load puts the cursor at the end; later outside changes keep it where it was.
             val at = if (field.text.isEmpty()) (initialCursor ?: state.body.length).coerceIn(0, state.body.length) else minOf(field.selection.start, state.body.length)
             field = TextFieldValue(state.body, TextRange(at))
@@ -569,6 +573,7 @@ fun EditorContent(
     }
     fun applyEdit(e: Edit, keepVersion: Boolean = false) {
         field = TextFieldValue(e.text, TextRange(e.start, e.end))
+        sentBodies.sent(e.text)
         if (keepVersion) actions.onBodyKeepingVersion(e.text) else actions.onBody(e.text)
     }
     /** The picture line holding attachment [id], if any: (start, end, the image). */
@@ -1457,7 +1462,7 @@ fun EditorContent(
                                 },
                                 onValueChange = {
                                     pastedLink = if (it.text != field.text) MarkdownEditing.pastedUrl(field.text, it.text) else pastedLink
-                                    field = it; if (it.text != state.body) actions.onBody(it.text)
+                                    field = it; if (sentBodies.needsSending(it.text, state.body)) { sentBodies.sent(it.text); actions.onBody(it.text) }
                                 },
                                 // The whole width scrolls; the text keeps the reading column, centred (as Read's is).
                                 modifier = Modifier.fillMaxSize().clipToBounds().testTag("editor").semantics { contentDescription = "Note text" },

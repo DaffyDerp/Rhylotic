@@ -25,7 +25,8 @@ tags: [journey, editor-tools]
     id: "insert-toggle"
 - assertNotVisible:
     id: "insert-table"
-# Back puts it away, the typed command stays.
+# Back puts the keyboard away first, then the menu; the typed command stays.
+- hideKeyboard
 - back
 - assertNotVisible:
     id: "insert-menu"
