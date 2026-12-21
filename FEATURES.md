@@ -170,32 +170,46 @@ Status counts are at the end.
 | Template bar (in a template): Date, Time, Title, Cursor, Question… | Inserts placeholders | Works | screen: `TablesAndColumnUiTest.theTemplatePlaceholdersFadeAtTheEdge`; unit: `TemplateEngineTest` |
 | Format bar: 24 tools (H1–H3, bold, italic, underline, strike, highlight in five colours, code; quote, lists, checklist, indent/outdent; note and web links, divider, table, callout, code block, footnote, date, tag) | Each one Undo step | Works | **app:** `FormatBarThroughAppTest`; unit: `FormatBarEditingTest`, `HighlightContrastTest`; flow 40 |
 
-## Editor: the More menu
+## Editor: More options (the note actions sheet)
+
+A sheet (`NoteActionsSheet.kt`): four buttons along the top, then the sections Write, Focus, Look,
+History and Note, then Move to trash. What it offers is data (`NoteActions`), tested on its own in
+`NoteActionsSheetUiTest.theOldConditionsHold` (locked, Read or Write, templates, a table at the
+cursor, a running session) and at 2.0× text on 360 dp (`atTwiceTheTextEveryRowIsA48dpStopWhoseWordsFit`).
+The order (writing tools before housekeeping) is `WritingMenuUiTest`. Insert table left the sheet
+(the format bar's Table and Insert's Table have it); Print or save as PDF moved into Share….
 
 | Row | What it does | Status | Evidence |
 |---|---|---|---|
-| Find and replace | Find slip with the replacement open (from Read, goes to Write) | Works | app: ED `theMenusWritingTools`; screen: `FindReplaceUiTest`, `WritingMenuUiTest` |
-| Outline (Write) | Sheet of headings: tap jumps, drag the grip moves a section | Works | app: ED `theMenusWritingTools` (jump); screen: `OutlineUiTest`, `OutlineFoldTest` |
-| Research / Hide research (manuscript scenes with research) | Research notes beside or over the writing | Works | screen: `ResearchPaneUiTest` (9 tests) |
-| Word goal… | The goal slip: Set goal, Remove goal, Cancel | Works | app: ED `theMenusWritingTools`; screen: `GoalSlipUiTest` |
-| Drop cap (Read) | Turns the drop cap on or off | Works | app: ED `readLinksBacklinksMentionsAndTags` |
-| Focus mode, Typewriter scrolling (Write) | Turn each on or off, remembered | Works | app: ED `theMenusWritingTools`; screen: `TypewriterEndUiTest` |
-| Full screen (Write) | Hides the bars; Back brings them back | Works | app: ED `theMenusWritingTools`; screen: `FullScreenUiTest` |
-| Version history | Sheet: versions, compare, put a paragraph back, Restore the whole version | Works | app: ED `theMenusWritingTools` (opens); screen: `VersionHistoryUiTest`, `VersionRestoreUndoUiTest`; flow 11 |
-| Comment on selection (Write) | The comment slip for the selection or the word at the cursor | Works (**fixed**: was offered with nothing to comment on, and did nothing) | app: ED `comments`, `noDeadRowsInTheMenu` |
-| Comments (N) | Sheet: go to the words, Edit, Resolve/Reopen, Delete | Works | app: ED `comments` (Resolve); screen: `CommentsUiTest`, `CommentResolveUiTest` |
-| Insert table / Edit table (Write) | The table editor | Works | app: ED `theMenusWritingTools` (opens, Cancel); screen: `TableEditorUiTest` |
-| Copy link to this paragraph (Write, titled note) | Marks the paragraph `^id`, copies `[[Title#^id]]` | Works (**fixed**: was offered on a blank line or an empty note, and did nothing) | app: ED `theMenusNoteRows`, `noDeadRowsInTheMenu` |
-| Pin to top / Unpin | | Works | app: ED `theMenusNoteRows` |
-| Add / Change cover picture | The system photo picker | Works | app: ED `coverPictureAsksThePicker` (picker asked) |
-| Remove cover picture | | Works | read only |
-| Show in Web | The Web around this note | Works | app: ED `theMenusNoteRows` |
-| Print or save as PDF | The system print dialog | Works | unit: `NotePrinterTest.printingLaysOutTheNoteOffline` |
-| Lock note… / Remove lock | Locks with the lock password (asks in a dialog) / removes it | Works | app: SE `locksAndALockedNote` (Remove lock); unit: `EditorLockTest`; Lock dialog: read only, flow 08 |
-| Save as template | Copies the note into Templates and opens it | Works | app: ED `theMenusNoteRows` |
+| Top: Pin / Unpin | | Works | app: ED `theMenusNoteRows` |
+| Top: Favourite (a toggle) | Stars the note | Works | app: `DepthPlacesThroughAppTest` |
+| Top: Share… → Text, Markdown file, PDF, Picture | The share sheet with the note as plain words, a `.md` file (attachment links named by file), A4 PDF pages (Android's PDF writer; pages as pictures where it is missing), or one picture of the note in the current theme; not offered for a closed locked note | Works | app: `NoteShareThroughAppTest` (2 tests: the chooser intent and each file read back); unit: `PlainTextTest`; flow 31 |
+| Top: Share… → Print or save as PDF | The system print dialog | Works | screen: `WritingMenuUiTest.shareOffersPrintOrSaveAsPdf`; unit: `NotePrinterTest.printingLaysOutTheNoteOffline` |
+| Top: Note info | See Depth below | Works | app: `NoteInfoThroughAppTest`; flow 43 |
+| Write → Find and replace | Find slip with the replacement open (from Read, goes to Write) | Works | app: ED `theMenusWritingTools`; screen: `FindReplaceUiTest`, `WritingMenuUiTest` |
+| Write → Outline (Write) | Sheet of headings: tap jumps, drag the grip moves a section | Works | app: ED `theMenusWritingTools` (jump); screen: `OutlineUiTest`, `OutlineFoldTest` |
+| Write → Research / Hide research (manuscript scenes with research) | Research notes beside or over the writing | Works | screen: `ResearchPaneUiTest` (9 tests) |
+| Write → Edit table (Write, cursor in a table) | The table editor | Works | screen: `TableEditorUiTest` |
+| Write → Comment on selection (Write) | The comment slip for the selection or the word at the cursor | Works | app: ED `comments`, `noDeadRowsInTheMenu` |
+| Write → Comments (N) | Sheet: go to the words, Edit, Resolve/Reopen, Delete | Works | app: ED `comments` (Resolve); screen: `CommentsUiTest`, `CommentResolveUiTest` |
+| Write → Copy link to this paragraph (Write, titled note) | Marks the paragraph `^id`, copies `[[Title#^id]]` | Works | app: ED `theMenusNoteRows`, `noDeadRowsInTheMenu` |
+| Focus → Writing session… / End writing session | See Writing depth below | Works | app: `WritingSessionThroughAppTest`; flow 62 |
+| Focus → Word goal… | The goal slip: Set goal, Remove goal, Cancel | Works | app: ED `theMenusWritingTools`; screen: `GoalSlipUiTest` |
+| Focus → Focus mode, Typewriter scrolling (Write; switches) | Turn each on or off, remembered | Works | app: ED `theMenusWritingTools`; screen: `TypewriterEndUiTest` |
+| Focus → Full screen (Write) | Hides the bars; Back brings them back | Works | app: ED `theMenusWritingTools`; screen: `FullScreenUiTest` |
+| Focus → Drop cap in Read (Read; a switch) | Turns the drop cap on or off | Works | app: ED `readLinksBacklinksMentionsAndTags` |
+| Look → Icon and colour…, Status…, Appearance… | See Depth below | Works | app: `IconsAndColoursThroughAppTest`, `StatusAndSnapshotsThroughAppTest`, `NoteAppearanceThroughAppTest` |
+| Look → Add / Change cover picture | The system photo picker | Works | app: ED `coverPictureAsksThePicker` (picker asked) |
+| Look → Remove cover picture | | Works | read only |
+| History → Version history | Sheet: versions, compare, put a paragraph back, Restore the whole version | Works | app: ED `theMenusWritingTools` (opens); screen: `VersionHistoryUiTest`, `VersionRestoreUndoUiTest`; flow 11 |
+| History → Keep a snapshot… | See Depth below | Works | app: `StatusAndSnapshotsThroughAppTest`; flow 51 |
+| Note → Remind me…, Writing tools, Attachments | See Depth below | Works | app: `NoteReminderThroughAppTest`, `WritingToolsThroughAppTest`, `AttachmentsThroughAppTest` |
+| Note → Show in Web | The Web around this note | Works | app: ED `theMenusNoteRows` |
+| Note → Open beside… | Picks a note (the switcher, the open note left out) to show beside this one: side by side at 600 dp and wider, stacked on an upright phone; Back closes one half, leaving the other open | Works | app: `LinksAndSplitThroughAppTest.openBesideStacksUprightAndSitsSideBySideTurned` (stacked, then side by side after turning); flow 34 |
+| Note → Save as template | Copies the note into Templates and opens it | Works | app: ED `theMenusNoteRows` |
+| Note → Lock note… / Remove lock | Locks with the lock password (asks in a dialog) / removes it | Works | app: SE `locksAndALockedNote` (Remove lock); unit: `EditorLockTest`; Lock dialog: read only, flow 08 |
+| Note → Archive / Unarchive | See Depth below | Works | app: `DepthPlacesThroughAppTest`; flow 53 |
 | Move to trash | Trashes the note and goes back; the list offers Undo | Works | app: ED `moveToTrashFromTheMenu`, `UndoThroughAppTest.movingANoteAndTrashingFromItsPage`; flow 32 |
-| Share… → Text, Markdown file, PDF, Picture | The share sheet with the note as plain words, a `.md` file (attachment links named by file), A4 PDF pages (Android's PDF writer; pages as pictures where it is missing), or one picture of the note in the current theme; not offered for a closed locked note | Works | app: `NoteShareThroughAppTest` (2 tests: the chooser intent and each file read back); unit: `PlainTextTest`; flow 31 |
-| Open beside… | Picks a note (the switcher, the open note left out) to show beside this one: side by side at 600 dp and wider, stacked on an upright phone; Back closes one half, leaving the other open | Works | app: `LinksAndSplitThroughAppTest.openBesideStacksUprightAndSitsSideBySideTurned` (stacked, then side by side after turning); flow 34 |
 
 ## Editor: slips, sheets and keyboard
 
@@ -354,7 +368,6 @@ Listed so nothing above looks finished when it isn't; each is a later section of
 dead control (none of these has a button today).
 
 - Notes list: "notes without tags or links" as a smart folder rule.
-- Editor: per-note line spacing and paper texture (font, size and width are in).
 
 Added on `next` after the audit, each with through-app tests (rows below): the attachments manager, statistics, Markdown/Obsidian import, reminders on any note, the crash catcher and Send feedback.
 
@@ -392,8 +405,8 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 | Search `status:draft` | Notes with that status label | Works | unit: `DepthRepositoryTest`; app: as above |
 | Manuscript index card: the scene's status | A status pill in its colour (was accent small caps) | Works | read only (the same `StatusPill` as cards) |
 | Note More → Keep a snapshot… | A slip with a name field; keeps the note as it is now under that name, never pruned | Works | **app:** `StatusAndSnapshotsThroughAppTest.aNamedSnapshotIsKeptAndAVersionCanBeNamed`; unit: `DepthRepositoryTest.namedSnapshotsAreNeverPruned`; flow 51 |
-| Version history: named versions; Keep a snapshot of now…; Name / Rename this version… (compare view) | Named ones lead with their name and say "kept for good"; naming an automatic version keeps it | Works | **app:** as above |
-| Note More → Appearance… | A slip: font (as the app, Serif, Sans, Mono), size (85–140%, two 48 dp steps), page width (Narrow, Normal, Wide); shown on the note while chosen; Done keeps `font:`/`font-size:`/`width:`, Cancel puts it back; applied in Write and Read | Works | **app:** `NoteAppearanceThroughAppTest`; flow 52 |
+| Version history: named versions; Keep a snapshot…; Name / Rename this version… (compare view) | Named ones lead with their name and say "kept for good"; naming an automatic version keeps it | Works | **app:** as above |
+| Note More options → Look → Appearance… | A slip: font (as the app, Serif, Sans, Mono), size (85–140%, two 48 dp steps), page width (Narrow, Normal, Wide), line spacing (Tight, Normal, Airy), paper (None, Laid, Cotton: a faint texture behind the page in Write and Read, every theme keeping 4.5:1); shown on the note while chosen; Done keeps `font:`/`font-size:`/`width:`/`line-height:`/`paper:`, Cancel puts it back; applied in Write and Read | Works | **app:** `NoteAppearanceThroughAppTest` (2 tests); unit: `NoteAppearanceTest`, `NotePaperTest`; flow 52 |
 | The home (the library's top, above the notes not in a folder) | TODAY (today's note: its first words or "Not started", opens or makes it; the writing as one line, "412 words today · 6-day streak · 2,318 this week", opening Statistics; tasks due today and overdue, each opening its note, All tasks), PINNED (from folders; an unfiled pinned note leads the list just below instead, never shown twice), RECENTLY EDITED (from every folder; a locked note shows only that it is locked), PLACES; Recently edited and Places start folded so the first note is on the first screen; each section folds (tap its head) and moves (hold its head: Move up / Move down), remembered; every empty section says how to fill it; a NOTES head after the home (leading Sort and View, which then show only their glyph and choice, never cut) brings the notes to the top | Works | **app:** `HomeThroughAppTest`, `LibraryThroughAppTest.theFirstNoteIsOnTheFirstScreenUnderTheHome`, `anUnfiledPinnedNoteIsShownOnce`; unit: `HomeWritingLineTest`; screen: `DepthScreenshotTest` `depth-home*`, `LibraryScreenshotTest` `library-home*`; flow 55 |
 | Home → a task's tick | A real tick (a 48 dp checkbox target): ticks the task off through Tasks (a repeat moves on), Undo on the list puts the note back as it was | Works | **app:** `LibraryThroughAppTest.aHomeTaskTicksOffWithUndo`; flow 55 |
 | Home and place cards (hold) | A menu, every row with its icon: Open, Pin / Unpin and Add to / Remove from favourites (each saying what it does), Move to folder… (the folder picker), Archive or Unarchive, Move to trash; each with Undo | Works | **app:** `LibraryThroughAppTest.aHomeCardsHoldOffersTheSameActionsAsTheList`, `DepthPlacesThroughAppTest` |
@@ -409,11 +422,11 @@ has a device flow (numbered from 50, written and syntax-checked, never run: no e
 
 | Status | Rows |
 |---|---|
-| Works | 239 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
+| Works | 248 rows today (198 at the audit, with 7 fixed in it; the rest moved from Missing or added since as features landed on `next`) |
 | Partial | 0 (6 found, all fixed) |
 | Broken | 0 |
-| Missing | 2 features from the brief, listed under "Missing" above (no control yet: nothing dead in the app) |
-| On a device | 0 verified (no flow has run yet); 73 of the 239 Works rows name a flow written for the check |
+| Missing | 1 feature from the brief, listed under "Missing" above (no control yet: nothing dead in the app) |
+| On a device | 0 verified (no flow has run yet); 77 of the 248 Works rows name a flow written for the check |
 
 How the 198 are evidenced: 140 driven through the real app (**app:**, often only in part, as the
 row says), 46 at the screen or unit level only, 12 read only.

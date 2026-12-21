@@ -17,6 +17,9 @@ tags: [journey, writing-tools]
 - inputText: "One two three."
 - hideKeyboard
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Writing session…"
+    direction: DOWN
 - tapOn: "Writing session…"
 - extendedWaitUntil:
     visible:

@@ -188,7 +188,7 @@ private fun ColumnScope.VersionList(versions: List<NoteVersion>, current: String
     // A snapshot of the note as it is now, named: kept for good (the ten-minute ones are pruned past fifty).
     if (onSnapshot != null) RhyTextButton(onClick = onSnapshot, contentColor = pal.ink, modifier = Modifier.padding(horizontal = s.gutter - 14.dp).padding(bottom = s.xs).testTag("version-snapshot")) {
         Icon(RhyIcons.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text("Keep a snapshot of now…", modifier = Modifier.padding(start = s.xs))
+        Text("Keep a snapshot…", modifier = Modifier.padding(start = s.xs))
     }
     if (versions.isEmpty()) return
     LazyColumn(Modifier.weight(1f, fill = false)) {

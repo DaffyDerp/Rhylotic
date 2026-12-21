@@ -61,11 +61,15 @@ class ThroughTheApp(val compose: AndroidComposeTestRule<ActivityScenarioRule<Mai
 
     fun back() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; idle() }
 
+    /** The note's More options, then [item] in its sheet (a sheet is its own window: its click action is the reliable path). */
     fun menu(item: String) {
         tapDesc("More options")
-        settle("the menu item $item") { has(hasText(item)) }
-        compose.onAllNodes(hasText(item) and hasClickAction())[0].performClick()
+        val row = hasText(item) and hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("note-actions"))
+        settle("the More options row $item") { hasMerged(row) }
+        compose.onAllNodes(row)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         idle()
+        // The sheet goes down first, then the row acts.
+        settle("the sheet gone") { !has(androidx.compose.ui.test.hasTestTag("note-actions")) }
     }
 
     fun pastWelcome() {

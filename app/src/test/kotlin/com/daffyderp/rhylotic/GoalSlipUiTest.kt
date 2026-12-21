@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.performSemanticsAction
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +47,7 @@ class GoalSlipUiTest {
 
     private fun openGoal() {
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Word goal…").performClick()
+        compose.onNodeWithText("Word goal…").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle()
     }
 

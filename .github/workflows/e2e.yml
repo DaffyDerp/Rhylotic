@@ -28,18 +28,22 @@ env:
 
 jobs:
   e2e:
-    # Three emulators side by side, each with a share of the journeys (by number), so 41 journeys
+    # Five emulators side by side, each with a share of the journeys (by number), so 41 journeys
     # finish inside the time limit. A run by hand with `only` uses the first alone.
     strategy:
       fail-fast: false
       matrix:
         include:
           - shard: 1
-            flows: "0 1"
+            flows: "0"
           - shard: 2
-            flows: "2 3"
+            flows: "1"
           - shard: 3
-            flows: "4 5 6"
+            flows: "2 3"
+          - shard: 4
+            flows: "4"
+          - shard: 5
+            flows: "5 6"
     name: e2e (journeys ${{ matrix.flows }})
     runs-on: ubuntu-latest
     timeout-minutes: 120

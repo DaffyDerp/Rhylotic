@@ -200,6 +200,12 @@ but it sharpens Paper and Ink too: the one accented thing is the thing to do.
   amplitude 2.5% (Paper), 1.8% (Ink, kept crisp), 4% (Lamplight), with a faint fibre direction. It is
   static (computed once per size into a cached layer), so cost per frame is a texture blit,
   far under 1 ms. Android 12 and older get a pre-baked noise tile instead.
+- **A note's paper** (Appearance → Paper): drawn by the note's own scaffold over the grain and under
+  the words, in Write, Read and full screen, in the theme's ink: **Laid** (fine ribs every 4 dp, a
+  chain line every 120 dp with a 7 dp shadow either side, as laid writing paper shows) and **Cotton**
+  (soft two-octave mottling and stray curved fibres, as rag paper). A tile computed once per paper,
+  theme and density and repeated (`NotePaperTexture`). The darkest mark is at most 6% ink, less in a
+  theme where ink or inkSoft text would drop under 4.5:1 over it (`NotePaperTest`).
 - **Watercolour washes** (empty states): soft-edged blots with darker pooled rims.
 - **Engraving:** hatching and stipple for illustrations; never stock clip art.
 
@@ -362,6 +368,28 @@ All live in `core:designsystem` and are the only versions used.
   `DropdownMenuItem`): words in ink in the label face at 15 sp, rows at least 48 dp, a soft ink wash on
   press instead of a ripple, a 24 dp leading slot for a checkbox or icon, an optional small-caps aside
   on the right, and destructive rows (Move to trash) in `danger`.
+  Per menu, icons on every row or on none.
+- **Glossary (one name for one thing, in menus, buttons, snackbars and Help):**
+  - **Move to trash**: the action on a note (menus, the note actions sheet, TalkBack actions);
+    **Trash**: the place that holds trashed notes (the list's More → Trash), and the action's short
+    label only where a word must be short (the selection dock's button, a swipe's word). **Delete
+    for good**: the only permanent one, in the Trash.
+  - **More options**: the name of every ⋮ icon button (a note's opens the note actions sheet; the
+    notes list's opens its menu). With two on one screen, the second says what for: "More options
+    for the selected notes", "More options for “Title”" (a card's hold). Never "More" alone, "Note
+    options" or "More for …".
+  - **Lock note…** (one note; "Lock notes…" for several) and **Remove lock**; never "Lock…" alone.
+  - **Keep a snapshot…**: naming the note as it is now, from the note actions sheet and in Version
+    history alike; **Name this version…** for a kept version.
+  - **No folder**: where a note outside every folder is (Move pickers, Statistics, snackbars);
+    **Top level**: where a folder inside no other is (a folder's Move).
+  - **Pin** / **Unpin**, a control that flips its words; never "Pin to top". **Favourite** as a
+    toggle (the note actions sheet's star); rows that flip say **Add to favourites** / **Remove
+    from favourites**.
+  - **Archive** / **Unarchive**; **Share…** opens the ways to share (Text, Markdown file, PDF,
+    Picture, Print or save as PDF).
+  - An ellipsis ends a label that asks for more before it acts (Share…, Status…, Lock note…), never one
+    that acts at once (Archive, Version history).
 
 ---
 
@@ -376,10 +404,25 @@ All live in `core:designsystem` and are the only versions used.
   words after any front matter, and never puts a space or line break in the title. A note left while
   writing opens in Write again with the cursor where it was left (kept on the phone, never for a
   locked note); one left in Read, or opened from a search or a template, opens as before.
-- **The More menu while writing:** the writing tools first, in the order a draft needs them (Find and
-  replace, Outline, Research, Word goal…, Writing tools, Writing session…, Focus mode, Typewriter scrolling, Full screen, Version
-  history, comments, table, Copy link to this paragraph), then the note's housekeeping (pin, cover,
-  Show in Web, print, lock, template, Move to trash).
+- **Note actions sheet (More options):** the editor's ⋮ ("More options") opens a `RhySheet`, fully
+  expanded, scrolling when the text is large (`NoteActionsSheet.kt`; what it offers is data,
+  `NoteActions`). Along the top, four buttons, each a 24 dp icon over a 12 sp label (held at 1.3×
+  text so the four keep one row at 2.0 on 360 dp), 72 dp tall: **Pin** (reading **Unpin** on a
+  pinned note, on the accent's wash with the pin in the accent), **Favourite**, a toggle (on: the
+  wash and the star filled in gilt; TalkBack hears "checked"), **Share…** and **Note info**. Then small-caps sections (`RhySectionLabel`), each
+  row 48 dp at least with a 22 dp `inkSoft` icon in a 24 dp slot and its words at 15 sp, the modes
+  with a `RhySwitch` at the end:
+  WRITE (Find and replace, Outline, Research or Hide research, Edit table with the cursor in a table,
+  Comment on selection, Comments, Copy link to this paragraph), FOCUS (Writing session… or End
+  writing session, Word goal…, Focus mode, Typewriter scrolling, Full screen; in Read, Drop cap in
+  Read), LOOK (Icon and colour…, Status…, Appearance…, Add or Change cover picture, Remove cover
+  picture), HISTORY (Version history, Keep a snapshot…), NOTE (Remind me…, Writing tools, Show in
+  Web, Attachments, Open beside…, Save as template, Lock note… or Remove lock, Archive or
+  Unarchive); then, after a gap, Move to trash in `danger`. A tapped row lets the sheet slide down
+  first, then acts, so what it opens (another sheet, a slip, the photo picker) never rises under it. A row is offered only when it can act
+  (an open locked note has no looks, goals, snapshots, reminders or template copy; a template
+  can't be saved as one; Outline, tables, comments on words and Full screen only in Write). Insert
+  table lives on the format bar and in Insert; printing is Share… → Print or save as PDF.
 - **Undo and Redo:** beside the view switch while writing; they walk the writing view's own
   word-by-word history (kept across sessions), exactly as Ctrl+Z and Ctrl+Shift+Z do, and are drawn
   disabled (as an `IconButton` is) when there is nothing to take back. One keystroke is one step,
@@ -650,7 +693,7 @@ All live in `core:designsystem` and are the only versions used.
   an open task (a bullet becomes one); Copy as Markdown copies the words with the whole of any
   element they cut into (selecting the visible "fresh bread" of `**fresh** bread` copies the
   marks too); Search for it opens Notes searching every note for the words. Each edit is one Undo step.
-- **Note info:** More → Note info (first of the note's housekeeping), a sheet as the outline is:
+- **Note info:** More options → Note info (a top button of the note actions sheet), a sheet as the outline is:
   "Note info" in Title 2 with the note's title in caption italics under it; then facts set like a
   colophon, each its name in small caps over its value in body: Created and Edited (weekday, date
   and time), Folder (the path, "Work › Boats", or "Not in a folder"), Tags, Length ("1,204 words ·
@@ -789,7 +832,7 @@ All live in `core:designsystem` and are the only versions used.
   there unless it was edited here; a note already here word for word is skipped.
 
 - **Attachments manager:** Settings → Storage opens it ("Attachments", the card's first action), and
-  so does a note's More → Attachments (shown only when the note has some; it lists just that note's,
+  so does a note's More options → Note → Attachments (shown only when the note has some; it lists just that note's,
   under a chosen chip "In “North bed”" whose × shows them all, the name giving way before the ×). A
   top bar "Attachments" with a back arrow; under it one small-caps line ("4 attachments · 4.4 MB ·
   1 unused", set as a `DotLine`: parts hold together, a line breaks only between them and the dot
@@ -821,7 +864,7 @@ All live in `core:designsystem` and are the only versions used.
   (the same rows, "65% of 90,000" and the line toward the target). Words per day are the words added
   while writing, as the session line counts them; totals are counted off the main thread.
 
-- **Reminders on any note:** "Remind me…" in a note's More (after Pin; not for a locked note), or a
+- **Reminders on any note:** "Remind me…" in a note's More options → Note (not for a locked note), or a
   tap on the reminder chip, opens a slip under the bar in the window (as the word goal's, never a
   dialog over the writing view): REMIND ME in small caps; one-tap chips ("This evening" while there
   is still one, "Tomorrow morning", "Next week": 6 PM, 9 AM, the coming Monday at 9, never tomorrow
@@ -901,13 +944,14 @@ All live in `core:designsystem` and are the only versions used.
   it as everywhere, then the title in titleSmall, up to five lines of the opening words when there is
   no picture, and when in small caps; the pin ribbon and the selection ring as on cards). Each
   folder, tag and All notes keeps its own.
-- **Share…:** in a note's More, before Move to trash: a sheet "Share the note" (headlineSmall) with
-  four 56 dp rows, each a glyph, its name in titleMedium and what it gives in caption `inkSoft`:
+- **Share…:** a top button of a note's More options: a sheet "Share the note" (headlineSmall) with
+  five 56 dp rows, each a glyph, its name in titleMedium and what it gives in caption `inkSoft`:
   Text (the words, for a message), Markdown file, PDF (A4 pages in Literata on Paper, as printed),
   Picture (the note as one image, 1080 px wide, in the theme it is read in; a long note ends with
-  "… the rest is in Rhylotic" in italic after about five screens). Lists keep one tab stop for the
-  words whatever the mark (•, ☐, ☑, 1.), marks in the accent.
-- **Open beside… (split view):** in a note's More: the quick switcher, prompting "Open beside: a
+  "… the rest is in Rhylotic" in italic after about five screens), and Print or save as PDF last
+  (Android's print dialog: a printer, or Save as PDF to keep the pages). Lists keep one tab stop for
+  the words whatever the mark (•, ☐, ☑, 1.), marks in the accent.
+- **Open beside… (split view):** in a note's More options → Note: the quick switcher, prompting "Open beside: a
   note's title" (the open note left out); the two notes then share the window, each a whole note
   page with its own bars: side by side with a hairline gutter at 600 dp and wider, one above the
   other on an upright phone (the upper one stops at the gutter, the lower one has no status-bar
@@ -995,13 +1039,15 @@ All live in `core:designsystem` and are the only versions used.
 - **The library's top, empty:** with every note in a folder, one line in ink-soft: "Notes not in a
   folder appear here. Your 12 notes are in the folders above." Inside a folder, "No notes in this
   folder yet" and how notes get in. With no notes at all, nothing (the blank page, or the folders).
-- **One note's appearance:** More → Appearance… (a slip): FONT (As the app, Serif, Sans, Mono, each
-  chip set in its face), SIZE (two 48 dp "A" steps around the percentage, 85–140%), PAGE WIDTH
-  (Narrow, Normal, Wide; Narrow takes the page to 84% of a phone's width, Wide shows on wider
-  screens). Each choice shows on the note at once; Done keeps `font:`, `font-size:`, `width:` in its
-  front matter. Write and Read both draw from it (`NoteAppearanceScope`).
-- **Named snapshots:** More → Keep a snapshot… (a slip with a name field) and, in Version history,
-  "Keep a snapshot of now…" under the caption and "Name this version…" in a version's compare view.
+- **One note's appearance:** More options → Look → Appearance… (a slip): FONT (As the app, Serif,
+  Sans, Mono, each chip set in its face), SIZE (two 48 dp "A" steps around the percentage, 85–140%),
+  PAGE WIDTH (Narrow, Normal, Wide; Narrow takes the page to 84% of a phone's width, Wide shows on
+  wider screens), LINE SPACING (Tight 0.88×, Normal, Airy 1.18× the reading line height) and PAPER
+  (None, Laid, Cotton: §4). Each choice shows on the note at once; Done keeps `font:`, `font-size:`,
+  `width:`, `line-height:` and `paper:` in its front matter (Normal and None leave no key). Write and
+  Read both draw from it (`NoteAppearanceScope`).
+- **Named snapshots:** More options → History → Keep a snapshot… (a slip with a name field) and, in
+  Version history, "Keep a snapshot…" under the caption and "Name this version…" in a version's compare view.
   A named version leads its row with a small gilt flag and its name in medium weight, the date and
   "kept for good" in small caps under it; named versions are never pruned.
 
@@ -1022,7 +1068,7 @@ All live in `core:designsystem` and are the only versions used.
   thread ("Looking up “quiet”…" meanwhile) in WordNet 3.0, shipped as a 3.7 MB block-compressed
   asset (`tools/dictionary/build_wordnet.py`), its licence in `assets/licenses`.
 
-- **Writing tools (readability and most used words):** More → Writing tools (after Word goal…), or
+- **Writing tools (readability and most used words):** More options → Note → Writing tools, or
   Note info's "Readability and most used words" (ink text button under Length), opens a sheet set as
   Note info is: "Writing tools" in Title 2, the note's title in caption italics. READABILITY: the
   Flesch reading ease (0–100, clamped) in Display figures with its plain name beside it in Title 3
@@ -1043,7 +1089,7 @@ All live in `core:designsystem` and are the only versions used.
   closes it, as opening find does. The marks move with each edit and are found again when typing
   pauses (600 ms), off the main thread.
 
-- **Writing sessions:** More → Writing session… (after Writing tools; "End writing session" while one
+- **Writing sessions:** More options → Focus → Writing session… ("End writing session" while one
   runs in this note) opens a slip under the bar, as the word goal's: WRITING SESSION in small caps, a
   caption ("A timer, a word target, or both. It keeps time if you leave the app."), TIMER and WORD
   TARGET in small caps over rows of chips (None, 15/25/45/60 min, Other; None, 250, 500, 1,000,

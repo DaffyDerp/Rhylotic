@@ -49,13 +49,16 @@ import java.io.File
 enum class ShareFormat(val label: String, val detail: String) {
     TEXT("Text", "The words, for a message or an email"),
     MARKDOWN("Markdown file", "A .md file, with its marks"),
-    PDF("PDF", "Pages, as printed"),
+    PDF("PDF", "Pages, as printed, to send"),
     IMAGE("Picture", "The note as one image"),
+    /** Not a share: Android's print dialog, with Save as PDF to keep the pages on the phone or in Drive. */
+    PRINT("Print or save as PDF", "To a printer, or a PDF kept on the phone"),
 }
 
 /**
- * A note's More → Share…: a sheet of the four ways, each said with what it gives. Picking one
- * closes the sheet and hands the note to Android's share sheet.
+ * A note's More options → Share…: a sheet of the four ways, each said with what it gives, and Print
+ * or save as PDF last. Picking a way closes the sheet and hands the note to Android's share sheet;
+ * the last opens Android's print dialog (a printer, or Save as PDF).
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -67,11 +70,11 @@ fun ShareNoteSheet(onPick: (ShareFormat) -> Unit, onDismiss: () -> Unit) {
             Text("Share the note", style = MaterialTheme.typography.headlineSmall, color = p.ink, modifier = Modifier.padding(horizontal = s.gutter).padding(bottom = s.sm).semantics { heading() })
             ShareFormat.entries.forEach { f ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Share as ${f.label}") { onPick(f) }.padding(horizontal = s.gutter, vertical = s.sm),
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = if (f == ShareFormat.PRINT) f.label else "Share as ${f.label}") { onPick(f) }.padding(horizontal = s.gutter, vertical = s.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        when (f) { ShareFormat.TEXT -> RhyIcons.Quote; ShareFormat.MARKDOWN -> RhyIcons.Note; ShareFormat.PDF -> RhyIcons.Book; ShareFormat.IMAGE -> RhyIcons.Image },
+                        when (f) { ShareFormat.TEXT -> RhyIcons.Quote; ShareFormat.MARKDOWN -> RhyIcons.Note; ShareFormat.PDF -> RhyIcons.Book; ShareFormat.IMAGE -> RhyIcons.Image; ShareFormat.PRINT -> RhyIcons.Download },
                         contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(22.dp),
                     )
                     Spacer(Modifier.size(s.md))
@@ -109,6 +112,8 @@ object NoteShare {
                 val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { image(context, dir.resolve("$name.png"), title, body, pictures, Colors.of(screen)) }
                 ShareOut.file(context, f, "image/png", subject = title.ifBlank { "Untitled" }, chooserTitle = "Share the note")
             }
+            // Printing goes through the editor's own printer (NotePrinter), never through here.
+            ShareFormat.PRINT -> Unit
         }
     }
 

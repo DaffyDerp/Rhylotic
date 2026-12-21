@@ -674,7 +674,7 @@ fun NotesListContent(
                 )
                 state.tagFilter != null && notes.itemCount == 0 -> MessageState(
                     RhyIcons.Tag, "No notes with #${state.tagFilter}",
-                    "Add the tag in a note's tag row, or write #${state.tagFilter} in its text.",
+                    "Add the tag under a note's title, or write #${state.tagFilter} in its text.",
                     actionLabel = "Show all notes", onAction = { actions.onFilterTag(null) },
                 )
                 state.searching && notes.itemCount == 0 -> MessageState(
@@ -1624,7 +1624,7 @@ fun TagSheetContent(tags: List<TagCount>, selected: String?, onPick: (String) ->
         Text("Tags", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = s.sm))
         if (tags.isEmpty()) {
             Text(
-                "No tags yet. Add one from a note's tag row, or write #word in a note.",
+                "No tags yet. Add one under a note's title, or write #word in a note.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

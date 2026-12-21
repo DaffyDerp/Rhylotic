@@ -66,10 +66,12 @@ tags: [journey]
 - assertVisible: "(?s).*- \\[ \\] call the baker\n\n.*"
 - assertVisible: "(?s).*She said \u201Cit\u2019s late\u201D \u2014 then left\u2026.*"
 - assertVisible: "(?s).*See \\[\\[Shopping list\\]\\] for later\\..*"
-# A table through the menu's table editor.
+# A table through the table editor, from Insert ("/table" on a new line; More options no longer has it).
+- pressKey: Enter
+- inputText: "/table"
+- tapOn:
+    id: "insert-table"
 - hideKeyboard
-- tapOn: "More options"
-- tapOn: "Insert table"
 - extendedWaitUntil:
     visible: "New table"
     timeout: 5000

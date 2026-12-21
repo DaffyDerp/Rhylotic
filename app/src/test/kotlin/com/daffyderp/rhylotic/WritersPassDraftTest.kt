@@ -79,8 +79,9 @@ class WritersPassDraftTest {
     private fun menu(item: String) {
         tap(hasContentDescription("More options"))
         settle("the menu item $item") { has(hasText(item)) }
-        compose.onNodeWithText(item).performClick(); taps++
+        compose.onNodeWithText(item).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); taps++
         idle()
+        settle("the sheet gone") { !has(androidx.compose.ui.test.hasTestTag("note-actions")) }
     }
 
     /** Keystroke times (ms) for the last [type] call: inserting each character and the editor's own work on it. */

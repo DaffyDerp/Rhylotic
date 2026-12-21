@@ -95,10 +95,13 @@ fun RhyScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val p = Rhy.palette
+    // A note's own paper (Appearance → Paper), over the grain and under the words; drawn once, by
+    // the note's own scaffold, never again by one inside it.
+    val paper = LocalNotePaper.current
     Scaffold(
         // Inside a frame that already painted the canvas (a place on a wide screen), don't paint a
         // second one: its grain and lamp glow would stop in a hard edge at the column's sides.
-        modifier = if (LocalCanvasPainted.current) modifier else modifier.background(p.canvas).paperGrain(p),
+        modifier = (if (LocalCanvasPainted.current) modifier else modifier.background(p.canvas).paperGrain(p)).notePaper(paper, p),
         topBar = topBar,
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
@@ -106,7 +109,7 @@ fun RhyScaffold(
         containerColor = Color.Transparent,
         contentColor = p.ink,
         contentWindowInsets = contentWindowInsets,
-        content = content,
+        content = { pad -> androidx.compose.runtime.CompositionLocalProvider(LocalNotePaper provides com.daffyderp.rhylotic.core.model.NotePaper.NONE) { content(pad) } },
     )
 }
 

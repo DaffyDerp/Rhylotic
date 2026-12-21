@@ -17,8 +17,8 @@ app) and is recorded on video.
 
 - **On CI:** `.github/workflows/e2e.yml` runs on every push to `main` (so before every release) and
   by hand: `gh workflow run e2e.yml --ref <branch> -f only="03-long-note 04-organise"` (empty `only`
-  runs every journey). A full run is three emulators side by side, each with a share of the
-  journeys by number (01–19, 20–39, 40–62); each job's limit is 120 minutes. A run naming flows uses
+  runs every journey). A full run is five emulators side by side, each with a share of the
+  journeys by number (01–09, 10–19, 20–39, 40–49, 50–62); each job's limit is 120 minutes. A run naming flows uses
   the first emulator alone.
 - **Artifacts:** per emulator, `e2e-videos-N` (one `<flow>.mp4` per journey) and `e2e-report-N`: `junit-report.xml`
   (all flows), `junit/<flow>.xml`, `summary.md`, `results.tsv`, `logcat/<flow>.txt`,

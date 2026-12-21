@@ -136,6 +136,9 @@ tags: [journey]
       id: "view-switch"
     timeout: 10000
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Attachments"
+    direction: DOWN
 - tapOn: "Attachments"
 - extendedWaitUntil:
     visible: "In “North bed”"

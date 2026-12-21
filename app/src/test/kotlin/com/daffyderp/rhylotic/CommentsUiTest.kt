@@ -55,7 +55,7 @@ class CommentsUiTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription("More options").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Comment on selection").performClick()
+        compose.onNodeWithText("Comment on selection").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithText("“foxgloves”").assertExists()
         compose.onNodeWithContentDescription("Your note in the margin").performTextInput("Which variety?")

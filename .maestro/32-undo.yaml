@@ -37,6 +37,9 @@ tags: [journey]
 # Trash from the note's own page: the list offers it back.
 - tapOn: "To Ada.*"
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Move to trash"
+    direction: DOWN
 - tapOn: "Move to trash"
 - extendedWaitUntil:
     visible: "Moved “To Ada” to trash"

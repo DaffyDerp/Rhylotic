@@ -30,6 +30,9 @@ tags: [journey]
       ARG: "2"
 - evalScript: ${output.at = output.host.split(' ')[1]; output.day = output.host.split(' ')[0]}
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Remind me…"
+    direction: DOWN
 - tapOn: "Remind me…"
 - extendedWaitUntil:
     visible:

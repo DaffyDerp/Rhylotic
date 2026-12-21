@@ -49,6 +49,8 @@ import com.daffyderp.rhylotic.core.designsystem.noteIconLabel
 import com.daffyderp.rhylotic.core.designsystem.raisedSurface
 import com.daffyderp.rhylotic.core.designsystem.shade
 import com.daffyderp.rhylotic.core.model.FontChoice
+import com.daffyderp.rhylotic.core.model.LineSpacing
+import com.daffyderp.rhylotic.core.model.NotePaper
 import com.daffyderp.rhylotic.core.model.NoteAppearance
 import com.daffyderp.rhylotic.core.model.NoteIcons
 import com.daffyderp.rhylotic.core.model.NoteStatus
@@ -186,9 +188,10 @@ internal fun StatusSlip(current: String?, known: List<String>, onCancel: () -> U
 }
 
 /**
- * One note's appearance (More → Appearance…): its font, size and page width over the app's, shown
- * at once on the note behind the slip (each choice is applied as it is made, Done keeps it, Cancel
- * puts it back). Kept in the front matter (`font:`, `font-size:`, `width:`).
+ * One note's appearance (More → Appearance…): its font, size, page width, line spacing and paper over
+ * the app's, shown at once on the note behind the slip (each choice is applied as it is made, Done
+ * keeps it, Cancel puts it back). Kept in the front matter (`font:`, `font-size:`, `width:`,
+ * `line-height:`, `paper:`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -220,7 +223,22 @@ internal fun AppearanceSlip(current: NoteAppearance, onChange: (NoteAppearance) 
                 label = { Text(w.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp),
             )
         }
-        Text("Only this note. Wide shows on wider screens.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm))
+        Text("Line spacing", style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.padding(top = s.xs))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.padding(end = s.sm)) {
+            for (l in LineSpacing.entries) RhyChip(
+                selected = (current.lineSpacing ?: LineSpacing.NORMAL) == l, onClick = { onChange(current.copy(lineSpacing = l)) },
+                label = { Text(l.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        Text("Paper", style = Rhy.type.meta, color = pal.inkSoft, modifier = Modifier.padding(top = s.xs))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(s.sm), modifier = Modifier.padding(end = s.sm)) {
+            for (paper in NotePaper.entries) RhyChip(
+                selected = (current.paper ?: NotePaper.NONE) == paper, onClick = { onChange(current.copy(paper = paper)) },
+                label = { Text(paper.label, maxLines = 1) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        Text("Only this note. Wide shows on wider screens; paper sits faintly under the words.", style = Rhy.type.caption, color = pal.inkSoft, modifier = Modifier.padding(end = s.sm))
         SlipButtons(
             onCancel = onCancel,
             remove = if (!current.isDefault) ({ onChange(NoteAppearance.NONE) }) else null, removeLabel = "As the app",
@@ -281,34 +299,6 @@ private fun SlipButtons(
     }
 }
 
-
-/**
- * The note's More, its depth rows (after Remind me…): Favourite, Icon and colour…, Status…,
- * Appearance…, Keep a snapshot…, Archive. Not for a closed locked note (nothing to act on); a locked
- * note keeps no front matter in the clear, so it offers only Favourite and Archive.
- */
-@Composable
-internal fun androidx.compose.foundation.layout.ColumnScope.DepthMenuItems(state: EditorState, onSlip: (DepthSlip) -> Unit, onFavorite: (Boolean) -> Unit, onArchive: (Boolean) -> Unit) {
-    val note = state.note ?: return
-    if (state.lockedClosed) return
-    val p = Rhy.palette
-    com.daffyderp.rhylotic.core.designsystem.RhyMenuItem(
-        if (note.favorite) "Remove from favourites" else "Add to favourites", onClick = { onFavorite(!note.favorite) },
-        leading = { Icon(if (note.favorite) RhyIcons.StarFilled else RhyIcons.Star, contentDescription = null, tint = if (note.favorite) p.gilt else p.inkSoft, modifier = Modifier.size(20.dp)) },
-    )
-    if (!state.isLocked) {
-        com.daffyderp.rhylotic.core.designsystem.RhyMenuItem("Icon and colour…", onClick = { onSlip(DepthSlip.LOOKS) },
-            leading = { Icon(RhyIcons.Palette, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-        com.daffyderp.rhylotic.core.designsystem.RhyMenuItem("Status…", onClick = { onSlip(DepthSlip.STATUS) },
-            leading = { Icon(RhyIcons.Flag, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-        com.daffyderp.rhylotic.core.designsystem.RhyMenuItem("Appearance…", onClick = { onSlip(DepthSlip.APPEARANCE) },
-            leading = { Icon(RhyIcons.TextSize, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-        com.daffyderp.rhylotic.core.designsystem.RhyMenuItem("Keep a snapshot…", onClick = { onSlip(DepthSlip.SNAPSHOT) },
-            leading = { Icon(RhyIcons.History, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-    }
-    com.daffyderp.rhylotic.core.designsystem.RhyMenuItem(if (note.archived) "Unarchive" else "Archive", onClick = { onArchive(!note.archived) },
-        leading = { Icon(RhyIcons.Archive, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(20.dp)) })
-}
 
 /**
  * The open depth slip, under the bar. Front-matter changes are one edit each (Undo takes one out),

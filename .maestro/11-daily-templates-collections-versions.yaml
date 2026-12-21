@@ -133,6 +133,9 @@ tags: [journey]
 - tapOn: "Letter to Ada.*"
 - runFlow: common/write-mode.yaml
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Version history"
+    direction: DOWN
 - tapOn: "Version history"
 - extendedWaitUntil:
     visible:

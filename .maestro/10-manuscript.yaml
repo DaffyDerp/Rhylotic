@@ -49,6 +49,9 @@ tags: [journey]
 - inputText: "Night boat"
 - runFlow: common/write-mode.yaml
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Word goal…"
+    direction: DOWN
 - tapOn: "Word goal…"
 - tapOn:
     id: "rhy-field-text"
@@ -58,6 +61,9 @@ tags: [journey]
     visible: "(?i).*50 words.*"
     timeout: 5000
 - tapOn: "More options"
+- scrollUntilVisible:
+    element: "Focus mode"
+    direction: DOWN
 - tapOn: "Focus mode"
 - tapOn:
     id: "editor"

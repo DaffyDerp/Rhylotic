@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,7 +30,7 @@ class FullScreenUiTest {
         compose.setContent { RhyloticTheme { EditorContent(state, emptyList(), emptyList(), EditorActions()) } }
         assertTrue(shown("Back to notes"))
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Full screen").performClick()
+        compose.onNodeWithText("Full screen").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         assertTrue("top bar hidden", !shown("Back to notes"))
         assertTrue("the words stay", shown("Note text"))
