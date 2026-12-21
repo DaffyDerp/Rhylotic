@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The note editor's view id, so UI Automator (and Maestro's `id: editor`) can find the native
+         EditText inside Compose: a Compose test tag doesn't reach an AndroidView's own view. -->
+    <item name="editor" type="id" />
+</resources>

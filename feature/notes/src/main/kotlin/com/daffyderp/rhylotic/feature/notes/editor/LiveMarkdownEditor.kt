@@ -118,6 +118,10 @@ fun LiveMarkdownEditor(
         modifier = modifier,
         factory = { ctx -> traced("live.factory", 0) {
             val v = LiveEditText(ctx)
+            // A view id for UI Automator and the device journeys; with saving off, so Android never
+            // restores an old copy of the text over the note's own state after a rotation.
+            v.id = com.daffyderp.rhylotic.feature.notes.R.id.editor
+            v.isSaveEnabled = false
             run {
                 holder[0] = v
                 v.theme = theme

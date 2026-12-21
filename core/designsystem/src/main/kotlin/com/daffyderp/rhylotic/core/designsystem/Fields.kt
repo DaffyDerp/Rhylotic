@@ -72,7 +72,7 @@ fun RhyTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.alpha(if (enabled) 1f else 0.5f),
+        modifier = modifier.testTag("rhy-field-text").alpha(if (enabled) 1f else 0.5f),
         enabled = enabled,
         readOnly = readOnly,
         textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
@@ -123,7 +123,7 @@ fun RhyTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.alpha(if (enabled) 1f else 0.5f),
+        modifier = modifier.testTag("rhy-field-text").alpha(if (enabled) 1f else 0.5f),
         enabled = enabled,
         readOnly = readOnly,
         textStyle = style.merge(textStyle.copy(color = textStyle.color.takeOrElse(style))),
@@ -220,6 +220,8 @@ private fun FieldInner(
         // line as the words it will replace (a two-line field centred the placeholder below it).
         androidx.compose.ui.layout.Layout(
             content = {
+                // The field itself carries "rhy-field-text" too (a caller's own tag, given first,
+                // wins there); this inner copy is what screen-level tests find in the unmerged tree.
                 Box(Modifier.layoutId("inner").testTag("rhy-field-text")) { inner() }
                 if (empty && placeholder != null) Box(Modifier.layoutId("placeholder")) {
                     // A placeholder is often a field's only label ("Add a task"), so it reads at 4.5:1:
