@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Writing sessions through the real app: start one from a note's More menu (a timer and a word
- * target), its quiet line under the title counts the words added as typing pauses, Pause and
+ * target), its chip under the title counts the words added as typing pauses, Pause and
  * Resume, End and its summary, the session in Statistics; one left running survives the app being
  * killed; one whose timer ran out while away ends with its summary when the note is opened again.
  */
