@@ -1,7 +1,8 @@
-# Depth 3: one note's appearance. More → Appearance…: Sans, two steps larger, Narrow; shown on the
-# note at once; Done keeps it (front matter); Read draws it too; another note is untouched.
+# Depth 3: one note's appearance. More options → Look → Appearance…: Sans, two steps larger, Narrow,
+# Airy lines, Laid paper; shown on the note at once; Done keeps it (front matter); Read draws it too;
+# another note is untouched.
 appId: com.daffyderp.rhylotic
-name: "52 Per-note appearance: font, size, page width"
+name: "52 Per-note appearance: font, size, page width, line spacing, paper"
 tags: [journey, depth]
 ---
 - runFlow: common/start-fresh.yaml
@@ -35,14 +36,28 @@ tags: [journey, depth]
 - tapOn: "Larger text"
 - assertVisible: "115%"
 - tapOn: "Narrow"
+- scrollUntilVisible:
+    element: "Airy"
+    direction: DOWN
+- tapOn: "Airy"
+- scrollUntilVisible:
+    element: "Laid"
+    direction: DOWN
+- tapOn: "Laid"
+- assertVisible:
+    id: "note-paper-laid"
 - takeScreenshot: 52-slip
 - tapOn:
     id: "appearance-done"
 - assertNotVisible:
     id: "appearance-slip"
 - assertVisible: ".*font: sans.*"
+- assertVisible: "(?s).*line-height: airy.*"
+- assertVisible: "(?s).*paper: laid.*"
 - takeScreenshot: 52-write
 - tapOn: "Read"
+- assertVisible:
+    id: "note-paper-laid"
 - takeScreenshot: 52-read
 - tapOn: "Back to notes"
 - tapOn: "Plain note.*"
@@ -50,4 +65,6 @@ tags: [journey, depth]
     visible:
       id: "view-switch"
     timeout: 10000
+- assertNotVisible:
+    id: "note-paper-laid"
 - takeScreenshot: 52-other-note

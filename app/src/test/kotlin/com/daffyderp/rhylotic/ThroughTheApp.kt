@@ -68,6 +68,8 @@ class ThroughTheApp(val compose: AndroidComposeTestRule<ActivityScenarioRule<Mai
         settle("the More options row $item") { hasMerged(row) }
         compose.onAllNodes(row)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         idle()
+        // The sheet goes down first, then the row acts.
+        settle("the sheet gone") { !has(androidx.compose.ui.test.hasTestTag("note-actions")) }
     }
 
     fun pastWelcome() {

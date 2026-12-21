@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -189,17 +191,28 @@ object NoteActions {
 @Composable
 fun NoteActionsSheet(state: NoteActionsState, onAction: (NoteAction) -> Unit, onDismiss: () -> Unit) {
     val s = Rhy.spacing
-    RhySheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var acting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // The sheet goes down first, then the row acts: what it opens (another sheet, a slip, the picker)
+    // never rises under a sheet still on screen. One row per opening, however fast the taps.
+    val act: (NoteAction) -> Unit = { a ->
+        if (!acting) {
+            acting = true
+            scope.launch { sheetState.hide() }.invokeOnCompletion { cause -> if (cause == null) onAction(a) }
+        }
+    }
+    RhySheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = s.lg).testTag("note-actions")) {
             Row(Modifier.fillMaxWidth().padding(horizontal = s.sm), horizontalArrangement = Arrangement.SpaceEvenly) {
-                for (b in NoteActions.top(state)) TopAction(b, Modifier.weight(1f)) { onAction(b.action) }
+                for (b in NoteActions.top(state)) TopAction(b, Modifier.weight(1f)) { act(b.action) }
             }
             for (sec in NoteActions.sections(state)) {
                 RhySectionLabel(sec.title, Modifier.padding(start = s.gutter, end = s.gutter, top = s.md, bottom = s.xxs))
-                for (r in sec.rows) ActionRow(r) { onAction(r.action) }
+                for (r in sec.rows) ActionRow(r) { act(r.action) }
             }
             Spacer(Modifier.heightIn(min = s.md))
-            ActionRow(NoteActions.trash) { onAction(NoteAction.TRASH) }
+            ActionRow(NoteActions.trash) { act(NoteAction.TRASH) }
         }
     }
 }

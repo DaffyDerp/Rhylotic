@@ -55,19 +55,19 @@ class EditorThroughAppTest {
         app.settle("Write") { app.described("Note text") }
     }
 
+    /** More options, then [item] in its sheet; the sheet goes down before the row acts. */
     private fun menu(item: String) {
         app.tapDesc("More options")
         app.choose(item)
+        app.settle("the sheet gone") { !app.has(hasTestTag("note-actions")) }
     }
 
     private fun menuOffers(item: String): Boolean {
         app.tapDesc("More options")
-        app.settle("the menu") { app.shows("Version history") }
+        app.settle("the sheet") { app.has(hasTestTag("note-actions")) }
         val offered = app.shows(item)
-        // A menu's popup doesn't take Back from a test; leave it by a harmless row instead.
-        app.choose("Version history")
         app.closeSheet()
-        app.settle("the menu closed") { !app.shows("Version history") }
+        app.settle("the sheet closed") { !app.has(hasTestTag("note-actions")) }
         return offered
     }
 
@@ -168,8 +168,10 @@ class EditorThroughAppTest {
         app.settle("history closed") { !app.has(hasText("Version history") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
 
         caretAt(compose.noteText().length)
-        // Insert table lives on the format bar and in Insert (More options keeps only Edit table).
-        app.tapDesc("Table")
+        // Insert table lives on the format bar and in Insert (More options keeps only Edit table). Its
+        // click action, not a scroll to it: scrolling the bar here never settles under Robolectric.
+        compose.onAllNodes(hasContentDescription("Table") and androidx.compose.ui.test.hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        app.idle()
         app.settle("the table editor") { app.shows("Tap a cell to type in it.", substring = true) }
         app.tapText("Cancel")
         app.settle("closed, the note untouched") { !app.shows("Tap a cell to type in it.", substring = true) && !compose.noteText().contains("|") }
