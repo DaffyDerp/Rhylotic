@@ -41,7 +41,7 @@ android {
         targetSdk = 35
         versionCode = ciVersionCode
         versionName = "0.1.$ciVersionCode"
-        buildConfigField("String", "UPDATE_REPO", "\"EmotionalLeaves/writing-\"")
+        buildConfigField("String", "UPDATE_REPO", "\"DaffyDerp/Rhylotic\"")
         buildConfigField("boolean", "BENCHMARK", benchmarkBuild.toString())
         // The app is English-only: don't ship libraries' translations of their own strings.
         // (AGP 8.8+ calls this androidResources.localeFilters.)

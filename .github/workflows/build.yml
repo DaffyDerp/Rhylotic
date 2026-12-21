@@ -18,12 +18,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      # Every run gets a higher version code, so each APK installs as an update.
-      VERSION_CODE: ${{ github.run_number }}
+    # Each app test class runs in its own JVM (see app/build.gradle.kts), so the suite is slower.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+
+      # Every run gets a higher version code, so each APK installs as an update. The project moved
+      # from EmotionalLeaves/writing- (last release 0.1.93, and a hand-built 0.1.94) to
+      # DaffyDerp/Rhylotic, where run numbers start again at 1: 100 is added so the new releases
+      # stay above every old one and install over the owner's app.
+      - name: Version code
+        run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -78,14 +83,17 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/Rhylotic-$VERSION_CODE.apk"
           ls -la dist
 
-      - name: APK size and ABIs (must stay under 8 MB, arm64 only)
+      # The offline dictionary and thesaurus (WordNet, 3.66 MB, stored uncompressed because its blocks
+      # are already deflated) took the app past the old 8 MB guard; 10 MB keeps a guard against
+      # accidental growth with room for it.
+      - name: APK size and ABIs (must stay under 10 MB, arm64 only)
         run: |
           APK="dist/Rhylotic-$VERSION_CODE.apk"
           SIZE=$(stat -c %s "$APK")
           ABIS=$(unzip -l "$APK" | awk '{print $4}' | grep '^lib/' | cut -d/ -f2 | sort -u | tr '\n' ' ')
           echo "### APK" >> "$GITHUB_STEP_SUMMARY"
           echo "$SIZE bytes ($(( SIZE / 1024 )) KiB); native ABIs: ${ABIS:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$SIZE" -ge 8388608 ]; then echo "::error::APK is $SIZE bytes, over the 8 MB limit"; exit 1; fi
+          if [ "$SIZE" -ge 10485760 ]; then echo "::error::APK is $SIZE bytes, over the 10 MB limit"; exit 1; fi
           for abi in $ABIS; do
             if [ "$abi" != "arm64-v8a" ]; then echo "::error::Release APK carries $abi libraries; only arm64-v8a ships"; exit 1; fi
           done

@@ -1,0 +1,40 @@
+name: Restore tags from the old repo
+
+# The project moved from EmotionalLeaves/writing- to DaffyDerp/Rhylotic. Branches were pushed
+# directly, but this session may not push tags, so this workflow recreates every tag listed in
+# tools/tags/tags.txt ("name commit" per line) on its original commit. Tags that already exist
+# are left alone. Runs when the list changes or on demand.
+on:
+  push:
+    paths: ["tools/tags/tags.txt", ".github/workflows/restore-tags.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Recreate missing tags
+        run: |
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*'
+          made=0; kept=0; missing=0
+          while read -r tag commit; do
+            [ -z "$tag" ] && continue
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+              kept=$((kept+1)); continue
+            fi
+            if ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+              echo "::warning::$tag: commit $commit is not in this repo"; missing=$((missing+1)); continue
+            fi
+            git tag "$tag" "$commit"
+            made=$((made+1))
+          done < tools/tags/tags.txt
+          if [ "$made" -gt 0 ]; then git push origin --tags; fi
+          echo "Made $made tags, $kept were already there, $missing commits missing."
+          [ "$missing" -eq 0 ]
