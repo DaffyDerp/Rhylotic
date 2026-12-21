@@ -84,6 +84,7 @@ class PlacesNavigationTest {
 
     /** A saved search is a quick-switcher command: from any place it opens Notes searching for it. */
     @Test fun aSavedSearchRunsFromTheQuickSwitcher() {
+        foldHome(compose.activity) // on this small default screen the home would hold the notes below the dock
         val data = (compose.activity.application as RhyloticApplication).data
         runBlocking {
             data.settings.setOnboarded(true)

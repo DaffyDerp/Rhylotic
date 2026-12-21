@@ -939,7 +939,8 @@ All live in `core:designsystem` and are the only versions used.
   chevron: tap folds or opens it; hold offers Move up / Move down (TalkBack actions too); both kept
   on the phone. TODAY: a raised card for today's note (calendar glyph, "Today's note", its first
   words or "Not started. Tap to begin the day's page."), the writing so far as one 48 dp line (a chart
-  glyph, "412 words today · 6-day streak · 2,318 this week" in lining tabular figures, a chevron; with
+  glyph, "412 words today · 6-day streak · 2,318 this week" in lining tabular figures, each figure
+  held to its words by no-break spaces so a narrow line breaks only at a dot, a chevron; with
   nothing written, how a streak starts) that opens Statistics, and a card of tasks due today and
   overdue (overdue in danger), at most four, each led by a real tick: a 48 dp checkbox target (the
   checkbox glyph, 22 dp) that ticks the task off through Tasks (Undo on the ink slip), the rest of the
@@ -952,8 +953,10 @@ All live in `core:designsystem` and are the only versions used.
   so on a phone the first note is on the first screen; once the person folds or opens any section,
   their choice is kept. Folded sections next to each other share one shelf row, each its name in
   small capitals and a chevron down (a 48 dp target; hold for Move up / Move down), wrapping at large
-  text. After the home, NOTES in the same small capitals leads the Sort and View row (on its own line
-  from 1.3× text; alone, with "Not in a folder", when the top holds no notes) and marks where the
+  text. After the home, NOTES in the same small capitals leads the Sort and View row, whose picks then
+  show only their glyph and choice ("≡ Last edited ⌄", "☰ List ⌄"; TalkBack still hears Sort and
+  View); when the three don't fit whole, NOTES takes its own line above them, so "Last edited" is
+  never cut (alone, with "Not in a folder", when the top holds no notes), and marks where the
   list starts; tapping it brings the notes to the top.
 - **The library's top, empty:** with every note in a folder, one line in ink-soft: "Notes not in a
   folder appear here. Your 12 notes are in the folders above." Inside a folder, "No notes in this

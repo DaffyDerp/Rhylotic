@@ -56,6 +56,11 @@ class LibraryScreenshotTest {
         SampleDepth.folders[0].copy(id = "x$i", name = n, parentId = if (n == "Drafts") SampleDepth.folders[0].id else null, icon = null, color = 0)
     }
     private val unfiled = SampleDepth.summaries.filter { it.folderId == null }
+    /** As HomeDashboard gathers it: an unfiled pinned note leads the list, so the home's Pinned leaves it out. */
+    private val asTheAppGathersIt = SampleDepth.home.copy(
+        pinned = SampleDepth.home.pinned.filter { it.folderId != null },
+        pinnedUnfiled = SampleDepth.home.pinned.count { it.folderId == null },
+    )
 
     @Composable private fun menuCard(content: @Composable () -> Unit) = Box(Modifier.padding(24.dp)) {
         Column(Modifier.width(300.dp).raisedSurface(Rhy.palette, RhyShapes.card).padding(vertical = 8.dp)) { content() }
@@ -65,7 +70,7 @@ class LibraryScreenshotTest {
         "library-home" to {
             NotesListContent(
                 SampleDepth.list, SampleData.paged(unfiled), NotesListActions(),
-                home = { HomeContent(SampleDepth.home, collapsed = HomeLayout.DEFAULT_COLLAPSED) }, homeShown = true,
+                home = { HomeContent(asTheAppGathersIt, collapsed = HomeLayout.DEFAULT_COLLAPSED) }, homeShown = true,
             )
         },
         "library-home-empty" to { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { HomeContent(SampleDepth.emptyHome, collapsed = HomeLayout.DEFAULT_COLLAPSED) } },

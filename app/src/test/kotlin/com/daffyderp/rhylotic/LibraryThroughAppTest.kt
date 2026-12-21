@@ -167,6 +167,17 @@ class LibraryThroughAppTest {
         assertFalse(app.has(inHome(hasTestTag("home-places-card"))))
         assertTrue(app.shows(" this week", sub = true))
         assertTrue(app.has(hasTestTag("notes-head")))
+        // NOTES leads the Sort and View row only when all three fit: Sort's choice is never cut.
+        val sortWords = compose.onAllNodes(hasText("Last edited"), useUnmergedTree = true)[0].fetchSemanticsNode()
+        val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        sortWords.config[SemanticsActions.GetTextLayoutResult].action?.invoke(laid)
+        val r = laid.first()
+        val needs = kotlin.math.ceil(r.multiParagraph.intrinsics.maxIntrinsicWidth).toInt()
+        assertTrue("Sort's “Last edited” is whole, not cut: laid ${r.size.width} px of the $needs it needs. ${layout()}", r.size.width >= needs)
+        // ...and on one line with NOTES and View, so the notes start where they did.
+        val headTop = compose.onAllNodes(hasTestTag("notes-head"))[0].fetchSemanticsNode().boundsInRoot.top
+        val viewTop = compose.onAllNodes(hasTestTag("view-pick"))[0].fetchSemanticsNode().boundsInRoot.top
+        assertTrue("NOTES and View share a line ($headTop, $viewTop)", kotlin.math.abs(headTop - viewTop) < 24f)
         val dockTop = compose.onAllNodes(hasTestTag("places-dock"))[0].fetchSemanticsNode().boundsInRoot.top
         val first = compose.onAllNodes(card("Ferry times"))[0].fetchSemanticsNode().boundsInRoot
         assertTrue("the first note card (top ${first.top}) starts above the dock (${dockTop})", first.top < dockTop)

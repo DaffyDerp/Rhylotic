@@ -477,9 +477,10 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
  */
 internal fun writingLine(today: Int, streak: Int, week: Int): String {
     if (today == 0 && streak == 0 && week == 0) return "No words yet this week. Write ${WritingStats.STREAK_MIN} words on a day to start a streak."
-    val words = if (today == 1) "1 word today" else "%,d words today".format(today)
-    val run = if (streak > 0) "$streak-day streak" else "no streak yet"
-    return "$words · $run · " + "%,d".format(week) + " this week"
+    // Each figure keeps its words (no-break spaces), so a narrow line breaks only between them.
+    val words = if (today == 1) "1\u00A0word\u00A0today" else "%,d\u00A0words\u00A0today".format(today)
+    val run = if (streak > 0) "$streak-day\u00A0streak" else "no\u00A0streak\u00A0yet"
+    return "$words · $run · " + "%,d".format(week) + "\u00A0this\u00A0week"
 }
 
 /** The places beyond folders, as the home's Places and Notes → More → Places… both list them. */

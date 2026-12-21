@@ -62,34 +62,47 @@ import kotlinx.coroutines.withContext
 internal fun ArrangeRow(sort: NoteSort, sorts: List<NoteSort>, view: NoteView, onSort: (NoteSort) -> Unit, onView: (NoteView) -> Unit, enabled: Boolean = true, lead: (@Composable () -> Unit)? = null) {
     val s = Rhy.spacing
     val stacked = LocalDensity.current.fontScale >= 1.6f
-    val sortPick: @Composable () -> Unit = { ArrangePick("Sort", RhyIcons.Sort, sort.label, sorts.map { it.label to (it == sort) }, enabled = enabled) { i -> onSort(sorts[i]) } }
+    // Under the home, NOTES leads the row: the picks then say only their choice beside their glyph
+    // ("≡ Last edited ⌄", "☰ List ⌄"; TalkBack still hears "Sort" and "View"), so the three fit one line.
+    val words = lead == null
+    val sortPick: @Composable () -> Unit = { ArrangePick("Sort", RhyIcons.Sort, sort.label, sorts.map { it.label to (it == sort) }, enabled = enabled, showWhat = words) { i -> onSort(sorts[i]) } }
     val viewPick: @Composable () -> Unit = {
-        ArrangePick("View", if (view == NoteView.CARDS) RhyIcons.Board else RhyIcons.List, view.label, NoteView.entries.map { it.label to (it == view) }, testTag = "view-pick", enabled = enabled) { i -> onView(NoteView.entries[i]) }
+        ArrangePick("View", if (view == NoteView.CARDS) RhyIcons.Board else RhyIcons.List, view.label, NoteView.entries.map { it.label to (it == view) }, testTag = "view-pick", enabled = enabled, showWhat = words) { i -> onView(NoteView.entries[i]) }
     }
     Box(Modifier.fillMaxWidth().padding(start = s.gutter - 14.dp, end = s.gutter - 14.dp, top = s.xxs)) {
-        // The notes' head leads the row at ordinary sizes; from 1.3× it takes its own line first.
-        val leadAbove = lead != null && LocalDensity.current.fontScale >= 1.3f
         if (stacked) Column { lead?.invoke(); sortPick(); viewPick() }
-        else Column {
-            if (leadAbove) lead?.invoke()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!leadAbove) lead?.invoke()
-                Box(Modifier.weight(1f, fill = false)) { sortPick() }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { viewPick() }
+        // The notes' head leads the row when all three fit whole; otherwise it takes its own line
+        // above Sort and View (never squeezing "Last edited" into "Last edite").
+        else androidx.compose.ui.layout.Layout(contents = listOf(lead ?: {}, sortPick, viewPick)) { (leadM, sortM, viewM), c ->
+            val loose = c.copy(minWidth = 0, minHeight = 0)
+            val l = leadM.firstOrNull()?.measure(loose)
+            val v = viewM.first().measure(loose)
+            val sortWhole = sortM.first().maxIntrinsicWidth(c.maxHeight.coerceAtMost(10_000))
+            val oneLine = (l?.width ?: 0) + sortWhole + v.width <= c.maxWidth
+            val sp = sortM.first().measure(loose.copy(maxWidth = (c.maxWidth - v.width - if (oneLine) (l?.width ?: 0) else 0).coerceAtLeast(0)))
+            val rowH = maxOf(sp.height, v.height, if (oneLine) l?.height ?: 0 else 0)
+            val top = if (oneLine || l == null) 0 else l.height
+            layout(c.maxWidth, top + rowH) {
+                if (l != null) {
+                    if (oneLine) l.place(0, (rowH - l.height) / 2) else l.place(0, 0)
+                }
+                val sx = if (oneLine) l?.width ?: 0 else 0
+                sp.place(sx, top + (rowH - sp.height) / 2)
+                v.place(c.maxWidth - v.width, top + (rowH - v.height) / 2)
             }
         }
     }
 }
 
 @Composable
-private fun ArrangePick(what: String, icon: androidx.compose.ui.graphics.vector.ImageVector, current: String, choices: List<Pair<String, Boolean>>, testTag: String? = null, enabled: Boolean = true, onPick: (Int) -> Unit) {
+private fun ArrangePick(what: String, icon: androidx.compose.ui.graphics.vector.ImageVector, current: String, choices: List<Pair<String, Boolean>>, testTag: String? = null, enabled: Boolean = true, showWhat: Boolean = true, onPick: (Int) -> Unit) {
     val p = Rhy.palette
     var menu by remember { mutableStateOf(false) }
     // Resting (faded, not tappable) while notes are chosen.
     Box(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.45f }) {
         RhyTextButton(onClick = { menu = true }, enabled = enabled, contentColor = p.inkSoft, modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier) {
-            Icon(icon, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(18.dp))
-            Text(what, color = p.inkSoft, maxLines = 1, softWrap = false)
+            Icon(icon, contentDescription = if (showWhat) null else what, tint = p.inkSoft, modifier = Modifier.size(18.dp))
+            if (showWhat) Text(what, color = p.inkSoft, maxLines = 1, softWrap = false)
             Text(current, color = p.ink, maxLines = 1, softWrap = false)
             Icon(RhyIcons.ChevronDown, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(16.dp))
         }
