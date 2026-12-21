@@ -68,7 +68,7 @@ class GoalSlipUiTest {
         val v = compose.liveEditor()
         assertEquals("the cursor is still before “Marit”", body.indexOf("Marit"), v.selectionStart)
         assertTrue("and back in the text", v.hasFocus())
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("of 3,000 words", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("of 3,000 words", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
         openGoal()
         compose.onNodeWithText("Remove goal").performClick()

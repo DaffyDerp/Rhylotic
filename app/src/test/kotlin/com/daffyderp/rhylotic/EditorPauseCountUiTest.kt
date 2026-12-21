@@ -27,7 +27,8 @@ import org.robolectric.annotation.Config
 class EditorPauseCountUiTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private fun hasGoal(text: String) = compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    /** The goal chip says it in words (its face shows "4/10" by a ring). */
+    private fun hasGoal(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun theGoalAndInlineTagsFollowTypingOnceItPauses() {
         val body = "---\ngoal: 10\n---\nFour words to start."

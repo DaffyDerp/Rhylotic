@@ -176,7 +176,7 @@ object HelpGuides {
             "tags", WRITING, "Tags",
             "Tag notes to gather them across folders.",
             listOf(
-                "Write #word anywhere in a note, or use Add tag in the note's tag row.",
+                "Write #word anywhere in a note, or tap Tag in the row of chips under its title.",
                 "In the notes list, More → Filter by tag… shows every tag with its count.",
                 "In that list, the quill beside a tag renames it in every note.",
             ),
@@ -198,7 +198,7 @@ object HelpGuides {
             listOf(
                 "More options → Focus mode fades everything but the paragraph you're in.",
                 "Typewriter scrolling keeps the line you're typing at the same height.",
-                "Word goal… sets how many words to write; progress shows as you go.",
+                "Word goal… sets how many words to write; a ring under the title fills as you go, and a tap on it changes the goal.",
                 "Full screen hides the system bars.",
             ),
             null, "distraction free typewriter word count target",
@@ -208,9 +208,9 @@ object HelpGuides {
             "Write against a timer, a word target or both, Pomodoro-style.",
             listOf(
                 "In a note, open More options → Writing session…, choose a timer (25 min, say), a word target, or both, then Start session.",
-                "A quiet line under the title shows the time left and the words added; Pause and Resume as you need.",
+                "A chip under the title shows the time left, with Pause (or Resume) beside it; tap the time to see the words added and End session.",
                 "It keeps time if you leave the app. When the time is up (or, with no timer, the words are written), a summary shows the words, time and pace.",
-                "End finishes early. Every session is kept: see More → Statistics on the notes list.",
+                "End session finishes early. Every session is kept: see More → Statistics on the notes list.",
             ),
             HelpTry.STATISTICS, "pomodoro timer sprint word target session focus pace",
         ),

@@ -445,13 +445,34 @@ All live in `core:designsystem` and are the only versions used.
   fold away under "Resolved". A card's Edit, Resolve and Delete sit beside its date when they fit
   whole, else they fold into one More button (never a label broken mid-word). Locking a note
   deletes its comments.
-- **Word goal:** set from More or by tapping the goal line, in an in-window slip under the bar (as a
+- **Word goal:** set from More or by tapping the goal chip, in an in-window slip under the bar (as a
   comment is written, never a dialog over the writing view): WORD GOAL in small caps, the number in a
   `RhyTextField` (number keyboard), then Remove goal (when there is one) and Cancel in ink and Set goal
   in the accent, wrapping under each other at large text rather than squeezing. The goal is written
   into the front matter above the words; the cursor moves with the words it was in.
-- **Session line:** while writing, "312 words today · 4-day streak" in small caps under the meta
-  line, set the same way: at large text it breaks between its parts, never after a dot.
+- **The editor's header (chip row):** under the title, the meta line ("Edited 2 min ago · 66 words";
+  the count left out when the goal chip shows it), then one wrapping row of small chips instead of a
+  stack of lines, in this order: the note's mark (`LookMark`, its icon in its colour), its status
+  pill (the card's `StatusPill`), the gilt star (16 dp) when it is a favourite, the word goal (a
+  16 dp ring, accent on a faint track, forest once reached, and "66/3,000" in small-caps tabular
+  figures), a writing session running here (a forest ring and the time left, "13 min", then Pause
+  or Resume in ink as the chip's other half: one pill, square where the halves meet, neither half
+  drawn over the other), the reminder (the bell and "Tomorrow 9:00 AM", in danger once passed),
+  while writing the day's words (a quill and "312 words today · 4-day streak"), then the note's
+  tags (#tag chips, a tag from the text greyed) and Tag to add one. Each settings chip is a 36 dp
+  `sunken` pill inside a 48 dp target, 6 dp apart; the row wraps between chips, never inside one,
+  and a chip's words never wrap. The chips' words follow the system text size to 1.5× and no
+  further (as the format bar's labels stop at 1.3×), so at 2.0× on a 360 dp phone a note with a
+  goal, a session and a reminder keeps its first line of words in the top half of the screen.
+  Each opens its slip: the mark Icon and colour, the pill Status, the goal Word goal, the session
+  its slip (its words, Pause, End session, Close), the bell Remind me; the star and the day's words
+  are marks, not controls. TalkBack hears each as one phrase ("9 of 3,000 words", "Session, 13 min
+  left, 180 of 500 words", "Reminder, Tomorrow 9:00 AM, every week").
+- **One slip at a time:** the slips under the bar (word goal, reminder, icon and colour, status,
+  appearance, snapshot, writing session and its summary, a comment being written or edited) are
+  one state: opening one, from a chip or from More, puts away the one that was open. Find and the
+  long-sentence marks are bars over the text (one or the other); opening either puts the slip away,
+  and opening a slip puts them away, so only one thing ever sits between the bar and the words.
 - **Syntax in Write, per element:** Markdown's punctuation is folded (zero width) everywhere but
   where it is being edited, as Obsidian does it: an inline element's marks (`**`, `*`, `==`, `~~`,
   `` ` ``, `[[ ]]`, `[ ](url)`, a footnote's `[^ ]`) show only while the cursor or selection
@@ -480,6 +501,20 @@ All live in `core:designsystem` and are the only versions used.
   them) is folded away entirely while the cursor is elsewhere: its characters hidden and the line no
   height at all, as Read leaves it out, so the first paragraph sits under the tags exactly where
   Read puts it. Nothing is removed; arrowing up into it shows it as an ordinary heading.
+- **Front matter in Write:** the note's leading `---` block (status, icon, colour, font, width,
+  goal, reminder, cover, tags…) is its settings, not prose, so while the cursor is elsewhere it
+  folds to one quiet line in its place: "Properties · 7" in small capitals, 80% of the body size,
+  `inkSoft`, a body line high (the rest of the block hidden, no height at all), with the first words
+  right under it. A tap on that line, or the cursor arrowed into the block, opens it raw for editing:
+  its lines small (82%) in the mono cut and `inkSoft`, its `---` fences faint; leaving it folds it
+  again (the page scrolls by as much, so the words under the finger stay put). Only spans change:
+  the text, offsets, undo and a long note's window are the note's. Enter at the title goes to the
+  first line after the block (making one if the note is only front matter), and Backspace at the
+  start of the words never joins them to the closing `---`. A block whose lines aren't properties
+  (prose between two rules) is left as it is. The chips under the title show what it holds: when
+  every property in the block is one a chip shows (status, icon, colour, goal, reminder), the folded
+  block takes no line at all and the words start the page; any other property (font, aliases…)
+  brings back the quiet line, so nothing is ever out of sight. Each chip's slip edits its property.
 - **Write's blocks are Read's:** a Write screenshot and a Read screenshot of the same note are the
   same apart from the cursor's syntax (and Read's fold chevrons); `WriteReadParityTest` holds every
   block's first baseline within 2 px of Read's and checks no syntax glyph is drawn off the cursor.
@@ -787,7 +822,7 @@ All live in `core:designsystem` and are the only versions used.
   while writing, as the session line counts them; totals are counted off the main thread.
 
 - **Reminders on any note:** "Remind me…" in a note's More (after Pin; not for a locked note), or a
-  tap on the reminder line, opens a slip under the bar in the window (as the word goal's, never a
+  tap on the reminder chip, opens a slip under the bar in the window (as the word goal's, never a
   dialog over the writing view): REMIND ME in small caps; one-tap chips ("This evening" while there
   is still one, "Tomorrow morning", "Next week": 6 PM, 9 AM, the coming Monday at 9, never tomorrow
   twice); the daily notes' week strip to choose the day (the day chosen filled with the accent, days
@@ -796,10 +831,9 @@ All live in `core:designsystem` and are the only versions used.
   Monthly, Yearly); then the reminder in words in caption ("Tomorrow 9:00 AM · every week", or in
   danger "That time has passed"); Remove reminder (when there is one) and Cancel in ink, Set reminder
   in the accent, wrapping under each other at large text. The slip scrolls within 72% of the window.
-  It is kept in the front matter (`remind: 2026-12-21 09:00`, `remind-repeat: week`). Under the title,
-  beside the word goal, a 48 dp line: a bell (Rhylotic Line, a brass desk bell) by the first line and
-  "Reminder · Tomorrow 9:00 AM · every week" as a `DotLine` in small caps `inkSoft`, "Reminder passed"
-  and the line in danger once its time has gone. On a note card the colophon carries the bell and the
+  It is kept in the front matter (`remind: 2026-12-21 09:00`, `remind-repeat: week`). Under the title
+  it is a chip in the header's row: a bell (Rhylotic Line, a brass desk bell) and "Tomorrow 9:00 AM"
+  in small caps `inkSoft`, in danger once its time has gone ("Reminder passed" to TalkBack). On a note card the colophon carries the bell and the
   time in small caps (danger when passed), wrapping at large text rather than cut. The notification
   (channel "Reminders", shared with tasks) is titled with the note, opens it, and offers Done: a
   repeating reminder moves to its next time still to come, a one-off is taken away.
@@ -1015,11 +1049,13 @@ All live in `core:designsystem` and are the only versions used.
   TARGET in small caps over rows of chips (None, 15/25/45/60 min, Other; None, 250, 500, 1,000,
   2,000, Other), Other opening a `RhyTextField` for the number; Cancel in ink and Start session in the
   accent, wrapping at large text; the slip scrolls within 72% of the window. 25 minutes and no target
-  to begin with. While it runs, under the goal line, a quiet line: a 3 dp `forest` hairline of how
-  far along it is (by time, or by words without a timer) on a faint track, then a `DotLine` in
+  to begin with. While it runs, a chip in the header's row: a forest ring of how far along it is
+  (by time, or by words without a timer) and the time left ("13 min"; the time so far without a
+  timer, "180/500" with only a target), Pause (or Resume) as the chip's other half. The chip opens
+  the session's slip: WRITING SESSION, a 3 dp `forest` hairline on a faint track, a `DotLine` in
   small-caps tabular figures ("Session · 13 min left · 180 of 500 words"; "Session paused" when
-  paused), Pause (or Resume) and End as ink text buttons at its end (under it at large text). The
-  clock moves every 5 s (each second in the last minute); the words are the count taken when typing
+  paused), then Pause (Resume), End session and Close. The clock moves every 5 s (each second in
+  the last minute); the words are the count taken when typing
   pauses, so typing never waits on it. When the timer runs out (or, with no timer, the target is met)
   a slip in the same place: SESSION DONE, "312 words in 25 min" in Title 2, a `DotLine` of the pace
   ("12 words a minute"), the target and the timer, one gentle caption sentence, then Another session

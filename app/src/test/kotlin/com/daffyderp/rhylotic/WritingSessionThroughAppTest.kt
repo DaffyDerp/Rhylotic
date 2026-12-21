@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Writing sessions through the real app: start one from a note's More menu (a timer and a word
- * target), its quiet line under the title counts the words added as typing pauses, Pause and
+ * target), its chip under the title counts the words added as typing pauses, Pause and
  * Resume, End and its summary, the session in Statistics; one left running survives the app being
  * killed; one whose timer ran out while away ends with its summary when the note is opened again.
  */
@@ -38,6 +38,10 @@ class WritingSessionThroughAppTest {
     @org.junit.Before fun listFirst() { foldHome(compose.activity) }
     private val app by lazy { ThroughTheApp(compose) }
     private val context get() = compose.activity.applicationContext
+
+    /** The summary's title as read (each figure is held to its unit with a no-break space). */
+    private fun summaryTitle() = compose.onNodeWithTag("session-summary-title", useUnmergedTree = true).fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString().replace('\u00A0', ' ')
 
     private fun line() = runCatching { compose.onNodeWithTag("session-words", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].joinToString() }.getOrDefault("")
 
@@ -65,9 +69,12 @@ class WritingSessionThroughAppTest {
         assertTrue(WritingSessions.current(context).value!!.paused)
         app.tapText("Resume")
         app.settle("running again") { line().startsWith("Session,") && app.shows("Pause") }
-        app.tap(hasContentDescription("End session") and hasClickAction())
+        // The session chip opens its slip: its words, Pause and End session.
+        app.tap(hasTestTag("session-words") and hasClickAction())
+        app.settle("the session's slip") { app.has(hasTestTag("session-now")) }
+        app.tapText("End session")
         app.settle("the summary") { app.has(hasTestTag("session-summary")) }
-        assertTrue(app.has(hasTestTag("session-summary-title") and hasText("4 words in", substring = true)))
+        assertTrue(summaryTitle(), summaryTitle().startsWith("4 words in"))
         assertTrue(app.shows("Ended early. It's kept in Statistics all the same."))
         assertTrue("the line is gone", !app.has(hasTestTag("session-line")))
         assertNull(WritingSessions.current(context).value)
@@ -117,7 +124,7 @@ class WritingSessionThroughAppTest {
         app.tap(hasText("Harbour log", substring = true) and hasClickAction())
         app.settle("the summary") { app.has(hasTestTag("session-summary")) }
         // 8 words now, 2 when it began; the time is the timer's, not the forty minutes away.
-        assertTrue(app.has(hasTestTag("session-summary-title") and hasText("6 words in 25 min")))
+        assertEquals("6 words in 25 min", summaryTitle())
         assertTrue(app.shows("The whole session, written. It's kept in Statistics."))
         assertNull(WritingSessions.current(context).value)
         assertEquals(1, WritingSessions.history(context).size)
