@@ -93,7 +93,8 @@ class DepthPlacesThroughAppTest {
             app.data.settings.setOnboarded(true)
             app.data.notes.createNote(title = "Ferry times", body = "the ferry leaves at noon") to app.data.notes.createNote(title = "Old ferry", body = "the ferry of last year")
         }
-        app.settle("the list") { cardShown("Old ferry") && cardShown("Ferry times") }
+        // The newest note is on the first screen under the home (the other may be below the dock).
+        app.settle("the list") { cardShown("Old ferry") }
         // Recently edited and Places start folded: open both, as a person would to use them.
         click(hasTestTag("home-recent"))
         click(hasTestTag("home-places"))
