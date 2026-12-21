@@ -368,9 +368,10 @@ All live in `core:designsystem` and are the only versions used.
     **Trash**: the place that holds trashed notes (the list's More → Trash), and the action's short
     label only where a word must be short (the selection dock's button, a swipe's word). **Delete
     for good**: the only permanent one, in the Trash.
-  - **More options**: the name of every ⋮ icon button (a note's opens the note actions sheet);
-    **More**: the notes list's labelled menu, by its visible word. With two on one screen, the second
-    says what for: "More options for the selected notes", "More options for “Title”".
+  - **More options**: the name of every ⋮ icon button (a note's opens the note actions sheet; the
+    notes list's opens its menu). With two on one screen, the second says what for: "More options
+    for the selected notes", "More options for “Title”" (a card's hold). Never "More" alone, "Note
+    options" or "More for …".
   - **Lock note…** (one note; "Lock notes…" for several) and **Remove lock**; never "Lock…" alone.
   - **Keep a snapshot…**: naming the note as it is now, from the note actions sheet and in Version
     history alike; **Name this version…** for a kept version.
@@ -411,7 +412,8 @@ All live in `core:designsystem` and are the only versions used.
   Read), LOOK (Icon and colour…, Status…, Appearance…, Add or Change cover picture, Remove cover
   picture), HISTORY (Version history, Keep a snapshot…), NOTE (Remind me…, Writing tools, Show in
   Web, Attachments, Open beside…, Save as template, Lock note… or Remove lock, Archive or
-  Unarchive); then, after a gap, Move to trash in `danger`. A row is offered only when it can act
+  Unarchive); then, after a gap, Move to trash in `danger`. A tapped row lets the sheet slide down
+  first, then acts, so what it opens (another sheet, a slip, the photo picker) never rises under it. A row is offered only when it can act
   (an open locked note has no looks, goals, snapshots, reminders or template copy; a template
   can't be saved as one; Outline, tables, comments on words and Full screen only in Write). Insert
   table lives on the format bar and in Insert; printing is Share… → Print or save as PDF.
