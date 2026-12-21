@@ -266,7 +266,7 @@ class LargeTextFitTest {
         show { EditorContent(SampleData.editorFormatted.copy(formatted = false, body = SampleWriting.chapterNow), emptyList(), emptyList(), EditorActions(), initialCursor = 0, initialCommentDraft = quote to SampleWriting.chapterNow.indexOf(quote)) }
         val hint = compose.onNode(hasText("Your note in the margin"), useUnmergedTree = true)
         val hintBase = hint.fetchSemanticsNode().boundsInWindow.top + hint.layout().firstBaseline
-        val inner = compose.onNode(hasTestTag("rhy-field-text") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("comment-slip")), useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
+        val inner = compose.onNode(hasTestTag("rhy-field-inner") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("comment-slip")), useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
         val field = compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("comment-slip")), useUnmergedTree = true).layout()
         val cursorBase = inner.top + field.firstBaseline
         assertEquals("the placeholder sits on the cursor's baseline", cursorBase, hintBase, 1.5f)

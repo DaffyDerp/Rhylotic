@@ -220,9 +220,9 @@ private fun FieldInner(
         // line as the words it will replace (a two-line field centred the placeholder below it).
         androidx.compose.ui.layout.Layout(
             content = {
-                // The field itself carries "rhy-field-text" too (a caller's own tag, given first,
-                // wins there); this inner copy is what screen-level tests find in the unmerged tree.
-                Box(Modifier.layoutId("inner").testTag("rhy-field-text")) { inner() }
+                // The words' own box, inside the padding (layout tests measure it). The field itself
+                // carries "rhy-field-text", or its caller's own tag.
+                Box(Modifier.layoutId("inner").testTag("rhy-field-inner")) { inner() }
                 if (empty && placeholder != null) Box(Modifier.layoutId("placeholder")) {
                     // A placeholder is often a field's only label ("Add a task"), so it reads at 4.5:1:
                     // inkSoft, in italics to keep it apart from typed text (DESIGN.md §3, Contrast).
