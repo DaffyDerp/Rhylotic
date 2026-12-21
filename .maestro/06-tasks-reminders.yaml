@@ -16,7 +16,7 @@ tags: [journey]
 - tapOn: "Tomorrow"
 - tapOn: "Add task"
 - extendedWaitUntil:
-    visible: "Pay the rent.+"
+    visible: "Pay the rent"
     timeout: 5000
 
 # Tasks written in a note, as the empty Tasks screen suggests: one long overdue, one due in three

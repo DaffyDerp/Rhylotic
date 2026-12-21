@@ -2,6 +2,11 @@
 # taking a screenshot of each (named with SHOT). Ends back in Settings.
 appId: com.daffyderp.rhylotic
 ---
+# Settings remembers where it was scrolled: back up to the themes first.
+- scrollUntilVisible:
+    element:
+      id: "theme-grid"
+    direction: UP
 - scrollUntilVisible:
     element: ${THEME}
     direction: DOWN

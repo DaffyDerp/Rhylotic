@@ -25,9 +25,11 @@ tags: [journey]
     env:
       ACTION: font_scale
       ARG: "1.3"
-- extendedWaitUntil:
-    visible: "Reading font"
-    timeout: 10000
+# Appearance holds eight themes above the fonts now, so they are further down.
+- scrollUntilVisible:
+    element: "Reading font"
+    direction: DOWN
+    timeout: 40000
 - runFlow: { file: common/tour.yaml, env: { THEME: "Paper", FONT: "Serif", SHOT: "13-x1.3-paper-serif" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Lamplight", FONT: "Serif", SHOT: "13-x1.3-lamplight-serif" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Follow system", FONT: "Serif", SHOT: "13-x1.3-system-serif" } }
@@ -46,9 +48,11 @@ tags: [journey]
     env:
       ACTION: font_scale
       ARG: "2.0"
-- extendedWaitUntil:
-    visible: "Reading font"
-    timeout: 10000
+# Appearance holds eight themes above the fonts now, so they are further down.
+- scrollUntilVisible:
+    element: "Reading font"
+    direction: DOWN
+    timeout: 40000
 - runFlow: { file: common/tour.yaml, env: { THEME: "Paper", FONT: "Serif", SHOT: "13-x2.0-paper-serif" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Lamplight", FONT: "Sans", SHOT: "13-x2.0-lamplight-sans" } }
 - runFlow: { file: common/tour.yaml, env: { THEME: "Follow system", FONT: "Mono", SHOT: "13-x2.0-system-mono" } }

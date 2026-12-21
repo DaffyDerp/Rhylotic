@@ -211,6 +211,13 @@ private fun FirstRunGate(settings: UserSettings?, content: @Composable () -> Uni
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhyloticApplication
     val scope = androidx.compose.runtime.rememberCoroutineScope { kotlinx.coroutines.Dispatchers.Main.immediate }
     val noteCount by app.data.notes.activeCount.collectAsStateWithLifecycle(initialValue = -1)
+    // The import belongs to the first run, not to the welcome page: bringing notes across ends the
+    // welcome, and its report (what came, what couldn't, Unlock with PIN) must outlive the page.
+    var welcomed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (settings != null && noteCount == 0 && !settings.onboarded) welcomed = true
+    val import = if (welcomed) rememberLibraries2Import(app.data.libraries2) { report ->
+        if (report.added > 0 || report.updated > 0) app.data.settings.setOnboarded(true)
+    } else ({})
     when {
         settings == null || noteCount < 0 -> Unit // still loading: draw nothing rather than the wrong screen
         settings.onboarded -> content()
@@ -220,9 +227,6 @@ private fun FirstRunGate(settings: UserSettings?, content: @Composable () -> Uni
         }
         else -> {
             val finish: () -> Unit = { scope.launch { app.data.settings.setOnboarded(true) } }
-            val import = rememberLibraries2Import(app.data.libraries2) { report ->
-                if (report.added > 0 || report.updated > 0) app.data.settings.setOnboarded(true)
-            }
             WelcomeContent(onImport = import, onStartFresh = finish)
         }
     }

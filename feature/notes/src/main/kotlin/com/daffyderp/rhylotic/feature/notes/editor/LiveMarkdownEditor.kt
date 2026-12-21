@@ -6,6 +6,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
@@ -159,7 +161,7 @@ fun LiveMarkdownEditor(
             val column = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL }
             val headerView = androidx.compose.ui.platform.ComposeView(ctx).apply {
                 setParentCompositionContext(parentComposition)
-                setContent { latestHeader.value?.invoke() }
+                setContent { DeviceTags { latestHeader.value?.invoke() } }
             }
             column.addView(headerView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             // The text, with the attached row (if any) laid over the room it keeps under its line.
@@ -167,7 +169,7 @@ fun LiveMarkdownEditor(
             page.addView(v, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             val accessoryView = androidx.compose.ui.platform.ComposeView(ctx).apply {
                 setParentCompositionContext(parentComposition)
-                setContent { latestAccessory.value?.invoke() }
+                setContent { DeviceTags { latestAccessory.value?.invoke() } }
                 visibility = android.view.View.GONE
             }
             page.addView(accessoryView, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
@@ -298,4 +300,14 @@ fun rememberLiveTheme(): LiveTheme {
             highlights = com.daffyderp.rhylotic.core.model.Highlights.NAMES.associateWith { p.highlightWash(it).toArgb() },
         )
     }
+}
+
+/**
+ * The header and the attached row are Compose trees of their own inside the native page, so they
+ * don't inherit the app root's setting that shows test tags as resource ids to the device journeys.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun DeviceTags(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.semantics { testTagsAsResourceId = true }, propagateMinConstraints = true) { content() }
 }
