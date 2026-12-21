@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,11 +33,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-normal-long-notround-port-hdpi")
 class WritingSessionThroughAppTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    /** The list's own cards, not the home's copies above them. */
+    @org.junit.Before fun listFirst() { foldHome(compose.activity) }
     private val app by lazy { ThroughTheApp(compose) }
     private val context get() = compose.activity.applicationContext
-
-    /** The list's own cards, not the home's copies of them. */
-    @Before fun noHome() { foldHome(compose.activity) }
 
     /** The summary's title as read (each figure is held to its unit with a no-break space). */
     private fun summaryTitle() = compose.onNodeWithTag("session-summary-title", useUnmergedTree = true).fetchSemanticsNode()
