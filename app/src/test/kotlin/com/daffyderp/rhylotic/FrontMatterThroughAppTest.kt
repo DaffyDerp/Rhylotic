@@ -77,9 +77,11 @@ class FrontMatterThroughAppTest {
         // No "status:" (or any other setting) shows as prose; the words do.
         for (part in listOf("status: Draft", "icon: book", "color: sage", "goal: 3000", "remind:")) assertFalse("$part is folded", drawn(v, part))
         assertTrue(drawn(v, "The quay at dawn"))
-        // The block is one line high: the words start right under it.
+        // Every property is a chip in the header (the status, the mark, the goal, the reminder), so
+        // the folded block takes no line at all: the words start the page.
         val l = v.layout
-        assertEquals("the words follow the one quiet line", l.getLineBottom(0), l.getLineTop(l.getLineForOffset(v.text.indexOf("The quay"))))
+        assertEquals("no line before the words", 0, l.getLineTop(l.getLineForOffset(v.text.indexOf("The quay"))))
+        assertTrue(app.has(androidx.compose.ui.test.hasTestTag("editor-status")) && app.has(androidx.compose.ui.test.hasTestTag("editor-goal")))
         assertEquals("the note's text is untouched", front + words, app.text())
 
         // Typing at the end goes into the words, and the save keeps the front matter as it was.
@@ -87,7 +89,7 @@ class FrontMatterThroughAppTest {
         app.type(" Rain by noon.")
         app.settle("saved") { runBlocking { app.data.notes.getNote(id)!!.body } == front + words + " Rain by noon." }
 
-        // A tap on the quiet line (the caret in its `---`) opens the block raw, to edit.
+        // The caret in its `---` (an arrow up from the first line) opens the block raw, to edit.
         app.cursorAt(1)
         app.settle("opened") { drawn(v, "status: Draft") }
         assertTrue(drawn(v, "goal: 3000"))
@@ -97,4 +99,20 @@ class FrontMatterThroughAppTest {
         assertEquals(front + words + " Rain by noon.", runBlocking { app.data.notes.getNote(id)!!.body })
     }
 
+    @Test fun aPropertyTheHeaderDoesNotShowKeepsTheQuietLine() {
+        seed("Chapter two", "---\nstatus: Draft\naliases: The crossing\n---\n" + words)
+        openInWrite("Chapter two")
+        val v = compose.liveEditor()
+        app.settle("laid out") { v.layout != null }
+        for (part in listOf("status: Draft", "aliases:")) assertFalse("$part is folded", drawn(v, part))
+        // "aliases" has no chip: the quiet line says there is more, and a tap on it opens the block.
+        val e = v.editableText
+        val label = e.getSpans(0, e.length, android.text.style.ReplacementSpan::class.java)
+            .firstOrNull { it.javaClass.simpleName == "FrontMatterSpan" }
+        assertTrue("the quiet line is drawn", label != null)
+        val l = v.layout
+        assertTrue("the words sit under it", l.getLineTop(l.getLineForOffset(v.text.indexOf("The quay"))) > 0)
+        app.cursorAt(1)
+        app.settle("opened") { drawn(v, "aliases: The crossing") }
+    }
 }

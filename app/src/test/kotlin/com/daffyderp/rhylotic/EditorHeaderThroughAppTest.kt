@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import com.daffyderp.rhylotic.core.model.NoteLooks
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.daffyderp.rhylotic.core.model.NoteReminders
 import com.daffyderp.rhylotic.core.model.WordGoal
 import com.daffyderp.rhylotic.feature.notes.editor.WritingSessions
@@ -110,6 +111,12 @@ class EditorHeaderThroughAppTest {
         // From More too: the word goal puts the look slip away.
         app.menu("Word goal…")
         app.settle("the goal slip from More, alone") { openSlips() == listOf("goal-slip") }
+        // Find is a bar over the text, not a slip, but still one thing at a time: it puts the slip
+        // away, and a chip's slip puts find away.
+        app.menu("Find and replace")
+        app.settle("find alone") { app.has(hasTestTag("find-slip")) && openSlips().isEmpty() }
+        open("editor-reminder")
+        app.settle("the reminder slip, find put away") { openSlips() == listOf("reminder-slip") && !app.has(hasTestTag("find-slip")) }
 
         // Pause in the chip pauses the session.
         compose.onAllNodes(hasTestTag("session-pause") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
@@ -135,7 +142,8 @@ class EditorHeaderThroughAppTest {
 
     @Config(qualifiers = "w360dp-h640dp-normal-notlong-notround-port-hdpi", fontScale = 2f)
     @Test fun atTwiceTheTextTheWordsStartInTheTopHalf() {
-        seed("Chapter one", front + words)
+        // A word goal, a writing session and a reminder: the three that used to be three lines each.
+        seed("Chapter one", "---\ngoal: 3000\nremind: $tomorrow 09:00\n---\n" + words)
         openInWrite("Chapter one")
         app.menu("Writing session…")
         app.settle("the session slip") { app.has(hasTestTag("session-slip")) }
@@ -144,10 +152,15 @@ class EditorHeaderThroughAppTest {
         assertTrue(app.has(hasTestTag("editor-goal")) && app.has(hasTestTag("editor-reminder")))
         val v = compose.liveEditor()
         app.settle("laid out") { v.layout != null && v.height > 0 }
+        // The page as it opens, from its top (not wherever the caret scrolled it).
+        generateSequence(v.parent) { it.parent }.filterIsInstance<androidx.core.widget.NestedScrollView>().first().scrollTo(0, 0)
+        app.idle(200)
         val at = IntArray(2).also { v.getLocationInWindow(it) }
         val l = v.layout
         val first = l.getLineTop(l.getLineForOffset(v.text.indexOf("The quay"))) + v.totalPaddingTop + at[1]
         val screen = compose.activity.window.decorView.height
+        // Written only when recording (-Proborazzi.test.record=true or recordRoborazziDebug).
+        compose.activity.window.decorView.captureRoboImage("build/outputs/roborazzi/LargeText/light/editor-header-through-app.png")
         assertTrue("the first line of the words (at $first px) is in the top half of $screen px", first < screen / 2)
     }
 }

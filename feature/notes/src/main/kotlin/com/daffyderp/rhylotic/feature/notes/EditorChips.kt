@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -24,10 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,6 +40,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.daffyderp.rhylotic.core.designsystem.LookMark
 import com.daffyderp.rhylotic.core.designsystem.Rhy
@@ -113,6 +118,15 @@ internal data class HeaderChips(
     /** "312 words today · 4-day streak", while writing. */
     val today: String? = null,
 ) {
+    /** The front-matter keys these chips show (the folded block need not draw a line for them). */
+    val frontKeys: Set<String> get() = buildSet {
+        if (looks.icon != null) add(NoteLooks.ICON)
+        if (looks.color != null) add(NoteLooks.COLOR)
+        if (looks.status != null) add(NoteLooks.STATUS)
+        if (goal != null) add(com.daffyderp.rhylotic.core.model.WordGoal.KEY)
+        if (reminder != null) { add(NoteReminders.KEY); add(NoteReminders.REPEAT_KEY) }
+    }
+
     val isEmpty: Boolean get() = looks.icon == null && looks.color == null && looks.status == null && !favourite &&
         goal == null && session == null && reminder == null && today == null
 }
@@ -133,10 +147,16 @@ internal fun EditorChipRow(
     onResume: () -> Unit,
     modifier: Modifier = Modifier,
     now: LocalDateTime = LocalDateTime.now(),
+    /** The note's tags and Tag (to add one), after the settings in the same row. */
+    tags: @Composable () -> Unit = {},
 ) {
-    if (chips.isEmpty) return
     val p = Rhy.palette
     val meta = Rhy.type.meta.copy(fontFeatureSettings = "smcp, c2sc, lnum, tnum")
+    // The chips' words grow with the system's text size to 1.5x and no further (as the format
+    // bar's do to 1.3x): at 2.0x on a phone the row stays two rows, not five, and the words
+    // under it stay in the top half of the screen. The words in the text grow all the way.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(CHIP_MAX_FONT_SCALE))) {
     FlowRow(
         modifier.fillMaxWidth().testTag("editor-chips"),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -173,7 +193,7 @@ internal fun EditorChipRow(
             val said = listOfNotNull(if (passed) "Reminder passed" else "Reminder", whenSaid, r.repeat.every.takeIf { it.isNotEmpty() }).joinToString(", ")
             Chip(onClick = { onSlip(EditorSlip.REMINDER) }, label = said, clickLabel = "Change reminder", tag = "editor-reminder") {
                 Icon(RhyIcons.Bell, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-                Text(whenSaid, style = meta, color = ink, maxLines = 1, softWrap = false)
+                Text(compactTime(whenSaid), style = meta, color = ink, maxLines = 1, softWrap = false)
             }
         }
         chips.today?.let { t ->
@@ -183,18 +203,36 @@ internal fun EditorChipRow(
                 Text(t.replace("  ·  ", " \u00B7 "), style = meta, color = p.inkSoft, maxLines = 1, softWrap = false)
             }
         }
+        tags()
+    }
     }
 }
 
-/** The sunken pill a chip is drawn on, 36 dp tall (taller with its words at large text), inside a 48 dp row. */
+/** A time on the hour said short, for a chip: "Tomorrow 9:00 AM" is "Tomorrow 9 AM" ("18:00" stays). */
+internal fun compactTime(label: String): String = label.replace(Regex("""\b(\d{1,2}):00([\s\u00A0\u202F]?[AaPp][Mm])"""), "$1$2")
+
+/** How far the header chips' words follow the system's text size. */
+internal const val CHIP_MAX_FONT_SCALE = 1.5f
+
+/**
+ * The sunken pill a chip is drawn on, 36 dp tall (taller with its words at large text), inside a
+ * 48 dp row. A chip in parts (the session's time and its Pause) rounds only its outer ends, and
+ * each part draws only inside its own bounds, so neither covers the other's words.
+ */
 private fun Modifier.chipPill(fill: Color, start: Boolean = true, end: Boolean = true): Modifier = drawBehind {
     val h = (size.height - 12.dp.toPx()).coerceAtLeast(0f)
-    val r = h / 2
+    val r = CornerRadius(h / 2)
     val top = (size.height - h) / 2
-    // A chip in parts (the session's time and its Pause) rounds only its outer ends.
-    val left = if (start) 0f else -r
-    val right = if (end) size.width else size.width + r
-    drawRoundRect(fill, topLeft = Offset(left, top), size = Size(right - left, h), cornerRadius = CornerRadius(r))
+    val path = Path().apply {
+        addRoundRect(
+            RoundRect(
+                0f, top, size.width, top + h,
+                topLeftCornerRadius = if (start) r else CornerRadius.Zero, bottomLeftCornerRadius = if (start) r else CornerRadius.Zero,
+                topRightCornerRadius = if (end) r else CornerRadius.Zero, bottomRightCornerRadius = if (end) r else CornerRadius.Zero,
+            ),
+        )
+    }
+    drawPath(path, fill)
 }
 
 /**
@@ -202,7 +240,7 @@ private fun Modifier.chipPill(fill: Color, start: Boolean = true, end: Boolean =
  * phrase (null: its words as they are, for a chip that is only a word, as Pause is).
  */
 @Composable
-private fun Chip(onClick: (() -> Unit)?, label: String?, tag: String, clickLabel: String? = null, start: Boolean = true, end: Boolean = true, content: @Composable RowScope.() -> Unit) {
+internal fun Chip(onClick: (() -> Unit)?, label: String?, tag: String, clickLabel: String? = null, start: Boolean = true, end: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val p = Rhy.palette
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()

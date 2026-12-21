@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import com.daffyderp.rhylotic.core.designsystem.Rhy
 import com.daffyderp.rhylotic.core.designsystem.RhyActionChip
 import com.daffyderp.rhylotic.core.designsystem.RhyAlertDialog
 import com.daffyderp.rhylotic.core.designsystem.RhyChip
@@ -30,45 +31,42 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 /**
- * A note's tags. Hand-made tags can be removed; tags written as #words in the
- * text are shown too, marked as coming from the text (edit the text to change them).
+ * A note's tags, as chips emitted into the editor header's row (after the note's settings): hand-made tags
+ * can be removed; tags written as #words in the text are shown too, marked as coming from the
+ * text (edit the text to change them); then Tag, to add one.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TagRow(
+internal fun TagChips(
     explicit: List<String>,
     inline: List<String>,
     known: List<String>,
     onAdd: (String) -> Unit,
     onRemove: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     val inlineOnly = inline.filter { t -> explicit.none { it.equals(t, ignoreCase = true) } }
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        explicit.forEach { tag ->
-            RhyChip(
-                selected = false,
-                onClick = { onRemove(tag) },
-                label = { Text("#$tag") },
-                trailingIcon = { Icon(RhyIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag. Double-tap to remove." },
-)
-        }
-        inlineOnly.forEach { tag ->
-            RhyActionChip(
-                onClick = {},
-                enabled = false,
-                label = { Text("#$tag") },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag, from the text" },
-)
-        }
+    explicit.forEach { tag ->
+        RhyChip(
+            selected = false,
+            onClick = { onRemove(tag) },
+            label = { Text("#$tag", maxLines = 1, softWrap = false) },
+            trailingIcon = { Icon(RhyIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag. Double-tap to remove." },
+        )
+    }
+    inlineOnly.forEach { tag ->
         RhyActionChip(
-            onClick = { adding = true },
-            label = { Text("Tag") },
-            leadingIcon = { Icon(RhyIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add a tag" },
-)
+            onClick = {},
+            enabled = false,
+            label = { Text("#$tag", maxLines = 1, softWrap = false) },
+            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Tag $tag, from the text" },
+        )
+    }
+    // Tag, set as the settings chips are (a sunken pill, small capitals), so it packs beside them.
+    Chip(onClick = { adding = true }, label = "Add a tag", tag = "editor-add-tag") {
+        Icon(RhyIcons.Add, contentDescription = null, tint = Rhy.palette.inkSoft, modifier = Modifier.size(16.dp))
+        Text("Tag", style = Rhy.type.meta, color = Rhy.palette.inkSoft, maxLines = 1, softWrap = false)
     }
     if (adding) {
         AddTagDialog(

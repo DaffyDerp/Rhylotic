@@ -196,6 +196,26 @@ class LiveEditText(context: Context) : EditText(context) {
      */
     private var fmLines = IntRange.EMPTY
     private var propertyCount = 0
+    /** Whether every property in the block is one of [frontKeysShown]: then it folds to nothing. */
+    private var frontAllShown = false
+
+    /**
+     * The front-matter keys the screen shows elsewhere (the editor's header chips: the goal, the
+     * reminder, the status…). When every property of the block is one of them, the folded block
+     * takes no line at all (nothing in it is out of sight); otherwise it is the quiet line.
+     */
+    var frontKeysShown: Set<String> = emptySet()
+        set(value) {
+            if (field == value) return
+            field = value
+            if (theme == null) return
+            val old = fmLines; val oldAll = frontAllShown
+            findFrontMatter()
+            if (old != fmLines || oldAll != frontAllShown) {
+                if (!old.isEmpty()) restyle(old.first..minOf(old.last, parsed.lineCount - 1))
+                if (!fmLines.isEmpty()) restyle(fmLines)
+            }
+        }
 
     /**
      * A long note is written a window at a time (see [NoteWindow]): the view holds the paragraphs
@@ -1052,18 +1072,21 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** Finds the leading front matter in the window (only if the window starts the note) and counts its properties. */
     private fun findFrontMatter() {
-        fmLines = IntRange.EMPTY; propertyCount = 0
+        fmLines = IntRange.EMPTY; propertyCount = 0; frontAllShown = false
         val n = parsed.lineCount
         if (head.isNotEmpty() || n < 2 || parsed.lineText(0).trimEnd() != "---") return
         var chars = 4
         var count = 0
+        var allShown = frontKeysShown.isNotEmpty()
         for (k in 1 until minOf(n, FRONT_MATTER_LINES)) {
             val line = parsed.lineText(k)
-            if (line.trimEnd() == "---") { fmLines = 0..k; propertyCount = count; return }
+            if (line.trimEnd() == "---") { fmLines = 0..k; propertyCount = count; frontAllShown = allShown && count > 0; return }
             // Only settings fold: a note opening with a rule, some prose and another rule is prose.
             when {
-                line.isBlank() || line[0].isWhitespace() || line.startsWith("#") || line.startsWith("- ") -> Unit
-                PROPERTY_LINE.containsMatchIn(line) -> count++
+                line.isBlank() -> Unit
+                // A list's items or a comment: kept, but nothing the header shows.
+                line[0].isWhitespace() || line.startsWith("#") || line.startsWith("- ") -> allShown = false
+                PROPERTY_LINE.containsMatchIn(line) -> { count++; if (line.substringBefore(':').trim().lowercase() !in frontKeysShown) allShown = false }
                 else -> return
             }
             chars += line.length + 1
@@ -1078,7 +1101,7 @@ class LiveEditText(context: Context) : EditText(context) {
     private fun frontLine(k: Int): FrontLine? {
         if (fmLines.isEmpty() || k !in fmLines) return null
         return when {
-            frontFolded() -> if (k == fmLines.first) FrontLine.Summary(propertiesLabel(propertyCount)) else FrontLine.Hidden
+            frontFolded() -> if (k == fmLines.first && !frontAllShown) FrontLine.Summary(propertiesLabel(propertyCount)) else FrontLine.Hidden
             k == fmLines.first || k == fmLines.last -> FrontLine.Fence
             else -> FrontLine.Open
         }
@@ -1086,9 +1109,9 @@ class LiveEditText(context: Context) : EditText(context) {
 
     /** After an edit: the block found again, and restyled where it grew, shrank or its count changed. */
     private fun refreshFrontMatter() {
-        val old = fmLines; val oldCount = propertyCount
+        val old = fmLines; val oldCount = propertyCount; val oldAll = frontAllShown
         findFrontMatter()
-        if (old == fmLines && oldCount == propertyCount) return
+        if (old == fmLines && oldCount == propertyCount && oldAll == frontAllShown) return
         if (!old.isEmpty()) restyle(old.first..minOf(old.last, parsed.lineCount - 1))
         if (!fmLines.isEmpty()) restyle(fmLines)
     }

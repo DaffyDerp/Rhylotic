@@ -444,23 +444,29 @@ All live in `core:designsystem` and are the only versions used.
   `RhyTextField` (number keyboard), then Remove goal (when there is one) and Cancel in ink and Set goal
   in the accent, wrapping under each other at large text rather than squeezing. The goal is written
   into the front matter above the words; the cursor moves with the words it was in.
-- **The editor's header (chip row):** under the title, the meta line ("Edited 2 min ago · 66 words
-  · Saved"), then one wrapping row of small chips instead of a stack of lines, in this order: the
-  note's mark (`LookMark`, its icon in its colour), its status pill (the card's `StatusPill`), the
-  gilt star (16 dp) when it is a favourite, the word goal (a 16 dp ring, accent on a faint track,
-  forest once reached, and "66/3,000" in small-caps tabular figures), a writing session running
-  here (a forest ring and the time left, "13 min", then Pause or Resume in ink as the chip's other
-  half), the reminder (the bell and "Tomorrow 9:00 AM", in danger once passed) and, while writing,
-  the day's words (a quill and "312 words today · 4-day streak"). Each chip is a 36 dp `sunken` pill
-  inside a 48 dp target, 6 dp apart; the row wraps between chips, never inside one, and a chip's
-  words never wrap. Each opens its slip: the mark Icon and colour, the pill Status, the goal Word
-  goal, the session its slip (its words, Pause, End session, Close), the bell Remind me; the star
-  and the day's words are marks, not controls. TalkBack hears each as one phrase ("9 of 3,000
-  words", "Session, 13 min left, 180 of 500 words", "Reminder, Tomorrow 9:00 AM, every week").
+- **The editor's header (chip row):** under the title, the meta line ("Edited 2 min ago · 66 words";
+  the count left out when the goal chip shows it), then one wrapping row of small chips instead of a
+  stack of lines, in this order: the note's mark (`LookMark`, its icon in its colour), its status
+  pill (the card's `StatusPill`), the gilt star (16 dp) when it is a favourite, the word goal (a
+  16 dp ring, accent on a faint track, forest once reached, and "66/3,000" in small-caps tabular
+  figures), a writing session running here (a forest ring and the time left, "13 min", then Pause
+  or Resume in ink as the chip's other half: one pill, square where the halves meet, neither half
+  drawn over the other), the reminder (the bell and "Tomorrow 9:00 AM", in danger once passed),
+  while writing the day's words (a quill and "312 words today · 4-day streak"), then the note's
+  tags (#tag chips, a tag from the text greyed) and Tag to add one. Each settings chip is a 36 dp
+  `sunken` pill inside a 48 dp target, 6 dp apart; the row wraps between chips, never inside one,
+  and a chip's words never wrap. The chips' words follow the system text size to 1.5× and no
+  further (as the format bar's labels stop at 1.3×), so at 2.0× on a 360 dp phone a note with a
+  goal, a session and a reminder keeps its first line of words in the top half of the screen.
+  Each opens its slip: the mark Icon and colour, the pill Status, the goal Word goal, the session
+  its slip (its words, Pause, End session, Close), the bell Remind me; the star and the day's words
+  are marks, not controls. TalkBack hears each as one phrase ("9 of 3,000 words", "Session, 13 min
+  left, 180 of 500 words", "Reminder, Tomorrow 9:00 AM, every week").
 - **One slip at a time:** the slips under the bar (word goal, reminder, icon and colour, status,
   appearance, snapshot, writing session and its summary, a comment being written or edited) are
   one state: opening one, from a chip or from More, puts away the one that was open. Find and the
-  long-sentence marks are bars over the text, not slips; they stay as they are (one or the other).
+  long-sentence marks are bars over the text (one or the other); opening either puts the slip away,
+  and opening a slip puts them away, so only one thing ever sits between the bar and the words.
 - **Syntax in Write, per element:** Markdown's punctuation is folded (zero width) everywhere but
   where it is being edited, as Obsidian does it: an inline element's marks (`**`, `*`, `==`, `~~`,
   `` ` ``, `[[ ]]`, `[ ](url)`, a footnote's `[^ ]`) show only while the cursor or selection
@@ -499,7 +505,10 @@ All live in `core:designsystem` and are the only versions used.
   the text, offsets, undo and a long note's window are the note's. Enter at the title goes to the
   first line after the block (making one if the note is only front matter), and Backspace at the
   start of the words never joins them to the closing `---`. A block whose lines aren't properties
-  (prose between two rules) is left as it is. The chips under the title show what it holds.
+  (prose between two rules) is left as it is. The chips under the title show what it holds: when
+  every property in the block is one a chip shows (status, icon, colour, goal, reminder), the folded
+  block takes no line at all and the words start the page; any other property (font, aliases…)
+  brings back the quiet line, so nothing is ever out of sight. Each chip's slip edits its property.
 - **Write's blocks are Read's:** a Write screenshot and a Read screenshot of the same note are the
   same apart from the cursor's syntax (and Read's fold chevrons); `WriteReadParityTest` holds every
   block's first baseline within 2 px of Read's and checks no syntax glyph is drawn off the cursor.

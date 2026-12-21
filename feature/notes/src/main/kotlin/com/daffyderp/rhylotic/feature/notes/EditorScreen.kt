@@ -910,6 +910,10 @@ fun EditorContent(
     }
     androidx.activity.compose.BackHandler(enabled = longOn) { longOn = false }
     LaunchedEffect(findOpen) { if (findOpen) longOn = false }
+    // One thing open over the text at a time: a slip (goal, reminder, a comment…) puts find and the
+    // long-sentence marks away, and opening either of those puts the slip away.
+    LaunchedEffect(openSlip.value) { if (openSlip.value != null && (findOpen || longOn)) { findOpen = false; query = ""; longOn = false } }
+    LaunchedEffect(findOpen, longOn) { if (findOpen || longOn) openSlip.value = null }
     androidx.activity.compose.BackHandler(enabled = inFullScreen) { fullScreen = false }
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(inFullScreen) {
@@ -1335,6 +1339,21 @@ fun EditorContent(
                 val readingMargin = s.gutter + ((maxWidth - s.readingWidth) / 2).coerceAtLeast(0.dp)
                 /** What is visible of the page (it shrinks as the keyboard opens). */
                 val visibleHeight = maxHeight
+                // The note's settings, read from its front matter alone (never the whole note per keystroke):
+                // the header's chips show them, and the folded block in Write needs no line for those.
+                val frontMatter = com.daffyderp.rhylotic.core.model.Markdown.frontMatterBlock(field.text)
+                val chips = HeaderChips(
+                    looks = remember(frontMatter) { if (frontMatter.isEmpty()) com.daffyderp.rhylotic.core.model.NoteLooks.Looks() else com.daffyderp.rhylotic.core.model.NoteLooks.read(frontMatter + "\n") },
+                    favourite = state.note?.favorite == true,
+                    // The goal as you type; the words are the count taken when typing pauses.
+                    goal = remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.WordGoal.goal(frontMatter + "\n") }
+                        ?.let { com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords) },
+                    session = sessionHere,
+                    words = metaWords,
+                    reminder = remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.NoteReminders.read(frontMatter + "\n") },
+                    today = statsLine?.takeIf { !state.formatted },
+                )
+                val frontKeysShown = remember(chips.looks, chips.goal != null, chips.reminder) { chips.frontKeys }
                 // Cover, title, meta, goal, tags and fields: above the text in both modes.
                 val header: @Composable () -> Unit = {
                     cover?.let { CoverImage(it, Modifier.padding(top = s.xs, bottom = s.lg)) }
@@ -1357,45 +1376,31 @@ fun EditorContent(
                             Text(com.daffyderp.rhylotic.core.model.DailyNotes.heading(d), style = Rhy.type.caption.copy(fontSize = 17.sp, lineHeight = 24.sp), color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.xs))
                         }
                     }
-                    // The note's settings, read from its front matter alone (never the whole note per keystroke).
-                    val frontMatter = com.daffyderp.rhylotic.core.model.Markdown.frontMatterBlock(field.text)
-                    val chips = HeaderChips(
-                        looks = remember(frontMatter) { if (frontMatter.isEmpty()) com.daffyderp.rhylotic.core.model.NoteLooks.Looks() else com.daffyderp.rhylotic.core.model.NoteLooks.read(frontMatter + "\n") },
-                        favourite = state.note?.favorite == true,
-                        // The goal as you type; the words are the count taken when typing pauses.
-                        goal = remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.WordGoal.goal(frontMatter + "\n") }
-                            ?.let { com.daffyderp.rhylotic.core.model.WordGoal.Progress(it, metaWords) },
-                        session = sessionHere,
-                        words = metaWords,
-                        reminder = remember(frontMatter) { if (frontMatter.isEmpty()) null else com.daffyderp.rhylotic.core.model.NoteReminders.read(frontMatter + "\n") },
-                        today = statsLine?.takeIf { !state.formatted },
-                    )
-                    MetaLine(
-                        metaParts(state.note?.updatedAt, metaWords, state.saved),
-                        style = Rhy.type.meta,
-                        color = Rhy.palette.inkSoft,
-                        modifier = Modifier.padding(top = s.sm, bottom = if (chips.isEmpty) s.md else 0.dp),
-                    )
-                    // The note's mark, status and star, its goal, a session and its reminder: one wrapping row of chips, each opening its slip.
+                    // The count is in the goal chip when there is one ("66/3,000"), so not here twice.
+                    val meta = metaParts(state.note?.updatedAt, metaWords, state.saved, withWords = chips.goal == null)
+                    if (meta.isNotEmpty()) MetaLine(meta, style = Rhy.type.meta, color = Rhy.palette.inkSoft, modifier = Modifier.padding(top = s.sm))
+                    // The note's mark, status and star, its goal, a session, its reminder, the day's
+                    // words and its tags: one wrapping row of chips, each opening its slip.
                     EditorChipRow(
                         chips,
                         onSlip = { slip -> if (slip.depth != null) namingVersion = null; openSlip.value = slip },
                         onPause = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.pause(appContext) },
                         onResume = { com.daffyderp.rhylotic.feature.notes.editor.WritingSessions.resume(appContext) },
-                        modifier = Modifier.padding(bottom = s.sm),
+                        modifier = Modifier.padding(top = if (meta.isEmpty()) s.sm else 0.dp, bottom = s.sm),
+                        tags = {
+                            TagChips(
+                                explicit = state.tags,
+                                inline = inlineTags,
+                                known = knownTags,
+                                onAdd = actions.onAddTag,
+                                onRemove = actions.onRemoveTag,
+                            )
+                        },
                     )
                     val day = remember(state.title) { com.daffyderp.rhylotic.core.model.DailyNotes.dateOf(state.title) }
                     if (day != null && daily != null) DailyStrip(
                         today = daily.today, selected = day, withNotes = daily.withNotes, onDay = { if (it != day) daily.onDay(it) },
                         modifier = Modifier.padding(bottom = s.md),
-                    )
-                    TagRow(
-                        explicit = state.tags,
-                        inline = inlineTags,
-                        known = knownTags,
-                        onAdd = actions.onAddTag,
-                        onRemove = actions.onRemoveTag,
-                        modifier = Modifier.padding(bottom = s.lg),
                     )
                     if (collection != null) {
                         PropertiesPanel(
@@ -1551,6 +1556,7 @@ fun EditorContent(
                                     }
                                 },
                                 title = state.title,
+                                frontKeysShown = frontKeysShown,
                                 onView = { liveView.value = it },
                                 onHistoryState = { u, r -> canUndo = u; canRedo = r },
                                 comments = anchors.map { (c, r) -> c.id to r } + listOfNotNull(
@@ -1833,7 +1839,7 @@ internal fun metaParts(updatedAt: Long?, body: String, saved: Boolean, now: Long
     metaParts(updatedAt, Markdown.wordCount(body), saved, now)
 
 /** The meta line's parts for a note of [words] words (counted elsewhere, so not on every keystroke). */
-internal fun metaParts(updatedAt: Long?, words: Int, saved: Boolean, now: Long = System.currentTimeMillis()): List<String> {
+internal fun metaParts(updatedAt: Long?, words: Int, saved: Boolean, now: Long = System.currentTimeMillis(), withWords: Boolean = true): List<String> {
     val parts = mutableListOf<String>()
     if (updatedAt != null) {
         val r = relativeTime(updatedAt, now)
@@ -1843,7 +1849,7 @@ internal fun metaParts(updatedAt: Long?, words: Int, saved: Boolean, now: Long =
             else -> "Edited $r" // a full date
         }
     }
-    parts += if (words == 1) "1 word" else "%,d words".format(words)
+    if (withWords) parts += if (words == 1) "1 word" else "%,d words".format(words)
     com.daffyderp.rhylotic.core.model.TextFind.readingMinutes(words).takeIf { it >= 2 }?.let { parts += "$it min read" }
     if (!saved) parts += "Saving…"
     return parts.map { it.replace(' ', NBSP) }

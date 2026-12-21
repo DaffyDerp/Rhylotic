@@ -85,6 +85,8 @@ fun LiveMarkdownEditor(
     accessory: (@Composable () -> Unit)? = null,
     /** The note's title: an opening heading that repeats it is folded off the cursor line. */
     title: String? = null,
+    /** Front-matter keys the screen shows elsewhere (the header's chips): see [LiveEditText.frontKeysShown]. */
+    frontKeysShown: Set<String> = emptySet(),
     onView: (LiveEditText) -> Unit = {},
     /** Esc on a hardware keyboard: true if it put something away. */
     onEscape: (() -> Boolean)? = null,
@@ -128,6 +130,7 @@ fun LiveMarkdownEditor(
                 v.preview = inspecting
                 v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
                 v.title = title
+                v.frontKeysShown = frontKeysShown
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
                     val cur = latestValue.value
@@ -195,6 +198,7 @@ fun LiveMarkdownEditor(
             v.focusMode = focusMode
             v.typewriter = typewriter
             v.title = title
+            v.frontKeysShown = frontKeysShown
             val cur = v.textString()
             // Changes made outside the view (toolbar commands, templates, find and replace) arrive
             // as a new value: apply them as a minimal replacement so they are one undo step.

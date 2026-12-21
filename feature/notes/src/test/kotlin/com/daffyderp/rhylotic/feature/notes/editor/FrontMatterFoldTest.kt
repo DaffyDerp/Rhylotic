@@ -62,6 +62,27 @@ class FrontMatterFoldTest {
         return !hidden && height(lineOf(words)) > 0
     }
 
+    @Test fun whenTheHeaderShowsEveryPropertyTheFoldedBlockTakesNoLine() {
+        // The editor's header shows the status, the mark and the goal as chips.
+        v.frontKeysShown = setOf("status", "icon", "color", "goal", "remind", "remind-repeat")
+        v.setMarkdown(body, selStart = body.indexOf("Mara"))
+        layOut()
+        assertEquals("the text is the note's", body, v.text.toString())
+        assertTrue(summary().isEmpty())
+        assertEquals("no line before the words", 0, v.layout.getLineTop(lineOf("Mara")))
+        for (words in listOf("status:", "icon:", "color:", "goal:")) assertFalse("$words isn't shown", shown(words))
+        // The caret coming in still opens it raw.
+        v.setSelection(1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shown("status: Draft"))
+        // A property the header doesn't show brings the quiet line back, so nothing is out of sight.
+        v.setSelection(v.text.indexOf("Mara"))
+        v.frontKeysShown = setOf("status", "icon", "color")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("Properties \u00B7 4"), summary().map { it.label })
+        assertTrue(v.layout.getLineTop(lineOf("Mara")) > 0)
+    }
+
     @Test fun offTheCursorItIsOneQuietLineAndNoStatusTextShows() {
         v.setMarkdown(body, selStart = body.indexOf("Mara"))
         layOut()
