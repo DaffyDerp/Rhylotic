@@ -197,10 +197,13 @@ internal fun EditorChipRow(
             }
         }
         chips.today?.let { t ->
-            // The day's words: a figure, not a control (Statistics keeps the rest).
-            Chip(onClick = null, label = t.replace("  ·  ", ", "), tag = "editor-session") {
-                Icon(RhyIcons.Quill, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(16.dp))
-                Text(t.replace("  ·  ", " \u00B7 "), style = meta, color = p.inkSoft, maxLines = 1, softWrap = false)
+            // The day's words and the streak: figures, not controls (Statistics keeps the rest). Each
+            // part is a chip of its own, so at large text they wrap between them, never cut.
+            t.split("  ·  ").forEachIndexed { i, part ->
+                Chip(onClick = null, label = part, tag = if (i == 0) "editor-session" else "editor-streak") {
+                    if (i == 0) Icon(RhyIcons.Quill, contentDescription = null, tint = p.inkSoft, modifier = Modifier.size(16.dp))
+                    Text(part, style = meta, color = p.inkSoft, maxLines = 1, softWrap = false)
+                }
             }
         }
         tags()
