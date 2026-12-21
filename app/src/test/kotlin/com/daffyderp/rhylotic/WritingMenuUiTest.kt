@@ -51,7 +51,7 @@ class WritingMenuUiTest {
     @Test fun theWritingToolsComeFirstThenTheHousekeeping() {
         open()
         val l = lines()
-        assertEquals("the one-tap actions along the top", listOf("Pin", "Favourite", "Share…", "Note info"), l.take(4))
+        assertEquals("the one-tap actions along the top (the sample note is pinned)", listOf("Unpin", "Favourite", "Share…", "Note info"), l.take(4))
         val heads = listOf("WRITE", "FOCUS", "LOOK", "HISTORY", "NOTE")
         assertEquals("sections in order: $l", heads, l.filter { it in heads })
         fun section(h: String) = l.subList(l.indexOf(h) + 1, heads.getOrNull(heads.indexOf(h) + 1)?.let(l::indexOf) ?: l.size)

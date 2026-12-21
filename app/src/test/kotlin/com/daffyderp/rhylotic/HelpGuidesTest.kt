@@ -61,11 +61,17 @@ class HelpGuidesTest {
             .toSet()
     }
 
-    /** The contents of every "…" on each line (escapes kept as written; a template's $x stays in). */
+    /**
+     * The contents of every "…" on each line (escapes kept as written; a template's $x stays in),
+     * outside comments: a name a comment quotes ("the button needn't say Import from Libraries 2…")
+     * is not one the app shows.
+     */
     private fun literals(src: String): List<String> {
         val out = mutableListOf<String>()
         var i = 0
         while (i < src.length) {
+            if (src.startsWith("//", i)) { while (i < src.length && src[i] != '\n') i++; continue }
+            if (src.startsWith("/*", i)) { i = src.indexOf("*/", i + 2).let { if (it < 0) src.length else it + 2 }; continue }
             if (src[i] == '"' && !src.startsWith("\"\"\"", i)) {
                 val sb = StringBuilder(); i++
                 while (i < src.length && src[i] != '"' && src[i] != '\n') { if (src[i] == '\\' && i + 1 < src.length) { sb.append(src[i + 1]); i += 2 } else sb.append(src[i++]) }
@@ -81,9 +87,13 @@ class HelpGuidesTest {
         val missing = mutableListOf<String>()
         for (g in HelpGuides.all) for (step in g.steps) {
             for (m in Regex("→ ([^→.,;:(]+)").findAll(step)) {
-                val words = m.groupValues[1].trim().trimEnd('…').split(' ')
-                // The longest run of its first words that the app shows as a label (with or without an ellipsis).
-                val found = (words.size downTo 1).any { n -> val label = words.take(n).joinToString(" "); label in shown || "$label…" in shown }
+                val named = m.groupValues[1].trim()
+                // A name with an ellipsis ends there ("Import notes… opens a backup"): the app shows it whole.
+                val dots = named.indexOf('…')
+                val words = named.trimEnd('…').split(' ')
+                // Otherwise the longest run of its first words that the app shows as a label (with or without an ellipsis).
+                val found = if (dots >= 0) named.substring(0, dots + 1) in shown
+                    else (words.size downTo 1).any { n -> val label = words.take(n).joinToString(" "); label in shown || "$label…" in shown }
                 if (!found) missing += "${g.id}: “${m.groupValues[1].trim()}” in “$step”"
             }
         }
@@ -94,6 +104,8 @@ class HelpGuidesTest {
     @Test fun aRenamedPlaceWouldBeCaught() {
         assertTrue("Version history" in shown)
         assertTrue("Version histories" !in shown && "Backups vault" !in shown)
+        // The import button's old name lives on only in a comment, so it counts for nothing.
+        assertTrue("Import notes…" in shown && "Import from Libraries 2…" !in shown)
     }
 
     /** The longest run of [segment]'s first words that is one of [labels] (with or without its ellipsis), or null. */

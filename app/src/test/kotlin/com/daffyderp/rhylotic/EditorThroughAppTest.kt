@@ -175,7 +175,7 @@ class EditorThroughAppTest {
         app.settle("closed, the note untouched") { !app.shows("Tap a cell to type in it.", substring = true) && !compose.noteText().contains("|") }
     }
 
-    /** The note's housekeeping rows: Copy link to this paragraph, Pin (on and off), Show in Web, Save as template, Move to trash. */
+    /** The note's housekeeping rows: Copy link to this paragraph, Pin and Unpin, Show in Web, Save as template, Move to trash. */
     @Test fun theMenusNoteRows() {
         app.start { data.notes.createNote(title = "Crossing", body = "The ferry left late.\n\nThe island was dark.") }
         val id = app.db { app.data.notes.activeNotes.first() }.single().id
@@ -188,10 +188,10 @@ class EditorThroughAppTest {
         val clip = (compose.activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
         assertTrue("the link is on the clipboard: $clip", clip.matches(Regex("""\[\[Crossing#\^[a-z0-9]+]]""")))
 
-        // Pin is a toggle along the sheet's top: on, then off again.
+        // Pin along the sheet's top, then Unpin (the same button, its words flipped).
         menu("Pin")
         app.settle("pinned") { app.db { app.data.notes.getNote(id)!!.pinned } }
-        menu("Pin")
+        menu("Unpin")
         app.settle("unpinned") { !app.db { app.data.notes.getNote(id)!!.pinned } }
 
         menu("Show in Web")

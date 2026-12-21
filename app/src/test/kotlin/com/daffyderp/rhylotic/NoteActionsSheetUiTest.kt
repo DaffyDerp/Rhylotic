@@ -63,7 +63,9 @@ class NoteActionsSheetUiTest {
         val modes = NoteActions.sections(writing.copy(focusMode = true)).flatMap { it.rows }.filter { it.checked != null }
         assertEquals(listOf(NoteAction.FOCUS_MODE, NoteAction.TYPEWRITER), modes.map { it.action })
         assertEquals(true, modes.first().checked)
-        assertEquals(listOf(true, false), NoteActions.top(writing.copy(pinned = true)).take(2).map { it.checked })
+        // Pin says what a tap does; Favourite is a toggle showing its state.
+        assertEquals(listOf("Unpin", "Favourite"), NoteActions.top(writing.copy(pinned = true)).take(2).map { it.label })
+        assertEquals(listOf(null, true), NoteActions.top(writing.copy(favourite = true)).take(2).map { it.checked })
     }
 
     private val inSheet = hasAnyAncestor(hasTestTag("note-actions"))
@@ -100,7 +102,8 @@ class NoteActionsSheetUiTest {
             }
         }
         // The four top buttons share one line.
-        val tops = listOf("Pin", "Favourite", "Share…", "Note info").map { l -> compose.onAllNodes(androidx.compose.ui.test.hasText(l) and hasClickAction() and inSheet).fetchSemanticsNodes().single().boundsInWindow.top }
+        val tops = listOf("Unpin", "Favourite", "Share…", "Note info") // the sample note is pinned
+            .map { l -> compose.onAllNodes(androidx.compose.ui.test.hasText(l) and hasClickAction() and inSheet).fetchSemanticsNodes().single().boundsInWindow.top }
         assertTrue("one line: $tops", tops.distinct().size == 1)
     }
 }

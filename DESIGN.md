@@ -364,8 +364,10 @@ All live in `core:designsystem` and are the only versions used.
   on the right, and destructive rows (Move to trash) in `danger`.
   Per menu, icons on every row or on none.
 - **Glossary (one name for one thing, in menus, buttons, snackbars and Help):**
-  - **Move to trash**: the action on a note (menus, swipes, TalkBack actions); **Trash**: the place
-    that holds trashed notes (the list's More → Trash). **Delete for good**: the only permanent one.
+  - **Move to trash**: the action on a note (menus, the note actions sheet, TalkBack actions);
+    **Trash**: the place that holds trashed notes (the list's More → Trash), and the action's short
+    label only where a word must be short (the selection dock's button, a swipe's word). **Delete
+    for good**: the only permanent one, in the Trash.
   - **More options**: the name of every ⋮ icon button (a note's opens the note actions sheet);
     **More**: the notes list's labelled menu, by its visible word. With two on one screen, the second
     says what for: "More options for the selected notes", "More options for “Title”".
@@ -374,8 +376,9 @@ All live in `core:designsystem` and are the only versions used.
     history alike; **Name this version…** for a kept version.
   - **No folder**: where a note outside every folder is (Move pickers, Statistics, snackbars);
     **Top level**: where a folder inside no other is (a folder's Move).
-  - **Pin** / **Unpin** (a row that flips) or a Pin toggle; never "Pin to top". **Favourite** as a
-    toggle; rows that flip say **Add to favourites** / **Remove from favourites**.
+  - **Pin** / **Unpin**, a control that flips its words; never "Pin to top". **Favourite** as a
+    toggle (the note actions sheet's star); rows that flip say **Add to favourites** / **Remove
+    from favourites**.
   - **Archive** / **Unarchive**; **Share…** opens the ways to share (Text, Markdown file, PDF,
     Picture, Print or save as PDF).
   - An ellipsis ends a label that asks for more before it acts (Share…, Status…, Lock note…), never one
@@ -397,9 +400,9 @@ All live in `core:designsystem` and are the only versions used.
 - **Note actions sheet (More options):** the editor's ⋮ ("More options") opens a `RhySheet`, fully
   expanded, scrolling when the text is large (`NoteActionsSheet.kt`; what it offers is data,
   `NoteActions`). Along the top, four buttons, each a 24 dp icon over a 12 sp label (held at 1.3×
-  text so the four keep one row at 2.0 on 360 dp), 72 dp tall: **Pin** and **Favourite** are
-  toggles (on: the accent's wash behind, the pin in the accent, the star filled in gilt; TalkBack
-  hears "checked"), **Share…** and **Note info**. Then small-caps sections (`RhySectionLabel`), each
+  text so the four keep one row at 2.0 on 360 dp), 72 dp tall: **Pin** (reading **Unpin** on a
+  pinned note, on the accent's wash with the pin in the accent), **Favourite**, a toggle (on: the
+  wash and the star filled in gilt; TalkBack hears "checked"), **Share…** and **Note info**. Then small-caps sections (`RhySectionLabel`), each
   row 48 dp at least with a 22 dp `inkSoft` icon in a 24 dp slot and its words at 15 sp, the modes
   with a `RhySwitch` at the end:
   WRITE (Find and replace, Outline, Research or Hide research, Edit table with the cursor in a table,

@@ -70,6 +70,18 @@ class DepthScreenshotTest {
                 EditorContent(SampleData.editorFormatted.copy(body = body), SampleData.backlinks, emptyList(), EditorActions())
             }
         },
+        "depth-paper-write" to {
+            val body = SampleDepth.withPaper(raw.body, "laid", "airy")
+            com.daffyderp.rhylotic.core.designsystem.NoteAppearanceScope(com.daffyderp.rhylotic.core.model.NoteLooks.appearance(body)) {
+                EditorContent(raw.copy(body = body), SampleData.backlinks, emptyList(), EditorActions())
+            }
+        },
+        "depth-paper-read" to {
+            val body = SampleDepth.withPaper(raw.body, "cotton", "tight")
+            com.daffyderp.rhylotic.core.designsystem.NoteAppearanceScope(com.daffyderp.rhylotic.core.model.NoteLooks.appearance(body)) {
+                EditorContent(SampleData.editorFormatted.copy(body = body), SampleData.backlinks, emptyList(), EditorActions())
+            }
+        },
         "depth-looks-slip" to { EditorContent(raw.copy(body = SampleDepth.withLooks(raw.body)), SampleData.backlinks, emptyList(), EditorActions(), initialDepthSlip = DepthSlip.LOOKS) },
     )
 
@@ -133,6 +145,9 @@ object SampleDepth {
 
     /** The sample note set in Sans at 115%, on a narrow page. */
     fun withAppearance(body: String) = "---\nfont: sans\nfont-size: 115\nwidth: narrow\n---\n$body"
+
+    /** The sample note on [paper] with [lines] line spacing. */
+    fun withPaper(body: String, paper: String, lines: String) = "---\npaper: $paper\nline-height: $lines\n---\n$body"
 
     /** The sample note with an icon and colour in its front matter. */
     fun withLooks(body: String) = "---\nicon: book\ncolor: oxblood\nstatus: Draft\n---\n$body"

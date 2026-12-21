@@ -86,8 +86,11 @@ data class NoteActionsState(
     val canOpenBeside: Boolean = false,
 )
 
-/** One row of the sheet; [checked] non-null makes it a switch. */
-data class NoteActionRow(val action: NoteAction, val label: String, val icon: ImageVector, val checked: Boolean? = null, val danger: Boolean = false)
+/**
+ * One row of the sheet; [checked] non-null makes it a switch (a top button: a checkbox). [on] marks a
+ * top button whose label already flips (Pin/Unpin): drawn on, but read as a plain button.
+ */
+data class NoteActionRow(val action: NoteAction, val label: String, val icon: ImageVector, val checked: Boolean? = null, val danger: Boolean = false, val on: Boolean = false)
 
 data class NoteActionSection(val title: String, val rows: List<NoteActionRow>)
 
@@ -106,7 +109,8 @@ object NoteActions {
 
     /** The buttons along the top: the note's own state, one tap each. */
     fun top(s: NoteActionsState): List<NoteActionRow> = listOfNotNull(
-        NoteActionRow(NoteAction.PIN, "Pin", RhyIcons.Pin, checked = s.pinned),
+        // Pin says what a tap does (Pin, or Unpin when pinned), its wash showing the note is pinned.
+        NoteActionRow(NoteAction.PIN, if (s.pinned) "Unpin" else "Pin", RhyIcons.Pin, on = s.pinned),
         NoteActionRow(NoteAction.FAVOURITE, "Favourite", if (s.favourite) RhyIcons.StarFilled else RhyIcons.Star, checked = s.favourite),
         if (s.canShare) NoteActionRow(NoteAction.SHARE, "Share…", RhyIcons.Share) else null,
         NoteActionRow(NoteAction.INFO, "Note info", RhyIcons.Info),
@@ -176,7 +180,7 @@ object NoteActions {
 }
 
 /**
- * The note's More options as a sheet: Pin, Favourite, Share… and Note info as four labelled buttons,
+ * The note's More options as a sheet: Pin (or Unpin), Favourite, Share… and Note info as four labelled buttons,
  * then small-caps sections of 48 dp rows, each with its icon (switches for the modes), then Move to
  * trash in the danger colour. Every row is one focus stop with its own words, for keyboards and
  * TalkBack; the sheet scrolls when the text is large.
@@ -202,13 +206,13 @@ fun NoteActionsSheet(state: NoteActionsState, onAction: (NoteAction) -> Unit, on
 
 /**
  * One of the top buttons: its icon over its word, 72 dp tall. Pin and Favourite are toggles: on, the
- * button sits on the accent's wash with its icon in the accent (the star in gilt), and TalkBack says
- * "checked" (a checkbox's state). The words hold at 1.3× text so the four keep one row on a 360 dp phone at 2.0.
+ * button sits on the accent's wash with its icon in the accent (the star in gilt). Favourite is a
+ * checkbox to TalkBack ("checked"); Pin says what a tap does, "Pin" or "Unpin". The words hold at 1.3× text so the four keep one row on a 360 dp phone at 2.0.
  */
 @Composable
 private fun TopAction(row: NoteActionRow, modifier: Modifier, onClick: () -> Unit) {
     val p = Rhy.palette
-    val on = row.checked == true
+    val on = row.checked == true || row.on
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press = if (row.checked != null) Modifier.toggleable(on, interaction, indication = null, role = Role.Checkbox) { onClick() }
