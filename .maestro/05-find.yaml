@@ -98,6 +98,10 @@ tags: [journey]
 - tapOn: "Back to notes"
 
 # Backlinks and unlinked mentions on Tomatoes, in Read.
+- scrollUntilVisible:
+    element: "Tomatoes.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Tomatoes.*"
 - extendedWaitUntil:
     visible:
@@ -124,6 +128,10 @@ tags: [journey]
     direction: DOWN
 - tapOn: "Back to notes"
 # The mention became a link in Kitchen diary's text.
+- scrollUntilVisible:
+    element: "Kitchen diary.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Kitchen diary.*"
 - runFlow: common/write-mode.yaml
 - assertVisible: "(?s).*Picked the first \\[\\[Tomatoes\\]\\] today\\..*"

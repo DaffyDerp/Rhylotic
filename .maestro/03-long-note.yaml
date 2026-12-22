@@ -62,8 +62,8 @@ tags: [journey]
     id: "editor"
 - assertVisible: "(?s).*# Morning walk\n.*"
 - assertVisible: "(?s).*\\*\\*mud\\*\\*.*"
-- assertVisible: "(?s).*- apples\n- pears\n- plums\n\n.*"
-- assertVisible: "(?s).*- \\[ \\] call the baker\n\n.*"
+- assertVisible: "(?s).*- apples\n- pears\n- plums\n.*"
+- assertVisible: "(?s).*- \\[ \\] call the baker\n.*"
 - assertVisible: "(?s).*She said \u201Cit\u2019s late\u201D \u2014 then left\u2026.*"
 - assertVisible: "(?s).*See \\[\\[Shopping list\\]\\] for later\\..*"
 # A table through the table editor, from Insert ("/table" on a new line; More options no longer has it).

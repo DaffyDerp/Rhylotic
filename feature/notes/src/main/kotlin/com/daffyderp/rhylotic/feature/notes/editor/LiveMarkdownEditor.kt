@@ -109,6 +109,10 @@ fun LiveMarkdownEditor(
     val latestSelectionAction = rememberUpdatedState(onSelectionAction)
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val holder = remember { arrayOfNulls<LiveEditText>(1) }
+    // The last value handed to the screen that hasn't come back yet. Two changes can fall in one frame
+    // (Android's selection menu collapses the selection as it closes, and the page puts it back): the
+    // second must be compared with the first, not with the value from before both.
+    val told = remember { arrayOfNulls<TextFieldValue>(1) }
     val latestHeader = rememberUpdatedState(header)
     val latestAccessory = rememberUpdatedState(accessory)
     val accessoryHolder = remember { arrayOfNulls<android.view.View>(1) }
@@ -139,12 +143,14 @@ fun LiveMarkdownEditor(
                 v.frontKeysShown = frontKeysShown
                 v.setMarkdown(value.text, value.selection.start, value.selection.end)
                 v.onChange = { text, a, b ->
-                    val cur = latestValue.value
+                    val cur = told[0] ?: latestValue.value
                     // Taken at every change, so edits made from outside never linger into the next one.
                     val edits = v.takeEdits()
                     if (cur.text != text && edits.isNotEmpty()) latestEdits.value?.invoke(edits, text)
                     if (cur.text != text || cur.selection.start != a || cur.selection.end != b) {
-                        latestChange.value(TextFieldValue(text, TextRange(a.coerceAtLeast(0), b.coerceAtLeast(0))))
+                        val now = TextFieldValue(text, TextRange(a.coerceAtLeast(0), b.coerceAtLeast(0)))
+                        told[0] = now
+                        latestChange.value(now)
                     }
                 }
                 v.onLinkTap = { t, w -> latestLink.value?.invoke(t, w) }
@@ -199,6 +205,7 @@ fun LiveMarkdownEditor(
         update = { root -> traced("live.update") {
             val v = (root as? LiveEditText) ?: holder[0]!!
             holder[0] = v
+            told[0] = null
             if (v.theme != theme) v.theme = theme
             if (v.paddingLeft != padPx[0] || v.paddingTop != padPx[1] || v.paddingRight != padPx[2] || v.paddingBottom != padPx[3]) v.setPadding(padPx[0], padPx[1], padPx[2], padPx[3])
             v.focusMode = focusMode

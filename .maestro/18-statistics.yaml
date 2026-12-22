@@ -67,7 +67,8 @@ tags: [journey]
 - scrollUntilVisible:
     element: "Garden.*"
     direction: DOWN
-- assertVisible: "Garden.*1 note.*1[0-9] words.*"
+# (A device shows the row's texts one by one.)
+- assertVisible: "1[0-9] words"
 - scrollUntilVisible:
     element: "The Crossing.*% of 100.*"
     direction: DOWN

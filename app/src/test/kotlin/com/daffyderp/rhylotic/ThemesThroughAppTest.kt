@@ -113,13 +113,22 @@ class ThemesThroughAppTest {
         assertEquals(AppIconChoice.PAPER, AppIcons.current(app))
         openSettings()
         compose.onNodeWithTag("app-icon-INK").performScrollTo().performClick()
+        settle("the choice stored") { stored().custom.appIcon == AppIconChoice.INK }
+        // Android closes an app whose launcher entry is switched off, so nothing changes while it is open.
+        assertEquals("the launcher is left alone while the app is open", AppIconChoice.PAPER, AppIcons.current(app))
+        fun leaveAndReturn() {
+            compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        }
+        leaveAndReturn()
         settle("Ink's entry enabled") { state(AppIconChoice.INK) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state(AppIconChoice.PAPER))
         for (c in AppIconChoice.entries - AppIconChoice.INK) assertEquals(c.name, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state(c))
         assertEquals(AppIconChoice.INK, AppIcons.current(app))
-        settle("the choice stored") { stored().custom.appIcon == AppIconChoice.INK }
         // And back: one launcher entry at a time, never none.
         compose.onNodeWithTag("app-icon-PAPER").performScrollTo().performClick()
+        settle("Paper stored") { stored().custom.appIcon == AppIconChoice.PAPER }
+        leaveAndReturn()
         settle("Paper again") { AppIcons.current(app) == AppIconChoice.PAPER }
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state(AppIconChoice.INK))
     }

@@ -7,10 +7,17 @@ appId: com.daffyderp.rhylotic
     element:
       id: "theme-grid"
     direction: UP
+# In the theme grid: App icon, further down, has a Paper, an Ink and a Lamplight too.
 - scrollUntilVisible:
-    element: ${THEME}
+    element:
+      text: ${THEME}
+      childOf:
+        id: "theme-grid"
     direction: DOWN
-- tapOn: ${THEME}
+- tapOn:
+    text: ${THEME}
+    childOf:
+      id: "theme-grid"
 - scrollUntilVisible:
     element: ".*${FONT}"
     direction: DOWN

@@ -1,6 +1,7 @@
 package com.daffyderp.rhylotic.feature.notes
 
 import com.daffyderp.rhylotic.core.designsystem.RhyMenuItem
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -565,7 +566,8 @@ fun NotesListContent(
             },
         snackbarHost = { RhySnackbarHost(snackbar) },
         bottomBar = {
-            if (selecting) Column {
+            // Above the keyboard while a tag is typed: the slip was hidden under it.
+            if (selecting) Column(Modifier.imePadding()) {
                 // Tagging asks in a slip above the dock, in this window (no dialog over the list).
                 if (taggingMany) TagSlip(
                     count = selection.size, known = state.tags.map { it.tag },
@@ -693,6 +695,7 @@ fun NotesListContent(
                         onOpenFolder = actions.onOpenFolder,
                         onNewFolder = { newFolderDialog = true },
                         onSort = actions.onSort,
+                        folderExtraFirst = folderIsManuscript || folderManuscript != null || folderCollection != null,
                         folderExtra = {
                             val fid = state.folderId ?: return@NoteList
                             Row(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.sm)) {
@@ -1051,6 +1054,10 @@ internal val SEARCH_TIPS = listOf(
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () -> Unit = {}) {
     val s = Rhy.spacing
+    // Opening search is asking to type: the cursor is in the field and the keyboard up. Coming back to
+    // a search under way leaves the results in full view instead.
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { focus.requestFocus() } }
     RhyTextField(
         value = query,
         onValueChange = onChange,
@@ -1059,8 +1066,8 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onSubmit: () 
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit() }),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.sm),
-)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = s.gutter, vertical = s.sm).focusRequester(focus),
+    )
 }
 
 @Composable
@@ -1073,6 +1080,7 @@ private fun NoteList(
     onNewFolder: () -> Unit,
     onSort: (NoteSort) -> Unit = {},
     folderExtra: @Composable () -> Unit = {},
+    folderExtraFirst: Boolean = false,
     /** Above the notes in a folder, under its chips (the Daily folder's calendar strip). */
     folderHeader: (@Composable () -> Unit)? = null,
     onClearTag: () -> Unit,
@@ -1191,9 +1199,12 @@ private fun NoteList(
                             }
                         },
                 ) {
-                    if (state.folderId != null) item(key = "collection-chip") { folderExtra() }
+                    // What this folder is (a manuscript, a collection) leads; an offer to make it one comes last,
+                    // so it never pushes the folders inside, or New folder, past the edge.
+                    if (state.folderId != null && folderExtraFirst) item(key = "collection-chip") { folderExtra() }
                     items(state.childFolders, key = { it.id }) { folder -> folderChip(folder) }
                     item(key = "new-folder") { newFolderChip() }
+                    if (state.folderId != null && !folderExtraFirst) item(key = "collection-chip") { folderExtra() }
                 }
             }
             if (state.folderId == null) item(key = "home") { home() }
@@ -1356,13 +1367,14 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
     var menu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
     val s = Rhy.spacing
-    Box {
+    // As tall to the eye as New folder beside it, and 48 dp to the finger.
+    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
         val p = Rhy.palette
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(s.sm),
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = 36.dp)
                 .raisedSurface(p, RhyShapes.control, color = p.page)
                 .clip(RhyShapes.control)
                 .combinedClickable(
@@ -1380,7 +1392,7 @@ private fun FolderChip(folder: Folder, onOpen: () -> Unit, onRename: () -> Unit,
                         CustomAccessibilityAction("Icon and colour") { onLooks(); true },
                     )
                 }
-                .padding(start = s.md, end = s.lg, top = s.md, bottom = s.md),
+                .padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         ) {
             // Resting while notes are chosen: the same chip, faded.
             Box(Modifier.then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.45f })) {

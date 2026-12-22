@@ -43,10 +43,33 @@ import kotlinx.coroutines.launch
 /**
  * The launcher icon's looks. Each is an activity-alias (`.Launcher<Name>`) in the manifest pointing
  * at MainActivity; exactly one is enabled. Switching enables the new one before disabling the old,
- * so there is never a moment with no way into the app, and passes DONT_KILL_APP so Rhylotic stays
- * open (some launchers take a few seconds to redraw the home screen).
+ * so there is never a moment with no way into the app.
+ *
+ * Android closes a task whose launcher entry is switched off, whatever DONT_KILL_APP says: changed
+ * on the spot, choosing an icon threw the person out onto the home screen (seen on the emulator,
+ * journey 13, 2026-12-22). So the choice is only kept while Rhylotic is open, and [onLeave] makes the
+ * change once they have gone.
  */
 object AppIcons {
+    /** The look chosen in Settings, which the launcher shows after the next [onLeave]. */
+    @Volatile var wanted: AppIconChoice? = null
+
+    /**
+     * Rhylotic has stopped. Changes the launcher's icon if another was chosen, unless the person is
+     * coming straight back: a turned screen, the phone going to sleep, or a file or photo picker
+     * open on top (closing the task then would lose what they were picking for).
+     */
+    fun onLeave(activity: android.app.Activity) {
+        val choice = wanted ?: return
+        if (activity.isChangingConfigurations || choice == current(activity)) return
+        if (activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return
+        val top = runCatching {
+            activity.getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.taskId == activity.taskId }?.taskInfo?.topActivity
+        }.getOrNull()
+        if (top != null && top.packageName != activity.packageName) return
+        apply(activity.applicationContext, choice)
+    }
+
     fun alias(choice: AppIconChoice) = "com.daffyderp.rhylotic.Launcher" + choice.label
     private fun component(ctx: Context, choice: AppIconChoice) = ComponentName(ctx.packageName, alias(choice))
 
@@ -95,7 +118,7 @@ fun AppIconSection() {
     val settings by app.data.settings.settings.collectAsState(initial = UserSettings())
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     AppIconPicker(chosen = settings.custom.appIcon) { c ->
-        AppIcons.apply(app, c)
+        AppIcons.wanted = c
         scope.launch { app.data.settings.setAppIcon(c) }
     }
 }
@@ -109,7 +132,7 @@ fun AppIconPicker(chosen: AppIconChoice, onChoose: (AppIconChoice) -> Unit) {
     val haptics = com.daffyderp.rhylotic.core.designsystem.rememberHaptics()
     androidx.compose.foundation.layout.Spacer(Modifier.size(Rhy.spacing.sm))
     Text("App icon", style = MaterialTheme.typography.titleSmall)
-    Text("How Rhylotic looks on your home screen. Your launcher may take a moment to show the change.", style = Rhy.type.caption, color = ui.inkSoft)
+    Text("How Rhylotic looks on your home screen. It changes when you leave Rhylotic.", style = Rhy.type.caption, color = ui.inkSoft)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhy.spacing.md), verticalArrangement = Arrangement.spacedBy(Rhy.spacing.sm), modifier = Modifier.testTag("app-icons")) {
         AppIconChoice.entries.forEach { c ->
             val on = c == chosen

@@ -193,7 +193,7 @@ class PlacesThroughAppTest {
         assertEquals("EPUB is saved where the writer chooses", android.content.Intent.ACTION_CREATE_DOCUMENT, shadowOf(compose.activity).nextStartedActivityForResult?.intent?.action)
         app.tapDesc("More options")
         app.choose("Stop being a manuscript")
-        app.settle("a folder again, and back in it") { app.db { app.data.manuscripts.manuscripts.first() }.none { it.id == book } && app.shows("Make a manuscript") }
+        app.settle("a folder again, and back in it") { app.db { app.data.manuscripts.manuscripts.first() }.none { it.id == book } && app.shows("New folder") && !app.shows("Open as manuscript") }
     }
 
     /** More → Go to a note… (the quick switcher): a note by name, a command, a new note from the words. */

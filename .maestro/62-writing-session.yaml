@@ -55,6 +55,9 @@ tags: [journey, writing-tools]
       id: "session-line"
     timeout: 10000
 - assertVisible: "(?s).*4 of 500 words.*"
+# The chip opens the session: the words added, and End session.
+- tapOn:
+    id: "session-line"
 - tapOn: "End session"
 - extendedWaitUntil:
     visible:

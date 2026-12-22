@@ -44,6 +44,7 @@ tags: [journey]
     id: "reminder-time"
 - eraseText: 12
 - inputText: ${output.at}
+- hideKeyboard
 - tapOn: "Weekly"
 - assertVisible: "Today .* · every week"
 - takeScreenshot: 17-slip
@@ -104,6 +105,7 @@ tags: [journey]
     id: "reminder-time"
 - eraseText: 12
 - inputText: ${output.at}
+- hideKeyboard
 - tapOn: "Once"
 - tapOn:
     id: "reminder-set"

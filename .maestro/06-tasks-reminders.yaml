@@ -21,6 +21,7 @@ tags: [journey]
 
 # Tasks written in a note, as the empty Tasks screen suggests: one long overdue, one due in three
 # minutes (the phone's own clock, read through the host hook).
+- hideKeyboard
 - tapOn: "Notes"
 - runScript:
     file: scripts/host.js

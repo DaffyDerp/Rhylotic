@@ -42,6 +42,8 @@ setup_device() {
   adb install -r "$APK"
 }
 
+# The emulator segfaults in its software renderer (SwiftShader GL) in Settings; the restart uses the
+# other one (ANGLE over SwiftShader Vulkan).
 restart_emulator() {
   echo "::warning::The emulator died; starting it again"
   # What the machine knows about the death, for the report.
@@ -49,7 +51,7 @@ restart_emulator() {
   pkill -9 -f qemu-system 2>/dev/null; pkill -9 -f "emulator.*-avd" 2>/dev/null; sleep 3
   rm -f "$HOME"/.android/avd/test.avd/*.lock
   adb kill-server; adb start-server
-  nohup "$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -no-snapshot \
+  nohup "$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swangle_indirect -no-snapshot \
     -noaudio -no-boot-anim -camera-back emulated > "$OUT/emulator-restart.log" 2>&1 &
   for _ in $(seq 1 60); do
     [ "$(timeout 10 "$(command -v adb)" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break

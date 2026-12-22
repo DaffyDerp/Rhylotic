@@ -11,6 +11,7 @@ import com.daffyderp.rhylotic.core.designsystem.RhyTextButton
 import com.daffyderp.rhylotic.core.designsystem.RhyTextField
 import com.daffyderp.rhylotic.core.designsystem.icons.RhyIcons
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.clickable
@@ -66,7 +67,8 @@ private fun PasswordGate(title: String, message: String, error: String?, fingerp
     val submit = { if (pw.isNotEmpty()) { onUnlock(pw.toCharArray()); pw = "" } }
     // A locked door, drawn as an engraving: the padlock, its name, one field and one way in.
     Column(
-        modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Rhy.spacing.xl, vertical = Rhy.spacing.lg),
+        // Above the keyboard: it covered the password being typed and Unlock.
+        modifier.fillMaxSize().imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Rhy.spacing.xl, vertical = Rhy.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         com.daffyderp.rhylotic.core.designsystem.EngravingArt(com.daffyderp.rhylotic.core.designsystem.Engraving.Padlock, Modifier.size(if (com.daffyderp.rhylotic.core.designsystem.largeText()) 110.dp else 150.dp))

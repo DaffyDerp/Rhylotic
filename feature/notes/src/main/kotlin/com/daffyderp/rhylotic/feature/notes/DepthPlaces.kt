@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic.feature.notes
 
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.daffyderp.rhylotic.core.designsystem.shade
@@ -406,6 +407,16 @@ fun SmartFolderEditorContent(
                 else "A search kept as a place: its notes are whatever matches now. Words are optional.",
                 style = Rhy.type.caption, color = pal.inkSoft,
             )
+            // How many notes it finds now, as it is set: up here, in sight of the chips that change it.
+            Text(
+                when {
+                    query.isBlank() -> "Choose words, tags, a status, a time or favourites."
+                    found == null -> "Counting…"
+                    found == 1 -> "Finds 1 note now"
+                    else -> "Finds $found notes now"
+                },
+                style = Rhy.type.caption, color = pal.ink, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("smart-count"),
+            )
             RhyTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("smart-name"))
             RhySectionLabel("Words", Modifier.padding(top = s.sm))
             RhyTextField(
@@ -445,16 +456,6 @@ fun SmartFolderEditorContent(
             RhySwitchRow("Only favourites", checked = favourites, onCheckedChange = { favourites = it }, icon = RhyIcons.Star)
             RhySectionLabel("Icon and colour", Modifier.padding(top = s.sm))
             LooksChooser(icon, color, { icon = it }, { color = it }, fallback = RhyIcons.SmartFolder)
-            // How many notes it finds now, as it is set.
-            Text(
-                when {
-                    query.isBlank() -> "Choose words, tags, a status, a time or favourites."
-                    found == null -> "Counting…"
-                    found == 1 -> "Finds 1 note now"
-                    else -> "Finds $found notes now"
-                },
-                style = Rhy.type.caption, color = pal.ink, modifier = Modifier.padding(top = s.sm).testTag("smart-count"),
-            )
         }
     }
 }

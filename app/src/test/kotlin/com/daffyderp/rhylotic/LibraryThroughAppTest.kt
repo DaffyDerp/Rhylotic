@@ -85,6 +85,7 @@ class LibraryThroughAppTest {
 
     /** Finding 3: with the home hidden, More → Places… and the quick switcher still reach the Archive, Favourites and smart folders. */
     @Test fun thePlacesAreReachableWithTheHomeHidden() {
+        compose.mainClock.autoAdvance = false // as AppDriver.start: the first screens compose on the main thread only
         foldHome(compose.activity)
         val old = runBlocking {
             app.data.settings.setOnboarded(true)
@@ -114,6 +115,7 @@ class LibraryThroughAppTest {
 
     /** Finding 4: with every note in a folder, the top says where they are, not "No notes in this folder yet". */
     @Test fun theTopSaysTheNotesAreInTheFoldersAbove() {
+        compose.mainClock.autoAdvance = false // as AppDriver.start: the first screens compose on the main thread only
         foldHome(compose.activity)
         runBlocking {
             app.data.settings.setOnboarded(true)
@@ -260,6 +262,7 @@ class LibraryThroughAppTest {
 
     /** Finding 9: the selection bars read the chosen notes; Move's picker filters; chips, Sort and View rest while choosing. */
     @Test fun theSelectionBarsReadTheChosenNotes() {
+        compose.mainClock.autoAdvance = false // as AppDriver.start: the first screens compose on the main thread only
         foldHome(compose.activity)
         val (star, old) = runBlocking {
             app.data.settings.setOnboarded(true)
@@ -309,6 +312,7 @@ class LibraryThroughAppTest {
 
     /** Finding 9: when every chosen note is locked, there is no Lock note…. */
     @Test fun lockedNotesAreNotOfferedLock() {
+        compose.mainClock.autoAdvance = false // as AppDriver.start: the first screens compose on the main thread only
         foldHome(compose.activity)
         val shut = runBlocking {
             app.data.settings.setOnboarded(true)

@@ -552,6 +552,18 @@ fun EditorContent(
         androidx.compose.runtime.withFrameNanos { }
         runCatching { titleFocus.requestFocus() }
     }
+    // An empty note opened to be written in (today's note from the home, most often) has nothing to
+    // read: the cursor is on its first line and the keyboard up, with no second tap.
+    var emptyFocusedOnce by remember { mutableStateOf(false) }
+    val inspectingPage = androidx.compose.ui.platform.LocalInspectionMode.current
+    LaunchedEffect(focusTitle, state.note != null, state.formatted, liveView.value) {
+        val v = liveView.value
+        if (focusTitle || emptyFocusedOnce || inspectingPage || v == null || state.note == null || state.formatted || state.lockedClosed || field.text.isNotBlank()) return@LaunchedEffect
+        // Android shows a keyboard only for a page that has settled in its window.
+        kotlinx.coroutines.delay(EMPTY_NOTE_FOCUS_MS)
+        emptyFocusedOnce = true
+        if (field.text.isBlank() && v.requestFocus()) v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0)
+    }
     /**
      * Enter at the title: the writer goes on into the text, its cursor at the start of the words
      * (after any front matter), keyboard up, as a new line would take them in any editor.
@@ -1343,7 +1355,7 @@ fun EditorContent(
             )
             state.lockedClosed -> LockedGate(
                 title = state.title, error = state.lockError, fingerprint = actions.vault().third,
-                onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding),
+                onUnlock = actions.onUnlock, onFingerprint = actions.onFingerprint, modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             )
             else -> Row(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding()) {
             // The writing column always sits here, so research opening beside it never makes a new editor.
@@ -1877,6 +1889,9 @@ private data class FindResult(
     val text: String = "", val query: String = "", val options: com.daffyderp.rhylotic.core.model.TextFind.Options = com.daffyderp.rhylotic.core.model.TextFind.Options(),
     val found: com.daffyderp.rhylotic.core.model.TextFind.Found = com.daffyderp.rhylotic.core.model.TextFind.Found(emptyList()),
 )
+
+/** An empty note takes the cursor this long after it opens (once the page has slid in). */
+private const val EMPTY_NOTE_FOCUS_MS = 350L
 
 /** Find waits this long after the last keystroke before searching again. */
 private const val FIND_DEBOUNCE_MS = 120L

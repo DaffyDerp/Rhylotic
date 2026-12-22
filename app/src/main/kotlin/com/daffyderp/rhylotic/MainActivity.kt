@@ -1,5 +1,6 @@
 package com.daffyderp.rhylotic
 
+import androidx.lifecycle.lifecycleScope
 import com.daffyderp.rhylotic.feature.notes.Place
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +67,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     /** Locked notes lock again 30 s after Rhylotic leaves the screen (long enough for the save on stop). */
     override fun onStop() {
         super.onStop()
+        AppIcons.onLeave(this)
         if (!isChangingConfigurations) relock.postDelayed(relockNow, RELOCK_MS)
     }
 
@@ -110,6 +112,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             intent.removeExtra("benchRoute")
             intent.putExtra(NotesWidget.EXTRA_OPEN_NOTE, id)
         }
+        // The stored icon choice (one made in an earlier run, or restored from a backup, too).
+        lifecycleScope.launch { data.settings.settings.collect { AppIcons.wanted = it.custom.appIcon } }
         setContent {
             // Null until settings are read, so the first-run screen never flashes for existing users.
             val loaded by data.settings.settings.collectAsStateWithLifecycle(initialValue = null)

@@ -124,4 +124,24 @@ class FormatBarEditingTest {
         assertNull(ToolbarAction.HIGHLIGHT.apply(Edit("", 0)))
         assertNotNull(ToolbarAction.DIVIDER.apply(Edit("", 0)))
     }
+
+    /** On the emulator (journey 40) Numbered list on a fresh line did nothing: blank lines were skipped even when alone. */
+    @Test fun aNumberedListStartsOnAnEmptyLine() {
+        val e = M.toggleNumbered(Edit("tide\n", 5))
+        assertEquals("tide\n1. ", e.text)
+        assertEquals("the cursor after the number", 8, e.start)
+        assertEquals("and again takes it off", "tide\n", M.toggleNumbered(e).text)
+        assertEquals("blank lines between chosen lines stay blank", "1. a\n\n2. b", M.toggleNumbered(Edit("a\n\nb", 0, 4)).text)
+    }
+
+    /** On the emulator (journey 41) a sketch put in while the cursor stood in a formula landed inside the formula. */
+    @Test fun aBlockPutInFromInsideAFormulaOrCodeGoesAfterIt() {
+        val maths = "$$\nx^2\n$$"
+        assertEquals("$maths\n\n![](att:a)", M.insertBlock(Edit(maths, 6), "![](att:a)").text)
+        val code = "Before\n\n```kotlin\nval a\n```\n\nAfter"
+        assertEquals("Before\n\n```kotlin\nval a\n```\n\n---\n\nAfter", M.insertBlock(Edit(code, code.indexOf("val")), "---").text)
+        val line = "$$ x^2 $$\nwords"
+        assertEquals("a formula on one line opens nothing", "$$ x^2 $$\nwords\n\n---", M.insertBlock(Edit(line, line.length), "---").text)
+        assertEquals("before the opening mark is outside", "---\n\n$maths", M.insertBlock(Edit(maths, 0), "---").text)
+    }
 }

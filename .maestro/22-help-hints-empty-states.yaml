@@ -35,9 +35,9 @@ tags: [journey]
     env:
       TITLE: "Tide table"
       BODY: "High water at six."
-- extendedWaitUntil:
-    visible: ".*Swipe a note right to pin it.*"
-    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Swipe a note right to pin it.*"
+    direction: DOWN
 - takeScreenshot: 22-swipe-hint
 - tapOn: "Dismiss tip"
 - assertNotVisible: ".*Swipe a note right to pin it.*"
@@ -86,9 +86,9 @@ tags: [journey]
 - assertVisible: "Tips will show again"
 - back
 - tapOn: "Notes"
-- extendedWaitUntil:
-    visible: ".*Swipe a note right to pin it.*"
-    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Swipe a note right to pin it.*"
+    direction: DOWN
 
 # The empty Trash says how notes get there.
 - tapOn: "More"

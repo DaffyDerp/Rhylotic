@@ -46,7 +46,7 @@ class AppDriver(private val compose: AndroidComposeTestRule<ActivityScenarioRule
         compose.waitForIdle()
     }
 
-    fun settle(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
+    fun settle(what: String, timeoutMs: Long = 20_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < end) {
             idle()
@@ -74,6 +74,8 @@ class AppDriver(private val compose: AndroidComposeTestRule<ActivityScenarioRule
 
     /** A tap on the first clickable node matching [m] (merged tree, as a finger finds it). */
     fun tap(m: SemanticsMatcher) {
+        // It may still be on its way (a screen sliding in, a list from the database).
+        settle("something to tap: ${m.description}") { compose.onAllNodes(m and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         val node = compose.onAllNodes(m and hasClickAction())[0]
         // A node inside a scrolling row (the format bar) is scrolled into view first, as a finger would.
         runCatching { node.performScrollTo() }

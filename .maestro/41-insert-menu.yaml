@@ -82,10 +82,18 @@ tags: [journey, editor-tools]
 - tapOn: "Cancel"
 # A link card through +.
 - tapOn: "Insert"
-- scrollUntilVisible:
-    element:
-      id: "insert-link_card"
-    direction: DOWN
+# The menu scrolls inside itself; a swipe on the page above would scroll the page.
+- repeat:
+    times: 6
+    while:
+      notVisible:
+        id: "insert-link_card"
+    commands:
+      - swipe:
+          from:
+            id: "insert-menu"
+          direction: UP
+          duration: 500
 - tapOn:
     id: "insert-link_card"
 - tapOn:

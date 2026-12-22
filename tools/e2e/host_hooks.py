@@ -48,7 +48,8 @@ def media_uri(name):
 
 def share_image(arg):
     uri = media_uri(arg or "ocr-sample.png")
-    adb("shell", f"am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM {uri} --grant-read-uri-permission -n {PKG}/.MainActivity")
+    # As the shell user: Android passes on no read permission from root, and the app was refused the picture.
+    adb("shell", f"su 2000 am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM {uri} --grant-read-uri-permission -n {PKG}/.MainActivity")
     return uri
 
 

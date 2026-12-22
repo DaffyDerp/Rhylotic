@@ -45,7 +45,10 @@ tags: [journey]
     timeout: 10000
 - runFlow: common/write-mode.yaml
 - assertVisible: "(?s).*## Ideas.*\\| For \\| Idea \\| Price \\| Where \\|.*"
-- assertVisible: "Gift ideas"
+# The page opens at its end, ready to go on writing; the title is above.
+- scrollUntilVisible:
+    element: "Gift ideas"
+    direction: UP
 - tapOn: "Back to notes"
 - extendedWaitUntil:
     visible: "Gift ideas.*"

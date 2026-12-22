@@ -1,5 +1,11 @@
 package com.daffyderp.rhylotic.core.designsystem
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material3.SheetValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -382,7 +388,40 @@ fun RhySheet(
             )
         },
     ) {
-        Column(Modifier.fillMaxWidth().paperGrain(p, vignette = false), content = content)
+        val height = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        KeepSeated(sheetState) { height.intValue }
+        Column(Modifier.fillMaxWidth().onSizeChanged { height.intValue = it.height }.paperGrain(p, vignette = false), content = content)
+    }
+}
+
+/**
+ * Contents that grow while their sheet is still sliding in (facts worked out off the main thread)
+ * left it standing at the height it set out for, showing a quarter of itself: Material moves the
+ * sheet's resting places but not a sheet already on its way. Once it is still, it goes to its place.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KeepSeated(state: SheetState, height: () -> Int) {
+    LaunchedEffect(state) {
+        var first = 0
+        snapshotFlow(height).collectLatest { h ->
+            if (h == 0) return@collectLatest
+            if (first == 0) { first = h; return@collectLatest }
+            // Still: the same offset for three frames running.
+            var last = Float.NaN; var same = 0
+            while (same < 3) {
+                withFrameNanos { }
+                val now = runCatching { state.requireOffset() }.getOrDefault(Float.NaN)
+                if (now == last) same++ else same = 0
+                last = now
+                if (now.isNaN()) return@collectLatest
+            }
+            when (state.targetValue) {
+                SheetValue.Hidden -> Unit
+                SheetValue.Expanded -> state.expand()
+                SheetValue.PartiallyExpanded -> state.partialExpand()
+            }
+        }
     }
 }
 

@@ -182,7 +182,8 @@ object MarkdownEditing {
         val all = lines.all { ls -> listPrefix.find(e.text.substring(ls))?.groupValues?.get(2)?.first()?.isDigit() == true }
         val numberOf = HashMap<Int, Int>()
         var n = 0
-        for (ls in lines) if (e.text.substring(ls, e.text.indexOf('\n', ls).let { if (it < 0) e.text.length else it }).isNotBlank()) numberOf[ls] = ++n
+        // Blank lines between chosen lines stay blank; the one empty line the cursor is on starts the list.
+        for (ls in lines) if (lines.size == 1 || e.text.substring(ls, e.text.indexOf('\n', ls).let { if (it < 0) e.text.length else it }).isNotBlank()) numberOf[ls] = ++n
         return perLineAt(e) { ls, line ->
             val m = listPrefix.find(line)
             val indent = m?.groupValues?.get(1) ?: line.takeWhile { it == ' ' }
@@ -208,14 +209,39 @@ object MarkdownEditing {
     /**
      * Puts [block] on lines of its own at the selection (replacing it), with a blank line between it
      * and the text either side; the cursor goes [caret] characters into the block (its end by default).
+     * From inside a formula or a code block it goes after it: put in where the cursor is, a picture
+     * or a divider would only be more code.
      */
     fun insertBlock(e: Edit, block: String, caret: Int = block.length, caretEnd: Int = caret): Edit {
         val text = e.text
-        val head = text.substring(0, e.start); val tail = text.substring(e.end)
+        val out = if (e.start == e.end) endOfFenceAround(text, e.start) else null
+        val head = text.substring(0, out ?: e.start); val tail = text.substring(out ?: e.end)
         val before = when { head.isEmpty() || head.endsWith("\n\n") -> ""; head.endsWith("\n") -> "\n"; else -> "\n\n" }
         val after = when { tail.isEmpty() || tail.startsWith("\n\n") -> ""; tail.startsWith("\n") -> "\n"; else -> "\n\n" }
         val at = head.length + before.length
         return Edit(head + before + block + after + tail, at + caret, at + caretEnd)
+    }
+
+    /** Where the closed code block or `$$` formula holding [pos] ends (after its closing line), or null outside one. */
+    private fun endOfFenceAround(text: String, pos: Int): Int? {
+        var open: String? = null; var openAt = 0
+        var i = 0
+        while (i <= text.length) {
+            val end = text.indexOf('\n', i).let { if (it < 0) text.length else it }
+            val line = text.substring(i, end).trim()
+            val o = open
+            if (o == null) {
+                // Past the cursor with nothing open: it is outside every fence.
+                if (i >= pos) return null
+                open = when { line.startsWith("```") -> "```"; line.startsWith("~~~") -> "~~~"; line == "$$" -> "$$"; else -> null }
+                openAt = i
+            } else if (if (o == "$$") line == o else line.startsWith(o) && line.all { it == o[0] }) {
+                if (pos in (openAt + 1)..end) return end
+                open = null
+            }
+            i = end + 1
+        }
+        return null
     }
 
     /** A divider (`---`) on its own line, the cursor on the line after it (a blank line between). */
