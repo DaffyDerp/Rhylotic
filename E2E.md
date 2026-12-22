@@ -5,13 +5,9 @@ Rhylotic's human journeys, driven by [Maestro](https://maestro.dev) on a real An
 state, uses the app the way a person does (taps, typing, the system pickers, rotating, killing the
 app) and is recorded on video.
 
-> **Status, honestly:** every flow below was written and syntax-checked (`maestro check-syntax`,
-> Maestro 2.14.0), and the runner, host hooks, summary and file checks were dry-run with stand-in
-> `adb`/`maestro` commands. **None of the flows has run on an emulator yet.** GitHub started refusing
-> every call from the build session ("account suspended") before the first run could be pushed, and
-> the build machine has no KVM to run an emulator locally. Expect the first CI run to fail on some
-> selectors (the places most likely to need a fix are listed per journey); fix the flow when the
-> flow is wrong, and file the app bug when the app is.
+> **Status, honestly (2026-12-22):** the journeys run on CI's emulator on every push. 13 of 41 have
+> passed there at least once; the others have fixes waiting for a run. ROADMAP.md ("End-to-end
+> journeys") lists which, what the emulator found, and what is still open.
 
 ## Running
 
@@ -49,7 +45,7 @@ over the whole text; list rows merge their texts, so rows are matched as `Title.
 
 ## Journeys
 
-Status for all: **written, never run on CI** (see above).
+Status: see ROADMAP.md, "End-to-end journeys".
 
 | # | Flow | What it does | Can't be automated / weakest point |
 |---|---|---|---|
