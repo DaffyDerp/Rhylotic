@@ -47,6 +47,10 @@ internal object SearchFilter {
             }
             ids = ids.filter { it in with }
         }
+        for (l in q.lacks) {
+            val with = (when (l) { ParsedSearch.Lacks.TAGS -> notes.idsWithAnyTag(); ParsedSearch.Lacks.LINKS -> linked(db) }).toHashSet()
+            ids = ids.filterNot { it in with }
+        }
         // Archived notes wait in Archive: only `is:archived` finds them.
         if (q.archived) ids = ids.filter { facets[it]?.archived == true }
         else notes.archivedIds().takeIf { it.isNotEmpty() }?.toHashSet()?.let { out -> ids = ids.filterNot { it in out } }
@@ -65,6 +69,13 @@ internal object SearchFilter {
         if (matches == null) return ids
         val keep = ids.toHashSet()
         return SearchRanking.rank(matches.filter { it.id in keep }, { it.info }, { it.updatedAt }, { it.id })
+    }
+
+    /** Notes with a link in them, and notes that a live note (not themselves) links to. */
+    private suspend fun linked(db: RhyloticDatabase): List<String> {
+        val links = db.notes().allLinks()
+        val from = links.groupBy({ it.toTitleKey }, { it.fromId })
+        return links.map { it.fromId } + db.notes().allTitles().filter { n -> from[n.title.trim().lowercase()]?.any { it != n.id } == true }.map { it.id }
     }
 
     /** [roots] and every folder inside them. */

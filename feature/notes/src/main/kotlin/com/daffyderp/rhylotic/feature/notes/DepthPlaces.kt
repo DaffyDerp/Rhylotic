@@ -376,6 +376,8 @@ fun SmartFolderEditorContent(
     var after by rememberSaveable { mutableStateOf(start.after.orEmpty()) }
     var before by rememberSaveable { mutableStateOf(start.before.orEmpty()) }
     var favourites by rememberSaveable { mutableStateOf(start.favoritesOnly) }
+    var untagged by rememberSaveable { mutableStateOf(start.untagged) }
+    var unlinked by rememberSaveable { mutableStateOf(start.unlinked) }
     var icon by rememberSaveable { mutableStateOf(existing?.icon) }
     var color by rememberSaveable { mutableStateOf(existing?.color) }
     fun day(t: String) = t.trim().takeIf { runCatching { java.time.LocalDate.parse(it) }.isSuccess }
@@ -383,7 +385,7 @@ fun SmartFolderEditorContent(
     val rule = SmartRule(
         words = words, tags = chosenTags, statuses = chosenStatuses,
         withinDays = within.days, after = if (within == Within.BETWEEN) day(after) else null, before = if (within == Within.BETWEEN) day(before) else null,
-        favoritesOnly = favourites,
+        favoritesOnly = favourites, untagged = untagged, unlinked = unlinked,
     )
     val query = rule.query()
     val found by produceState<Int?>(null, query) { value = null; if (query.isNotBlank()) { kotlinx.coroutines.delay(250); value = count(query) } }
@@ -410,7 +412,7 @@ fun SmartFolderEditorContent(
             // How many notes it finds now, as it is set: up here, in sight of the chips that change it.
             Text(
                 when {
-                    query.isBlank() -> "Choose words, tags, a status, a time or favourites."
+                    query.isBlank() -> "Choose words, tags, a status, a time or a switch below."
                     found == null -> "Counting…"
                     found == 1 -> "Finds 1 note now"
                     else -> "Finds $found notes now"
@@ -454,6 +456,8 @@ fun SmartFolderEditorContent(
             }
             if (badDay) Text("Write days as year-month-day, such as 2026-12-01.", style = Rhy.type.caption, color = pal.danger)
             RhySwitchRow("Only favourites", checked = favourites, onCheckedChange = { favourites = it }, icon = RhyIcons.Star)
+            RhySwitchRow("Only notes without tags", checked = untagged, onCheckedChange = { untagged = it }, icon = RhyIcons.Tag)
+            RhySwitchRow("Only notes without links", checked = unlinked, onCheckedChange = { unlinked = it }, icon = RhyIcons.Link)
             RhySectionLabel("Icon and colour", Modifier.padding(top = s.sm))
             LooksChooser(icon, color, { icon = it }, { color = it }, fallback = RhyIcons.SmartFolder)
         }

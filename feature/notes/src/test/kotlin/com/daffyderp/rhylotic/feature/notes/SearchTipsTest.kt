@@ -13,7 +13,7 @@ class SearchTipsTest {
             assertFalse("$example searches for something", SearchOperators.parse(example).isEmpty)
         }
         // The operator tips really are read as operators, not searched as words.
-        for (op in listOf("#novel", "in:Letters", "title:chapter", "has:task", "is:pinned", "after:2026-12-01")) {
+        for (op in listOf("#novel", "in:Letters", "title:chapter", "has:task", "no:tags", "is:pinned", "after:2026-12-01")) {
             assertTrue("$op is an operator", SearchOperators.parse(op).hasFilters)
         }
         assertTrue("ferry -storm leaves storm out", SearchOperators.parse("ferry -storm").exclude == listOf("storm"))

@@ -128,6 +128,25 @@ class DepthRepositoryTest : RepoTestBase() {
         assertEquals("2026-01-01", range.after); assertEquals("2026-02-01", range.before); assertNull(range.withinDays)
     }
 
+    /** Editing a smart folder made from a search once dropped every part the editor has no control for. */
+    @Test fun editingASmartFolderKeepsWhatItsEditorCannotShow() {
+        val q = "ferry -storm -#work has:task has:image is:pinned is:locked in:\"Sea notes\" title:tide no:tags no:links"
+        val back = SearchOperators.parse(SmartRule.of(q).query()); val was = SearchOperators.parse(q)
+        assertEquals(was.copy(operators = emptyList()), back.copy(operators = emptyList()))
+        assertTrue(SmartRule.of(q).untagged && SmartRule.of(q).unlinked)
+    }
+
+    @Test fun notesWithoutTagsOrLinks() = runBlocking {
+        val lone = repo.createNote(title = "Lone", body = "plain")
+        val tagged = repo.createNote(title = "Tagged", body = "x #sea")
+        val from = repo.createNote(title = "From", body = "see [[To]]")
+        val to = repo.createNote(title = "To", body = "plain")
+        assertEquals(setOf(lone, from, to), repo.rankedSearchIds("no:tags").toSet())
+        assertEquals(setOf(lone, tagged), repo.rankedSearchIds("no:links").toSet())
+        assertEquals(listOf(lone), repo.rankedSearchIds("no:tags no:links"))
+        assertEquals("a link's end is free again once the note is in the trash", true, run { repo.trash(from); to in repo.rankedSearchIds("no:links") })
+    }
+
     @Test fun aSmartFolderFindsWhatItsRuleSays() = runBlocking {
         val now = System.currentTimeMillis()
         val recent = repo.createNote(title = "Ferry plan", body = "---\nstatus: Draft\n---\n#travel by ferry", now = now)

@@ -198,6 +198,9 @@ interface NoteDao {
     suspend fun idsWithOpenComments(): List<String>
 
     /** Notes with the tag or one nested under it (`tag/…`). */
+    @Query("SELECT DISTINCT noteId FROM note_tags")
+    suspend fun idsWithAnyTag(): List<String>
+
     @Query("SELECT DISTINCT noteId FROM note_tags WHERE lower(tag) = lower(:tag) OR lower(tag) LIKE lower(:tag) || '/%'")
     suspend fun idsWithTagOrNested(tag: String): List<String>
 

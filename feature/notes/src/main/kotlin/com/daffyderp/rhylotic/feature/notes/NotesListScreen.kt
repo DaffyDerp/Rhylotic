@@ -1047,6 +1047,7 @@ internal val SEARCH_TIPS = listOf(
     "ferry -storm" to "Ferry, but not storm",
     "\"night ferry\"" to "The words together, in that order",
     "has:task" to "Notes with open tasks (also done, image, link, comment)",
+    "no:tags" to "Notes without tags (or no:links, tied to no other note)",
     "is:pinned" to "Pinned notes (also locked)",
     "after:2026-12-01" to "Edited since a day (also before:, on:, today, yesterday)",
 )

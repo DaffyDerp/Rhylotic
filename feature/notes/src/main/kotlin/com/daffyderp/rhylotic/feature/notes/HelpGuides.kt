@@ -357,6 +357,7 @@ object HelpGuides {
                 "Tap the reading glass in the notes list (Ctrl F, or Ctrl Shift F in a note).",
                 "#novel finds a tag; in:Letters a folder; title:chapter the title; -storm leaves a word out; \"night ferry\" finds the words together.",
                 "has:task, is:pinned and after:2026-12-01 narrow by what notes hold, their state and when they were edited.",
+                "no:tags finds notes without tags; no:links finds notes tied to no other note.",
                 "Tap Search tips under the field for all of them, and Save search to keep one.",
             ),
             HelpTry.SEARCH, "find operators filter saved search",

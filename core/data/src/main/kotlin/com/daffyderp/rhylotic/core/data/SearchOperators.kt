@@ -16,6 +16,7 @@ import java.time.ZoneId
  * - `title:word` — the word is in the title
  * - `-word` — leaves out notes with the word
  * - `has:task` (an open task), `has:done`, `has:image`, `has:link`, `has:comment`
+ * - `no:tags` (untagged), `no:links` (links to no note, and none links to it)
  * - `is:pinned`, `is:locked`, `is:favorite` (or `is:starred`), `is:archived` (archived notes are
  *   left out of every other search)
  * - `status:draft` — has that status label (quote one with spaces)
@@ -41,6 +42,8 @@ data class ParsedSearch(
     val after: LocalDate? = null,
     /** Last edited before this day (exclusive). */
     val before: LocalDate? = null,
+    /** Has none of these (`no:tags`, `no:links`). */
+    val lacks: Set<Lacks> = emptySet(),
     /** Each operator as typed, in order, with a plain-words label: what a removable chip shows. */
     val operators: List<Operator> = emptyList(),
 ) {
@@ -54,11 +57,12 @@ data class ParsedSearch(
     }
 
     enum class Has { TASK, DONE, IMAGE, LINK, COMMENT }
+    enum class Lacks { TAGS, LINKS }
 
     /** True when there is anything beyond free text, so results can't come from the index alone. */
     val hasFilters: Boolean
         get() = titleWords.isNotEmpty() || exclude.isNotEmpty() || tags.isNotEmpty() || notTags.isNotEmpty() ||
-            folders.isNotEmpty() || has.isNotEmpty() || pinned || locked || favorite || archived || statuses.isNotEmpty() || after != null || before != null
+            folders.isNotEmpty() || has.isNotEmpty() || lacks.isNotEmpty() || pinned || locked || favorite || archived || statuses.isNotEmpty() || after != null || before != null
 
     /** Nothing to search for and nothing to filter by. */
     val isEmpty: Boolean get() = text.isBlank() && !hasFilters
@@ -85,6 +89,7 @@ data class ParsedSearch(
         titleWords.forEach { add("title: $it") }
         exclude.forEach { add("without “$it”") }
         has.forEach { add(when (it) { Has.TASK -> "open tasks"; Has.DONE -> "done tasks"; Has.IMAGE -> "images"; Has.LINK -> "links"; Has.COMMENT -> "comments" }) }
+        lacks.forEach { add(when (it) { Lacks.TAGS -> "no tags"; Lacks.LINKS -> "no links" }) }
         if (pinned) add("pinned")
         if (locked) add("locked")
         if (favorite) add("favourites")
@@ -106,7 +111,7 @@ object SearchOperators {
         val text = StringBuilder()
         val title = mutableListOf<String>(); val exclude = mutableListOf<String>()
         val tags = mutableListOf<String>(); val notTags = mutableListOf<String>(); val folders = mutableListOf<String>()
-        val has = linkedSetOf<ParsedSearch.Has>()
+        val has = linkedSetOf<ParsedSearch.Has>(); val lacks = linkedSetOf<ParsedSearch.Lacks>()
         var pinned = false; var locked = false; var favorite = false; var archived = false
         val statuses = mutableListOf<String>()
         var after: LocalDate? = null; var before: LocalDate? = null
@@ -115,7 +120,7 @@ object SearchOperators {
         fun keepText(s: String) { if (text.isNotEmpty()) text.append(' '); text.append(s) }
 
         for (m in piece.scan(input)) {
-            val before0 = listOf(tags.size, notTags.size, folders.size, title.size, exclude.size, has.size, if (pinned) 1 else 0, if (locked) 1 else 0, after, before, if (favorite) 1 else 0, if (archived) 1 else 0, statuses.size)
+            val before0 = listOf(tags.size, notTags.size, folders.size, title.size, exclude.size, has.size, if (pinned) 1 else 0, if (locked) 1 else 0, after, before, if (favorite) 1 else 0, if (archived) 1 else 0, statuses.size, lacks.size)
             val neg = m.groupValues[1] == "-"
             val key = m.groupValues[2].lowercase()
             val rawValue = m.groupValues[3]
@@ -138,6 +143,11 @@ object SearchOperators {
                             "comment", "comments" -> has.add(ParsedSearch.Has.COMMENT).let { true }
                             else -> false
                         }
+                        "no" -> when (value.lowercase()) {
+                            "tag", "tags" -> lacks.add(ParsedSearch.Lacks.TAGS).let { true }
+                            "link", "links" -> lacks.add(ParsedSearch.Lacks.LINKS).let { true }
+                            else -> false
+                        }
                         "is" -> when (value.lowercase()) {
                             "pinned" -> { pinned = true; true }
                             "locked" -> { locked = true; true }
@@ -156,11 +166,11 @@ object SearchOperators {
                 phrase.isNotEmpty() -> if (neg) phrase.removeSurrounding("\"").trim().takeIf { it.isNotEmpty() }?.let { exclude += it } else keepText(phrase)
                 word.isNotEmpty() -> if (neg) exclude += word else keepText(m.value)
             }
-            val after0 = listOf(tags.size, notTags.size, folders.size, title.size, exclude.size, has.size, if (pinned) 1 else 0, if (locked) 1 else 0, after, before, if (favorite) 1 else 0, if (archived) 1 else 0, statuses.size)
+            val after0 = listOf(tags.size, notTags.size, folders.size, title.size, exclude.size, has.size, if (pinned) 1 else 0, if (locked) 1 else 0, after, before, if (favorite) 1 else 0, if (archived) 1 else 0, statuses.size, lacks.size)
             if (after0 != before0) {
                 val label = ParsedSearch(
                     tags = tags.drop(before0[0] as Int), notTags = notTags.drop(before0[1] as Int), folders = folders.drop(before0[2] as Int),
-                    titleWords = title.drop(before0[3] as Int), exclude = exclude.drop(before0[4] as Int), has = has.drop(before0[5] as Int).toSet(),
+                    titleWords = title.drop(before0[3] as Int), exclude = exclude.drop(before0[4] as Int), has = has.drop(before0[5] as Int).toSet(), lacks = lacks.drop(before0[13] as Int).toSet(),
                     pinned = pinned && before0[6] == 0, locked = locked && before0[7] == 0,
                     favorite = favorite && before0[10] == 0, archived = archived && before0[11] == 0, statuses = statuses.drop(before0[12] as Int),
                     after = after.takeIf { it != before0[8] }, before = before.takeIf { it != before0[9] },
@@ -170,7 +180,7 @@ object SearchOperators {
         }
         return ParsedSearch(
             text.toString().trim(), title, exclude, tags.distinct(), notTags.distinct(), folders.distinct(), has, pinned, locked,
-            favorite = favorite, archived = archived, statuses = statuses.distinctBy { it.lowercase() }, after = after, before = before, operators = ops,
+            lacks = lacks, favorite = favorite, archived = archived, statuses = statuses.distinctBy { it.lowercase() }, after = after, before = before, operators = ops,
         )
     }
 

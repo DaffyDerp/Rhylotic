@@ -36,6 +36,9 @@ data class SmartRule(
     val after: String? = null,
     val before: String? = null,
     val favoritesOnly: Boolean = false,
+    /** Only notes with no tags; only notes no link leads to or from. */
+    val untagged: Boolean = false,
+    val unlinked: Boolean = false,
 ) {
     val isEmpty: Boolean get() = query().isBlank()
 
@@ -49,6 +52,8 @@ data class SmartRule(
             before?.takeIf { it.isNotBlank() }?.let { add("before:$it") }
         }
         if (favoritesOnly) add("is:favorite")
+        if (untagged) add("no:tags")
+        if (unlinked) add("no:links")
     }.joinToString(" ")
 
     companion object {
@@ -56,12 +61,16 @@ data class SmartRule(
         fun of(query: String): SmartRule {
             val p = SearchOperators.parse(query)
             val within = Regex("""(?:^|\s)after:(\d{1,4})d(?:\s|$)""").find(query)?.groupValues?.get(1)?.toIntOrNull()
-            val words = (listOf(p.text) + p.exclude.map { "-" + if (' ' in it) "\"$it\"" else it } + p.titleWords.map { "title:$it" } + p.folders.map { "in:" + if (' ' in it) "\"$it\"" else it })
+            val words = (listOf(p.text) + p.exclude.map { "-" + if (' ' in it) "\"$it\"" else it } + p.titleWords.map { "title:$it" } + p.folders.map { "in:" + if (' ' in it) "\"$it\"" else it } +
+                // What the editor has no control for is kept as typed, so saving never drops it.
+                p.notTags.map { "-#$it" } + p.has.map { "has:" + it.name.lowercase() } +
+                listOfNotNull("is:pinned".takeIf { p.pinned }, "is:locked".takeIf { p.locked }, "is:archived".takeIf { p.archived }))
                 .filter { it.isNotBlank() }.joinToString(" ")
             return SmartRule(
                 words = words, tags = p.tags, statuses = p.statuses, withinDays = within,
                 after = if (within == null) p.after?.toString() else null,
                 before = p.before?.toString(), favoritesOnly = p.favorite,
+                untagged = ParsedSearch.Lacks.TAGS in p.lacks, unlinked = ParsedSearch.Lacks.LINKS in p.lacks,
             )
         }
     }
