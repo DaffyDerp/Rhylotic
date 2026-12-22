@@ -165,11 +165,13 @@ class PlacesThroughAppTest {
         app.tapText("New chapter")
         app.settle("a chapter") { app.shows("New chapter", substring = true) && !app.shows("No chapters yet") }
         app.tap(SemanticsMatcherOnLabel.startsWith("Add a scene to"))
-        app.settle("the new scene opens") { app.described("More options") }
+        // (The manuscript has More options too: the editor is what shows the scene is open.)
+        app.settle("the new scene opens") { app.has(hasTestTag("editor")) }
         val chapter = app.db { app.data.notes.folderList.first() }.single { it.parentId == book }.id
         app.settle("the scene is in the chapter") { app.db { app.data.notes.activeNotes.first() }.any { it.folderId == chapter } }
         app.back()
-        app.settle("back on the manuscript") { app.described("Compile") }
+        // Until the scene has slid away, a tap would land on it instead.
+        app.settle("back on the manuscript") { app.described("Compile") && !app.has(hasTestTag("editor")) }
 
         app.tap(hasText("Corkboard"))
         app.settle("corkboard") { app.has(hasTestTag("new-card-$chapter")) }

@@ -77,6 +77,10 @@ object Typing {
      * when Enter should just insert a newline.
      */
     fun enter(text: CharSequence, cursor: Int): Change? {
+        // Right before the marks that close what is being typed (<u>low tide|</u>), Enter leaves them
+        // on this line: splitting the pair showed its tags raw on both lines.
+        val after = pastClosers(text, cursor)
+        if (after > cursor) return enter(text, after) ?: Change(after, after, "\n", after + 1)
         val ls = lineStart(text, cursor)
         var le = cursor
         while (le < text.length && text[le] != '\n') le++
@@ -100,6 +104,30 @@ object Typing {
         quote.find(line)?.let { m -> if (head >= m.range.last + 1) return continueWith(m.groupValues[1] + m.groupValues[2], m.range.last + 1) }
         return null
     }
+
+    /** The place after every closing mark that stands at [cursor] with its opener earlier on the line. */
+    private fun pastClosers(text: CharSequence, cursor: Int): Int {
+        val ls = lineStart(text, cursor)
+        var at = cursor
+        while (true) {
+            val line = text.subSequence(ls, at).toString()
+            val closer = CLOSERS.firstOrNull { (open, close) ->
+                text.startsWith(close, at) && when {
+                    open != close -> count(line, open) > count(line, close)
+                    // A single * or _ is counted without the doubled ones (**bold** is not two italics).
+                    close.length == 1 && close != "`" -> count(line.replace(close + close, ""), close) % 2 == 1
+                    else -> count(line, close) % 2 == 1
+                }
+            } ?: return at
+            at += closer.second.length
+        }
+    }
+
+    private fun CharSequence.startsWith(s: String, at: Int) = at + s.length <= length && s.indices.all { this[at + it] == s[it] }
+
+    private fun count(line: String, s: String): Int { var n = 0; var i = line.indexOf(s); while (i >= 0) { n++; i = line.indexOf(s, i + s.length) }; return n }
+
+    private val CLOSERS = listOf("<u>" to "</u>", "<mark" to "</mark>", "**" to "**", "__" to "__", "==" to "==", "~~" to "~~", "*" to "*", "_" to "_", "`" to "`")
 
     /**
      * Backspace right after a smart replacement takes the replacement back to what was typed

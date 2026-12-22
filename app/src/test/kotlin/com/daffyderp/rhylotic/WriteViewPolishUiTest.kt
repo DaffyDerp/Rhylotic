@@ -59,7 +59,8 @@ class WriteViewPolishUiTest {
         compose.onNodeWithText("Focus mode").assertExists()
         // The last row: the menu scrolls to it, as a finger would.
         compose.onNodeWithText("Move to trash").performScrollTo().performClick()
-        assertEquals(1, trashed)
+        // The sheet goes down first, then the row acts.
+        compose.waitUntil(5_000) { trashed == 1 }
     }
 
     @Test fun theOutlineGripIsADragHandleNamedForItsSection() {

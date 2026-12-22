@@ -38,17 +38,29 @@ tags: [journey, editor-tools]
 - assertVisible: "(?s).*<mark class=\"green\">boats out</mark>.*"
 - pressKey: Enter
 # The rest of the bar lies past the edge: scroll it to the lists and the divider.
-- scrollUntilVisible:
-    element: "Numbered list"
-    direction: RIGHT
-    centerElement: true
+- repeat:
+    times: 8
+    while:
+      notVisible: "Numbered list"
+    commands:
+      - swipe:
+          from:
+            id: "editor-toolbar"
+          direction: LEFT
+          duration: 500
 - tapOn: "Numbered list"
 - inputText: "nets"
 - assertVisible: "(?s).*1\\. nets.*"
-- scrollUntilVisible:
-    element: "Divider"
-    direction: RIGHT
-    centerElement: true
+- repeat:
+    times: 8
+    while:
+      notVisible: "Divider"
+    commands:
+      - swipe:
+          from:
+            id: "editor-toolbar"
+          direction: LEFT
+          duration: 500
 - tapOn: "Divider"
 - assertVisible: "(?s).*\n---\n.*"
 - tapOn: "Undo"

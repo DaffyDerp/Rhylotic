@@ -241,20 +241,28 @@ fun HomeContent(
     onMove: (HomeSection, Int) -> Unit = { _, _ -> },
     actions: HomeActions = HomeActions(),
 ) {
+    // A section with nothing to show stays out of the way: a freshly written note must be on the first
+    // screen when the writer comes back, not under paragraphs about what could be there (Help tells).
+    val shown = order.filter { it != HomeSection.PINNED || home.pinned.isNotEmpty() }
+    // Moving a section goes past any that isn't shown, so it always visibly moves.
+    fun move(section: HomeSection, by: Int) {
+        val to = shown.getOrNull(shown.indexOf(section) + by) ?: return
+        repeat(kotlin.math.abs(order.indexOf(to) - order.indexOf(section))) { onMove(section, by) }
+    }
     val s = Rhy.spacing
     Column(Modifier.fillMaxWidth().padding(bottom = s.sm).testTag("home")) {
         // Folded sections side by side share one shelf row ("RECENTLY EDITED ⌄   PLACES ⌄"), so a
         // folded section costs no more than a word: the notes stay near the top.
         var i = 0
-        while (i < order.size) {
-            if (order[i] in collapsed) {
-                val run = order.drop(i).takeWhile { it in collapsed }
+        while (i < shown.size) {
+            if (shown[i] in collapsed) {
+                val run = shown.drop(i).takeWhile { it in collapsed }
                 val start = i
-                FoldedShelf(run, firstIndex = start, last = order.lastIndex, onToggle = onToggle, onMove = onMove)
+                FoldedShelf(run, firstIndex = start, last = shown.lastIndex, onToggle = onToggle, onMove = ::move)
                 i += run.size
                 continue
             }
-            val section = order[i]
+            val section = shown[i]
             val index = i
             i++
             val open = true
@@ -265,16 +273,13 @@ fun HomeContent(
                     HomeSection.RECENT -> null
                     HomeSection.PLACES -> null
                 },
-                first = index == 0, last = index == order.lastIndex, onToggle = { onToggle(section) }, onMove = { onMove(section, it) },
+                first = index == 0, last = index == shown.lastIndex, onToggle = { onToggle(section) }, onMove = { move(section, it) },
             )
             AnimatedVisibility(open) {
                 Column {
                     when (section) {
                         HomeSection.TODAY -> TodaySection(home, actions)
-                        HomeSection.PINNED -> if (home.pinned.isEmpty()) Tip(
-                            if (home.pinnedUnfiled > 0) "Your pinned notes that aren't in a folder lead the list below; pinned notes from folders gather here."
-                            else "A pin keeps a note at the top of its folder and here. Hold a note in the list to choose it, then tap Pin; a star (Add to favourites) gathers it in Favourites instead.",
-                        ) else home.pinned.forEach { n -> HomeCard(n, home, actions) }
+                        HomeSection.PINNED -> home.pinned.forEach { n -> HomeCard(n, home, actions) }
                         HomeSection.RECENT -> if (home.recent.isEmpty()) Tip("Notes you edit show here, from every folder, newest first.")
                             else home.recent.forEach { n -> HomeCard(n, home, actions) }
                         HomeSection.PLACES -> PlacesSection(home, actions)
@@ -401,7 +406,7 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
                 Text(
                     when {
                         home.daily.locked -> "🔒 Locked"
-                        home.daily.id == null -> "Not started. Tap to begin the day’s page."
+                        home.daily.id == null -> "Not started. Tap to begin."
                         home.daily.preview.isBlank() -> "Nothing written yet."
                         else -> home.daily.preview
                     },
@@ -427,16 +432,9 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
             )
             Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
         }
-        // Tasks due today (and overdue ones), the most pressing first.
-        Column(Modifier.fillMaxWidth().raisedSurface(p, RhyShapes.card).clip(RhyShapes.card).padding(vertical = 4.dp).testTag("home-tasks")) {
-            // Nothing due: one row that teaches and opens Tasks, instead of a note and a second row.
-            if (home.tasksDue.isEmpty()) Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open Tasks", onClick = actions.onOpenTasks).padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Nothing due today. Add a task in Tasks, or write - [ ] with a due date in any note.", style = Rhy.type.caption, color = p.inkSoft, modifier = Modifier.weight(1f))
-                Icon(RhyIcons.ChevronRight, contentDescription = null, tint = p.inkFaint)
-            } else home.tasksDue.take(TASKS_SHOWN).forEach { t ->
+        // Tasks due today (and overdue ones), the most pressing first; no card when nothing is due.
+        if (home.tasksDue.isNotEmpty()) Column(Modifier.fillMaxWidth().raisedSurface(p, RhyShapes.card).clip(RhyShapes.card).padding(vertical = 4.dp).testTag("home-tasks")) {
+            home.tasksDue.take(TASKS_SHOWN).forEach { t ->
                 val overdue = t.bucket(home.today) == TaskBucket.OVERDUE
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     // A real tick, its own 48 dp target: ticks the task off (Undo on the list), as in Tasks.
@@ -476,7 +474,7 @@ private fun TodaySection(home: HomeData, actions: HomeActions) {
  * written yet it teaches how a streak starts instead of reading out three zeros.
  */
 internal fun writingLine(today: Int, streak: Int, week: Int): String {
-    if (today == 0 && streak == 0 && week == 0) return "No words yet this week. Write ${WritingStats.STREAK_MIN} words on a day to start a streak."
+    if (today == 0 && streak == 0 && week == 0) return "Write ${WritingStats.STREAK_MIN} words today to start a streak."
     // Each figure keeps its words (no-break spaces), so a narrow line breaks only between them.
     val words = if (today == 1) "1\u00A0word\u00A0today" else "%,d\u00A0words\u00A0today".format(today)
     val run = if (streak > 0) "$streak-day\u00A0streak" else "no\u00A0streak\u00A0yet"

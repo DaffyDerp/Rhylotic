@@ -16,7 +16,7 @@ class HomeWritingLineTest {
     }
 
     @Test fun nothingWrittenTeachesInstead() {
-        assertTrue(writingLine(0, 0, 0).startsWith("No words yet this week."))
+        assertTrue(writingLine(0, 0, 0).startsWith("Write "))
         assertEquals("1 word today · no streak yet · 1 this week", writingLine(1, 0, 1).replace('\u00A0', ' '))
     }
 }

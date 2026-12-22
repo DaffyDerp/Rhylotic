@@ -16,8 +16,10 @@ tags: [journey, editor-tools]
     id: "editor"
 - inputText: "Call the harbour master"
 - hideKeyboard
-# Select a word: the menu with the writing tools.
-- longPressOn: "(?s).*harbour.*"
+# Select a word (pressed where it stands; the page below it is empty): the menu with the writing tools.
+- longPressOn:
+    id: "editor"
+    point: "28%,3%"
 - runFlow:
     when:
       notVisible: "Format"
@@ -32,7 +34,9 @@ tags: [journey, editor-tools]
 - assertVisible: "(?s).*<u>\\w+</u>.*"
 - tapOn: "Undo"
 # Make the line a task.
-- longPressOn: "(?s).*harbour.*"
+- longPressOn:
+    id: "editor"
+    point: "28%,3%"
 - runFlow:
     when:
       notVisible: "Make it a task"
@@ -41,7 +45,9 @@ tags: [journey, editor-tools]
 - tapOn: "Make it a task"
 - assertVisible: "(?s)- \\[ \\] Call the harbour master.*"
 # Search every note for a word.
-- longPressOn: "(?s).*master.*"
+- longPressOn:
+    id: "editor"
+    point: "52%,3%"
 - runFlow:
     when:
       notVisible: "Search for it"

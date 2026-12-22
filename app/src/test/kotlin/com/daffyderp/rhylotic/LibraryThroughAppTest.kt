@@ -150,6 +150,21 @@ class LibraryThroughAppTest {
     }
 
     /** Finding 6: on a phone with a few notes the home leaves the first note on the first screen; the writing is one line. */
+    /**
+     * The commonest moment: the first note is written and its writer comes back. On the emulator the card
+     * was below the dock, under explanations of what else could be there (journey 01, 2026-12-21). A real
+     * phone also gives some 60 dp to its status and gesture bars, which this window doesn't have.
+     */
+    @Test fun aNoteJustWrittenIsInSightWithNothingElseInTheLibrary() {
+        runBlocking { app.data.settings.setOnboarded(true); app.data.notes.createNote(title = "Groceries", body = "Eggs") }
+        app.settle("the note") { app.has(hasTestTag("home")) && app.hasMerged(card("Groceries")) }
+        val dock = compose.onAllNodes(hasTestTag("places-dock"))[0].fetchSemanticsNode().boundsInRoot.top
+        val top = compose.onAllNodes(card("Groceries"))[0].fetchSemanticsNode().boundsInRoot.top
+        val room = with(compose.density) { (dock - top).toDp().value }
+        assertTrue("the card has $room dp above the dock; it needs 120. ${layout()}", room >= 120f)
+        assertFalse("no empty sections", app.has(hasTestTag("home-pinned")) || app.has(hasTestTag("home-tasks")))
+    }
+
     @Test fun theFirstNoteIsOnTheFirstScreenUnderTheHome() {
         val today = LocalDate.now()
         runBlocking {
@@ -165,7 +180,7 @@ class LibraryThroughAppTest {
         runCatching { app.settle("the first note", timeoutMs = 3_000) { app.hasMerged(card("Ferry times")) } }.onFailure { throw AssertionError("The first note isn't on the first screen. ${layout()}", it) }
         // Recently edited and Places start folded; the writing so far is one line.
         assertFalse(app.has(inHome(hasTestTag("home-places-card"))))
-        assertTrue(app.shows(" this week", sub = true))
+        assertTrue(app.shows("to start a streak", sub = true))
         assertTrue(app.has(hasTestTag("notes-head")))
         // NOTES leads the Sort and View row only when all three fit: Sort's choice is never cut.
         val sortWords = compose.onAllNodes(hasText("Last edited"), useUnmergedTree = true)[0].fetchSemanticsNode()

@@ -87,6 +87,9 @@ fun SketchEditor(initial: Sketch?, onDone: (Sketch, ByteArray) -> Unit, onCancel
     var canvasPx by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // Drawing needs the whole page: the keyboard was left up over the canvas and Done.
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { keyboard?.hide() }
     // The strokes are kept in the page units they were drawn in; on a canvas of another size they scale.
     val unitScale = if (initial != null && canvasPx.width > 0) canvasPx.width / initial.width else 1f
 

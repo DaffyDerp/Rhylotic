@@ -1016,14 +1016,16 @@ All live in `core:designsystem` and are the only versions used.
   a 48 dp head of its name in small caps, a quiet hint (today's date, the pinned count) and a faint
   chevron: tap folds or opens it; hold offers Move up / Move down (TalkBack actions too); both kept
   on the phone. TODAY: a raised card for today's note (calendar glyph, "Today's note", its first
-  words or "Not started. Tap to begin the day's page."), the writing so far as one 48 dp line (a chart
+  words or "Not started. Tap to begin."), the writing so far as one 48 dp line (a chart
   glyph, "412 words today · 6-day streak · 2,318 this week" in lining tabular figures, each figure
   held to its words by no-break spaces so a narrow line breaks only at a dot, a chevron; with
   nothing written, how a streak starts) that opens Statistics, and a card of tasks due today and
   overdue (overdue in danger), at most four, each led by a real tick: a 48 dp checkbox target (the
   checkbox glyph, 22 dp) that ticks the task off through Tasks (Undo on the ink slip), the rest of the
   row opening its note (All tasks only when more are due than the four shown: Tasks is in the dock).
-  Nothing due is one row that teaches and opens Tasks. PINNED
+  A section with nothing to show isn't drawn (no tasks card when nothing is due, no PINNED without a
+  pin from a folder): a note just written must be on the first screen when its writer comes back, and
+  Help does the teaching. PINNED
   (four, from folders: an unfiled pinned note leads the list just below, so it is never shown twice)
   and RECENTLY EDITED (three): compact cards (no preview). PLACES: one raised card of 52 dp rows
   (Favourites and Archive with counts, each smart folder with its mark, New smart folder in ink-soft)

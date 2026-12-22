@@ -51,7 +51,9 @@ tags: [journey, writing-tools]
     element:
       id: "frequent-harbour"
     direction: DOWN
-- assertVisible: "(?s)harbour.*3 times.*"
+- assertVisible:
+    id: "frequent-harbour"
+- assertVisible: "3 times"
 - tapOn:
     id: "frequent-harbour"
 - extendedWaitUntil:

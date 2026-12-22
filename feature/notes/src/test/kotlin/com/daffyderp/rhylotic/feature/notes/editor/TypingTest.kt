@@ -55,6 +55,25 @@ class TypingTest {
         assertNull(Typing.enter("- one", 1))
     }
 
+    @Test fun enterLeavesClosingMarksOnTheirLine() {
+        fun enter(before: String, after: String): String? = Typing.enter(before + after, before.length)?.let { c ->
+            val t = (before + after).substring(0, c.start) + c.text + (before + after).substring(c.end)
+            t.substring(0, c.cursor) + "|" + t.substring(c.cursor)
+        }
+        assertEquals("<u>low tide</u>\n|", enter("<u>low tide", "</u>"))
+        assertEquals("<mark class=\"green\">boats</mark>\n|", enter("<mark class=\"green\">boats", "</mark>"))
+        assertEquals("a **bold**\n|", enter("a **bold", "**"))
+        assertEquals("***both***\n|", enter("***both", "***"))
+        assertEquals("an *aside*\n|", enter("an *aside", "*"))
+        assertEquals("<u>**x**</u>\n|", enter("<u>**x", "**</u>"))
+        // A list goes on after them.
+        assertEquals("- **nets**\n- |", enter("- **nets", "**"))
+        // Before a mark that opens something, or with nothing open, Enter is an ordinary newline.
+        assertNull(enter("then ", "**bold**"))
+        assertNull(enter("done ", "</u>"))
+        assertNull(enter("mid ", "word"))
+    }
+
     @Test fun backspaceUndoesASmartReplacement() {
         assertEquals("\"", Typing.undoSmart("\u201C"))
         assertEquals("--", Typing.undoSmart("\u2014"))

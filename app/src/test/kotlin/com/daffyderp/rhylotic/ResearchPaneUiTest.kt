@@ -93,18 +93,16 @@ class ResearchPaneUiTest {
     @Test fun aManuscriptSceneWithResearchHasTheRow() {
         show(SampleManuscript.research)
         assertTrue(menuRows())
-        compose.onNodeWithText("Research").performClick()
-        compose.waitForIdle()
-        assertTrue("the sheet is up", exists(sheet))
+        compose.onNodeWithText("Research").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { exists(sheet) } // More options goes down first
     }
 
     @Config(qualifiers = "w1024dp-h768dp-mdpi")
     @Test fun withThePaneOpenTheMenuOffersToHideIt() {
         show(SampleManuscript.research)
         assertTrue(menuRows())
-        compose.onNodeWithText("Research").performClick()
-        compose.waitForIdle()
-        assertTrue(exists(pane))
+        compose.onNodeWithText("Research").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { exists(pane) } // More options goes down first
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Hide research").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
