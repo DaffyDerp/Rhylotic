@@ -233,13 +233,13 @@ class ManuscriptUiTest {
     @Test fun moveButtonsShowOnlyWhileRearranging() {
         val moves = mutableListOf<String>()
         show(ManuscriptActions(onMoveChapter = { id, to -> moves += "$id>$to" }))
-        assertEquals("quiet rows by default", 0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move chapter up")).fetchSemanticsNodes().size)
+        assertEquals("quiet rows by default", 0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move ", substring = true) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size)
         compose.onNode(androidx.compose.ui.test.hasContentDescription("More options")).performClick()
         compose.onNodeWithText("Rearrange chapters and scenes").performClick()
-        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move chapter down"))[0].performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move Prologue down"))[0].performClick()
         assertEquals(listOf("pro>1"), moves)
         compose.onNodeWithText("Done").performClick()
-        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move chapter up")).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move ", substring = true) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size)
     }
 
     @Test fun compileSheetHandsOverFormatAndOptions() {

@@ -20,7 +20,9 @@ internal object NoteWindow {
     /** Characters taken on each side of the cursor when a window is chosen. */
     const val REACH = 8_000
     /** About how many characters come in at a time as the window grows. */
-    const val CHUNK = 6_000
+    const val CHUNK = 3_000
+    /** What a trim leaves on each side of the screen and the cursor (more than the growing asks for, so the two never chase each other). */
+    const val KEEP = 6_000
     /** The window is trimmed back to about this size, away from what is on screen and the cursor. */
     const val MAX = 36_000
     /** How far a boundary may move to land on a paragraph break rather than a line break. */

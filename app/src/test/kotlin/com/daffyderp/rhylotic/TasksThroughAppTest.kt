@@ -81,6 +81,8 @@ class TasksThroughAppTest {
         app.choose("Done")
         app.settle("repeat and the new words saved, the sheet closed") { tasks().single().let { it.repeat != null && it.text == "Prune the old roses" } && !app.shows("REPEAT") }
 
+        // The sheet closes before the list has redrawn with the new words.
+        app.settle("the new words in the list") { app.shows("Prune the old roses") }
         app.tap(hasText("Prune the old roses"))
         app.settle("the sheet again") { app.shows("REPEAT") }
         app.choose("No date")

@@ -67,7 +67,8 @@ tags: [journey]
 - tapOn:
     id: "rhy-field-text"
 - inputText: "Toma"
-- tapOn: "Tomatoes.*2 links"
+- assertVisible: "2 links"
+- tapOn: "Tomatoes"
 - extendedWaitUntil:
     visible: "Open note"
     timeout: 10000

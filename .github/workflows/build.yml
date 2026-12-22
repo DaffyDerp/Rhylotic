@@ -36,6 +36,26 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric fetches three Android jars (450 MB) from Maven; a dropped download failed a whole
+      # share of the tests at once. They never change, so they are cached, and fetched with retries.
+      - name: Robolectric's Android jars (cache)
+        id: robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-26-34-35-i7
+
+      - name: Robolectric's Android jars (fetch)
+        if: steps.robolectric.outputs.cache-hit != 'true'
+        run: |
+          base=org/robolectric/android-all-instrumented
+          for v in 14-robolectric-10818077-i7 15-robolectric-12650502-i7 8.0.0_r4-robolectric-r1-i7; do
+            dir="$HOME/.m2/repository/$base/$v"; f="android-all-instrumented-$v"; mkdir -p "$dir"
+            for ext in jar pom jar.sha512 pom.sha512; do
+              curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 "https://repo1.maven.org/maven2/$base/$v/$f.$ext" -o "$dir/$f.$ext" || { case $ext in *sha512) rm -f "$dir/$f.$ext";; *) exit 1;; esac; }
+            done
+          done
+
       - name: Unit, UI and screenshot tests
         # One retry: Robolectric fetches its Android jars from Maven on first use, and a dropped
         # download there once failed a release run with no code at fault.
@@ -79,6 +99,26 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # Robolectric fetches three Android jars (450 MB) from Maven; a dropped download failed a whole
+      # share of the tests at once. They never change, so they are cached, and fetched with retries.
+      - name: Robolectric's Android jars (cache)
+        id: robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-26-34-35-i7
+
+      - name: Robolectric's Android jars (fetch)
+        if: steps.robolectric.outputs.cache-hit != 'true'
+        run: |
+          base=org/robolectric/android-all-instrumented
+          for v in 14-robolectric-10818077-i7 15-robolectric-12650502-i7 8.0.0_r4-robolectric-r1-i7; do
+            dir="$HOME/.m2/repository/$base/$v"; f="android-all-instrumented-$v"; mkdir -p "$dir"
+            for ext in jar pom jar.sha512 pom.sha512; do
+              curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 "https://repo1.maven.org/maven2/$base/$v/$f.$ext" -o "$dir/$f.$ext" || { case $ext in *sha512) rm -f "$dir/$f.$ext";; *) exit 1;; esac; }
+            done
+          done
 
       - name: Record screenshots
         run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*' --tests '*DialogScreenshot*'

@@ -591,7 +591,7 @@ private fun ChapterHeading(chapter: PlannedChapter, index: Int, count: Int, acti
             Text(chapter.title, style = Rhy.type.display.copy(fontSize = 22.sp, lineHeight = 28.sp), color = p.ink)
             Text("%,d words".format(chapter.words) + if (ghost && chapter.isFolder) " · " + scenes(chapter.scenes.size) else "", style = Rhy.type.meta, color = p.inkSoft)
         }
-        if (rearranging) ReorderButtons(index, count, "chapter") { actions.onMoveChapter(chapter.id, it) }
+        if (rearranging) ReorderButtons(index, count, chapter.title.ifBlank { "chapter" }) { actions.onMoveChapter(chapter.id, it) }
         else {
             // The quill renames the chapter in place (new chapters all start as "New chapter").
             if (onRename != null && !ghost) androidx.compose.material3.IconButton(onClick = onRename, modifier = Modifier.testTag("rename-chapter-${chapter.id}")) {
@@ -647,7 +647,7 @@ private fun SceneRow(
             if (preview.isNotBlank()) Text(preview, style = Rhy.type.caption, color = p.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("%,d".format(scene.words), style = Rhy.type.figures.copy(fontSize = 14.sp), color = p.inkSoft, modifier = Modifier.padding(start = s.sm, end = if (chapter != null && !rearranging) 0.dp else s.sm))
-        if (chapter != null && rearranging) ReorderButtons(index, count, "scene") { actions.onMoveScene(chapter, scene.id, it) }
+        if (chapter != null && rearranging) ReorderButtons(index, count, scene.title.ifBlank { "scene" }) { actions.onMoveScene(chapter, scene.id, it) }
         else if (chapter != null && (board != null || ghost)) DragGrip(board, ManuscriptLift.Scene(scene.id, chapter), "scene-${scene.id}")
     }
 }

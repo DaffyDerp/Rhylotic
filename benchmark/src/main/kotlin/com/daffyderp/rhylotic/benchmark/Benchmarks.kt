@@ -166,7 +166,9 @@ class LongNoteTypingBenchmark {
             TraceSectionMetric("live.onMeasure", TraceSectionMetric.Mode.Max, label = "openLayout"),
             // The window onto the manuscript growing and sliding as it scrolls.
             TraceSectionMetric("live.followWindow", TraceSectionMetric.Mode.Max, label = "windowMove"),
-            TraceSectionMetric("live.followWindow", TraceSectionMetric.Mode.Count, label = "windowMove"),
+            // (followWindow runs at every scroll step and mostly finds nothing to do: the moves are these.)
+            TraceSectionMetric("live.prepend", TraceSectionMetric.Mode.Count, label = "chunksAbove"),
+            TraceSectionMetric("live.append", TraceSectionMetric.Mode.Count, label = "chunksBelow"),
             TraceSectionMetric("Choreographer#doFrame%", TraceSectionMetric.Mode.Max, label = "longestFrame"),
         ),
         iterations = 3,

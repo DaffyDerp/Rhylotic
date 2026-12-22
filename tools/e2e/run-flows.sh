@@ -44,6 +44,8 @@ setup_device() {
 
 restart_emulator() {
   echo "::warning::The emulator died; starting it again"
+  # What the machine knows about the death, for the report.
+  { date; free -m; ps -eo pid,rss,etimes,args --sort=-rss | cut -c1-150 | head -8; sudo dmesg -T 2>/dev/null | tail -40; ls -la /var/crash /tmp/android-*/ 2>/dev/null | head -20; } > "$OUT/emulator-death-$(date +%s).txt" 2>&1
   pkill -9 -f qemu-system 2>/dev/null; pkill -9 -f "emulator.*-avd" 2>/dev/null; sleep 3
   rm -f "$HOME"/.android/avd/test.avd/*.lock
   adb kill-server; adb start-server

@@ -803,34 +803,50 @@ class LiveEditText(context: Context) : EditText(context) {
     /**
      * Grows the window towards what is on screen and the cursor when either nears its edge, and
      * trims it back (away from both) once it is larger than [NoteWindow.MAX]. Never during a
-     * keystroke. Each step moves about [NoteWindow.CHUNK] characters, laid out on their own.
+     * keystroke. One piece of work a frame: a chunk of about [NoteWindow.CHUNK] characters, or a
+     * trim; what is left waits for the next frame (four chunks and a trim in one made a 200 ms
+     * pause). Only when the screen would otherwise show the window's end is more done at once.
      */
     internal fun followDoc() {
         if (!windowed || internal > 0 || pending != null || group != null || shifting) return
         layout ?: return
         val before = winStart to length()
+        var more = false
         traced("live.followWindow") {
             val screen = viewportHeight.coerceAtLeast(1)
             val edge = (screen * 3) / 2
             // Bring in what is above while the top of the window is less than a screen and a half above the viewport.
-            var steps = 0
-            while (head.isNotEmpty() && steps < 4) {
-                val top = viewportTop - totalPaddingTop
+            fun needsAbove(room: Int): Boolean {
+                if (head.isEmpty()) return false
                 val selA = minOf(selectionStart, selectionEnd).coerceAtLeast(0)
-                if (top > edge && selA > EDGE_CHARS) break
-                prepend(); steps++
+                return viewportTop - totalPaddingTop <= room || selA <= EDGE_CHARS
             }
-            steps = 0
-            while (tail.isNotEmpty() && steps < 4) {
-                val l2 = layout ?: break
-                val below = l2.height - (viewportTop - totalPaddingTop + screen)
+            fun needsBelow(room: Int): Boolean {
+                if (tail.isEmpty()) return false
+                val l2 = layout ?: return false
                 val selB = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
-                if (below > edge && length() - selB > EDGE_CHARS) break
-                append(); steps++
+                return l2.height - (viewportTop - totalPaddingTop + screen) <= room || length() - selB <= EDGE_CHARS
             }
-            if (length() > NoteWindow.MAX) traced("live.trim") { trim() }
+            var grew = false
+            if (needsAbove(edge)) {
+                prepend(); grew = true
+                var steps = 1
+                while (steps < 4 && head.isNotEmpty() && viewportTop - totalPaddingTop <= 0) { prepend(); steps++ }
+            } else if (needsBelow(edge)) {
+                append(); grew = true
+                var steps = 1
+                while (steps < 4 && tail.isNotEmpty() && (layout?.height ?: Int.MAX_VALUE) - (viewportTop - totalPaddingTop + screen) <= 0) { append(); steps++ }
+            }
+            if (!grew && length() > NoteWindow.MAX) traced("live.trim") { trim() }
+            more = needsAbove(edge) || needsBelow(edge) || (grew && length() > NoteWindow.MAX)
         }
-        if (before != (winStart to length())) linesMoved()
+        val moved = before != (winStart to length())
+        if (moved) linesMoved()
+        // Only after something was done, so a check that can't help never asks for itself again.
+        if (more && moved && !followDocPosted) {
+            followDocPosted = true
+            postOnAnimation { followDocPosted = false; followDoc() }
+        }
     }
 
     /** The window's text from [protectFrom] to [protectTo] (what is on screen and the selection) stays; the rest beyond MAX goes. */
@@ -840,11 +856,11 @@ class LiveEditText(context: Context) : EditText(context) {
         val visA = l.getLineStart(l.getLineForVertical(top))
         val visB = l.getLineEnd(l.getLineForVertical(top + viewportHeight))
         val selA = minOf(selectionStart, selectionEnd).coerceAtLeast(0); val selB = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
-        var keepFrom = (minOf(visA, selA) - NoteWindow.CHUNK).coerceAtLeast(0)
-        var keepTo = (maxOf(visB, selB) + NoteWindow.CHUNK).coerceAtMost(length())
+        var keepFrom = (minOf(visA, selA) - NoteWindow.KEEP).coerceAtLeast(0)
+        var keepTo = (maxOf(visB, selB) + NoteWindow.KEEP).coerceAtMost(length())
         if (keepTo - keepFrom > NoteWindow.MAX) {
             // Scrolled far from the cursor: keep what is on screen, and the cursor comes to the top of it.
-            keepFrom = (visA - NoteWindow.CHUNK).coerceAtLeast(0); keepTo = (visB + NoteWindow.CHUNK).coerceAtMost(length())
+            keepFrom = (visA - NoteWindow.KEEP).coerceAtLeast(0); keepTo = (visB + NoteWindow.KEEP).coerceAtMost(length())
             if (selA < keepFrom || selB > keepTo) setSelection(visA)
         }
         val excess = length() - NoteWindow.MAX
